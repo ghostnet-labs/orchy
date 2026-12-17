@@ -12,6 +12,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - About five agent roles plus the user, all on one team.
 - Each agent has its own model, from any provider (Anthropic, OpenAI, ...).
 - Agents run as a background service, so closing the chat doesn't stop them.
+- Add, remove and change team members live, from the web UI or a TUI, with no restart.
 
 ## Architecture (proposed)
 
@@ -19,7 +20,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - **Store: SQLite (WAL).** Tables for members, channels, messages, tasks, task events, runs (one row per LLM call: agent, model, tokens, cost, latency) and decisions.
 - **API: HTTP + WebSocket on 127.0.0.1.** The web UI and the `orchy` CLI are both clients; neither has to be open for the team to work.
 - **Provider adapters:** a thin layer per provider (official Anthropic and OpenAI SDKs) behind one interface: messages and tools in, reply, tool calls and usage out.
-- **Config: `team.yaml`.** Per agent: role, model id, effort, prompt file, tool allowlist, budget.
+- **Roster lives in the store.** Per member: role, model id, effort, prompt, tool allowlist, budget. The web UI, TUI and CLI change it live through the API; the next call an agent makes uses its new settings. `team.yaml` is only an import and export, so a team can be versioned or copied to a new room.
 - Considered: Claude Managed Agents (Anthropic hosts the loop and sandbox, with multi-agent support). Ruled out for the core because the team mixes providers, but it could run the Engineer later.
 
 ## Agent lifecycle
@@ -28,7 +29,8 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - LLM calls are stateless, so "alive" means `orchyd` is running and the agent's state is stored. Waking an agent means building its context from the store and making a call; between calls it costs nothing.
 - States shown in the UI: idle, thinking, working (a coding run), waiting on you, paused.
 - A coding run's harness subprocess exits when the run ends; its session id is kept on the task so the next run can pick up from it.
-- Agents are created and removed only by editing `team.yaml` (or the UI), never by a room opening or closing. Closing the UI changes nothing.
+- Members are added and removed live from the web UI, TUI or CLI, never by a room opening or closing. Closing the UI changes nothing.
+- Removing an agent keeps its messages (marked as having left) and hands its open tasks back to the Manager, or to you if there is none.
 
 ## Team (draft)
 
@@ -48,8 +50,21 @@ A reviewer from a different model family than the engineer catches different mis
 - **Event-driven, never polling.** An agent wakes only when it is @mentioned, assigned a task, or a task it owns changes. An idle team costs nothing.
 - **Tasks are the truth, chat is discussion.** Each task has an owner, a state (todo, doing, review, blocked, done), acceptance criteria and its own thread.
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
-- **Context per agent:** role prompt, team charter, its own tasks, messages addressed to it and a rolling summary of the channel, never the whole history.
-- **Team memory:** a decisions log every agent reads, plus per-agent notes.
+- **Context per agent:** role prompt, team charter, the board, the decisions, the recent messages of the threads it is in, and a rolling summary of the rest. Anything older it looks up with a `search_history` tool.
+- **Per-agent notes** for what one agent wants to remember.
+
+## Room history is the ledger
+
+- The room's message log is the one append-only record of everything: chat, plus structured event messages for task created, assigned, moved, decision made, run finished, member joined or left.
+- The task board and the decisions log are views computed from that log, not separate truth, so they can always be rebuilt from it and never drift from what was said.
+- Agents don't get the raw log as context. Feeding the whole history costs more on every call, gets worse as it grows, and is full of superseded plans an agent could act on. They get the views above and search the log when they need the detail.
+
+## Worktrees
+
+- **One worktree per task**, not per agent or per room: task = branch = worktree = PR. Parallel tasks never collide, and an agent juggling two tasks never mixes them.
+- The Engineer writes in the task's worktree; the Reviewer reads the same worktree and runs its tests there.
+- **The room gets a repo binding** (repo and base branch) **and one read-only reference checkout** at the base branch, refreshed on each merge, for the agents that only read code (Director, Tech Lead, Reviewer planning). Nobody reads your own checkout while you work in it.
+- A task's worktree is removed once its PR merges or the task is dropped; the branch stays until then.
 
 ## Guardrails
 
@@ -64,6 +79,8 @@ A reviewer from a different model family than the engineer catches different mis
 - A web UI served by `orchyd`, styled deliberately from the first version. Left: channels and agents (status, model, spend today). Centre: chat with threads. Right: the task board.
 - Your inbox: questions and approval cards from the agents.
 - Notifications for approvals; later, reach it from the phone over the tailnet.
+- A TUI (Textual, as elsewhere in supernova) on the same API: chat, board and roster.
+- Both can add, remove and edit members live.
 - Later: a menu bar app like the other supernova apps, showing team status.
 
 ## Observability
@@ -99,10 +116,10 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 
 - Pay per token with API keys, or drive your Claude Code and Codex subscriptions through their CLIs?
 - What is the team's first real job, and in which repo?
-- Web UI only, or a native app too?
 - One team, or a team per project?
 
 ## Log
 
 - 2026-12-17: idea and first plan.
 - 2026-12-17: agents are lasting identities that sleep when idle, not processes that a room spins up and tears down.
+- 2026-12-17: live roster edits from web UI and TUI; one worktree per task plus a read-only reference checkout per room; the room log is the ledger, with the board and decisions as views of it.
