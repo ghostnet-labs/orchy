@@ -145,28 +145,49 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 
 ## UI
 
-Mockups (draft): https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE
+Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission control"). The first pass looked like a generic chat app and was dropped: orchy should feel like professional instrument software, not a chat room with extras.
 
-**One look, two surfaces.** The web UI and the TUI share one layout, one palette and the same words, so switching between them costs nothing.
+### Look
 
-- **Look:** a calm control room. Dark, dense but legible, in the Tokyo Night palette and Mona Sans that Agent Workspace already uses, with JetBrains Mono for ids, models, commands and numbers. Palette tokens keep Agent Workspace's shape (background, surface, foreground, accent, success, warning, error) in one shared file that both the web CSS and the Textual CSS are built from, so themes stay in step across supernova's apps.
-- **Each agent has an identity:** a monogram tile (D, M, T, E, R) in its own colour, its model always shown beside its name. State is always written out (working, thinking, idle, waiting on you, paused), never colour alone; on track and behind use the success and warning colours plus words.
-- **Three columns.** Left: the crew, with each member's state, model, current task, and subagents nested under it; "+ Add" adds a member live. Centre: the room, with tabs for task threads and consults. Right: status tabs, Goals, Agents, Queue, Noticed and Inbox.
-- **Message kinds look different,** so the room scans at a glance:
-  - Chat: avatar, name, time, text.
-  - Events (task moved, member joined): one thin centred line.
-  - Status updates: a card with done, doing, next and an on-track pill.
-  - Heartbeats ("no change"): one muted line.
-  - Consults: an indented thread with a reply count, collapsed by default.
-  - Cause-and-fix: a card with cause, fix and the check that proves it.
-  - Needs you: a card in the Director's colour with the recommended action as the primary button.
-- **Composer:** Ask, Queue and Steer pills above the input (Tab cycles them in the TUI), @mentions and slash commands, and a one-line hint saying what the chosen kind will do.
-- **Top bar:** the room, its repo and base branch, spend today against the cap, and Pause team.
-- **Web:** served by `orchyd`, plain HTML, JS and one CSS file. Narrow screens stack the columns: crew, then room, then status.
-- **TUI (Textual):** the same three panes with rounded borders, the focused pane outlined in the accent colour, and a footer of keys: `ctrl+k` palette, `g` goals, `a` agents, `q` queue, `n` noticed, `i` inbox, `tab` message kind, `+` add member, `p` pause, and one-key answers on a needs-you card. It works over SSH.
-- **Both** add, remove and edit members live, and both read the same API, so anything one can do the other can.
-- **Notifications** for needs-you cards; later, reach the web UI from the phone over the tailnet.
-- **Later:** a menu bar app like the other supernova apps, showing team status.
+- **Graphite and one signal colour.** Near-black ground (#0A0B0D), panels a step lighter with hairline borders, one acid-lime signal (#D4FF3F) kept for what is live: the now line, the live dot, needs-you, the primary action. Amber means behind, red means stopped or failing.
+- **Type:** Geist for words, Geist Mono with tabular numbers for every id, model, time, count and cost. Small mono capitals label each panel.
+- **Agent identities:** each agent has a hue and a letter tile (Director violet, Manager sky, Tech Lead orange, Engineer mint, Reviewer rose), used on its lane, its name and its rows. States are always written out as well.
+- **Density over decoration:** no gradients, glows only on live elements, no emoji. Every number that matters is on screen without a click.
+- **Theme tokens** in one file that builds both the web CSS and the Textual CSS, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
+
+### Layout (web)
+
+- **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Brief me, Pause.
+- **Rail:** Mission control, Room, Task graph, Worktrees and diffs, Spend, Models, Settings.
+- **Flight recorder** across the top (below).
+- **Room stream** and **Inspector** side by side below it.
+- **Right column:** the Needs you card, the active goal's task graph and budget, the Queue, and models today (latency and cost per agent).
+
+### Advanced tools
+
+- **Flight recorder:** a swimlane per agent and subagent over time (15 min to 24 h). Every run is a block, consults are arcs between lanes, the now line moves, and a task that runs past its estimate turns into an amber hatched overrun. Scrub or replay any window; click a run to inspect it.
+- **Inspector, the context X-ray:** for any run, what the agent actually saw: its context window as a stacked bar (system, board, decisions, thread, summary, tool results), tokens, cost, cache hit rate, every tool call, the worktree diff and the check that proves it. Actions: open the worktree, replay the run, **fork from here** (rerun from that point with a different model or a steer).
+- **Task graph:** each goal as a graph of tasks with dependencies, state and overruns; tasks whose file lists overlap are linked, so you can see what can run in parallel.
+- **Burn and forecast:** live burn rate, cost per goal against its budget, and when today's cap will be hit at the current rate.
+- **Models panel:** per agent the model, p50 latency, tokens, cost, cache hit rate and refusals or fallbacks; swap a model live and compare before and after.
+- **Brief me:** the Director writes a catch-up of everything since you last looked, with links into the recorder.
+- **Command palette (⌘K):** every action and every object (agents, tasks, runs, files, decisions) is searchable and reachable by keyboard; full-text search over the room history.
+- **One-key decisions:** a needs-you card carries its evidence (review, tests, diff, cost) and answers with one key: approve, hold, or ask why.
+
+### Message kinds in the room stream
+
+Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, HEARTBEAT (muted), EVENT, CONSULT (expands to the thread), FIXED (cause, fix, check), BEHIND (amber, with the reason), NEEDS YOU (lime). Filters by kind. The composer has Ask, Queue and Steer with a hint saying what each does, @mentions, slash commands and ⌘↵ to send.
+
+### TUI
+
+The same model in Textual, styled after btop: numbered panes with titles set into their borders (flight recorder, room, inspector, crew, goal, queue), a flight recorder drawn in block characters with a lime now line, context bars and diff bars in blocks, a goal graph in box-drawing characters, and a key footer (`^k` palette, `1`–`6` focus pane, `tab` message kind, `b` brief me, `/` search history, `+` add member, `p` pause). Needs-you cards answer with `a`, `h` or `w`. It works over SSH.
+
+### Both
+
+- Add, remove and edit members live; both use the same API, so anything one can do the other can.
+- Narrow web screens stack the columns.
+- Notifications for needs-you cards; later, the web UI on the phone over the tailnet.
+- Later: a menu bar app like the other supernova apps, showing team status.
 
 ## Observability
 
@@ -212,3 +233,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: the room never blocks you: ask, queue or steer while it works; an ordered Queue of your objectives; urgent items preempt at a safe point.
 - 2026-12-17: agents post frequent status updates on their own (milestones plus a heartbeat, "nothing new" included, behind measured against estimates); status view by goal and by agent; specialists fan independent tasks out to subagents.
 - 2026-12-17: UI design: one look for web and TUI (Tokyo Night, Mona Sans, shared tokens with Agent Workspace), three columns, a distinct look per message kind; mockups on a design canvas.
+- 2026-12-17: UI redone as professional mission control (graphite and lime, Geist): flight recorder, context X-ray inspector with fork from here, task graph, burn forecast, models panel, brief me, command palette; TUI in btop style.
