@@ -86,6 +86,20 @@ Agents will always find more bugs. Finding them is fine; chasing them is not.
 - **Budget overrun means re-scope, not more effort.** Past its token or attempt budget, a task goes back to the Tech Lead to cut or split, instead of grinding on.
 - **Limit work in progress.** The Director keeps one active objective at a time (configurable) and triages the Noticed list when a task finishes. You see it in the daily digest, never as an interruption.
 
+## Talking to a busy room
+
+The room never blocks you. Your messages are stored and shown at once, and each agent has its own inbox, so a long coding run never holds up a reply.
+
+- **Who answers:** the Director by default, or whoever you @mention. The Director never does long work itself, so it stays responsive, and status questions are answered from the board and ledger, cheaply.
+- **Three kinds of message,** which the Director sorts (or you pick with a button or slash command):
+  - **Ask:** a question or chat. Answered; the work doesn't change.
+  - **Queue:** new work. It goes on the Queue, and the Director replies with its place in line.
+  - **Steer:** about the active task. It goes to the working agent's inbox and is read at the next safe point, between steps of its loop. A note is taken into account; a change of what's wanted goes to the Tech Lead to update the task's contract; stop pauses or cancels the task now.
+- **The Queue** is your ordered list of objectives, separate from the Noticed list (what agents found). You add, reorder, edit and cancel items from the web UI, TUI or CLI (`orchy queue`). When the active objective finishes, the Director starts the next one.
+- **Urgent** jumps the line: the Director pauses the active task at a safe point, commits its work in progress to the task's branch, runs the urgent item, then resumes. Use it sparingly, since switching costs work.
+- **Parallel objectives:** raise the work-in-progress limit and add Engineers. Each task has its own worktree, so they don't collide, but spend grows with each one.
+
+
 ## Room history is the ledger
 
 - The room's message log is the one append-only record of everything: chat, plus structured event messages for task created, assigned, moved, decision made, run finished, member joined or left.
@@ -111,6 +125,7 @@ Agents will always find more bugs. Finding them is fine; chasing them is not.
 
 - A web UI served by `orchyd`, styled deliberately from the first version. Left: channels and agents (status, model, spend today). Centre: chat with threads. Right: the task board.
 - Your inbox: questions and approval cards from the agents.
+- A Queue panel: drag to reorder, edit, cancel, mark urgent.
 - Notifications for approvals; later, reach it from the phone over the tailnet.
 - A TUI (Textual, as elsewhere in supernova) on the same API: chat, board and roster.
 - Both can add, remove and edit members live.
@@ -157,3 +172,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: live roster edits from web UI and TUI; one worktree per task plus a read-only reference checkout per room; the room log is the ledger, with the board and decisions as views of it.
 - 2026-12-17: fix-first escalation ladder with peer second opinions, you as last resort; API keys rather than subscriptions.
 - 2026-12-17: staying on task: fixed contract per task, blocker test, Noticed list parked until promoted, blocker depth limit of one.
+- 2026-12-17: the room never blocks you: ask, queue or steer while it works; an ordered Queue of your objectives; urgent items preempt at a safe point.
