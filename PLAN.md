@@ -290,7 +290,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 
 1. ~~**Where orchy lives.**~~ Decided 2026-12-17: its own private repository, `ghostnet-labs/orchy`.
 2. ~~**The v0.1 cut.**~~ Decided 2026-12-17: web first; every feature placed in ROADMAP.md.
-3. **The first real job.** Which repo and goal the team dogfoods on first.
+3. ~~**The first real job.**~~ Decided 2026-12-17: supernova. The exact goal is picked when v0.1 runs, so it is current: small, covered by `./setup.sh --test`, one PR, one area, and nothing that repairs the machine (`./setup.sh --fix` stays off limits).
 4. **Unattended safety.** How agents with a shell are contained: worktrees and allowlists only, or also a sandbox (macOS sandbox profiles, a container or a VM), and what they may never touch.
 5. **The coding harness.** Claude Agent SDK as a sidecar versus Claude Code headless for Claude engineers, Codex CLI for OpenAI ones, and how their permissions map onto orchy's role allowlists.
 6. **Roles for real.** Each role's charter, decision rights and system prompt; whether Director and Manager merge.
@@ -324,3 +324,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: UI direction settled; open questions re-ranked for the move to building.
 - 2026-12-17: moved to its own private repository, ghostnet-labs/orchy, with the plan's history; supernova will only hold an install hook.
 - 2026-12-17: ROADMAP.md places every feature in a release (v0.1 web first, v0.2 full crew and TUI, v0.3 many rooms, v0.4 deep tools, v0.5 customization and reach); checked against the plan and chosen mockups by an independent pass. Status rows go to the room stream compactly; TUI pause is `P`.
+- 2026-12-17: first real job will be in supernova (tests, strict PR checks, rebase auto-merge); the goal is chosen when v0.1 is ready.
