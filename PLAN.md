@@ -167,6 +167,16 @@ A first pass at "five styles" was one layout in five colour schemes; those are n
 
 These can coexist: Briefing for coming back, Desks or Constellation for overview, Mission control or Score for detail. The choice is the default screen and how much to build first.
 
+### Mission control is the pick (2026-12-17)
+
+Mission control is the default screen, by a wide margin. Constellation's crew graph was liked too and comes back inside variant A. Three layout variants are on the canvas, each with live motion (a ticking clock and counters, striped bars on running work, bars and gauges that fill on load, glowing edges for live traffic, a blinking caret on live output), all stopped under Reduce Motion:
+
+- **A · Stage:** left column of a small crew graph (Constellation's idea: rings for progress, glowing edges for consults and handoffs) over a crew progress list with a bar and ETA per agent; flight recorder and room in the centre; needs-you (with a waiting timer) and the inspector, with an animated context bar and a step list, on the right. The header carries the goal's segmented progress bar and a cap meter.
+- **B · Cockpit:** a needs-you bar across the top; five gauges that sweep in (goal, goal budget, agents on track, cache hit, daily cap), each with a sparkline; a row of crew cards with state, task, progress bar, ETA, cost and a small activity histogram; flight recorder and room below.
+- **C · Focus:** a minimap of the flight recorder across the top, with the visible window and the now line; a goal tree on the left with a progress bar per task; a run trace in the centre for the selected run (each step a bar on a time axis, with the estimate and now lines, live tokens, cost and elapsed time, and the run's live output); needs-you and a room filtered to that task on the right. Actions: steer this run, ask a peer, fork onto another model, stop.
+
+These can be modes of one screen rather than rivals: Cockpit for overview, Stage for watching the crew, Focus for one run.
+
 ### Live customization
 
 A Customize panel (and the same settings in the TUI's palette) changes the UI live, with no reload:
@@ -259,3 +269,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: UI redone as professional mission control (graphite and lime, Geist): flight recorder, context X-ray inspector with fork from here, task graph, burn forecast, models panel, brief me, command palette; TUI in btop style.
 - 2026-12-17: five style candidates (Graphite, Paper, Phosphor, Blueprint, Swiss) as full themes; live customization of theme, text size, density, side column, and card visibility and order, saved per room and device.
 - 2026-12-17: five real concepts on the canvas (Mission control, Constellation, Score, Briefing, Desks); the earlier five styles became themes inside Mission control.
+- 2026-12-17: Mission control chosen as the default screen; three variants (Stage with a crew graph, Cockpit with gauges and crew cards, Focus with a goal tree and run trace), all with live motion.
