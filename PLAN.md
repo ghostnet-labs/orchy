@@ -177,6 +177,8 @@ Mission control is the default screen, by a wide margin. Constellation's crew gr
 
 These can be modes of one screen rather than rivals: Cockpit for overview, Stage for watching the crew, Focus for one run.
 
+**Feedback (2026-12-17):** A and C are the favourites, and C's live output most of all. So the direction is **D · Stage + live run**: Stage's layout (crew graph, crew progress, flight recorder, room) with the right column turned into a live run panel. It follows one run (click a node, a lane or a task to follow another) and shows its step trace against the estimate and now lines, live elapsed time, tokens and cost, and its output streaming line by line like a terminal, with Steer, Ask a peer, Fork and Stop beside it. A finished run shows the inspector there instead. Focus stays as the full-screen version of the same panel.
+
 ### Live customization
 
 A Customize panel (and the same settings in the TUI's palette) changes the UI live, with no reload:
@@ -270,3 +272,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: five style candidates (Graphite, Paper, Phosphor, Blueprint, Swiss) as full themes; live customization of theme, text size, density, side column, and card visibility and order, saved per room and device.
 - 2026-12-17: five real concepts on the canvas (Mission control, Constellation, Score, Briefing, Desks); the earlier five styles became themes inside Mission control.
 - 2026-12-17: Mission control chosen as the default screen; three variants (Stage with a crew graph, Cockpit with gauges and crew cards, Focus with a goal tree and run trace), all with live motion.
+- 2026-12-17: favourites A (Stage) and C (Focus), C's live output above all; direction is D, Stage with a live run panel that streams the followed run's output.
