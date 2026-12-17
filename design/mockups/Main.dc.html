@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy mission control</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;family=Barlow:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;family=Inter+Tight:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--sig)}
+.m{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:var(--lt);color:var(--dim)}
+.pnl{background:var(--panel);border:var(--bw) var(--bs) var(--line);border-radius:var(--r)}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:var(--rs);color:var(--text);font:inherit;font-size:12px;padding:6px 11px;cursor:pointer}
+.ttl{font-weight:var(--tw);letter-spacing:var(--ls)}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12px}
+.t th{text-align:left;font:500 10.5px var(--mono);letter-spacing:.1em;text-transform:var(--lt);color:var(--dim);padding:0 0 8px;border-bottom:1px solid var(--line)}
+.t td{padding:8px 0;border-bottom:1px solid var(--line2)}
+.t tbody tr:last-child td{border-bottom:0}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--sig)}100%{box-shadow:0 0 0 8px transparent}}
+.live{animation:pulse 1.6s ease-out infinite}
+@media (prefers-reduced-motion: reduce){.live{animation:none}}
+</style>
+</helmet>
+<div style="{{vars}}min-height:1040px;position:relative;background:var(--bg);background-image:var(--bk);color:var(--text);font-family:var(--font);font-size:13px;display:flex;flex-direction:column;zoom:{{scale}}">
+
+<header style="height:48px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:var(--bw) solid var(--line);flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:9px">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" fill="var(--sig)"></circle><circle cx="10" cy="10" r="8" stroke="var(--text)" stroke-width="1.2"></circle><circle cx="18" cy="10" r="1.6" fill="var(--text)"></circle></svg>
+    <span class="ttl" style="font-size:15px">orchy</span>
+  </div>
+  <button class="chip" style="display:flex;gap:8px;align-items:center">supernova <span class="m" style="color:var(--dim);font-size:11.5px">main · 5 crew · 2 sub</span></button>
+  <div style="display:flex;align-items:center;gap:7px"><span class="live" style="width:7px;height:7px;border-radius:50%;background:var(--sig)"></span><span class="m" style="font-size:11.5px;color:var(--sigt)">LIVE 14:16:32</span></div>
+  <div style="flex:1"></div>
+  <div class="m" style="display:flex;gap:16px;font-size:11.5px;color:var(--muted);align-items:center">
+    <span>TOK/MIN <b style="color:var(--text);font-weight:500">41.2k</b></span>
+    <span style="display:flex;align-items:center;gap:6px">BURN <b style="color:var(--text);font-weight:500">$1.84/h</b><svg width="60" height="18" viewBox="0 0 64 18" aria-hidden="true"><polyline points="0,14 8,13 16,15 24,10 32,11 40,7 48,9 56,5 64,6" fill="none" stroke="var(--sigt)" stroke-width="1.4"></polyline></svg></span>
+    <span>CAP <b style="color:var(--text);font-weight:500">$4.12/$20</b> · 19:40</span>
+  </div>
+  <button class="chip" style="display:flex;gap:8px;align-items:center;color:var(--muted);min-width:190px">Search or command <span class="m" style="margin-left:auto;border:1px solid var(--line3);border-radius:4px;padding:0 5px;font-size:11px">⌘K</span></button>
+  <button class="chip">Brief me</button>
+  <button onClick="{{toggleCust}}" class="chip" style="background:{{custBg}};color:{{custFg}}">Customize</button>
+  <button class="chip" style="color:var(--bad)">Pause</button>
+</header>
+
+<div style="display:flex;flex-wrap:wrap;flex:1">
+
+<nav aria-label="Views" style="order:-2;width:52px;border-right:1px solid var(--line);border-left:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:12px">
+  <sc-for list="{{rail}}" as="r" hint-placeholder-count="7">
+    <button aria-label="{{r.label}}" style="width:36px;height:36px;border-radius:var(--rs);border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:{{r.bg}};color:{{r.fg}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="{{r.d}}"></path></svg></button>
+  </sc-for>
+</nav>
+
+<main style="flex:999 1 640px;min-width:0;padding:{{gap}};display:flex;flex-direction:column;gap:{{gap}}">
+
+  <sc-if value="{{show.recorder}}" hint-placeholder-val="{{true}}">
+  <section class="pnl" style="padding:12px 14px 14px">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px;flex-wrap:wrap">
+      <span class="lbl" style="color:var(--text)">Flight recorder</span>
+      <span style="font-size:12px;color:var(--dim)">Every run, consult and handoff. Click a run to inspect it.</span>
+      <div style="flex:1"></div>
+      <div class="m" style="display:flex;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden;font-size:11px"><span style="padding:3px 9px;color:var(--dim)">15m</span><span style="padding:3px 9px;background:var(--chip)">1h</span><span style="padding:3px 9px;color:var(--dim)">6h</span><span style="padding:3px 9px;color:var(--dim)">24h</span></div>
+      <span class="m" style="font-size:11px;color:var(--muted)">◀ REPLAY ▶</span>
+    </div>
+    <div style="display:flex">
+      <div style="width:150px"></div>
+      <div class="m" style="flex:1;position:relative;height:16px;font-size:10.5px;color:var(--dim)">
+        <sc-for list="{{ticks}}" as="k" hint-placeholder-count="7"><span style="position:absolute;left:{{k.x}};transform:translateX(-50%)">{{k.t}}</span></sc-for>
+      </div>
+    </div>
+    <div style="position:relative">
+      <sc-for list="{{lanes}}" as="l" hint-placeholder-count="7">
+        <div style="display:flex;height:32px;align-items:center;border-top:1px solid var(--line2)">
+          <div style="width:150px;display:flex;align-items:center;gap:8px;padding-left:{{l.indent}}">
+            <span style="width:18px;height:18px;border-radius:calc(var(--rs) - 2px);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--tile);background:{{l.color}}">{{l.mono}}</span>
+            <span style="font-size:12px;font-weight:500">{{l.name}}</span>
+            <span class="m" style="font-size:10px;color:var(--dim)">{{l.tag}}</span>
+          </div>
+          <div style="flex:1;position:relative;height:32px">
+            <sc-for list="{{l.blocks}}" as="b" hint-placeholder-count="2">
+              <button onClick="{{b.pick}}" aria-label="{{b.label}}" style="position:absolute;top:7px;height:18px;left:{{b.left}};width:{{b.width}};background:{{b.bg}};border:1px solid {{b.border}};box-shadow:{{b.glow}};border-radius:calc(var(--rs) - 3px);padding:0 6px;font:500 10.5px var(--font);color:var(--text);text-align:left;white-space:nowrap;overflow:hidden;cursor:pointer">{{b.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+      <div style="position:absolute;left:150px;right:0;top:0;bottom:0;pointer-events:none">
+        <svg width="100%" height="100%" viewBox="0 0 100 224" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0"><path d="M75.6 112 C 72.5 140, 72.5 182, 76.6 208" fill="none" stroke="var(--text)" stroke-width="1.2" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"></path></svg>
+        <div style="position:absolute;left:93.3%;top:-18px;bottom:0;width:1px;background:var(--sig);box-shadow:0 0 10px var(--sig)"></div>
+        <span class="m" style="position:absolute;left:93.3%;top:-20px;transform:translateX(-50%);background:var(--sig);color:var(--onsig);font-size:9.5px;font-weight:600;padding:1px 5px;border-radius:3px">NOW</span>
+        <span class="m" style="position:absolute;left:66%;top:116px;font-size:10px;color:var(--muted);background:var(--panel);padding:0 4px">⇄ consult</span>
+        <div style="position:absolute;left:75%;top:160px;height:32px;border-left:1px dashed var(--warn)"></div>
+        <span class="m" style="position:absolute;left:75.4%;top:162px;font-size:9.5px;color:var(--warn)">est.</span>
+      </div>
+    </div>
+  </section>
+  </sc-if>
+
+  <div style="display:flex;flex-wrap:wrap;gap:{{gap}};flex:1">
+    <sc-if value="{{show.stream}}" hint-placeholder-val="{{true}}">
+    <section class="pnl" style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;min-height:470px">
+      <div style="display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap">
+        <span class="lbl" style="color:var(--text);margin-right:8px">Room</span>
+        <span class="m" style="font-size:11px;padding:2px 8px;border-radius:var(--rs);background:var(--chip)">All</span>
+        <span class="m" style="font-size:11px;padding:2px 8px;color:var(--dim)">Chat</span>
+        <span class="m" style="font-size:11px;padding:2px 8px;color:var(--dim)">Status</span>
+        <span class="m" style="font-size:11px;padding:2px 8px;color:var(--dim)">Consults</span>
+        <span class="m" style="font-size:11px;padding:2px 8px;color:var(--dim)">Fixes</span>
+      </div>
+      <div style="flex:1;padding:4px 14px;display:flex;flex-direction:column">
+        <sc-for list="{{stream}}" as="s" hint-placeholder-count="9">
+          <div style="display:flex;gap:10px;padding:{{rowPad}} 0;border-bottom:1px solid var(--line2);align-items:baseline">
+            <span class="m" style="font-size:11px;color:var(--dim);width:38px;flex-shrink:0">{{s.time}}</span>
+            <span class="m" style="font-size:10px;letter-spacing:.08em;width:62px;flex-shrink:0;color:{{s.kc}}">{{s.kind}}</span>
+            <span style="font-size:12.5px;line-height:1.45;color:var(--text2)"><b style="font-weight:600;color:{{s.wc}}">{{s.who}}</b> {{s.text}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding:10px 14px 14px;border-top:1px solid var(--line)">
+        <div style="display:flex;gap:4px;margin-bottom:8px;align-items:center" role="group" aria-label="Message kind">
+          <sc-for list="{{modes}}" as="md" hint-placeholder-count="3">
+            <button onClick="{{md.pick}}" class="m" style="font-size:11px;padding:4px 10px;border-radius:var(--rs);cursor:pointer;border:1px solid {{md.border}};background:{{md.bg}};color:{{md.fg}}">{{md.label}}</button>
+          </sc-for>
+          <span style="font-size:11.5px;color:var(--dim);margin-left:8px">{{hint}}</span>
+        </div>
+        <label for="cmp" style="position:absolute;left:-9999px">Message the room</label>
+        <div style="display:flex;align-items:center;background:var(--bg);border:1px solid var(--line3);border-radius:var(--rs);padding:0 6px 0 12px">
+          <input id="cmp" placeholder="@agent, /command, or plain words" style="flex:1;background:none;border:0;color:var(--text);font:inherit;height:40px;outline:none">
+          <span class="m" style="font-size:11px;color:var(--dim);border:1px solid var(--line3);border-radius:4px;padding:1px 6px">⌘↵</span>
+        </div>
+      </div>
+    </section>
+    </sc-if>
+
+    <sc-if value="{{show.inspector}}" hint-placeholder-val="{{true}}">
+    <section class="pnl" style="flex:1 1 380px;min-width:0;padding:12px 14px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:10px"><span class="lbl" style="color:var(--text)">Inspector</span><span class="m" style="font-size:11px;color:var(--dim)">{{run.id}}</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;padding:2px 7px;border-radius:4px;color:{{run.sc}};border:1px solid {{run.sc}}">{{run.status}}</span></div>
+      <div><div class="ttl" style="font-size:15px">{{run.title}}</div><div class="m" style="font-size:11px;color:var(--muted);margin-top:3px">{{run.sub}}</div></div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--rs);overflow:hidden">
+        <sc-for list="{{run.kpis}}" as="kp" hint-placeholder-count="4"><div style="background:var(--panel);padding:9px 10px"><div class="lbl" style="font-size:9.5px">{{kp.k}}</div><div class="m" style="font-size:16px;margin-top:3px">{{kp.v}}</div></div></sc-for>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:7px"><span class="lbl">Context window · what it saw</span><span class="m" style="font-size:11px;color:var(--muted)">{{run.ctxTotal}}</span></div>
+        <div style="display:flex;height:10px;border-radius:2px;overflow:hidden;gap:2px"><sc-for list="{{run.ctx}}" as="c" hint-placeholder-count="5"><div style="width:{{c.w}};background:{{c.color}}"></div></sc-for></div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px"><sc-for list="{{run.ctx}}" as="c" hint-placeholder-count="5"><span class="m" style="font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:5px"><span style="width:7px;height:7px;border-radius:2px;background:{{c.color}}"></span>{{c.name}} {{c.n}}</span></sc-for></div>
+      </div>
+      <div>
+        <div class="lbl" style="margin-bottom:7px">Tool calls</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{run.tools}}" as="tl" hint-placeholder-count="4"><span class="m" style="font-size:11px;padding:3px 8px;border-radius:var(--rs);background:var(--chip);border:1px solid var(--line)">{{tl}}</span></sc-for></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span class="lbl">Worktree diff</span><span class="m" style="font-size:11px"><span style="color:var(--good)">{{run.add}}</span> <span style="color:var(--bad)">{{run.del}}</span></span></div>
+        <sc-for list="{{run.files}}" as="f" hint-placeholder-count="3"><div class="m" style="display:flex;gap:10px;font-size:11.5px;padding:4px 0;align-items:center"><span style="flex:1;color:var(--text2)">{{f.p}}</span><span style="width:80px;height:5px;background:var(--line);border-radius:2px;overflow:hidden;display:flex"><span style="width:{{f.a}};background:var(--good)"></span><span style="width:{{f.d}};background:var(--bad)"></span></span></div></sc-for>
+      </div>
+      <div class="m" style="font-size:11.5px;padding:8px 10px;border-radius:var(--rs);background:var(--chkbg);color:var(--chkfg);border:1px solid var(--chkln)">{{run.check}}</div>
+      <div style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap">
+        <button class="chip">Open worktree</button><button class="chip">Replay run</button><button class="chip">Fork from here</button>
+      </div>
+    </section>
+    </sc-if>
+  </div>
+</main>
+
+<aside aria-label="Status" style="order:{{asideOrder}};flex:1 1 320px;max-width:350px;padding:{{gap}};display:flex;flex-direction:column;gap:{{gap}}">
+  <sc-for list="{{side}}" as="c" hint-placeholder-count="4">
+    <sc-if value="{{c.needs}}" hint-placeholder-val="{{false}}">
+    <section class="pnl" style="padding:14px;border-color:var(--needln);background:var(--needbg)">
+      <div style="display:flex;justify-content:space-between"><span class="lbl" style="color:var(--sigt)">Needs you · 1</span><span class="m" style="font-size:11px;color:var(--muted)">Director · 14:16</span></div>
+      <div style="font-size:14px;font-weight:500;margin:10px 0 8px;line-height:1.4">T-14 passed review. Open a PR from <span class="m" style="font-size:12px">feat/orchy-install</span> with rebase auto-merge?</div>
+      <div class="m" style="font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px"><span>review ✓</span><span>tests 41/41</span><span>+142 −18</span><span>$0.86</span></div>
+      <div style="display:flex;gap:6px">
+        <button style="flex:1;background:var(--sig);color:var(--onsig);border:0;border-radius:var(--rs);padding:10px;font:inherit;font-weight:600;cursor:pointer;min-height:40px">Approve <span class="m" style="font-size:11px;opacity:.7">A</span></button>
+        <button class="chip">Hold</button><button class="chip">Why?</button>
+      </div>
+    </section>
+    </sc-if>
+    <sc-if value="{{c.goal}}" hint-placeholder-val="{{false}}">
+    <section class="pnl" style="padding:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Active goal</span><span class="m" style="font-size:11px;color:var(--muted)">ETA 15:20</span></div>
+      <div class="ttl" style="font-size:15px;margin:6px 0 10px">orchy --install</div>
+      <svg width="100%" height="118" viewBox="0 0 296 118" role="img" aria-label="Task graph: T-12 leads to T-13 and T-14; T-14 leads to T-15 and T-16">
+        <g fill="none" stroke="var(--line3)" stroke-width="1.2"><path d="M58 59 C 80 59, 80 22, 102 22"></path><path d="M58 59 C 80 59, 80 96, 102 96"></path><path d="M162 96 C 184 96, 184 72, 206 72"></path><path d="M162 96 C 184 96, 184 108, 206 108"></path></g>
+        <g font-family="var(--mono)" font-size="10.5">
+          <rect x="2" y="46" width="56" height="26" rx="5" fill="var(--chkbg)" stroke="var(--good)"></rect><text x="30" y="63" text-anchor="middle" fill="var(--good)">T-12 ✓</text>
+          <rect x="102" y="9" width="60" height="26" rx="5" fill="var(--chkbg)" stroke="var(--good)"></rect><text x="132" y="26" text-anchor="middle" fill="var(--good)">T-13 ✓</text>
+          <rect x="102" y="83" width="60" height="26" rx="5" fill="var(--chip)" stroke="var(--D)"></rect><text x="132" y="100" text-anchor="middle" fill="var(--text)">T-14 rev</text>
+          <rect x="206" y="59" width="88" height="26" rx="5" fill="var(--chip)" stroke="var(--warn)"></rect><text x="250" y="76" text-anchor="middle" fill="var(--warn)">T-15 +12m</text>
+          <rect x="206" y="92" width="88" height="24" rx="5" fill="var(--chip)" stroke="var(--line3)"></rect><text x="250" y="108" text-anchor="middle" fill="var(--muted)">T-16 plan</text>
+        </g>
+      </svg>
+      <div style="margin-top:10px"><div class="m" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>BUDGET</span><span>$1.92 / $3.00</span></div><div style="height:4px;background:var(--line);border-radius:2px;margin-top:5px"><div style="width:64%;height:100%;background:var(--text);border-radius:2px"></div></div></div>
+    </section>
+    </sc-if>
+    <sc-if value="{{c.queue}}" hint-placeholder-val="{{false}}">
+    <section class="pnl" style="padding:14px">
+      <div class="lbl" style="margin-bottom:8px">Queue</div>
+      <div style="display:flex;gap:10px;padding:7px 0;align-items:center;font-size:12.5px"><span class="m" style="color:var(--dim)">⋮⋮</span><span style="flex:1">orchy --status flag</span><span class="m" style="font-size:11px;color:var(--muted)">~40m · $0.70</span></div>
+      <div style="display:flex;gap:10px;padding:7px 0;align-items:center;font-size:12.5px;border-top:1px solid var(--line2)"><span class="m" style="color:var(--dim)">⋮⋮</span><span style="flex:1">TUI roster editor</span><span class="m" style="font-size:11px;color:var(--muted)">~2h · $2.40</span></div>
+    </section>
+    </sc-if>
+    <sc-if value="{{c.models}}" hint-placeholder-val="{{false}}">
+    <section class="pnl" style="padding:14px">
+      <div class="lbl" style="margin-bottom:10px">Models · today</div>
+      <table class="t">
+        <thead><tr><th scope="col" style="width:30%">Agent</th><th scope="col" style="width:40%">Model</th><th scope="col" style="width:15%">p50</th><th scope="col" style="width:15%">$</th></tr></thead>
+        <tbody>
+          <tr><td style="color:var(--D)">Director</td><td class="m" style="color:var(--muted);font-size:11px">opus-5-5</td><td class="m">4.1s</td><td class="m">0.41</td></tr>
+          <tr><td style="color:var(--T)">Tech Lead</td><td class="m" style="color:var(--muted);font-size:11px">gpt-6.3-astra</td><td class="m">6.8s</td><td class="m">0.62</td></tr>
+          <tr><td style="color:var(--E)">Engineer</td><td class="m" style="color:var(--muted);font-size:11px">opus-5-5</td><td class="m">9.2s</td><td class="m">2.14</td></tr>
+          <tr><td style="color:var(--R)">Reviewer</td><td class="m" style="color:var(--muted);font-size:11px">gpt-6.3-astra</td><td class="m">5.3s</td><td class="m">0.95</td></tr>
+        </tbody>
+      </table>
+    </section>
+    </sc-if>
+  </sc-for>
+</aside>
+</div>
+
+<sc-if value="{{cust}}" hint-placeholder-val="{{false}}">
+<div role="dialog" aria-label="Customize" class="pnl" style="position:absolute;top:56px;right:12px;width:330px;padding:16px;display:flex;flex-direction:column;gap:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);z-index:5">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="ttl" style="font-size:15px">Customize</span><button onClick="{{toggleCust}}" class="chip" aria-label="Close">Done</button></div>
+  <div>
+    <div class="lbl" style="margin-bottom:8px">Theme</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+      <sc-for list="{{themes}}" as="tm" hint-placeholder-count="5">
+        <button onClick="{{tm.pick}}" style="display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--rs);cursor:pointer;font:inherit;font-size:12px;color:var(--text);background:var(--chip);border:2px solid {{tm.ring}}"><span style="width:14px;height:14px;border-radius:3px;background:{{tm.bg}};border:1px solid {{tm.line}}"></span><span style="width:8px;height:8px;border-radius:50%;background:{{tm.sig}}"></span>{{tm.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+  <div>
+    <div class="lbl" style="margin-bottom:8px">Text size</div>
+    <div style="display:flex;gap:4px"><sc-for list="{{sizes}}" as="z" hint-placeholder-count="4"><button onClick="{{z.pick}}" class="m" style="flex:1;font-size:11px;padding:6px;border-radius:var(--rs);cursor:pointer;border:1px solid var(--line3);background:{{z.bg}};color:{{z.fg}}">{{z.label}}</button></sc-for></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+    <div><div class="lbl" style="margin-bottom:8px">Density</div><div style="display:flex;gap:4px"><sc-for list="{{densities}}" as="dn" hint-placeholder-count="2"><button onClick="{{dn.pick}}" class="m" style="flex:1;font-size:11px;padding:6px;border-radius:var(--rs);cursor:pointer;border:1px solid var(--line3);background:{{dn.bg}};color:{{dn.fg}}">{{dn.label}}</button></sc-for></div></div>
+    <div><div class="lbl" style="margin-bottom:8px">Side column</div><div style="display:flex;gap:4px"><sc-for list="{{sides}}" as="sd" hint-placeholder-count="2"><button onClick="{{sd.pick}}" class="m" style="flex:1;font-size:11px;padding:6px;border-radius:var(--rs);cursor:pointer;border:1px solid var(--line3);background:{{sd.bg}};color:{{sd.fg}}">{{sd.label}}</button></sc-for></div></div>
+  </div>
+  <div>
+    <div class="lbl" style="margin-bottom:6px">Cards · show and order</div>
+    <sc-for list="{{cards}}" as="cd" hint-placeholder-count="7">
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2)">
+        <input type="checkbox" id="{{cd.id}}" checked="{{cd.on}}" onChange="{{cd.toggle}}" style="accent-color:var(--sig);width:16px;height:16px">
+        <label for="{{cd.id}}" style="flex:1;font-size:12.5px">{{cd.label}}</label>
+        <span class="m" style="font-size:10px;color:var(--dim)">{{cd.zone}}</span>
+        <button onClick="{{cd.up}}" class="chip" aria-label="Move up" style="padding:2px 7px">↑</button>
+        <button onClick="{{cd.down}}" class="chip" aria-label="Move down" style="padding:2px 7px">↓</button>
+      </div>
+    </sc-for>
+  </div>
+  <div style="font-size:11.5px;color:var(--dim);line-height:1.45">Layouts save per room and per device. Drag a card's title bar to move it; drag an edge to resize.</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["graphite","paper","phosphor","blueprint","swiss"],"default":"graphite"},"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mode: 'Ask', run: 'E-0412', theme: null, scale: 1, dense: false, left: false, cust: false, hidden: {}, order: ['needs', 'goal', 'queue', 'models'] };
+  }
+  renderVals() {
+    const DEFAULT = 'graphite';
+    const T = {
+      graphite: { label: 'Graphite', bg: '#0A0B0D', panel: '#111317', chip: '#16191E', line: '#1E2228', line2: '#181B20', line3: '#2C3139', text: '#E6E8EB', text2: '#C9CED6', muted: '#9BA1AB', dim: '#838A95', sig: '#D4FF3F', sigt: '#D4FF3F', onsig: '#0A0B0D', good: '#4CE0B3', warn: '#FFB224', bad: '#FF8A80', font: 'Geist, system-ui, sans-serif', mono: "'Geist Mono', ui-monospace, monospace", r: '10px', rs: '7px', bw: '1px', bs: 'solid', lt: 'uppercase', tw: '600', ls: '-0.01em', tile: '#0A0B0D', needbg: '#13160E', needln: '#3F4A1A', chkbg: '#0F1A12', chkfg: '#9BE8B0', chkln: '#1D3324', bk: 'none', A: { D: '#B79CFF', M: '#5CC8FF', T: '#FF8A4C', E: '#4CE0B3', R: '#FF5C8A', S: '#8FE9CB' }, ctx: ['#4A505B', '#6B7280', '#8E96A3', '#B7BEC9', '#D7DCE3'] },
+      paper: { label: 'Paper', bg: '#F3F1EA', panel: '#FBFAF6', chip: '#EEEBE2', line: '#DAD5C8', line2: '#E8E4DA', line3: '#C9C3B3', text: '#1A1915', text2: '#33312A', muted: '#5F5B50', dim: '#6B675B', sig: '#2F5BFF', sigt: '#2447D6', onsig: '#FFFFFF', good: '#2B7A3B', warn: '#A65300', bad: '#C42B2B', font: "'IBM Plex Sans', system-ui, sans-serif", mono: "'IBM Plex Mono', ui-monospace, monospace", r: '4px', rs: '3px', bw: '1px', bs: 'solid', lt: 'uppercase', tw: '600', ls: '-0.01em', tile: '#FFFFFF', needbg: '#EEF2FF', needln: '#2F5BFF', chkbg: '#EAF5EC', chkfg: '#1F6230', chkln: '#B8DCC0', bk: 'none', A: { D: '#6A43D6', M: '#0B6E80', T: '#C4480C', E: '#2B7A3B', R: '#B8255A', S: '#4E8A12' }, ctx: ['#D3CEC0', '#B6AF9C', '#968F7B', '#76705E', '#544F41'] },
+      phosphor: { label: 'Phosphor', bg: '#070605', panel: '#0D0B08', chip: '#16120B', line: '#2E2513', line2: '#1F190E', line3: '#4A3B1A', text: '#FFC966', text2: '#EDB453', muted: '#C99A45', dim: '#A9813A', sig: '#FFB000', sigt: '#FFB000', onsig: '#070605', good: '#FFE08F', warn: '#FF7A1A', bad: '#FF4D2E', font: "'JetBrains Mono', ui-monospace, monospace", mono: "'JetBrains Mono', ui-monospace, monospace", r: '0px', rs: '0px', bw: '1px', bs: 'solid', lt: 'uppercase', tw: '700', ls: '0', tile: '#070605', needbg: '#1A1406', needln: '#FFB000', chkbg: '#16120B', chkfg: '#FFE08F', chkln: '#4A3B1A', bk: 'repeating-linear-gradient(0deg, rgba(255,176,0,.035) 0 1px, transparent 1px 3px)', A: { D: '#FFD27A', M: '#FFC14D', T: '#FF9F1C', E: '#FFE6B0', R: '#FF8C42', S: '#E8C88A' }, ctx: ['#4A3A1A', '#6B5426', '#8C6E32', '#AD883E', '#CEA24A'] },
+      blueprint: { label: 'Blueprint', bg: '#0A1A2F', panel: '#0D2140', chip: '#12294D', line: '#2A4B78', line2: '#1A355A', line3: '#3A629A', text: '#E6F1FF', text2: '#C4DAF5', muted: '#9DBCE2', dim: '#8AABD4', sig: '#5CE1FF', sigt: '#5CE1FF', onsig: '#0A1A2F', good: '#7CF0C5', warn: '#FFC857', bad: '#FF8FA3', font: "Barlow, system-ui, sans-serif", mono: "'Space Mono', ui-monospace, monospace", r: '2px', rs: '2px', bw: '1px', bs: 'dashed', lt: 'uppercase', tw: '600', ls: '0.01em', tile: '#0A1A2F', needbg: '#0B2B3D', needln: '#5CE1FF', chkbg: '#0D2E3A', chkfg: '#7CF0C5', chkln: '#1F5A5A', bk: 'linear-gradient(rgba(140,190,255,.07) 1px, transparent 1px) 0 0/24px 24px, linear-gradient(90deg, rgba(140,190,255,.07) 1px, transparent 1px) 0 0/24px 24px', A: { D: '#B9A6FF', M: '#5CE1FF', T: '#FFB86B', E: '#7CF0C5', R: '#FF8FA3', S: '#A8F5DA' }, ctx: ['#2A4B78', '#3A629A', '#5A82B8', '#86A8D2', '#B6CCE8'] },
+      swiss: { label: 'Swiss', bg: '#FFFFFF', panel: '#FFFFFF', chip: '#F1F1F1', line: '#111111', line2: '#E3E3E3', line3: '#111111', text: '#0A0A0A', text2: '#1F1F1F', muted: '#4D4D4D', dim: '#5E5E5E', sig: '#E10600', sigt: '#C70500', onsig: '#FFFFFF', good: '#0A7A2F', warn: '#A84B00', bad: '#C70500', font: "'Inter Tight', system-ui, sans-serif", mono: "'IBM Plex Mono', ui-monospace, monospace", r: '0px', rs: '0px', bw: '2px', bs: 'solid', lt: 'uppercase', tw: '800', ls: '-0.03em', tile: '#FFFFFF', needbg: '#FFF1F0', needln: '#E10600', chkbg: '#F0F8F2', chkfg: '#0A6A29', chkln: '#0A7A2F', bk: 'none', A: { D: '#5B21B6', M: '#0369A1', T: '#C2410C', E: '#047857', R: '#BE123C', S: '#059669' }, ctx: ['#E3E3E3', '#BDBDBD', '#8F8F8F', '#5E5E5E', '#2E2E2E'] }
+    };
+    const key = this.state.theme || this.props.variant || DEFAULT;
+    const th = T[key] || T.graphite;
+    const C = th.A;
+    const varKeys = ['bg', 'panel', 'chip', 'line', 'line2', 'line3', 'text', 'text2', 'muted', 'dim', 'sig', 'sigt', 'onsig', 'good', 'warn', 'bad', 'font', 'mono', 'r', 'rs', 'bw', 'bs', 'lt', 'tw', 'ls', 'tile', 'needbg', 'needln', 'chkbg', 'chkfg', 'chkln', 'bk'];
+    const vars = varKeys.map((k) => '--' + k + ':' + th[k] + ';').join('') + Object.keys(C).map((k) => '--' + k + ':' + C[k] + ';').join('');
+    const sel = this.state.run;
+    const blk = (l, w, label, color, id, extra) => {
+      const on = id && id === sel;
+      return Object.assign({ left: l + '%', width: w + '%', label, bg: color + (on ? '55' : '26'), border: on ? th.text : color + '80', glow: on ? '0 0 0 2px ' + color + '66' : 'none', pick: () => id && this.setState({ run: id }) }, extra || {});
+    };
+    const lanes = [
+      { mono: 'D', name: 'Director', tag: 'opus', color: C.D, indent: '0px', blocks: [blk(2, 5, 'plan goal', C.D), blk(69, 3, 'queue', C.D), blk(90.5, 2.8, 'brief', C.D)] },
+      { mono: 'M', name: 'Manager', tag: 'sonnet', color: C.M, indent: '0px', blocks: [blk(6, 9, 'split tasks', C.M), blk(58, 4, 'standup', C.M)] },
+      { mono: 'T', name: 'Tech Lead', tag: 'astra', color: C.T, indent: '0px', blocks: [blk(9, 10, 'contracts', C.T), blk(80, 13.3, 'T-16 contract', C.T, 'T-0157')] },
+      { mono: 'E', name: 'Engineer', tag: 'opus', color: C.E, indent: '0px', blocks: [blk(18, 22, 'T-12 install', C.E), blk(45, 30, 'T-14 launchd plist', C.E, 'E-0412'), blk(77, 6, 'fix PATH', C.E)] },
+      { mono: '1', name: 'sub-1', tag: 'sonnet', color: C.S, indent: '14px', blocks: [blk(20, 20, 'T-13 help', C.S)] },
+      { mono: '2', name: 'sub-2', tag: 'sonnet', color: C.S, indent: '14px', blocks: [blk(55, 20, 'T-15 uninstall', C.S), blk(75, 18.3, 'over estimate', th.warn, null, { bg: 'repeating-linear-gradient(135deg,' + th.warn + '40 0 4px,transparent 4px 8px)' })] },
+      { mono: 'R', name: 'Reviewer', tag: 'astra', color: C.R, indent: '0px', blocks: [blk(42, 4, 'T-12', C.R), blk(76, 3, 'consult', C.R), blk(83, 10.3, 'review T-14', C.R, 'R-0398')] }
+    ];
+    const ticks = ['13:20', '13:30', '13:40', '13:50', '14:00', '14:10', '14:20'].map((t, i) => ({ t, x: (i * 100 / 6) + '%' }));
+    const runs = {
+      'E-0412': { id: 'E-0412', status: 'DONE', sc: th.good, title: 'Engineer · T-14 launchd plist', sub: 'coding run · claude-opus-5-5 · worktree feat/orchy-install', kpis: [{ k: 'Duration', v: '18m 42s' }, { k: 'Tokens', v: '212k' }, { k: 'Cost', v: '$0.86' }, { k: 'Cache hit', v: '71%' }], ctxTotal: '212k / 1M', ctx: [['system', '6k', 3], ['board+charter', '5k', 3], ['decisions', '4k', 2], ['thread', '22k', 10], ['summary', '5k', 3], ['tool results', '170k', 79]], tools: ['Read ×14', 'Edit ×6', 'Bash ×9', 'ask_peer ×1'], add: '+142', del: '−18', files: [{ p: 'apps/orchy/launchd.py', a: '80%', d: '5%' }, { p: 'dotfiles/.bin/orchy', a: '45%', d: '25%' }, { p: 'tests/dotfiles/test_orchy_install.py', a: '60%', d: '10%' }], check: 'test_orchy_install  ✗ before → ✓ after · 41/41 suite' },
+      'R-0398': { id: 'R-0398', status: 'RUNNING', sc: th.sigt, title: 'Reviewer · review T-14', sub: 'review · gpt-6.3-astra · reads feat/orchy-install', kpis: [{ k: 'Duration', v: '6m 10s' }, { k: 'Tokens', v: '64k' }, { k: 'Cost', v: '$0.31' }, { k: 'Cache hit', v: '58%' }], ctxTotal: '64k / 400k', ctx: [['system', '5k', 8], ['criteria', '2k', 4], ['diff', '18k', 28], ['thread', '9k', 14], ['tool results', '30k', 46]], tools: ['Read ×21', 'Bash ×4', 'search_history ×1'], add: '+142', del: '−18', files: [{ p: 'apps/orchy/launchd.py', a: '80%', d: '5%' }, { p: 'dotfiles/.bin/orchy', a: '45%', d: '25%' }], check: 'tests 41/41 ✓ · 2 notes, 0 blockers so far' },
+      'T-0157': { id: 'T-0157', status: 'THINKING', sc: C.M, title: 'Tech Lead · T-16 contract', sub: 'planning · gpt-6.3-astra · reads the room checkout', kpis: [{ k: 'Duration', v: '8m 02s' }, { k: 'Tokens', v: '38k' }, { k: 'Cost', v: '$0.12' }, { k: 'Cache hit', v: '80%' }], ctxTotal: '38k / 400k', ctx: [['system', '5k', 13], ['board', '3k', 8], ['decisions', '4k', 11], ['thread', '6k', 16], ['tool results', '20k', 52]], tools: ['Read ×9', 'search_history ×2'], add: '', del: '', files: [], check: 'acceptance criteria 4 of 6 drafted · files listed: 2' }
+    };
+    const r = runs[sel];
+    const run = Object.assign({}, r, { ctx: r.ctx.map((c, i) => ({ name: c[0], n: c[1], w: c[2] + '%', color: i === r.ctx.length - 1 ? th.sig : th.ctx[i] })) });
+    const stream = [
+      { time: '14:16', kind: 'NEEDS YOU', kc: th.sigt, who: 'Director', wc: C.D, text: 'T-14 passed review. Open PR?' },
+      { time: '14:15', kind: 'HEARTBEAT', kc: th.dim, who: 'Reviewer', wc: C.R, text: 'No change since 14:05. Reviewing T-14, on track.' },
+      { time: '14:14', kind: 'FIXED', kc: th.good, who: 'Engineer', wc: C.E, text: 'launchd PATH lacked Homebrew → plist sets PATH. test_orchy_install ✗ → ✓.' },
+      { time: '14:13', kind: 'CONSULT', kc: th.text, who: 'Engineer → Reviewer', wc: C.E, text: 'Passes in a shell, fails under launchd. 2 replies.' },
+      { time: '14:11', kind: 'STATUS', kc: C.M, who: 'Engineer', wc: C.E, text: 'Done plist writer · doing bootstrap · next uninstall. On track, ETA 15:20.' },
+      { time: '14:09', kind: 'EVENT', kc: th.dim, who: 'Tech Lead', wc: C.T, text: 'moved T-14 to review.' },
+      { time: '14:03', kind: 'BEHIND', kc: th.warn, who: 'sub-2', wc: C.S, text: 'T-15 is 12 min over estimate: launchctl bootout differs on macOS 27. Retrying with the gui/ domain.' },
+      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'You', wc: th.text, text: '@director after the installer, add orchy --status.' },
+      { time: '14:02', kind: 'CHAT', kc: th.dim, who: 'Director', wc: C.D, text: 'Queued as #2. ~40 min, ~180k tokens, ~$0.70.' }
+    ];
+    const seg = (on) => ({ bg: on ? th.text : 'transparent', fg: on ? th.bg : th.muted, border: on ? th.text : th.line3 });
+    const hints = { Ask: 'Question. Work continues unchanged.', Queue: 'New work. Goes to the Queue.', Steer: 'Changes the active task at its next safe point.' };
+    const modes = ['Ask', 'Queue', 'Steer'].map((label) => Object.assign({ label, pick: () => this.setState({ mode: label }) }, seg(this.state.mode === label)));
+    const icons = [['Mission control', 'M4 18a8 8 0 1 1 16 0M12 18l4-6'], ['Room', 'M4 5h16v11H9l-5 4z'], ['Task graph', 'M6 6h.01M18 6h.01M12 18h.01M6 6l6 12M18 6l-6 12'], ['Worktrees and diffs', 'M6 3v12M18 9a3 3 0 1 0 0-.01M6 21a3 3 0 1 0 0-.01M18 12c0 4-6 3-12 6'], ['Spend', 'M3 17l6-6 4 4 8-8M15 7h6v6'], ['Models', 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4'], ['Settings', 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4']];
+    const rail = icons.map((x, i) => ({ label: x[0], d: x[1], bg: i === 0 ? th.chip : 'transparent', fg: i === 0 ? th.sigt : th.dim }));
+    const hidden = this.state.hidden;
+    const show = { recorder: !hidden.recorder, stream: !hidden.stream, inspector: !hidden.inspector };
+    const side = this.state.order.filter((k) => !hidden[k]).map((k) => ({ needs: k === 'needs', goal: k === 'goal', queue: k === 'queue', models: k === 'models' }));
+    const toggle = (id) => () => this.setState({ hidden: Object.assign({}, hidden, { [id]: !hidden[id] }) });
+    const move = (id, d) => () => { const o = this.state.order.slice(); const i = o.indexOf(id); const j = i + d; if (i < 0 || j < 0 || j >= o.length) return; o.splice(i, 1); o.splice(j, 0, id); this.setState({ order: o }); };
+    const names = { recorder: 'Flight recorder', stream: 'Room', inspector: 'Inspector', needs: 'Needs you', goal: 'Active goal', queue: 'Queue', models: 'Models' };
+    const cards = ['recorder', 'stream', 'inspector'].concat(this.state.order).map((id) => ({ id: 'card-' + id, label: names[id], on: !hidden[id], toggle: toggle(id), zone: ['recorder', 'stream', 'inspector'].includes(id) ? 'main' : 'side', up: move(id, -1), down: move(id, 1) }));
+    const themes = Object.keys(T).map((k) => ({ label: T[k].label, bg: T[k].bg, line: T[k].line3, sig: T[k].sig, ring: k === key ? th.sig : 'transparent', pick: () => this.setState({ theme: k }) }));
+    const sizes = [0.9, 1, 1.1, 1.25].map((v) => Object.assign({ label: Math.round(v * 100) + '%', pick: () => this.setState({ scale: v }) }, seg(this.state.scale === v)));
+    const densities = [['Compact', true], ['Roomy', false]].map(([label, v]) => Object.assign({ label, pick: () => this.setState({ dense: v }) }, seg(this.state.dense === v)));
+    const sides = [['Left', true], ['Right', false]].map(([label, v]) => Object.assign({ label, pick: () => this.setState({ left: v }) }, seg(this.state.left === v)));
+    return {
+      vars, scale: this.state.scale, asideOrder: this.state.left ? '-1' : '0', gap: this.state.dense ? '8px' : '12px', rowPad: this.state.dense ? '5px' : '8px',
+      lanes, ticks, run, stream, modes, hint: hints[this.state.mode], rail, show, side, cards, themes, sizes, densities, sides,
+      cust: this.state.cust, toggleCust: () => this.setState({ cust: !this.state.cust }), custBg: this.state.cust ? th.text : th.chip, custFg: this.state.cust ? th.bg : th.text
+    };
+  }
+}
+</script>
+</body>
+</html>

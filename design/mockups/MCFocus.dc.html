@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mission control, Focus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A0B0D}
+.m{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.lbl{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#838A95}
+.pnl{background:#111317;border:1px solid #1E2228;border-radius:10px}
+.chip{background:#16191E;border:1px solid #23272E;border-radius:7px;color:#E6E8EB;font:inherit;font-size:12px;padding:6px 11px;cursor:pointer}
+.run{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 6px,transparent 6px 12px);animation:stripes 1s linear infinite}
+@keyframes stripes{from{background-position:0 0}to{background-position:17px 0}}
+.grow{transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,255,63,.65)}100%{box-shadow:0 0 0 9px rgba(212,255,63,0)}}
+.caret{animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.scan{animation:scan 3s ease-in-out infinite}
+@keyframes scan{50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.run,.grow,.pulse,.caret,.scan{animation:none}}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#0A0B0D;color:#E6E8EB;font-family:Geist,system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column">
+
+<header style="height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:9px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" fill="#D4FF3F"></circle><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2"></circle><circle cx="18" cy="10" r="1.6" fill="#E6E8EB"></circle></svg><span style="font-weight:600;font-size:15px;letter-spacing:-.02em">orchy</span></div>
+  <button class="chip">supernova <span class="m" style="color:#838A95;font-size:11.5px">main</span></button>
+  <div style="display:flex;align-items:center;gap:7px"><span class="pulse" style="width:7px;height:7px;border-radius:50%;background:#D4FF3F"></span><span class="m" style="font-size:11.5px;color:#D4FF3F">LIVE {{clock}}</span></div>
+  <div style="flex:1"></div>
+  <span class="m" style="font-size:11.5px;color:#9BA1AB">CAP <b style="color:#E6E8EB;font-weight:500">$4.12/$20</b> · BURN $1.84/h</span>
+  <button class="chip" style="color:#9BA1AB;min-width:220px;text-align:left">Search or command <span class="m" style="float:right;font-size:11px">⌘K</span></button>
+  <button class="chip" style="color:#FF8A80">Pause</button>
+</header>
+
+<div style="position:relative;margin:0 16px;padding:6px 0 8px;border-top:1px solid #1E2228;border-bottom:1px solid #1E2228">
+  <div style="display:flex;align-items:center;gap:10px"><span class="lbl" style="width:84px">Minimap</span>
+    <div style="flex:1;position:relative;display:flex;flex-direction:column;gap:3px">
+      <sc-for list="{{mini}}" as="r" hint-placeholder-count="7"><div style="position:relative;height:4px"><sc-for list="{{r.b}}" as="b" hint-placeholder-count="2"><span class="{{b.cls}}" style="position:absolute;top:0;bottom:0;left:{{b.l}};width:{{b.w}};background-color:{{b.c}};border-radius:2px"></span></sc-for></div></sc-for>
+      <div style="position:absolute;left:68%;width:22%;top:-4px;bottom:-4px;border:1px solid #3A414C;border-radius:4px;background:rgba(255,255,255,.03)"></div>
+      <div class="scan" style="position:absolute;left:93.3%;top:-6px;bottom:-6px;width:2px;background:#D4FF3F;box-shadow:0 0 12px #D4FF3F"></div>
+    </div>
+    <span class="m" style="font-size:10.5px;color:#838A95">13:20 – now</span>
+  </div>
+</div>
+
+<div style="flex:1;display:flex;gap:12px;padding:12px;flex-wrap:wrap">
+
+  <aside style="flex:0 0 300px;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:12px 14px;flex:1">
+      <div class="lbl" style="color:#E6E8EB;margin-bottom:10px">Goals</div>
+      <div style="padding:10px;border-radius:8px;background:#16191E;border:1px solid #23272E">
+        <div style="display:flex;justify-content:space-between"><span style="font-weight:600">orchy --install</span><span class="m" style="font-size:11px;color:#D4FF3F">75%</span></div>
+        <div style="height:5px;background:#1E2228;border-radius:3px;margin:8px 0 4px;overflow:hidden"><div class="grow" style="width:75%;height:100%;background:#D4FF3F;border-radius:3px"></div></div>
+        <div class="m" style="font-size:10.5px;color:#9BA1AB">ETA 15:20 · $1.92 of $3</div>
+      </div>
+      <div style="padding:6px 0 0 10px;border-left:1px solid #23272E;margin-left:10px;margin-top:6px">
+        <sc-for list="{{tasks}}" as="tk" hint-placeholder-count="5">
+          <div style="padding:8px 0 8px 8px;border-bottom:1px solid #181B20;background:{{tk.bg}};border-radius:6px">
+            <div style="display:flex;align-items:center;gap:8px"><span style="width:18px;height:18px;border-radius:5px;background:{{tk.oc}};color:#0A0B0D;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center">{{tk.o}}</span><span style="flex:1;font-size:12.5px;font-weight:500">{{tk.t}}</span><span class="m" style="font-size:10px;color:{{tk.sc}}">{{tk.s}}</span></div>
+            <div style="height:3px;background:#1E2228;border-radius:2px;margin:6px 4px 0 26px;overflow:hidden"><div class="{{tk.cls}}" style="width:{{tk.p}};height:100%;background-color:{{tk.bar}}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+      <div class="lbl" style="margin:16px 0 8px">Queued</div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12.5px"><span>orchy --status</span><span class="m" style="font-size:11px;color:#9BA1AB">~40m</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12.5px;border-top:1px solid #181B20"><span>TUI roster editor</span><span class="m" style="font-size:11px;color:#9BA1AB">~2h</span></div>
+      <div class="lbl" style="margin:16px 0 8px">Noticed · 3 parked</div>
+      <div style="font-size:12px;color:#9BA1AB;line-height:1.45">setup.sh --check misses LaunchAgents permissions</div>
+    </section>
+  </aside>
+
+  <main style="flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;flex:1">
+      <div style="display:flex;align-items:center;gap:10px"><span class="lbl" style="color:#E6E8EB">Run trace</span><span class="m" style="font-size:11px;color:#838A95">S2-0031</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;padding:2px 8px;border-radius:4px;color:#FFB224;border:1px solid #FFB224">RUNNING · BEHIND 12 MIN</span></div>
+      <div style="display:flex;align-items:flex-end;gap:16px">
+        <div style="flex:1"><div style="font-size:20px;font-weight:600;letter-spacing:-.01em">sub-2 · T-15 uninstall</div><div class="m" style="font-size:11.5px;color:#9BA1AB;margin-top:4px">claude-sonnet-5-5 · led by Engineer · worktree feat/orchy-uninstall</div></div>
+        <div style="display:flex;gap:18px" class="m">
+          <div><div class="lbl" style="font-size:9.5px">Elapsed</div><div style="font-size:18px">{{elapsed}}</div></div>
+          <div><div class="lbl" style="font-size:9.5px">Tokens</div><div style="font-size:18px">{{tokens}}</div></div>
+          <div><div class="lbl" style="font-size:9.5px">Cost</div><div style="font-size:18px">{{cost}}</div></div>
+        </div>
+      </div>
+      <div style="padding-left:230px">
+        <div class="m" style="display:flex;justify-content:space-between;font-size:10px;color:#838A95"><span>0 min</span><span>6</span><span>12</span><span>18 est.</span><span>24</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px;position:relative">
+        <div style="position:absolute;left:calc(230px + (100% - 230px) * .75);top:0;bottom:0;border-left:1px dashed #FFB224;z-index:1"></div>
+        <div style="position:absolute;left:calc(230px + (100% - 230px) * .917);top:0;bottom:0;width:1px;background:#D4FF3F;box-shadow:0 0 8px #D4FF3F;z-index:1"></div>
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="8">
+          <div style="display:flex;align-items:center;height:36px;border-radius:6px;background:{{s.rowbg}}">
+            <span class="m" style="width:22px;text-align:center;color:{{s.c}}">{{s.i}}</span>
+            <span style="width:208px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#C9CED6">{{s.t}}</span>
+            <div style="flex:1;position:relative;height:36px"><span class="{{s.cls}}" style="position:absolute;top:11px;height:14px;left:{{s.l}};width:{{s.w}};background-color:{{s.c}};border-radius:3px;opacity:.85"></span></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="background:#07080A;border:1px solid #1E2228;border-radius:8px;padding:12px 14px;font-size:12px;line-height:1.7;margin-top:auto" class="m">
+        <div style="color:#838A95">live output · step 9</div>
+        <div style="color:#9BA1AB">$ launchctl bootout gui/501/dev.orchy.agent</div>
+        <div style="color:#FF8A80">Boot-out failed: 5: Input/output error</div>
+        <div style="color:#9BA1AB">$ launchctl print gui/501 | grep orchy</div>
+        <div style="color:#C9CED6">    dev.orchy.agent = &#123; active count = 1 &#125;</div>
+        <div style="color:#4CE0B3">→ retrying with bootout by service target, not plist path<span class="caret" style="display:inline-block;width:7px;height:14px;background:#4CE0B3;margin-left:4px;vertical-align:-2px"></span></div>
+      </div>
+      <div style="display:flex;gap:6px"><button class="chip">Steer this run</button><button class="chip">Ask a peer</button><button class="chip">Fork on opus-5-5</button><button class="chip">Stop</button></div>
+    </section>
+  </main>
+
+  <aside style="flex:0 0 360px;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:14px;border-color:#3F4A1A;background:#13160E">
+      <div style="display:flex;justify-content:space-between"><span class="lbl" style="color:#D4FF3F">Needs you · 1</span><span class="m" style="font-size:11px;color:#9BA1AB">waiting {{waiting}}</span></div>
+      <div style="font-size:14px;font-weight:500;margin:10px 0 12px;line-height:1.4">T-14 passed review. Open a PR from <span class="m" style="font-size:12px">feat/orchy-install</span>?</div>
+      <div style="display:flex;gap:6px"><button style="flex:1;background:#D4FF3F;color:#0A0B0D;border:0;border-radius:7px;padding:10px;font:inherit;font-weight:600;cursor:pointer">Approve</button><button class="chip">Hold</button><button class="chip">Why?</button></div>
+    </section>
+    <section class="pnl" style="flex:1;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid #1E2228"><span class="lbl" style="color:#E6E8EB">Room</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;color:#838A95">following T-15</span></div>
+      <div style="flex:1;padding:4px 14px">
+        <sc-for list="{{stream}}" as="s" hint-placeholder-count="7"><div style="padding:8px 0;border-bottom:1px solid #181B20"><div style="display:flex;gap:8px;align-items:baseline"><span class="m" style="font-size:10.5px;color:#838A95">{{s.time}}</span><span class="m" style="font-size:9.5px;letter-spacing:.08em;color:{{s.kc}}">{{s.kind}}</span><b style="font-size:12px;color:{{s.wc}};font-weight:600">{{s.who}}</b></div><div style="font-size:12.5px;line-height:1.45;color:#C9CED6;margin-top:2px">{{s.text}}</div></div></sc-for>
+      </div>
+      <div style="padding:10px 14px;border-top:1px solid #1E2228"><label for="cmpC" style="position:absolute;left:-9999px">Message the room</label><input id="cmpC" placeholder="Steer sub-2, or @anyone" style="width:100%;box-sizing:border-box;background:#0A0B0D;border:1px solid #2C3139;border-radius:7px;color:#E6E8EB;font:inherit;height:36px;padding:0 12px"></div>
+    </section>
+  </aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0 }; }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => { if (mq.matches) { clearInterval(this.timer); this.timer = null; } else if (!this.timer) { this.timer = setInterval(() => this.setState({ t: this.state.t + 1 }), 1000); } };
+    mq.addEventListener('change', this.onMq); this.mq = mq; this.onMq();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  renderVals() {
+    const t = this.state.t, pad = (n) => String(n).padStart(2, '0');
+    const secs = 16 * 60 + 32 + t, w = 42 + t, el = 22 * 60 + t;
+    const clock = '14:' + pad(Math.floor(secs / 60) % 60) + ':' + pad(secs % 60);
+    const waiting = Math.floor(w / 60) + ':' + pad(w % 60);
+    const elapsed = Math.floor(el / 60) + 'm ' + pad(el % 60) + 's';
+    const tok = 96400 + t * 37;
+    const tokens = (tok / 1000).toFixed(1) + 'k';
+    const cost = '$' + (0.29 + t * 0.0004).toFixed(2);
+    const C = { D: '#B79CFF', M: '#5CC8FF', T: '#FF8A4C', E: '#4CE0B3', R: '#FF5C8A', S: '#8FE9CB' };
+    const mb = (l, w2, c, live) => ({ l: l + '%', w: w2 + '%', c, cls: live ? 'run' : '' });
+    const mini = [
+      { b: [mb(2, 5, C.D), mb(69, 3, C.D), mb(90.5, 2.8, C.D)] }, { b: [mb(6, 9, C.M), mb(58, 4, C.M)] }, { b: [mb(9, 10, C.T), mb(80, 13.3, C.T, true)] },
+      { b: [mb(18, 22, C.E), mb(45, 30, C.E), mb(77, 6, C.E)] }, { b: [mb(20, 20, C.S)] }, { b: [mb(55, 20, C.S), mb(75, 18.3, '#FFB224', true)] }, { b: [mb(42, 4, C.R), mb(76, 3, C.R), mb(83, 10.3, C.R)] }
+    ];
+    const tk = (o, oc, t2, s, sc, p, bar, live, sel) => ({ o, oc, t: t2, s, sc, p, bar, cls: live ? 'run' : 'grow', bg: sel ? '#1A1F16' : 'transparent' });
+    const tasks = [
+      tk('E', C.E, 'T-12 install command', 'done', '#4CE0B3', '100%', '#4CE0B3'),
+      tk('1', C.S, 'T-13 help screen', 'done', '#4CE0B3', '100%', '#4CE0B3'),
+      tk('R', C.R, 'T-14 launchd plist', 'needs you', '#D4FF3F', '100%', '#B79CFF'),
+      tk('2', C.S, 'T-15 uninstall', '+12m', '#FFB224', '78%', '#FFB224', true, true),
+      tk('T', C.T, 'T-16 status flag', 'planning', '#5CC8FF', '20%', C.T, true)
+    ];
+    const st = (i, c, t2, l, w2, live, cur) => ({ i, c, t: t2, l: l + '%', w: w2 + '%', cls: live ? 'run' : 'grow', rowbg: cur ? '#16191E' : 'transparent' });
+    const steps = [
+      st('·', '#8E96A3', 'Read the T-15 contract', 0, 4),
+      st('·', '#8E96A3', 'Read launchd.py, cli.py', 4, 8),
+      st('✎', '#B7BEC9', 'Write uninstall command', 12, 22),
+      st('✓', '#4CE0B3', 'Unit tests 12/12', 34, 6),
+      st('✗', '#FF8A80', 'bootout by plist path', 40, 10),
+      st('⇄', '#5CC8FF', 'Status: behind, why', 50, 3),
+      st('·', '#8E96A3', 'search_history: bootout', 53, 6),
+      st('✎', '#B7BEC9', 'Switch to service target', 59, 18),
+      st('▶', '#FFB224', 'bootout gui/501 (retry)', 77, 14.7, true, true)
+    ];
+    const stream = [
+      { time: '14:16', kind: 'STATUS', kc: C.M, who: 'sub-2', wc: C.S, text: 'Switching bootout to the service target. New ETA 15:20, still 12 min behind.' },
+      { time: '14:15', kind: 'HEARTBEAT', kc: '#838A95', who: 'Reviewer', wc: C.R, text: 'No change since 14:05, on track.' },
+      { time: '14:14', kind: 'FIXED', kc: '#4CE0B3', who: 'Engineer', wc: C.E, text: 'launchd PATH → plist sets PATH. test ✗ → ✓.' },
+      { time: '14:03', kind: 'BEHIND', kc: '#FFB224', who: 'sub-2', wc: C.S, text: 'T-15 +12 min: bootout differs on macOS 27.' },
+      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'You', wc: '#E6E8EB', text: '@director after the installer, add orchy --status.' }
+    ];
+    return { clock, waiting, elapsed, tokens, cost, mini, tasks, steps, stream };
+  }
+}
+</script>
+</body>
+</html>

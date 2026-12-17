@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy desks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.m{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.cap{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#5A5A5A}
+</style>
+</helmet>
+<div style="width:1440px;height:1000px;box-sizing:border-box;background:#FFFFFF;color:#0A0A0A;font-family:'Inter Tight',sans-serif;font-size:13px;display:flex;flex-direction:column">
+
+  <div style="display:flex;align-items:stretch;border-bottom:2px solid #0A0A0A;height:78px">
+    <div style="padding:14px 20px;border-right:2px solid #0A0A0A;display:flex;flex-direction:column;justify-content:center">
+      <div style="font-weight:900;font-size:26px;letter-spacing:-.04em;line-height:1">orchy</div>
+      <div class="m" style="font-size:11px;color:#5A5A5A;margin-top:4px">supernova / main</div>
+    </div>
+    <sc-for list="{{stages}}" as="st" hint-placeholder-count="5">
+      <div style="flex:1;padding:10px 14px;border-right:1px solid #D4D4D4;display:flex;flex-direction:column;gap:6px;min-width:0;background:{{st.bg}}">
+        <div style="display:flex;justify-content:space-between"><span class="cap" style="color:#0A0A0A">{{st.name}}</span><span class="m" style="font-size:11px;font-weight:600">{{st.n}}</span></div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{st.tasks}}" as="tk" hint-placeholder-count="2"><span class="m" style="font-size:10.5px;padding:2px 6px;border:1px solid {{tk.bc}};color:{{tk.c}};background:{{tk.bg}}">{{tk.t}}</span></sc-for></div>
+      </div>
+    </sc-for>
+    <div style="padding:12px 20px;border-left:1px solid #0A0A0A;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px">
+      <div style="font-weight:800;font-size:24px;letter-spacing:-.03em" class="m">$4.12</div>
+      <div class="m" style="font-size:10.5px;color:#5A5A5A">of $20 · $1.84/h</div>
+    </div>
+  </div>
+
+  <div style="flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));min-height:0">
+    <sc-for list="{{desks}}" as="d" hint-placeholder-count="5">
+      <div style="grid-column:span {{d.span}};border-right:1px solid #0A0A0A;display:flex;flex-direction:column;min-width:0;background:{{d.bg}}">
+        <div style="padding:14px 16px 12px;border-bottom:1px solid #0A0A0A;display:flex;gap:12px;align-items:flex-end">
+          <div style="font-weight:900;font-size:58px;line-height:.8;letter-spacing:-.05em;color:{{d.color}}">{{d.mono}}</div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+            <div style="font-weight:800;font-size:18px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.name}}</div>
+            <div class="m" style="font-size:10.5px;color:#5A5A5A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.model}}</div>
+            <span class="m" style="align-self:flex-start;font-size:10px;font-weight:600;padding:2px 6px;color:{{d.sfg}};background:{{d.sbg}}">{{d.state}}</span>
+          </div>
+        </div>
+        <div style="padding:14px 16px;border-bottom:1px solid #D4D4D4">
+          <div class="cap">Now</div>
+          <div style="font-weight:700;font-size:16px;letter-spacing:-.01em;margin:6px 0 8px;line-height:1.2">{{d.task}}</div>
+          <div style="height:6px;background:#EDEDED;position:relative"><div style="position:absolute;left:0;top:0;bottom:0;width:{{d.prog}};background:{{d.pcol}}"></div></div>
+          <div class="m" style="display:flex;justify-content:space-between;font-size:10.5px;color:#5A5A5A;margin-top:5px"><span>{{d.elapsed}}</span><span style="color:{{d.etaC}};font-weight:600">{{d.eta}}</span></div>
+          <div style="font-size:12.5px;line-height:1.45;margin-top:8px;color:#262626">{{d.status}}</div>
+        </div>
+        <sc-if value="{{d.subs}}" hint-placeholder-val="{{false}}">
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid #D4D4D4">
+            <sc-for list="{{d.subs}}" as="sb" hint-placeholder-count="2">
+              <div style="padding:10px 16px;border-right:1px solid #D4D4D4">
+                <div style="display:flex;justify-content:space-between"><span style="font-weight:700">{{sb.name}}</span><span class="m" style="font-size:10.5px;font-weight:600;color:{{sb.c}}">{{sb.state}}</span></div>
+                <div class="m" style="font-size:11px;margin-top:4px">{{sb.task}}</div>
+                <div style="height:4px;background:#EDEDED;margin-top:6px;position:relative"><div style="position:absolute;left:0;top:0;bottom:0;width:{{sb.prog}};background:{{sb.c}}"></div></div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <div style="padding:12px 16px;flex:1;display:flex;flex-direction:column;gap:7px;min-height:0;overflow:hidden">
+          <div class="cap">Log</div>
+          <sc-for list="{{d.log}}" as="lg" hint-placeholder-count="4">
+            <div style="display:flex;gap:8px;font-size:12px;line-height:1.4"><span class="m" style="font-size:10.5px;color:#5A5A5A;flex-shrink:0;padding-top:1px">{{lg.t}}</span><span>{{lg.x}}</span></div>
+          </sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #D4D4D4">
+          <div style="padding:8px 16px"><div class="cap">Runs</div><div class="m" style="font-size:15px;font-weight:600">{{d.runs}}</div></div>
+          <div style="padding:8px 0"><div class="cap">Tokens</div><div class="m" style="font-size:15px;font-weight:600">{{d.tok}}</div></div>
+          <div style="padding:8px 0"><div class="cap">Today</div><div class="m" style="font-size:15px;font-weight:600">{{d.cost}}</div></div>
+        </div>
+        <div style="padding:10px 16px;border-top:1px solid #D4D4D4"><div class="cap">Next</div><div style="font-size:12.5px;margin-top:4px;font-weight:600">{{d.next}}</div></div>
+        <div style="padding:10px 12px;border-top:1px solid #0A0A0A">
+          <label for="{{d.inputId}}" style="position:absolute;left:-9999px">{{d.placeholder}}</label>
+          <input id="{{d.inputId}}" placeholder="{{d.placeholder}}" style="width:100%;box-sizing:border-box;border:1px solid #0A0A0A;padding:8px 10px;font:inherit;font-size:12.5px;background:#fff">
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:18px;padding:12px 20px;background:#E10600;color:#fff;border-top:2px solid #0A0A0A">
+    <span class="m" style="font-size:11px;font-weight:600;letter-spacing:.1em">NEEDS YOU · DIRECTOR · 14:16</span>
+    <span style="font-weight:700;font-size:16px;letter-spacing:-.01em;flex:1">T-14 passed review. Open a PR from feat/orchy-install with rebase auto-merge?</span>
+    <span class="m" style="font-size:11px">review ✓ · 41/41 · +142 −18 · $0.86</span>
+    <button style="background:#fff;color:#E10600;border:0;padding:10px 22px;font:800 14px 'Inter Tight',sans-serif;cursor:pointer">Approve</button>
+    <button style="background:none;color:#fff;border:2px solid #fff;padding:8px 16px;font:700 14px 'Inter Tight',sans-serif;cursor:pointer">Hold</button>
+    <button style="background:none;color:#fff;border:2px solid #fff;padding:8px 16px;font:700 14px 'Inter Tight',sans-serif;cursor:pointer">Why?</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = (t, kind) => kind === 'done' ? { t, c: '#fff', bg: '#0A0A0A', bc: '#0A0A0A' } : kind === 'late' ? { t, c: '#B45309', bg: '#FFF7ED', bc: '#B45309' } : kind === 'you' ? { t, c: '#fff', bg: '#E10600', bc: '#E10600' } : { t, c: '#0A0A0A', bg: '#fff', bc: '#0A0A0A' };
+    const stages = [
+      { name: 'Queued', n: '2', tasks: [chip('--status'), chip('roster TUI')], bg: '#fff' },
+      { name: 'Planning', n: '1', tasks: [chip('T-16')], bg: '#fff' },
+      { name: 'Doing', n: '1', tasks: [chip('T-15 +12m', 'late')], bg: '#fff' },
+      { name: 'Review', n: '1', tasks: [chip('T-14 → you', 'you')], bg: '#FFF1F0' },
+      { name: 'Done', n: '2', tasks: [chip('T-12', 'done'), chip('T-13', 'done')], bg: '#fff' }
+    ];
+    const desk = (o) => Object.assign({ span: 1, bg: '#fff', subs: null, sbg: '#0A0A0A', sfg: '#fff', pcol: '#0A0A0A', etaC: '#5A5A5A' }, o);
+    const desks = [
+      desk({ mono: 'D', name: 'Director', color: '#5B21B6', model: 'claude-opus-5-5', state: 'WAITING ON YOU', sbg: '#E10600', task: 'Approve T-14 PR', prog: '100%', elapsed: 'asked 14:16', eta: 'needs you', etaC: '#E10600', status: 'Packaged the review, tests and diff into one decision for you.', log: [{ t: '14:16', x: 'Asked you to approve T-14.' }, { t: '14:02', x: 'Queued --status as #2.' }, { t: '13:21', x: 'Set the goal and budget.' }], next: 'Brief you at 17:00', runs: '4', tok: '96k', cost: '$0.41', inputId: 'in-d', placeholder: 'Message Director' }),
+      desk({ mono: 'M', name: 'Manager', color: '#0369A1', model: 'claude-sonnet-5-5', state: 'IDLE', sbg: '#EDEDED', sfg: '#0A0A0A', task: 'Nothing assigned', prog: '0%', elapsed: 'idle 14 min', eta: '', status: 'Board is current. Next standup at 15:00.', log: [{ t: '14:00', x: 'Standup: on track, 1 late.' }, { t: '13:26', x: 'Split the goal into 4 tasks.' }], next: 'Standup 15:00', runs: '2', tok: '31k', cost: '$0.08', inputId: 'in-m', placeholder: 'Message Manager' }),
+      desk({ mono: 'T', name: 'Tech Lead', color: '#C2410C', model: 'gpt-6.3-astra', state: 'THINKING', sbg: '#0369A1', task: 'T-16 contract: orchy --status', prog: '66%', elapsed: '8 min', eta: 'criteria 4 of 6', status: 'Listing files and acceptance criteria for the status flag.', log: [{ t: '14:08', x: 'Started the T-16 contract.' }, { t: '14:09', x: 'Moved T-14 to review.' }, { t: '13:29', x: 'Wrote contracts T-12 to T-15.' }], next: 'Hand T-16 to Engineer', runs: '5', tok: '142k', cost: '$0.62', inputId: 'in-t', placeholder: 'Message Tech Lead' }),
+      desk({ mono: 'E', name: 'Engineer', color: '#047857', model: 'claude-opus-5-5 · leads 2', state: 'WORKING', sbg: '#047857', span: 2, bg: '#FAFAFA', task: 'T-15 uninstall, through sub-2', prog: '78%', pcol: '#B45309', elapsed: '22 min of 18 est.', eta: 'BEHIND 12 MIN · 15:20', etaC: '#B45309', status: 'launchctl bootout differs on macOS 27; sub-2 is retrying in the gui/ domain. Plist fix verified: test ✗ → ✓.', subs: [{ name: 'sub-1', state: 'DONE', task: 'T-13 help screen', prog: '100%', c: '#047857' }, { name: 'sub-2', state: '+12 MIN', task: 'T-15 uninstall', prog: '78%', c: '#B45309' }], log: [{ t: '14:14', x: 'Fixed launchd PATH; test now passes.' }, { t: '14:13', x: 'Asked Reviewer for a second opinion.' }, { t: '14:03', x: 'Finished T-14 plist, handed to review.' }, { t: '13:40', x: 'Started sub-1 and sub-2 in parallel.' }], next: 'T-16 once planned', runs: '7', tok: '488k', cost: '$2.65', inputId: 'in-e', placeholder: 'Message Engineer or a subagent' }),
+      desk({ mono: 'R', name: 'Reviewer', color: '#BE123C', model: 'gpt-6.3-astra', state: 'WORKING', sbg: '#047857', task: 'Review T-14 done', prog: '100%', elapsed: '6 min', eta: 'passed · 2 notes', status: 'No blockers. Notes: log the bootstrap domain; name the plist label once.', log: [{ t: '14:15', x: 'Passed T-14.' }, { t: '14:13', x: 'Answered the PATH consult.' }, { t: '13:42', x: 'Passed T-12.' }], next: 'Review T-15', runs: '4', tok: '190k', cost: '$0.95', inputId: 'in-r', placeholder: 'Message Reviewer' })
+    ];
+    return { stages, desks };
+  }
+}
+</script>
+</body>
+</html>

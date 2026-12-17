@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy score</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=DM+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.m{font-family:'DM Mono',monospace;font-variant-numeric:tabular-nums}
+.cap{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#9A9AA3}
+.btn{background:#38383D;border:1px solid #4A4A50;color:#E8E8EC;border-radius:3px;font:600 11px 'DM Mono',monospace;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div style="width:1440px;height:1000px;background:#18181A;color:#E8E8EC;font-family:Archivo,sans-serif;font-size:13px;display:flex;flex-direction:column;overflow:hidden">
+
+  <div style="height:56px;display:flex;align-items:center;gap:14px;padding:0 14px;background:#232326;border-bottom:1px solid #000">
+    <span style="font-weight:800;font-size:16px;letter-spacing:-.02em">orchy</span>
+    <span class="cap" style="color:#C9C9D0">supernova / main</span>
+    <div style="display:flex;gap:4px;margin-left:10px">
+      <button class="btn" aria-label="Replay from start" style="width:34px;height:30px">⏮</button>
+      <button class="btn" aria-label="Pause team" style="width:34px;height:30px">⏸</button>
+      <button class="btn" aria-label="Live" style="width:34px;height:30px;background:#FF4D3D;border-color:#FF4D3D;color:#18181A">●</button>
+    </div>
+    <div class="m" style="background:#0E0E10;border:1px solid #000;border-radius:3px;padding:4px 12px;font-size:20px;color:#FFB13D;letter-spacing:.04em">14:16:32</div>
+    <div class="m" style="background:#0E0E10;border:1px solid #000;border-radius:3px;padding:6px 10px;font-size:12px;color:#C9C9D0">41.2k <span style="color:#7E7E87">tok/min</span></div>
+    <div class="m" style="background:#0E0E10;border:1px solid #000;border-radius:3px;padding:6px 10px;font-size:12px;color:#C9C9D0">loop <span style="color:#FFB13D">13:20 → 14:20</span></div>
+    <span style="flex:1"></span>
+    <span class="cap">Spend</span>
+    <div style="display:flex;gap:2px"><sc-for list="{{spendSegs}}" as="g" hint-placeholder-count="20"><span style="width:6px;height:18px;background:{{g}}"></span></sc-for></div>
+    <span class="m" style="font-size:12px">$4.12 / $20</span>
+    <button class="btn" style="padding:6px 10px;font-weight:500">⌘K</button>
+  </div>
+
+  <div style="display:flex;height:478px;border-bottom:2px solid #000">
+    <div style="width:250px;background:#232326;border-right:1px solid #000">
+      <div style="height:30px;border-bottom:1px solid #000;display:flex;align-items:center;padding:0 10px" class="cap">Crew · 7 tracks</div>
+      <sc-for list="{{tracks}}" as="t" hint-placeholder-count="7">
+        <div style="height:64px;box-sizing:border-box;border-bottom:1px solid #111;display:flex;background:{{t.hbg}}">
+          <div style="width:6px;background:{{t.color}}"></div>
+          <div style="flex:1;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;padding-left:{{t.indent}}">{{t.name}}</span><span class="m" style="font-size:10px;color:#9A9AA3">{{t.cost}}</span></div>
+            <div style="display:flex;gap:4px;align-items:center">
+              <span class="m" style="flex:1;font-size:10.5px;background:#0E0E10;border:1px solid #000;padding:2px 6px;color:#C9C9D0;white-space:nowrap;overflow:hidden">{{t.model}} ▾</span>
+              <button class="btn" aria-label="Pause this agent" style="width:22px;height:20px;background:{{t.mbg}}">M</button>
+              <button class="btn" aria-label="Focus this agent" style="width:22px;height:20px;background:{{t.sbg}};color:{{t.sfg}}">S</button>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="flex:1;position:relative;background:#1E1E21">
+      <div style="height:30px;border-bottom:1px solid #000;position:relative;background:#232326">
+        <sc-for list="{{ticks}}" as="k" hint-placeholder-count="7"><span class="m" style="position:absolute;left:{{k.x}};top:8px;font-size:10px;color:#9A9AA3;padding-left:4px;border-left:1px solid #4A4A50;height:22px;box-sizing:border-box">{{k.t}}</span></sc-for>
+        <sc-for list="{{markers}}" as="mk" hint-placeholder-count="3"><span class="m" style="position:absolute;left:{{mk.x}};top:1px;font-size:9.5px;background:{{mk.c}};color:#18181A;padding:0 5px;border-radius:2px;font-weight:500">{{mk.t}}</span></sc-for>
+      </div>
+      <sc-for list="{{tracks}}" as="t" hint-placeholder-count="7">
+        <div style="height:64px;box-sizing:border-box;border-bottom:1px solid #111;position:relative;background:{{t.lbg}}">
+          <sc-for list="{{t.clips}}" as="c" hint-placeholder-count="2">
+            <div style="position:absolute;top:6px;bottom:6px;left:{{c.left}};width:{{c.width}};background:{{c.bg}};border:1px solid {{c.border}};border-radius:3px;overflow:hidden;box-shadow:{{c.ring}}">
+              <div style="font-size:10.5px;font-weight:600;color:{{c.fg}};background:{{c.head}};padding:1px 5px;white-space:nowrap;overflow:hidden">{{c.label}}</div>
+              <div style="position:absolute;left:3px;right:3px;bottom:4px;top:20px;display:flex;align-items:flex-end;gap:1px;overflow:hidden"><sc-for list="{{c.bars}}" as="h" hint-placeholder-count="8"><span style="flex:1;min-width:1px;background:{{c.wave}};height:{{h}}"></span></sc-for></div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+      <div style="position:absolute;left:93.3%;top:0;bottom:0;width:2px;background:#FF4D3D"></div>
+      <div style="position:absolute;left:calc(93.3% - 6px);top:0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #FF4D3D"></div>
+    </div>
+  </div>
+
+  <div style="flex:1;display:flex;background:#232326">
+    <div style="flex:1;display:flex;gap:2px;padding:10px;background:#151517">
+      <sc-for list="{{strips}}" as="s" hint-placeholder-count="7">
+        <div style="flex:1;background:#2A2A2D;border-radius:3px;display:flex;flex-direction:column;align-items:center;padding:0 0 10px;gap:8px;min-width:0;border-top:4px solid {{s.color}}">
+          <div style="font-weight:700;font-size:12px;margin-top:8px">{{s.name}}</div>
+          <svg width="44" height="34" viewBox="0 0 44 34" role="img" aria-label="{{s.effortLabel}}"><path d="M8 30 A 16 16 0 1 1 36 30" fill="none" stroke="#0E0E10" stroke-width="5"></path><path d="{{s.arc}}" fill="none" stroke="{{s.color}}" stroke-width="5"></path></svg>
+          <div class="m" style="font-size:9.5px;color:#9A9AA3;margin-top:-8px">effort {{s.effort}}</div>
+          <div style="display:flex;gap:10px;height:230px;align-items:stretch">
+            <div style="width:8px;background:#0E0E10;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid #000"><div style="height:{{s.meter}};background:{{s.mcol}}"></div></div>
+            <div style="width:18px;position:relative;display:flex;justify-content:center"><div style="width:2px;height:100%;background:#0E0E10"></div><div style="position:absolute;left:0;width:18px;height:12px;top:{{s.fader}};background:#C9C9D0;border-radius:2px;border:1px solid #000"></div></div>
+          </div>
+          <div class="m" style="font-size:11px">{{s.spend}}</div>
+          <div class="m" style="font-size:9.5px;color:#9A9AA3">cap {{s.cap}}</div>
+          <div style="display:flex;gap:3px"><button class="btn" aria-label="Pause" style="width:24px;height:20px">M</button><button class="btn" aria-label="Focus" style="width:24px;height:20px;background:{{s.sbg}};color:{{s.sfg}}">S</button></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="width:350px;padding:14px;border-left:2px solid #000;display:flex;flex-direction:column;gap:10px">
+      <div class="cap" style="color:#4FD1A5">Clip · Engineer · E-0412</div>
+      <div style="font-size:17px;font-weight:800;letter-spacing:-.01em">T-14 launchd plist</div>
+      <div class="m" style="font-size:11px;color:#9A9AA3">13:45 → 14:03 · 18m 42s · opus-5-5 · cache 71%</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+        <div style="background:#18181A;padding:8px"><div class="cap">Tokens</div><div class="m" style="font-size:15px">212k</div></div>
+        <div style="background:#18181A;padding:8px"><div class="cap">Cost</div><div class="m" style="font-size:15px">$0.86</div></div>
+        <div style="background:#18181A;padding:8px"><div class="cap">Diff</div><div class="m" style="font-size:15px"><span style="color:#4FD1A5">+142</span> <span style="color:#FF6B6B">−18</span></div></div>
+      </div>
+      <div class="m" style="font-size:11px;background:#14231C;color:#8FE9C3;padding:8px;border:1px solid #23493A">test_orchy_install ✗ → ✓ · 41/41</div>
+      <div style="font-size:12px;color:#C9C9D0;line-height:1.5">Waveform shows tokens per minute. Drag a clip edge to give it more time; drag it to another track to hand the task over; ⌥-drag to fork it onto a different model.</div>
+      <div style="display:flex;gap:6px;margin-top:auto">
+        <button class="btn" style="flex:1;height:34px;background:#FFB13D;color:#18181A;border-color:#FFB13D">Open in inspector</button>
+        <button class="btn" style="flex:1;height:34px">Fork run</button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    let seed = 7;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const clip = (l, w, label, color, opts) => {
+      const o = opts || {};
+      const n = Math.max(4, Math.round(w * 2.2));
+      const bars = []; for (let i = 0; i < n; i++) bars.push(Math.round(20 + rnd() * 80) + '%');
+      return { left: l + '%', width: w + '%', label, bg: o.over ? 'repeating-linear-gradient(135deg,#FFB13D55 0 4px,#2A2A2D 4px 8px)' : color + '33', border: o.sel ? '#FFFFFF' : color, head: o.over ? '#FFB13D' : color, fg: '#18181A', wave: o.over ? '#FFB13D' : color + 'AA', bars: o.over ? [] : bars, ring: o.sel ? '0 0 0 2px #FFFFFF55' : 'none' };
+    };
+    const C = { D: '#B9A0FF', M: '#5CC8FF', T: '#FF9D5C', E: '#4FD1A5', S: '#9BE7C8', R: '#FF6B9A' };
+    const tr = (name, color, model, cost, clips, o) => Object.assign({ name, color, model, cost, clips, indent: '0px', mbg: '#38383D', sbg: '#38383D', sfg: '#E8E8EC', hbg: '#232326', lbg: 'transparent' }, o || {});
+    const tracks = [
+      tr('Director', C.D, 'claude-opus-5-5', '$0.41', [clip(2, 5, 'plan goal', C.D), clip(69, 3, 'queue', C.D), clip(90.5, 2.8, 'brief', C.D)]),
+      tr('Manager', C.M, 'claude-sonnet-5-5', '$0.08', [clip(6, 9, 'split tasks', C.M), clip(58, 4, 'standup', C.M)], { mbg: '#FFB13D' }),
+      tr('Tech Lead', C.T, 'gpt-6.3-astra', '$0.62', [clip(9, 10, 'contracts', C.T), clip(80, 13.3, 'T-16 contract', C.T)]),
+      tr('Engineer', C.E, 'claude-opus-5-5', '$2.14', [clip(18, 22, 'T-12 install', C.E), clip(45, 30, 'T-14 launchd plist', C.E, { sel: true }), clip(77, 6, 'fix PATH', C.E)], { sbg: '#4FD1A5', sfg: '#18181A', hbg: '#2C2C30', lbg: '#222226' }),
+      tr('sub-1', C.S, 'claude-sonnet-5-5', '$0.22', [clip(20, 20, 'T-13 help', C.S)], { indent: '12px' }),
+      tr('sub-2', C.S, 'claude-sonnet-5-5', '$0.29', [clip(55, 20, 'T-15 uninstall', C.S), clip(75, 18.3, 'over estimate +12m', C.S, { over: true })], { indent: '12px' }),
+      tr('Reviewer', C.R, 'gpt-6.3-astra', '$0.95', [clip(42, 4, 'T-12', C.R), clip(76, 3, '⇄', C.R), clip(83, 10.3, 'review T-14', C.R)])
+    ];
+    const ticks = ['13:20', '13:30', '13:40', '13:50', '14:00', '14:10', '14:20'].map((t, i) => ({ t, x: (i * 100 / 6) + '%' }));
+    const markers = [{ t: '▸ goal start', x: '3%', c: '#C9C9D0' }, { t: '▸ T-14 review', x: '81.5%', c: '#FF6B9A' }];
+    const spendSegs = []; for (let i = 0; i < 20; i++) spendSegs.push(i < 4 ? '#4FD1A5' : i < 15 ? '#2E3B35' : i < 18 ? '#3B3527' : '#3B2727');
+    const arc = (f) => { const a0 = Math.PI * 0.75, a1 = a0 + f * Math.PI * 1.5, r = 16, cx = 22, cy = 18; const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1); return 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A 16 16 0 ' + (f > 0.66 ? 1 : 0) + ' 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1); };
+    const strip = (name, color, effort, f, spend, cap, meter, fader, solo) => ({ name, color, effort, effortLabel: name + ' effort ' + effort, arc: arc(f), spend, cap, meter, fader, mcol: parseFloat(meter) > 75 ? '#FFB13D' : color, sbg: solo ? '#4FD1A5' : '#38383D', sfg: solo ? '#18181A' : '#E8E8EC' });
+    const strips = [
+      strip('Director', C.D, 'high', 0.75, '$0.41', '$2', '20%', '40%'),
+      strip('Manager', C.M, 'low', 0.25, '$0.08', '$1', '8%', '70%'),
+      strip('Tech Lead', C.T, 'high', 0.75, '$0.62', '$2', '31%', '45%'),
+      strip('Engineer', C.E, 'xhigh', 0.9, '$2.14', '$3', '71%', '20%', true),
+      strip('sub-1', C.S, 'medium', 0.5, '$0.22', '$1', '22%', '60%'),
+      strip('sub-2', C.S, 'medium', 0.5, '$0.29', '$0.35', '83%', '60%'),
+      strip('Reviewer', C.R, 'high', 0.75, '$0.95', '$2', '48%', '45%')
+    ];
+    return { tracks, ticks, markers, spendSegs, strips };
+  }
+}
+</script>
+</body>
+</html>

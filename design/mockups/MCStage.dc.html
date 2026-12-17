@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mission control, Stage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A0B0D}
+.m{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.lbl{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#838A95}
+.pnl{background:#111317;border:1px solid #1E2228;border-radius:10px}
+.chip{background:#16191E;border:1px solid #23272E;border-radius:7px;color:#E6E8EB;font:inherit;font-size:12px;padding:6px 11px;cursor:pointer}
+.run{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 6px,transparent 6px 12px);animation:stripes 1s linear infinite}
+@keyframes stripes{from{background-position:0 0}to{background-position:17px 0}}
+.grow{transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.flow{animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,255,63,.65)}100%{box-shadow:0 0 0 9px rgba(212,255,63,0)}}
+.breathe{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 0 0 4px rgba(79,224,179,.12),0 0 22px rgba(79,224,179,.35)}}
+@media (prefers-reduced-motion: reduce){.run,.grow,.flow,.pulse,.breathe{animation:none}}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#0A0B0D;color:#E6E8EB;font-family:Geist,system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column">
+
+<header style="height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid #1E2228;flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:9px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" fill="#D4FF3F"></circle><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2"></circle><circle cx="18" cy="10" r="1.6" fill="#E6E8EB"></circle></svg><span style="font-weight:600;font-size:15px;letter-spacing:-.02em">orchy</span></div>
+  <button class="chip">supernova <span class="m" style="color:#838A95;font-size:11.5px">main</span></button>
+  <div style="display:flex;align-items:center;gap:7px"><span class="pulse" style="width:7px;height:7px;border-radius:50%;background:#D4FF3F"></span><span class="m" style="font-size:11.5px;color:#D4FF3F">LIVE {{clock}}</span></div>
+  <div style="display:flex;align-items:center;gap:10px;margin-left:12px;padding:6px 12px;background:#111317;border:1px solid #1E2228;border-radius:8px">
+    <span style="font-weight:600">orchy --install</span>
+    <div style="display:flex;gap:3px;width:180px">
+      <span class="grow" style="flex:1;height:6px;border-radius:2px;background:#4CE0B3"></span>
+      <span class="grow" style="flex:1;height:6px;border-radius:2px;background:#4CE0B3;animation-delay:.1s"></span>
+      <span class="grow" style="flex:1;height:6px;border-radius:2px;background:#B79CFF;animation-delay:.2s"></span>
+      <span style="flex:1;height:6px;border-radius:2px;background:#3A2E14;overflow:hidden"><span class="run" style="display:block;height:100%;width:78%;background-color:#FFB224"></span></span>
+    </div>
+    <span class="m" style="font-size:11.5px;color:#9BA1AB">75% · ETA 15:20</span>
+  </div>
+  <div style="flex:1"></div>
+  <div class="m" style="display:flex;gap:14px;align-items:center;font-size:11.5px;color:#9BA1AB">
+    <span>TOK/MIN <b style="color:#E6E8EB;font-weight:500">{{tpm}}</b></span>
+    <span style="display:flex;align-items:center;gap:8px">CAP <span style="width:90px;height:6px;background:#1E2228;border-radius:3px;overflow:hidden;display:block"><span class="grow" style="display:block;height:100%;width:21%;background:#D4FF3F"></span></span><b style="color:#E6E8EB;font-weight:500">$4.12/$20</b></span>
+  </div>
+  <button class="chip" style="color:#9BA1AB;min-width:170px;text-align:left">Search or command <span class="m" style="float:right;font-size:11px">⌘K</span></button>
+  <button class="chip" style="color:#FF8A80">Pause</button>
+</header>
+
+<div style="flex:1;display:flex;gap:12px;padding:12px;flex-wrap:wrap">
+
+  <div style="flex:0 0 360px;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl" style="color:#E6E8EB">Crew graph</span><span class="m" style="font-size:10.5px;color:#838A95">edges = live traffic</span></div>
+      <div style="position:relative;height:300px;margin-top:6px;background-image:radial-gradient(#1A1E25 1px,transparent 1px);background-size:20px 20px">
+        <svg width="332" height="300" viewBox="0 0 332 300" aria-hidden="true" style="position:absolute;inset:0">
+          <g fill="none" stroke="#262B33" stroke-width="1.2">
+            <line x1="166" y1="34" x2="166" y2="110"></line><line x1="166" y1="126" x2="62" y2="104"></line><line x1="166" y1="126" x2="270" y2="104"></line><line x1="62" y1="104" x2="110" y2="206"></line><line x1="110" y1="206" x2="60" y2="268"></line>
+          </g>
+          <line class="flow" x1="110" y1="206" x2="230" y2="206" stroke="#4CE0B3" stroke-width="2" stroke-dasharray="5 7"></line>
+          <line class="flow" x1="230" y1="206" x2="176" y2="132" stroke="#B79CFF" stroke-width="2" stroke-dasharray="5 7"></line>
+          <line class="flow" x1="110" y1="206" x2="160" y2="268" stroke="#FFB224" stroke-width="1.6" stroke-dasharray="4 7"></line>
+        </svg>
+        <sc-for list="{{nodes}}" as="n" hint-placeholder-count="8">
+          <div style="position:absolute;left:{{n.x}};top:{{n.y}};width:80px;display:flex;flex-direction:column;align-items:center;gap:4px">
+            <div class="{{n.cls}}" style="width:{{n.s}};height:{{n.s}};border-radius:50%;padding:2px;box-sizing:border-box;background:{{n.ring}}"><div style="width:100%;height:100%;border-radius:50%;background:#0D0F13;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:{{n.c}}">{{n.mono}}</div></div>
+            <span class="m" style="font-size:10px;color:#9BA1AB;white-space:nowrap">{{n.label}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <section class="pnl" style="padding:12px 14px;flex:1">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span class="lbl" style="color:#E6E8EB">Crew progress</span><span class="m" style="font-size:10.5px;color:#838A95">task · eta</span></div>
+      <sc-for list="{{crew}}" as="c" hint-placeholder-count="7">
+        <div style="display:grid;grid-template-columns:22px 1fr 54px;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #181B20">
+          <span style="width:20px;height:20px;border-radius:5px;background:{{c.color}};color:#0A0B0D;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;grid-row:span 2">{{c.mono}}</span>
+          <div style="display:flex;justify-content:space-between;gap:8px;min-width:0"><span style="font-size:12.5px;font-weight:500;white-space:nowrap">{{c.name}}</span><span style="font-size:11.5px;color:#9BA1AB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.task}}</span></div>
+          <span class="m" style="font-size:11px;text-align:right;color:{{c.ec}}">{{c.eta}}</span>
+          <div style="height:5px;background:#1E2228;border-radius:3px;overflow:hidden;grid-column:2 / span 2"><div class="{{c.cls}}" style="height:100%;width:{{c.p}};background-color:{{c.bar}};border-radius:3px"></div></div>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <div style="flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:12px 14px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span class="lbl" style="color:#E6E8EB">Flight recorder</span><span style="flex:1"></span><span class="m" style="font-size:11px;color:#838A95">1h · ◀ replay ▶</span></div>
+      <div style="display:flex;padding-left:96px;position:relative;height:14px" class="m"><sc-for list="{{ticks}}" as="k" hint-placeholder-count="7"><span style="position:absolute;left:calc(96px + (100% - 96px) * {{k.f}});font-size:10px;color:#838A95;transform:translateX(-50%)">{{k.t}}</span></sc-for></div>
+      <div style="position:relative">
+        <sc-for list="{{lanes}}" as="l" hint-placeholder-count="7">
+          <div style="display:flex;height:28px;align-items:center;border-top:1px solid #181B20">
+            <span style="width:96px;font-size:11.5px;color:{{l.c}};font-weight:500;padding-left:{{l.ind}}">{{l.name}}</span>
+            <div style="flex:1;position:relative;height:28px">
+              <sc-for list="{{l.blocks}}" as="b" hint-placeholder-count="2"><span class="{{b.cls}}" style="position:absolute;top:6px;height:16px;left:{{b.l}};width:{{b.w}};background-color:{{b.bg}};border:1px solid {{b.bd}};border-radius:3px;font-size:10px;line-height:14px;padding:0 5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;color:#E6E8EB">{{b.t}}</span></sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <div style="position:absolute;left:calc(96px + (100% - 96px) * .933);top:-14px;bottom:0;width:1px;background:#D4FF3F;box-shadow:0 0 10px #D4FF3F"></div>
+      </div>
+    </section>
+
+    <section class="pnl" style="flex:1;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid #1E2228"><span class="lbl" style="color:#E6E8EB;margin-right:8px">Room</span><span class="m" style="font-size:11px;padding:2px 8px;border-radius:5px;background:#1E2228">All</span><span class="m" style="font-size:11px;padding:2px 8px;color:#838A95">Status</span><span class="m" style="font-size:11px;padding:2px 8px;color:#838A95">Consults</span><span class="m" style="font-size:11px;padding:2px 8px;color:#838A95">Fixes</span></div>
+      <div style="flex:1;padding:4px 14px">
+        <sc-for list="{{stream}}" as="s" hint-placeholder-count="8">
+          <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #181B20;align-items:baseline"><span class="m" style="font-size:11px;color:#838A95;width:38px">{{s.time}}</span><span class="m" style="font-size:10px;letter-spacing:.08em;width:64px;color:{{s.kc}}">{{s.kind}}</span><span style="font-size:12.5px;line-height:1.45;color:#C9CED6;flex:1"><b style="color:{{s.wc}};font-weight:600">{{s.who}}</b> {{s.text}}</span></div>
+        </sc-for>
+        <div style="display:flex;gap:10px;padding:8px 0;align-items:baseline"><span class="m" style="font-size:11px;color:#838A95;width:38px">now</span><span class="m" style="font-size:10px;letter-spacing:.08em;width:64px;color:#4CE0B3">TYPING</span><span style="font-size:12.5px;color:#9BA1AB"><b style="color:#4CE0B3">sub-2</b> is writing a status update<span class="pulse" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#4CE0B3;margin-left:6px"></span></span></div>
+      </div>
+      <div style="padding:10px 14px 14px;border-top:1px solid #1E2228;display:flex;gap:8px;align-items:center">
+        <div class="m" style="display:flex;font-size:11px;border:1px solid #2C3139;border-radius:6px;overflow:hidden"><span style="padding:5px 10px;background:#E6E8EB;color:#0A0B0D">Ask</span><span style="padding:5px 10px;color:#9BA1AB">Queue</span><span style="padding:5px 10px;color:#9BA1AB">Steer</span></div>
+        <label for="cmpA" style="position:absolute;left:-9999px">Message the room</label>
+        <input id="cmpA" placeholder="@agent, /command, or plain words" style="flex:1;background:#0A0B0D;border:1px solid #2C3139;border-radius:7px;color:#E6E8EB;font:inherit;height:38px;padding:0 12px">
+      </div>
+    </section>
+  </div>
+
+  <div style="flex:0 0 340px;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:14px;border-color:#3F4A1A;background:#13160E">
+      <div style="display:flex;justify-content:space-between"><span class="lbl" style="color:#D4FF3F">Needs you · 1</span><span class="m" style="font-size:11px;color:#9BA1AB">waiting {{waiting}}</span></div>
+      <div style="font-size:14px;font-weight:500;margin:10px 0 8px;line-height:1.4">T-14 passed review. Open a PR from <span class="m" style="font-size:12px">feat/orchy-install</span>?</div>
+      <div class="m" style="font-size:11px;color:#9BA1AB;display:flex;gap:10px;margin-bottom:12px"><span>review ✓</span><span>41/41</span><span>+142 −18</span><span>$0.86</span></div>
+      <div style="display:flex;gap:6px"><button style="flex:1;background:#D4FF3F;color:#0A0B0D;border:0;border-radius:7px;padding:10px;font:inherit;font-weight:600;cursor:pointer">Approve <span class="m" style="font-size:11px;opacity:.7">A</span></button><button class="chip">Hold</button><button class="chip">Why?</button></div>
+    </section>
+    <section class="pnl" style="padding:14px;flex:1;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="color:#E6E8EB">Inspector</span><span class="m" style="font-size:11px;color:#838A95">E-0412</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;padding:2px 7px;border-radius:4px;color:#4CE0B3;border:1px solid #4CE0B3">DONE</span></div>
+      <div><div style="font-size:15px;font-weight:600">Engineer · T-14 launchd plist</div><div class="m" style="font-size:11px;color:#9BA1AB;margin-top:3px">opus-5-5 · feat/orchy-install</div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#1E2228;border:1px solid #1E2228;border-radius:7px;overflow:hidden">
+        <div style="background:#111317;padding:9px 10px"><div class="lbl" style="font-size:9.5px">Duration</div><div class="m" style="font-size:16px">18m 42s</div></div>
+        <div style="background:#111317;padding:9px 10px"><div class="lbl" style="font-size:9.5px">Tokens</div><div class="m" style="font-size:16px">212k</div></div>
+        <div style="background:#111317;padding:9px 10px"><div class="lbl" style="font-size:9.5px">Cost</div><div class="m" style="font-size:16px">$0.86</div></div>
+        <div style="background:#111317;padding:9px 10px"><div class="lbl" style="font-size:9.5px">Cache hit</div><div class="m" style="font-size:16px">71%</div></div>
+      </div>
+      <div><div class="lbl" style="margin-bottom:6px">Context window · 212k / 1M</div>
+        <div style="display:flex;height:10px;gap:2px;border-radius:2px;overflow:hidden">
+          <span class="grow" style="width:3%;background:#4A505B"></span><span class="grow" style="width:3%;background:#6B7280;animation-delay:.05s"></span><span class="grow" style="width:2%;background:#8E96A3;animation-delay:.1s"></span><span class="grow" style="width:10%;background:#B7BEC9;animation-delay:.15s"></span><span class="grow" style="width:3%;background:#D7DCE3;animation-delay:.2s"></span><span class="grow" style="width:79%;background:#D4FF3F;animation-delay:.25s"></span>
+        </div>
+        <div class="m" style="font-size:10.5px;color:#9BA1AB;margin-top:6px">sys · board · decisions · thread 22k · summary · <span style="color:#D4FF3F">tools 170k</span></div>
+      </div>
+      <div><div class="lbl" style="margin-bottom:6px">Steps</div>
+        <sc-for list="{{steps}}" as="st" hint-placeholder-count="6"><div class="m" style="display:flex;gap:8px;font-size:11px;padding:3px 0;align-items:center"><span style="width:14px;color:{{st.c}}">{{st.i}}</span><span style="flex:1;color:#C9CED6">{{st.t}}</span><span style="width:60px;height:4px;background:#1E2228;border-radius:2px;overflow:hidden;display:block"><span class="grow" style="display:block;height:100%;width:{{st.w}};background:{{st.c}}"></span></span></div></sc-for>
+      </div>
+      <div class="m" style="font-size:11.5px;padding:8px 10px;border-radius:7px;background:#0F1A12;color:#9BE8B0;border:1px solid #1D3324;margin-top:auto">test_orchy_install ✗ → ✓ · 41/41</div>
+    </section>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0 }; }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const start = () => { if (!this.timer) this.timer = setInterval(() => this.setState({ t: this.state.t + 1 }), 1000); };
+    const stop = () => { clearInterval(this.timer); this.timer = null; };
+    this.onMq = () => (mq.matches ? stop() : start());
+    mq.addEventListener('change', this.onMq);
+    this.mq = mq; this.onMq();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  renderVals() {
+    const t = this.state.t;
+    const pad = (n) => String(n).padStart(2, '0');
+    const secs = 16 * 60 + 32 + t;
+    const clock = '14:' + pad(Math.floor(secs / 60) % 60) + ':' + pad(secs % 60);
+    const w = 42 + t;
+    const waiting = Math.floor(w / 60) + ':' + pad(w % 60);
+    const tpm = (41.2 + ((t * 7) % 11) / 10).toFixed(1) + 'k';
+    const C = { D: '#B79CFF', M: '#5CC8FF', T: '#FF8A4C', E: '#4CE0B3', R: '#FF5C8A', S: '#8FE9CB' };
+    const ring = (c, p) => 'conic-gradient(' + c + ' ' + p + '%, #23272E 0)';
+    const nd = (cx, cy, s, mono, c, p, label, cls) => ({ x: (cx - 40) + 'px', y: (cy - s / 2) + 'px', s: s + 'px', mono, c, ring: ring(c, p), label, cls: cls || '' });
+    const nodes = [nd(166, 22, 26, 'Y', '#E6E8EB', 100, 'you'), nd(166, 120, 46, 'D', C.D, 100, 'waiting on you'), nd(62, 104, 38, 'M', C.M, 0, 'idle'), nd(270, 104, 38, 'T', C.T, 66, 'T-16 4/6'), nd(110, 206, 42, 'E', C.E, 78, 'leads 2', 'breathe'), nd(230, 206, 38, 'R', C.R, 100, 'passed T-14'), nd(60, 268, 26, '1', C.S, 100, '✓'), nd(160, 268, 26, '2', '#FFB224', 78, '+12m')];
+    const cr = (mono, name, color, task, p, eta, ec, bar, live) => ({ mono, name, color, task, p, eta, ec, bar, cls: live ? 'run' : 'grow' });
+    const crew = [
+      cr('D', 'Director', C.D, 'waiting on you', '100%', 'you', '#D4FF3F', C.D),
+      cr('M', 'Manager', C.M, 'idle', '0%', '—', '#838A95', C.M),
+      cr('T', 'Tech Lead', C.T, 'T-16 contract', '66%', '14:30', '#9BA1AB', C.T, true),
+      cr('E', 'Engineer', C.E, 'T-15 via sub-2', '78%', '15:20', '#FFB224', C.E, true),
+      cr('1', 'sub-1', C.S, 'T-13 help', '100%', 'done', '#4CE0B3', C.S),
+      cr('2', 'sub-2', C.S, 'T-15 uninstall', '78%', '+12m', '#FFB224', '#FFB224', true),
+      cr('R', 'Reviewer', C.R, 'T-14 review', '100%', 'done', '#4CE0B3', C.R)
+    ];
+    const B = (l, w2, t2, c, live) => ({ l: l + '%', w: w2 + '%', t: t2, bg: c + (live ? '66' : '2E'), bd: c + '88', cls: live ? 'run' : '' });
+    const lanes = [
+      { name: 'Director', c: C.D, ind: '0', blocks: [B(2, 5, 'plan', C.D), B(69, 3, 'queue', C.D), B(90.5, 2.8, '', C.D)] },
+      { name: 'Manager', c: C.M, ind: '0', blocks: [B(6, 9, 'split tasks', C.M), B(58, 4, 'standup', C.M)] },
+      { name: 'Tech Lead', c: C.T, ind: '0', blocks: [B(9, 10, 'contracts', C.T), B(80, 13.3, 'T-16', C.T, true)] },
+      { name: 'Engineer', c: C.E, ind: '0', blocks: [B(18, 22, 'T-12 install', C.E), B(45, 30, 'T-14 launchd plist', C.E), B(77, 6, 'fix', C.E)] },
+      { name: 'sub-1', c: C.S, ind: '10px', blocks: [B(20, 20, 'T-13 help', C.S)] },
+      { name: 'sub-2', c: C.S, ind: '10px', blocks: [B(55, 20, 'T-15 uninstall', C.S), B(75, 18.3, 'over estimate', '#FFB224', true)] },
+      { name: 'Reviewer', c: C.R, ind: '0', blocks: [B(42, 4, '', C.R), B(76, 3, '', C.R), B(83, 10.3, 'review T-14', C.R)] }
+    ];
+    const ticks = ['13:20', '13:30', '13:40', '13:50', '14:00', '14:10', '14:20'].map((x, i) => ({ t: x, f: (i / 6).toFixed(4) }));
+    const stream = [
+      { time: '14:16', kind: 'NEEDS YOU', kc: '#D4FF3F', who: 'Director', wc: C.D, text: 'T-14 passed review. Open PR?' },
+      { time: '14:15', kind: 'HEARTBEAT', kc: '#838A95', who: 'Reviewer', wc: C.R, text: 'No change since 14:05, on track.' },
+      { time: '14:14', kind: 'FIXED', kc: '#4CE0B3', who: 'Engineer', wc: C.E, text: 'launchd PATH lacked Homebrew → plist sets PATH. test ✗ → ✓.' },
+      { time: '14:13', kind: 'CONSULT', kc: '#E6E8EB', who: 'Engineer → Reviewer', wc: C.E, text: 'Passes in a shell, fails under launchd. 2 replies.' },
+      { time: '14:11', kind: 'STATUS', kc: C.M, who: 'Engineer', wc: C.E, text: 'Done plist · doing bootstrap · next uninstall. On track, ETA 15:20.' },
+      { time: '14:03', kind: 'BEHIND', kc: '#FFB224', who: 'sub-2', wc: C.S, text: 'T-15 +12 min: bootout differs on macOS 27. Retrying the gui/ domain.' },
+      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'You', wc: '#E6E8EB', text: '@director after the installer, add orchy --status.' },
+      { time: '14:02', kind: 'CHAT', kc: '#838A95', who: 'Director', wc: C.D, text: 'Queued as #2. ~40 min, ~180k tokens, ~$0.70.' },
+      { time: '14:00', kind: 'STANDUP', kc: C.M, who: 'Manager', wc: C.M, text: 'On track, 1 late (T-15). No blockers.' },
+      { time: '13:42', kind: 'EVENT', kc: '#838A95', who: 'Reviewer', wc: C.R, text: 'passed T-12.' }
+    ];
+    const steps = [
+      { i: '·', t: 'Read launchd.py, cli.py', w: '30%', c: '#8E96A3' },
+      { i: '✎', t: 'Edit plist writer', w: '55%', c: '#B7BEC9' },
+      { i: '✗', t: 'Bash test_orchy_install', w: '20%', c: '#FF8A80' },
+      { i: '⇄', t: 'ask_peer Reviewer', w: '15%', c: '#5CC8FF' },
+      { i: '✎', t: 'Set PATH in plist', w: '25%', c: '#B7BEC9' },
+      { i: '✓', t: 'Bash test suite 41/41', w: '40%', c: '#4CE0B3' }
+    ];
+    return { clock, waiting, tpm, nodes, crew, lanes, ticks, stream, steps };
+  }
+}
+</script>
+</body>
+</html>

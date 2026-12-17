@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mission control, Cockpit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A0B0D}
+.m{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.lbl{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#838A95}
+.pnl{background:#111317;border:1px solid #1E2228;border-radius:10px}
+.chip{background:#16191E;border:1px solid #23272E;border-radius:7px;color:#E6E8EB;font:inherit;font-size:12px;padding:6px 11px;cursor:pointer}
+.run{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px);animation:stripes 1s linear infinite}
+@keyframes stripes{from{background-position:0 0}to{background-position:17px 0}}
+.grow{transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.gauge{animation:gauge 1.4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes gauge{from{stroke-dashoffset:251}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,255,63,.65)}100%{box-shadow:0 0 0 9px rgba(212,255,63,0)}}
+.slide{animation:slide .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes slide{from{transform:translateY(-12px);opacity:0}}
+@media (prefers-reduced-motion: reduce){.run,.grow,.gauge,.pulse,.slide{animation:none}}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#0A0B0D;color:#E6E8EB;font-family:Geist,system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column">
+
+<header style="height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid #1E2228;flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:9px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" fill="#D4FF3F"></circle><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2"></circle><circle cx="18" cy="10" r="1.6" fill="#E6E8EB"></circle></svg><span style="font-weight:600;font-size:15px;letter-spacing:-.02em">orchy</span></div>
+  <button class="chip">supernova <span class="m" style="color:#838A95;font-size:11.5px">main</span></button>
+  <div style="display:flex;align-items:center;gap:7px"><span class="pulse" style="width:7px;height:7px;border-radius:50%;background:#D4FF3F"></span><span class="m" style="font-size:11.5px;color:#D4FF3F">LIVE {{clock}}</span></div>
+  <div style="flex:1"></div>
+  <button class="chip" style="color:#9BA1AB;min-width:220px;text-align:left">Search or command <span class="m" style="float:right;font-size:11px">⌘K</span></button>
+  <button class="chip">Brief me</button>
+  <button class="chip">Customize</button>
+  <button class="chip" style="color:#FF8A80">Pause</button>
+</header>
+
+<div class="slide" style="display:flex;align-items:center;gap:14px;padding:10px 16px;background:#13160E;border-bottom:1px solid #3F4A1A">
+  <span class="lbl" style="color:#D4FF3F">Needs you</span>
+  <span style="font-weight:500">Director: T-14 passed review. Open a PR from <span class="m" style="font-size:12px">feat/orchy-install</span> with rebase auto-merge?</span>
+  <span class="m" style="font-size:11px;color:#9BA1AB">review ✓ · 41/41 · +142 −18 · $0.86 · waiting {{waiting}}</span>
+  <span style="flex:1"></span>
+  <button style="background:#D4FF3F;color:#0A0B0D;border:0;border-radius:7px;padding:8px 18px;font:inherit;font-weight:600;cursor:pointer">Approve <span class="m" style="font-size:11px;opacity:.7">A</span></button>
+  <button class="chip">Hold</button><button class="chip">Why?</button>
+</div>
+
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;padding:12px">
+
+  <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+    <sc-for list="{{gauges}}" as="g" hint-placeholder-count="5">
+      <section class="pnl" style="padding:12px 14px;display:flex;gap:14px;align-items:center">
+        <div style="position:relative;width:84px;height:84px;flex-shrink:0">
+          <svg width="84" height="84" viewBox="0 0 96 96" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="48" cy="48" r="40" fill="none" stroke="#1E2228" stroke-width="8"></circle><circle class="gauge" cx="48" cy="48" r="40" fill="none" stroke="{{g.c}}" stroke-width="8" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="{{g.off}}" style="animation-delay:{{g.d}}"></circle></svg>
+          <div class="m" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:500">{{g.v}}</div>
+        </div>
+        <div style="min-width:0">
+          <div class="lbl">{{g.k}}</div>
+          <div style="font-size:14px;font-weight:600;margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{g.t}}</div>
+          <div class="m" style="font-size:11px;color:{{g.sc}}">{{g.s}}</div>
+          <svg width="110" height="20" viewBox="0 0 110 20" aria-hidden="true" style="margin-top:4px"><polyline points="{{g.spark}}" fill="none" stroke="{{g.c}}" stroke-width="1.4" opacity=".8"></polyline></svg>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px">
+    <sc-for list="{{crew}}" as="c" hint-placeholder-count="7">
+      <section class="pnl" style="padding:12px;display:flex;flex-direction:column;gap:8px;border-top:2px solid {{c.color}}">
+        <div style="display:flex;align-items:center;gap:8px"><span style="width:22px;height:22px;border-radius:6px;background:{{c.color}};color:#0A0B0D;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">{{c.mono}}</span><span style="font-weight:600;font-size:13px;white-space:nowrap">{{c.name}}</span></div>
+        <span class="m" style="align-self:flex-start;font-size:10px;padding:2px 6px;border-radius:4px;color:{{c.sc}};border:1px solid {{c.sc}}">{{c.state}}</span>
+        <div style="font-size:12px;color:#C9CED6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.task}}</div>
+        <div style="height:6px;background:#1E2228;border-radius:3px;overflow:hidden"><div class="{{c.cls}}" style="height:100%;width:{{c.p}};background-color:{{c.bar}};border-radius:3px"></div></div>
+        <div class="m" style="display:flex;justify-content:space-between;font-size:10.5px;color:#9BA1AB"><span>{{c.p}}</span><span style="color:{{c.ec}}">{{c.eta}}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;height:22px"><sc-for list="{{c.act}}" as="h" hint-placeholder-count="12"><span style="flex:1;height:{{h}};background:{{c.color}};opacity:.55;border-radius:1px"></span></sc-for></div>
+        <div class="m" style="display:flex;justify-content:space-between;font-size:10.5px;color:#838A95"><span>{{c.model}}</span><span>{{c.cost}}</span></div>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+    <section class="pnl" style="grid-column:span 3;padding:12px 14px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span class="lbl" style="color:#E6E8EB">Flight recorder</span><span style="flex:1"></span><span class="m" style="font-size:11px;color:#838A95">1h · ◀ replay ▶</span></div>
+      <div class="m" style="display:flex;justify-content:space-between;padding-left:90px;font-size:10px;color:#838A95;margin-bottom:4px"><span>13:20</span><span>13:30</span><span>13:40</span><span>13:50</span><span>14:00</span><span>14:10</span><span>14:20</span></div>
+      <div style="position:relative">
+        <sc-for list="{{lanes}}" as="l" hint-placeholder-count="7">
+          <div style="display:flex;height:38px;align-items:center;border-top:1px solid #181B20">
+            <span style="width:90px;font-size:11.5px;color:{{l.c}};font-weight:500;padding-left:{{l.ind}}">{{l.name}}</span>
+            <div style="flex:1;position:relative;height:38px"><sc-for list="{{l.blocks}}" as="b" hint-placeholder-count="2"><span class="{{b.cls}}" style="position:absolute;top:10px;height:18px;left:{{b.l}};width:{{b.w}};background-color:{{b.bg}};border:1px solid {{b.bd}};border-radius:3px;font-size:10px;line-height:14px;padding:0 5px;box-sizing:border-box;white-space:nowrap;overflow:hidden">{{b.t}}</span></sc-for></div>
+          </div>
+        </sc-for>
+        <div style="position:absolute;left:calc(90px + (100% - 90px) * .933);top:0;bottom:0;width:1px;background:#D4FF3F;box-shadow:0 0 10px #D4FF3F"></div>
+      </div>
+    </section>
+    <section class="pnl" style="grid-column:span 2;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid #1E2228"><span class="lbl" style="color:#E6E8EB">Room</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;color:#838A95">7 new since 14:00</span></div>
+      <div style="flex:1;padding:2px 14px">
+        <sc-for list="{{stream}}" as="s" hint-placeholder-count="6"><div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #181B20;align-items:baseline"><span class="m" style="font-size:10.5px;color:#838A95;width:34px">{{s.time}}</span><span class="m" style="font-size:9.5px;letter-spacing:.08em;width:58px;color:{{s.kc}}">{{s.kind}}</span><span style="font-size:12px;line-height:1.4;color:#C9CED6;flex:1"><b style="color:{{s.wc}};font-weight:600">{{s.who}}</b> {{s.text}}</span></div></sc-for>
+      </div>
+      <div style="padding:10px 14px;border-top:1px solid #1E2228"><label for="cmpB" style="position:absolute;left:-9999px">Message the room</label><input id="cmpB" placeholder="Ask, queue or steer · @agent · /command" style="width:100%;box-sizing:border-box;background:#0A0B0D;border:1px solid #2C3139;border-radius:7px;color:#E6E8EB;font:inherit;height:36px;padding:0 12px"></div>
+    </section>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0 }; }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => { if (mq.matches) { clearInterval(this.timer); this.timer = null; } else if (!this.timer) { this.timer = setInterval(() => this.setState({ t: this.state.t + 1 }), 1000); } };
+    mq.addEventListener('change', this.onMq); this.mq = mq; this.onMq();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  renderVals() {
+    const t = this.state.t, pad = (n) => String(n).padStart(2, '0');
+    const secs = 16 * 60 + 32 + t, w = 42 + t;
+    const clock = '14:' + pad(Math.floor(secs / 60) % 60) + ':' + pad(secs % 60);
+    const waiting = Math.floor(w / 60) + ':' + pad(w % 60);
+    const C = { D: '#B79CFF', M: '#5CC8FF', T: '#FF8A4C', E: '#4CE0B3', R: '#FF5C8A', S: '#8FE9CB' };
+    const spark = (arr) => arr.map((v, i) => (i * 110 / (arr.length - 1)).toFixed(1) + ',' + (18 - v * 16).toFixed(1)).join(' ');
+    const gauge = (k, t2, v, f, c, s, sc, arr, d) => ({ k, t: t2, v, off: (251 * (1 - f)).toFixed(1), c, s, sc, spark: spark(arr), d });
+    const gauges = [
+      gauge('Active goal', 'orchy --install', '75%', 0.75, '#D4FF3F', 'ETA 15:20 · 3 of 4', '#9BA1AB', [.1, .2, .25, .4, .5, .55, .7, .75], '0s'),
+      gauge('Goal budget', '$1.92 of $3.00', '64%', 0.64, '#E6E8EB', 'on pace', '#4CE0B3', [.1, .18, .3, .38, .45, .52, .6, .64], '.1s'),
+      gauge('On track', '4 of 5 agents', '80%', 0.8, '#4CE0B3', 'sub-2 +12 min', '#FFB224', [1, 1, 1, .8, 1, .8, .8, .8], '.2s'),
+      gauge('Cache hit', 'all runs today', '68%', 0.68, '#5CC8FF', '↑ 6 pts vs yesterday', '#4CE0B3', [.5, .55, .6, .58, .64, .66, .7, .68], '.3s'),
+      gauge('Daily cap', '$4.12 of $20', '21%', 0.21, '#FFB224', 'hits 19:40 at this rate', '#9BA1AB', [.02, .04, .06, .09, .12, .15, .18, .21], '.4s')
+    ];
+    const act = (seed) => { const a = []; let x = seed; for (let i = 0; i < 12; i++) { x = (x * 9301 + 49297) % 233280; a.push(Math.round(15 + (x / 233280) * 85) + '%'); } return a; };
+    const cr = (mono, name, color, state, sc, task, p, eta, ec, bar, live, model, cost, seed) => ({ mono, name, color, state, sc, task, p, eta, ec, bar, cls: live ? 'run' : 'grow', model, cost, act: act(seed) });
+    const crew = [
+      cr('D', 'Director', C.D, 'WAITING ON YOU', '#D4FF3F', 'Approve T-14 PR', '100%', 'you', '#D4FF3F', C.D, false, 'opus-5-5', '$0.41', 3),
+      cr('M', 'Manager', C.M, 'IDLE', '#838A95', 'Standup at 15:00', '0%', '—', '#838A95', C.M, false, 'sonnet-5-5', '$0.08', 5),
+      cr('T', 'Tech Lead', C.T, 'THINKING', '#5CC8FF', 'T-16 contract', '66%', '14:30', '#9BA1AB', C.T, true, 'astra', '$0.62', 7),
+      cr('E', 'Engineer', C.E, 'WORKING', '#4CE0B3', 'T-15 via sub-2', '78%', '15:20', '#FFB224', C.E, true, 'opus-5-5', '$2.14', 11),
+      cr('1', 'sub-1', C.S, 'DONE', '#4CE0B3', 'T-13 help screen', '100%', 'done', '#4CE0B3', C.S, false, 'sonnet-5-5', '$0.22', 13),
+      cr('2', 'sub-2', C.S, 'BEHIND', '#FFB224', 'T-15 uninstall', '78%', '+12 min', '#FFB224', '#FFB224', true, 'sonnet-5-5', '$0.29', 17),
+      cr('R', 'Reviewer', C.R, 'WORKING', '#4CE0B3', 'T-14 review passed', '100%', 'done', '#4CE0B3', C.R, false, 'astra', '$0.95', 19)
+    ];
+    const B = (l, w2, t2, c, live) => ({ l: l + '%', w: w2 + '%', t: t2, bg: c + (live ? '66' : '2E'), bd: c + '88', cls: live ? 'run' : '' });
+    const lanes = [
+      { name: 'Director', c: C.D, ind: '0', blocks: [B(2, 5, 'plan', C.D), B(69, 3, '', C.D), B(90.5, 2.8, '', C.D)] },
+      { name: 'Manager', c: C.M, ind: '0', blocks: [B(6, 9, 'split tasks', C.M), B(58, 4, 'standup', C.M)] },
+      { name: 'Tech Lead', c: C.T, ind: '0', blocks: [B(9, 10, 'contracts', C.T), B(80, 13.3, 'T-16', C.T, true)] },
+      { name: 'Engineer', c: C.E, ind: '0', blocks: [B(18, 22, 'T-12 install', C.E), B(45, 30, 'T-14 launchd plist', C.E), B(77, 6, 'fix', C.E)] },
+      { name: 'sub-1', c: C.S, ind: '10px', blocks: [B(20, 20, 'T-13 help', C.S)] },
+      { name: 'sub-2', c: C.S, ind: '10px', blocks: [B(55, 20, 'T-15 uninstall', C.S), B(75, 18.3, 'over estimate', '#FFB224', true)] },
+      { name: 'Reviewer', c: C.R, ind: '0', blocks: [B(42, 4, '', C.R), B(76, 3, '', C.R), B(83, 10.3, 'review T-14', C.R)] }
+    ];
+    const stream = [
+      { time: '14:15', kind: 'HEARTBEAT', kc: '#838A95', who: 'Reviewer', wc: C.R, text: 'No change since 14:05, on track.' },
+      { time: '14:14', kind: 'FIXED', kc: '#4CE0B3', who: 'Engineer', wc: C.E, text: 'launchd PATH → plist sets PATH. test ✗ → ✓.' },
+      { time: '14:13', kind: 'CONSULT', kc: '#E6E8EB', who: 'Engineer → Reviewer', wc: C.E, text: 'Fails only under launchd. 2 replies.' },
+      { time: '14:11', kind: 'STATUS', kc: C.M, who: 'Engineer', wc: C.E, text: 'Doing bootstrap · next uninstall · ETA 15:20.' },
+      { time: '14:03', kind: 'BEHIND', kc: '#FFB224', who: 'sub-2', wc: C.S, text: 'T-15 +12 min: bootout differs on macOS 27.' },
+      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'You', wc: '#E6E8EB', text: '@director after the installer, add --status.' },
+      { time: '14:02', kind: 'CHAT', kc: '#838A95', who: 'Director', wc: C.D, text: 'Queued as #2. ~40 min, ~$0.70.' },
+      { time: '14:00', kind: 'STANDUP', kc: C.M, who: 'Manager', wc: C.M, text: 'On track, 1 late (T-15). No blockers.' }
+    ];
+    return { clock, waiting, gauges, crew, lanes, stream };
+  }
+}
+</script>
+</body>
+</html>

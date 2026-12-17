@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy constellation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.m{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.hud{position:absolute;background:rgba(10,14,26,.9);border:1px solid #1F2942;border-radius:4px;padding:14px 16px;box-sizing:border-box}
+.hud::before,.hud::after{content:"";position:absolute;width:10px;height:10px;border-color:#4FD1FF;border-style:solid}
+.hud::before{top:-1px;left:-1px;border-width:1px 0 0 1px}
+.hud::after{bottom:-1px;right:-1px;border-width:0 1px 1px 0}
+.cap{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#7F8DB0}
+.flow{animation:flow 1.2s linear infinite}
+@keyframes flow{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion: reduce){.flow{animation:none}}
+</style>
+</helmet>
+<div style="width:1440px;height:1000px;position:relative;overflow:hidden;background-color:#070A12;background-image:radial-gradient(#1A2236 1px,transparent 1px);background-size:28px 28px;font-family:'IBM Plex Sans',sans-serif;color:#E4EAF7;font-size:13px">
+
+  <svg width="1440" height="1000" viewBox="0 0 1440 1000" aria-hidden="true" style="position:absolute;inset:0">
+    <g fill="none" stroke-width="1.3">
+      <line x1="720" y1="150" x2="720" y2="380" stroke="#2A3656" stroke-dasharray="2 4"></line>
+      <line x1="720" y1="390" x2="420" y2="330" stroke="#2A3656"></line>
+      <line x1="720" y1="390" x2="1020" y2="330" stroke="#2A3656"></line>
+      <line x1="420" y1="330" x2="560" y2="640" stroke="#2A3656"></line>
+      <line x1="1020" y1="330" x2="900" y2="640" stroke="#2A3656"></line>
+      <line x1="560" y1="640" x2="470" y2="800" stroke="#2A3656"></line>
+      <line class="flow" x1="560" y1="640" x2="680" y2="800" stroke="#FFB224" stroke-width="1.4" stroke-dasharray="4 6"></line>
+      <line class="flow" x1="560" y1="640" x2="900" y2="640" stroke="#4FD1FF" stroke-width="2" stroke-dasharray="6 6"></line>
+      <line class="flow" x1="900" y1="640" x2="768" y2="404" stroke="#B9A0FF" stroke-width="2" stroke-dasharray="6 6"></line>
+    </g>
+    <circle cx="730" cy="640" r="3.5" fill="#4FD1FF"></circle>
+    <circle cx="834" cy="522" r="3.5" fill="#B9A0FF"></circle>
+  </svg>
+
+  <span class="m" style="position:absolute;left:676px;top:252px;font-size:10.5px;color:#7F8DB0;background:#070A12;padding:2px 6px">queued #2</span>
+  <span class="m" style="position:absolute;left:640px;top:628px;font-size:10.5px;color:#4FD1FF;background:#070A12;padding:2px 6px;border:1px solid #1C4E66">⇄ consult · review handoff</span>
+  <span class="m" style="position:absolute;left:852px;top:520px;font-size:10.5px;color:#B9A0FF;background:#070A12;padding:2px 6px;border:1px solid #3B3166">review passed</span>
+
+  <sc-for list="{{nodes}}" as="n" hint-placeholder-count="8">
+    <div style="position:absolute;left:{{n.x}};top:{{n.y}};width:{{n.w}};display:flex;flex-direction:column;align-items:center;gap:8px">
+      <div style="width:{{n.size}};height:{{n.size}};border-radius:50%;padding:3px;box-sizing:border-box;background:{{n.ring}};box-shadow:{{n.glow}}">
+        <div style="width:100%;height:100%;border-radius:50%;background:#0C1120;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:{{n.fs}};color:{{n.color}}">{{n.mono}}</div>
+      </div>
+      <div style="text-align:center;line-height:1.35">
+        <div style="font-weight:600;font-size:13px">{{n.name}}</div>
+        <div class="m" style="font-size:11.5px;color:{{n.sc}}">{{n.state}}</div>
+        <div class="m" style="font-size:11px;color:#8E9BBD">{{n.meta}}</div>
+        <sc-if value="{{n.task}}" hint-placeholder-val="{{false}}"><div class="m" style="margin-top:6px;font-size:10.5px;padding:2px 8px;border:1px solid {{n.tb}};color:{{n.tc}};border-radius:2px;display:inline-block">{{n.task}}</div></sc-if>
+      </div>
+    </div>
+  </sc-for>
+
+  <div class="hud" style="left:24px;top:24px;width:310px">
+    <div class="cap">Room · supernova / main</div>
+    <div style="font-size:18px;font-weight:600;margin:8px 0 4px">orchy --install</div>
+    <div class="m" style="font-size:11px;color:#A9B6D6">3 of 4 tasks · ETA 15:20 · on track</div>
+    <div style="display:flex;gap:3px;margin-top:10px"><span style="flex:1;height:6px;background:#4FD1A5"></span><span style="flex:1;height:6px;background:#4FD1A5"></span><span style="flex:1;height:6px;background:#B9A0FF"></span><span style="flex:1;height:6px;background:repeating-linear-gradient(135deg,#FFB224 0 3px,transparent 3px 6px);outline:1px solid #FFB224"></span></div>
+    <div class="m" style="display:flex;justify-content:space-between;font-size:10.5px;color:#7F8DB0;margin-top:6px"><span>T-12 ✓ T-13 ✓</span><span>T-14 review</span><span style="color:#FFB224">T-15 +12m</span></div>
+  </div>
+
+  <div class="hud" style="left:520px;top:24px;width:400px;display:flex;align-items:center;gap:10px;padding:8px 10px">
+    <span class="cap">Lens</span>
+    <div class="m" style="display:flex;border:1px solid #1F2942;font-size:11px"><span style="padding:4px 10px;background:#4FD1FF;color:#070A12;font-weight:600">Flow</span><span style="padding:4px 10px;color:#A9B6D6">Cost</span><span style="padding:4px 10px;color:#A9B6D6">Load</span><span style="padding:4px 10px;color:#A9B6D6">Health</span></div>
+    <span style="flex:1"></span>
+    <span class="m" style="font-size:11px;color:#4FD1FF">● LIVE 14:16</span>
+  </div>
+
+  <div class="hud" style="left:1106px;top:24px;width:310px">
+    <div class="cap">Spend today</div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-top:6px"><span class="m" style="font-size:30px;font-weight:500">$4.12</span><span class="m" style="color:#7F8DB0">/ $20 cap</span></div>
+    <svg width="278" height="34" viewBox="0 0 278 34" aria-hidden="true" style="margin-top:6px"><polyline points="0,30 30,28 60,29 90,22 120,24 150,16 180,19 210,10 240,13 278,6" fill="none" stroke="#4FD1FF" stroke-width="1.5"></polyline><line x1="0" y1="2" x2="278" y2="2" stroke="#FF6B7A" stroke-dasharray="3 4"></line></svg>
+    <div class="m" style="display:flex;justify-content:space-between;font-size:11px;color:#A9B6D6"><span>burn $1.84/h</span><span>41.2k tok/min</span><span>cap 19:40</span></div>
+  </div>
+
+  <div class="hud" style="left:1060px;top:470px;width:356px;border-color:#1C4E66">
+    <div style="display:flex;justify-content:space-between"><span class="cap" style="color:#4FD1A5">Selected · Engineer</span><span class="m" style="font-size:10.5px;color:#7F8DB0">opus-5-5</span></div>
+    <div style="font-size:15px;font-weight:600;margin:8px 0 2px">T-15 uninstall, via sub-2</div>
+    <div class="m" style="font-size:11px;color:#FFB224">behind 12 min · launchctl bootout differs on macOS 27</div>
+    <div style="margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+      <div><div class="cap">Runs</div><div class="m" style="font-size:16px">7</div></div>
+      <div><div class="cap">Tokens</div><div class="m" style="font-size:16px">488k</div></div>
+      <div><div class="cap">Cost</div><div class="m" style="font-size:16px">$2.65</div></div>
+    </div>
+    <div style="margin-top:10px;font-size:12px;color:#A9B6D6;line-height:1.45">Last status 14:11: done plist writer, doing bootstrap, next uninstall. On track for 15:20.</div>
+    <div style="display:flex;gap:6px;margin-top:12px">
+      <button style="flex:1;background:#4FD1FF;color:#070A12;border:0;border-radius:3px;padding:8px;font:inherit;font-weight:600;cursor:pointer">Inspect</button>
+      <button style="flex:1;background:none;color:#E4EAF7;border:1px solid #2A3656;border-radius:3px;padding:8px;font:inherit;cursor:pointer">Message</button>
+      <button style="flex:1;background:none;color:#E4EAF7;border:1px solid #2A3656;border-radius:3px;padding:8px;font:inherit;cursor:pointer">Pause</button>
+    </div>
+  </div>
+
+  <div class="hud" style="left:24px;top:742px;width:350px;border-color:#5B4AA8;background:rgba(22,16,44,.94)">
+    <div style="display:flex;justify-content:space-between"><span class="cap" style="color:#CDB8FF">Needs you · Director</span><span class="m" style="font-size:10.5px;color:#7F8DB0">14:16</span></div>
+    <div style="font-size:14px;font-weight:500;margin:8px 0;line-height:1.4">T-14 passed review. Open a PR from feat/orchy-install with rebase auto-merge?</div>
+    <div class="m" style="font-size:10.5px;color:#A9B6D6;margin-bottom:10px">review ✓ · tests 41/41 · +142 −18 · $0.86</div>
+    <div style="display:flex;gap:6px">
+      <button style="flex:1;background:#CDB8FF;color:#150F2C;border:0;border-radius:3px;padding:9px;font:inherit;font-weight:600;cursor:pointer">Approve</button>
+      <button style="background:none;color:#E4EAF7;border:1px solid #3B3166;border-radius:3px;padding:9px 12px;font:inherit;cursor:pointer">Hold</button>
+      <button style="background:none;color:#E4EAF7;border:1px solid #3B3166;border-radius:3px;padding:9px 12px;font:inherit;cursor:pointer">Why?</button>
+    </div>
+  </div>
+
+  <div class="hud" style="left:430px;top:916px;width:580px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:10px">
+    <div class="m" style="display:flex;font-size:11px;border:1px solid #1F2942"><span style="padding:4px 9px;background:#E4EAF7;color:#070A12">Ask</span><span style="padding:4px 9px;color:#A9B6D6">Queue</span><span style="padding:4px 9px;color:#A9B6D6">Steer</span></div>
+    <label for="cc" style="position:absolute;left:-9999px">Message the crew</label>
+    <input id="cc" placeholder="Talk to the crew, or drag a node here to address it" style="flex:1;background:none;border:0;color:#E4EAF7;font:inherit;height:32px;outline:none">
+    <span class="m" style="font-size:10.5px;color:#7F8DB0;border:1px solid #2A3656;padding:1px 6px">⌘↵</span>
+  </div>
+
+  <div class="m" style="position:absolute;right:24px;bottom:24px;font-size:10.5px;color:#7F8DB0;text-align:right;line-height:1.6">ring = task progress · edge glow = live traffic<br>scroll to zoom · drag to pan · ⌘K anything</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ring = (c, p) => 'conic-gradient(' + c + ' ' + p + '%, #1F2942 0)';
+    const node = (cx, cy, size, mono, name, color, prog, state, sc, meta, sel, task) => ({ task: task || '', tb: color + '66', tc: color,
+      x: (cx - 80) + 'px', y: (cy - size / 2) + 'px', w: '160px', size: size + 'px', fs: Math.round(size / 3) + 'px',
+      mono, name, color, ring: ring(color, prog), state, sc, meta, glow: sel ? '0 0 0 6px rgba(79,209,165,.18), 0 0 28px rgba(79,209,165,.45)' : 'none'
+    });
+    const nodes = [
+      node(720, 120, 60, 'Y', 'You', '#E4EAF7', 100, '1 decision waiting', '#CDB8FF', 'member'),
+      node(720, 390, 104, 'D', 'Director', '#B9A0FF', 100, '◆ waiting on you', '#CDB8FF', 'opus-5-5 · $0.41', false, 'goal 3/4 · queue 2'),
+      node(420, 330, 78, 'M', 'Manager', '#5CC8FF', 0, '· idle', '#7F8DB0', 'sonnet-5-5 · $0.08', false, 'standup 15:00'),
+      node(1020, 330, 78, 'T', 'Tech Lead', '#FF9D5C', 66, '◌ T-16 contract', '#5CC8FF', 'gpt-6.3-astra · $0.62', false, 'T-16 criteria 4/6'),
+      node(560, 640, 84, 'E', 'Engineer', '#4FD1A5', 75, '● leads 2 subagents', '#4FD1A5', 'opus-5-5 · $2.14', true, 'T-15 → sub-2'),
+      node(900, 640, 78, 'R', 'Reviewer', '#FF6B9A', 80, '● reviewing T-14', '#4FD1A5', 'gpt-6.3-astra · $0.95', false, 'T-14 · 2 notes'),
+      node(470, 800, 52, '1', 'sub-1', '#8FE9CB', 100, '✓ T-13', '#4FD1A5', 'sonnet-5-5'),
+      node(680, 800, 52, '2', 'sub-2', '#FFB224', 55, '! T-15 +12m', '#FFB224', 'sonnet-5-5')
+    ];
+    return { nodes };
+  }
+}
+</script>
+</body>
+</html>
