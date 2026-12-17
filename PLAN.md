@@ -9,7 +9,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 ## Decided
 
 - Name: orchy, in supernova at `apps/orchy/`.
-- About five agent roles plus the user, all on one team.
+- About five agent roles plus the user per room; one interface runs many rooms (see Rooms).
 - Each agent has its own model, from any provider (Anthropic, OpenAI, ...).
 - Agents run as a background service, so closing the chat doesn't stop them.
 - Add, remove and change team members live, from the web UI or a TUI, with no restart.
@@ -19,7 +19,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 ## Architecture (proposed)
 
 - **One daemon, `orchyd`**, run by launchd as a login agent with KeepAlive. It owns the message bus, the store, the scheduler and every agent loop. The agents are async workers inside it, not five separate services: they spend nearly all their time idle or waiting on an LLM call, and one process gives one place for budgets, logs and the kill switch. The exception is real coding work: the Engineer starts a coding harness (Claude Agent SDK or Codex CLI) as a subprocess in a git worktree.
-- **Store: SQLite (WAL).** Tables for members, channels, messages, tasks, task events, runs (one row per LLM call: agent, model, tokens, cost, latency) and decisions.
+- **Store: SQLite (WAL), one database file per room** plus a small index of rooms. Per room: members, channels, messages, tasks, task events, runs (one row per LLM call: agent, model, tokens, cost, latency) and decisions. A file per room keeps rooms isolated and easy to archive, move or delete.
 - **API: HTTP + WebSocket on 127.0.0.1.** The web UI and the `orchy` CLI are both clients; neither has to be open for the team to work.
 - **Provider adapters:** a thin layer per provider (official Anthropic and OpenAI SDKs) behind one interface: messages and tools in, reply, tool calls and usage out.
 - **Roster lives in the store.** Per member: role, model id, effort, prompt, tool allowlist, budget. The web UI, TUI and CLI change it live through the API; the next call an agent makes uses its new settings. `team.yaml` is only an import and export, so a team can be versioned or copied to a new room.
@@ -54,6 +54,21 @@ A reviewer from a different model family than the engineer catches different mis
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
 - **Context per agent:** role prompt, team charter, the board, the decisions, the recent messages of the threads it is in, and a rolling summary of the rest. Anything older it looks up with a `search_history` tool.
 - **Per-agent notes** for what one agent wants to remember.
+
+## Rooms: many from one interface (decided 2026-12-17)
+
+One `orchyd` runs any number of rooms, and one web UI or TUI manages them all.
+
+- **A room** is a crew, a repo binding (repo, base branch, reference checkout), its own queue, board, ledger, budget and Noticed list. Rooms are isolated: an agent sees only its own room.
+- **Fleet view:** the home screen across rooms, one row per room with its active goal and progress bar, live agents, needs-you count, spend today against its cap, and whether it is on track; click into any room's mission control.
+- **One inbox for needs-you** across all rooms, each card tagged with its room, so you answer everything from one place.
+- **Switching:** a room switcher in the top bar, `⌘1`–`⌘9` (web) and `g` then a number (TUI), and rooms in the ⌘K palette. Notifications say which room they come from.
+- **Shared limits:** a global daily cap over every room's cap, and one rate-limit governor per provider key, since all rooms share the same keys. When rooms compete, it shares capacity by room priority, which you set, rather than first come first served.
+- **Crew templates:** save a room's crew (roles, models, prompts, budgets) as a template and start new rooms from it.
+- **Pause, archive or delete a room** without touching the others; archived rooms keep their database file and stay searchable.
+- **Cross-room work** is off by default. Later, a goal in one room may depend on another room's goal (for example, an API change before its client), linked explicitly by you or the Directors.
+
+Costs: rooms run in parallel, so spend and rate-limit pressure scale with them; the global cap and governor are what keep that in check, and they ship with multi-room support, not after.
 
 ## When something breaks: fix first, you last
 
@@ -153,7 +168,7 @@ Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission
 - **Type:** Geist for words, Geist Mono with tabular numbers for every id, model, time, count and cost. Small mono capitals label each panel.
 - **Agent identities:** each agent has a hue and a letter tile (Director violet, Manager sky, Tech Lead orange, Engineer mint, Reviewer rose), used on its lane, its name and its rows. States are always written out as well.
 - **Density over decoration:** no gradients, glows only on live elements, no emoji. Every number that matters is on screen without a click.
-- **Theme tokens** in one file that builds both the web CSS and the Textual CSS, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
+- **Theme tokens** in one file that builds both the web CSS and the TUI's colours, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
 
 ### Concepts to choose from (same data, different ways of working)
 
@@ -215,7 +230,7 @@ Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, 
 
 ### TUI
 
-Matches the chosen web design (D) in Textual, styled after btop: mockup `TUIStage.dc.html` (the first TUI mockup stays as reference). Three columns of numbered panes, titles set into their borders, the focused pane outlined in lime:
+Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStage.dc.html` (the first TUI mockup stays as reference). Three columns of numbered panes, titles set into their borders, the focused pane outlined in lime:
 
 - **Top bar:** room, live clock, the goal's progress bar in coloured blocks, tokens per minute, a cap meter, and a lime NEEDS YOU flag.
 - **Left:** `1` crew graph drawn in box characters, with a marching packet along live edges (the Engineer–Reviewer consult) and a pulsing review-passed edge; `2` crew progress, a `▰▱` bar, spinner and ETA per agent and subagent; spend, with burn sparkline, goal budget and a models table (model, p50, cost today).
@@ -246,9 +261,18 @@ Matches the chosen web design (D) in Textual, styled after btop: mockup `TUIStag
 
 Done when: you post a goal, close the browser, and later come back to a reviewed branch in a worktree, with the conversation that produced it and what it cost.
 
-## Stack (proposed)
+## Stack (decided 2026-12-17: performance over simplicity)
 
-Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anthropic` and `openai` SDKs, and the Claude Agent SDK for coding runs. Frontend: plain HTML, JS and one CSS file, no build step. Repo conventions: the command goes in `dotfiles/.bin/orchy` with `--help`, tests in `tests/dotfiles/test_orchy*.py`, dependencies in `setup/dependencies.sh`.
+Any language is allowed; each part gets the one that makes it fastest where it matters. Orchy's hot paths are many concurrent agent loops and streams, output pouring into the UIs, and redraws of dense live screens. Model latency (seconds) dwarfs CPU time in the daemon, so its language matters for concurrency, memory and SDK quality more than raw speed.
+
+- **Daemon `orchyd`: Go.** Goroutines fit hundreds of concurrent agent loops, subprocess streams and WebSocket clients; one static binary with a small memory footprint; and both providers ship official Go SDKs (`anthropic-sdk-go`, `openai-go`), so streaming and tool use come maintained rather than hand-rolled. SQLite in WAL mode, one file per room.
+- **TUI: Rust with Ratatui.** Immediate-mode rendering with cell-level diffing redraws only what changed, which keeps CPU low while panes stream at high rates; Bubble Tea (Go) re-renders whole views as strings and lags first under that load. crossterm backend, so it runs anywhere over SSH.
+- **Web UI: SolidJS and TypeScript, built with Vite.** Fine-grained reactivity updates the exact DOM nodes that change, with no virtual-DOM diffing, which is what a screen of tickers and streams needs. The flight recorder, crew graph and run trace draw on Canvas (moving to WebGL only if lane counts demand it). The built files are embedded in the `orchyd` binary, so there is one thing to install.
+- **Wire format: Protocol Buffers over WebSocket.** One schema, with types generated for Go, Rust and TypeScript, so the three can't drift; binary frames for the event stream, a JSON mode for debugging. Clients resume from the last sequence number they saw.
+- **Coding harness:** the Claude Agent SDK runs as a subprocess (it ships for TypeScript and Python only) and Codex CLI likewise; `orchyd` starts them per task in the task's worktree and streams their output into the live run panel.
+- **Later, a menu bar app in Swift,** like the other supernova apps.
+
+Cost of this choice: three languages and toolchains (Go, Rust, Node for the web build), so three build and test setups, and CI needs all of them. That also strengthens the case for orchy getting its own repository (see Costs and risks). An all-Rust daemon was the alternative: one language shared with the TUI, but no official provider SDKs, so the API clients would be ours to keep current.
 
 ## Costs and risks
 
@@ -256,13 +280,12 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - Two providers mean two bills and two sets of rate limits. Pay per token has no flat-rate ceiling, so the budgets are the only cap.
 - Unattended agents with a shell: worktrees, allowlists and no push without you.
 - Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
-- supernova is a public dotfiles repo. Orchy may outgrow it and move to its own repo; keep private project details out of tracked `team.yaml` and prompts.
+- supernova is a public dotfiles repo whose CI runs `./setup.sh --test`. Orchy's three toolchains don't fit that well, which argues for its own repository before code lands; keep private project details out of tracked `team.yaml` and prompts either way.
 - Confirm the exact API model id of the OpenAI model you want; orchy takes any id string.
 
 ## Open questions
 
 - What is the team's first real job, and in which repo?
-- One team, or a team per project?
 
 ## Log
 
@@ -280,3 +303,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: Mission control chosen as the default screen; three variants (Stage with a crew graph, Cockpit with gauges and crew cards, Focus with a goal tree and run trace), all with live motion.
 - 2026-12-17: favourites A (Stage) and C (Focus), C's live output above all; direction is D, Stage with a live run panel that streams the followed run's output.
 - 2026-12-17: D confirmed as the web design, other mockups kept for reference (canvas and apps/orchy/design/mockups); TUI redesigned to match D.
+- 2026-12-17: stack chosen for performance: Go daemon (official SDKs), Rust/Ratatui TUI, SolidJS web UI embedded in the daemon, protobuf over WebSocket. Many rooms from one interface, with a fleet view, one needs-you inbox, a global cap and a shared rate-limit governor.
