@@ -69,9 +69,22 @@ Rules around the ladder:
 
 - **Limits per problem:** for example three fix attempts and two peer consults, each with a token budget, then the next rung. Without them a stuck team burns money in circles.
 - **Straight to you, skipping the ladder:** anything behind your gates (spending past budget, outward-facing, destructive), missing access or credentials, and product decisions only you can make.
-- **Scope:** a root cause inside the task is fixed in the task. One outside it becomes a new task on the board, linked to the first, so fixes don't sprawl.
+- **Scope:** only a blocker is fixed in the task; anything else goes to the Noticed list (see Staying on task).
 - **Write it down:** every resolved failure posts a short cause-and-fix event to the ledger, so the team learns from it and the same failure is searchable next time.
 - **Consults are messages too:** `ask_peer` opens a thread with the peer, wakes it like an @mention, and shows in the room, so you can watch them work it out.
+
+## Staying on task
+
+Agents will always find more bugs. Finding them is fine; chasing them is not.
+
+- **A fixed contract per task.** The Tech Lead writes the acceptance criteria and the files the task should touch before work starts. Done means the criteria pass, nothing more.
+- **The blocker test.** For anything found along the way: does it stop this task's criteria from passing? Yes: it's a blocker, fix it in the task (the ladder above). No: post it to the Noticed list and carry on.
+- **The Noticed list is a parking lot, not the board.** No agent works an item on it until the Director or you promote it to a task. Items are deduplicated and linked to the task that found them.
+- **Blocker depth limit of one.** If fixing a blocker turns up another blocker, the Engineer stops and the Tech Lead re-plans the task (split it, change the approach, or escalate). No chains of fix-the-fix.
+- **Files outside the plan need a reason.** Editing a file the task didn't list needs the Tech Lead's OK in the thread; the Reviewer flags unexplained ones.
+- **The Reviewer reviews the diff against the criteria.** Problems in code the task didn't change go to the Noticed list, not back to the Engineer.
+- **Budget overrun means re-scope, not more effort.** Past its token or attempt budget, a task goes back to the Tech Lead to cut or split, instead of grinding on.
+- **Limit work in progress.** The Director keeps one active objective at a time (configurable) and triages the Noticed list when a task finishes. You see it in the daily digest, never as an interruption.
 
 ## Room history is the ledger
 
@@ -143,3 +156,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: agents are lasting identities that sleep when idle, not processes that a room spins up and tears down.
 - 2026-12-17: live roster edits from web UI and TUI; one worktree per task plus a read-only reference checkout per room; the room log is the ledger, with the board and decisions as views of it.
 - 2026-12-17: fix-first escalation ladder with peer second opinions, you as last resort; API keys rather than subscriptions.
+- 2026-12-17: staying on task: fixed contract per task, blocker test, Noticed list parked until promoted, blocker depth limit of one.
