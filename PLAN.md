@@ -145,14 +145,28 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 
 ## UI
 
-- A web UI served by `orchyd`, styled deliberately from the first version. Left: channels and agents (status, model, spend today). Centre: chat with threads. Right: the task board.
-- Your inbox: questions and approval cards from the agents.
-- A Queue panel: drag to reorder, edit, cancel, mark urgent.
-- A status view with two tabs. **Goals:** each objective, its tasks, owner, state, on track or behind, ETA. **Agents:** each agent with its current task, state, last update and how long ago, on track or behind, spend today, and its subagents nested under it.
-- Notifications for approvals; later, reach it from the phone over the tailnet.
-- A TUI (Textual, as elsewhere in supernova) on the same API: chat, board and roster.
-- Both can add, remove and edit members live.
-- Later: a menu bar app like the other supernova apps, showing team status.
+Mockups (draft): https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE
+
+**One look, two surfaces.** The web UI and the TUI share one layout, one palette and the same words, so switching between them costs nothing.
+
+- **Look:** a calm control room. Dark, dense but legible, in the Tokyo Night palette and Mona Sans that Agent Workspace already uses, with JetBrains Mono for ids, models, commands and numbers. Palette tokens keep Agent Workspace's shape (background, surface, foreground, accent, success, warning, error) in one shared file that both the web CSS and the Textual CSS are built from, so themes stay in step across supernova's apps.
+- **Each agent has an identity:** a monogram tile (D, M, T, E, R) in its own colour, its model always shown beside its name. State is always written out (working, thinking, idle, waiting on you, paused), never colour alone; on track and behind use the success and warning colours plus words.
+- **Three columns.** Left: the crew, with each member's state, model, current task, and subagents nested under it; "+ Add" adds a member live. Centre: the room, with tabs for task threads and consults. Right: status tabs, Goals, Agents, Queue, Noticed and Inbox.
+- **Message kinds look different,** so the room scans at a glance:
+  - Chat: avatar, name, time, text.
+  - Events (task moved, member joined): one thin centred line.
+  - Status updates: a card with done, doing, next and an on-track pill.
+  - Heartbeats ("no change"): one muted line.
+  - Consults: an indented thread with a reply count, collapsed by default.
+  - Cause-and-fix: a card with cause, fix and the check that proves it.
+  - Needs you: a card in the Director's colour with the recommended action as the primary button.
+- **Composer:** Ask, Queue and Steer pills above the input (Tab cycles them in the TUI), @mentions and slash commands, and a one-line hint saying what the chosen kind will do.
+- **Top bar:** the room, its repo and base branch, spend today against the cap, and Pause team.
+- **Web:** served by `orchyd`, plain HTML, JS and one CSS file. Narrow screens stack the columns: crew, then room, then status.
+- **TUI (Textual):** the same three panes with rounded borders, the focused pane outlined in the accent colour, and a footer of keys: `ctrl+k` palette, `g` goals, `a` agents, `q` queue, `n` noticed, `i` inbox, `tab` message kind, `+` add member, `p` pause, and one-key answers on a needs-you card. It works over SSH.
+- **Both** add, remove and edit members live, and both read the same API, so anything one can do the other can.
+- **Notifications** for needs-you cards; later, reach the web UI from the phone over the tailnet.
+- **Later:** a menu bar app like the other supernova apps, showing team status.
 
 ## Observability
 
@@ -197,3 +211,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: staying on task: fixed contract per task, blocker test, Noticed list parked until promoted, blocker depth limit of one.
 - 2026-12-17: the room never blocks you: ask, queue or steer while it works; an ordered Queue of your objectives; urgent items preempt at a safe point.
 - 2026-12-17: agents post frequent status updates on their own (milestones plus a heartbeat, "nothing new" included, behind measured against estimates); status view by goal and by agent; specialists fan independent tasks out to subagents.
+- 2026-12-17: UI design: one look for web and TUI (Tokyo Night, Mona Sans, shared tokens with Agent Workspace), three columns, a distinct look per message kind; mockups on a design canvas.
