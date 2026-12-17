@@ -302,7 +302,10 @@ Any language is allowed; each part gets the one that makes it fastest where it m
 - **TUI: Rust with Ratatui.** Immediate-mode rendering with cell-level diffing redraws only what changed, which keeps CPU low while panes stream at high rates; Bubble Tea (Go) re-renders whole views as strings and lags first under that load. crossterm backend, so it runs anywhere over SSH.
 - **Web UI: SolidJS and TypeScript, built with Vite.** Fine-grained reactivity updates the exact DOM nodes that change, with no virtual-DOM diffing, which is what a screen of tickers and streams needs. The flight recorder, crew graph and run trace draw on Canvas (moving to WebGL only if lane counts demand it). The built files are embedded in the `orchyd` binary, so there is one thing to install.
 - **Wire format: Protocol Buffers over WebSocket.** One schema, with types generated for Go, Rust and TypeScript, so the three can't drift; binary frames for the event stream, a JSON mode for debugging. Clients resume from the last sequence number they saw.
-- **Coding harness:** the Claude Agent SDK runs as a subprocess (it ships for TypeScript and Python only) and Codex CLI likewise; `orchyd` starts them per task in the task's worktree and streams their output into the live run panel.
+- **Coding harness (decided 2026-12-17): the Claude Agent SDK (TypeScript) for the Engineer,** run inside the VM by `orchy-runner`. It is the only option checked that has everything the runner boundary needs: model calls through the proxy (`ANTHROPIC_BASE_URL`), room tools over MCP (`mcpServers`), a per-call permission decision in code (`canUseTool`, `PreToolUse` hooks) to enforce each role's allowlist, mid-run steering (`streamInput`) and Stop (`interrupt`), streamed steps, and resume by session id. The VM image therefore carries Node, and v0.1's Engineer is a Claude model.
+- **Other roles (Director, Reviewer, later Tech Lead and Manager) run on orchy's own agent loop in Go** on either provider; their file reads and test runs execute in the VM through the runner. The Reviewer can stay on an OpenAI model for a second model family.
+- **Codex as an Engineer comes later:** `codex exec` documents no per-call permission decision and no mid-run steering or interrupt (only resume after a run ends), and a custom provider must speak OpenAI's Responses API.
+- **To verify in a spike before relying on it:** how the SDK's own sandbox behaves switched off inside a VM, and the request format it sends through the proxy.
 - **Later, a menu bar app in Swift,** like the other supernova apps.
 
 Cost of this choice: three languages and toolchains (Go, Rust, Node for the web build), so three build and test setups, and CI needs all of them. That is why orchy has its own repository. An all-Rust daemon was the alternative: one language shared with the TUI, but no official provider SDKs, so the API clients would be ours to keep current.
@@ -322,7 +325,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 2. ~~**The v0.1 cut.**~~ Decided 2026-12-17: web first; every feature placed in ROADMAP.md.
 3. ~~**The first real job.**~~ Decided 2026-12-17: supernova. The exact goal is picked when v0.1 runs, so it is current: small, covered by `./setup.sh --test`, one PR, one area, and nothing that repairs the machine (`./setup.sh --fix` stays off limits).
 4. ~~**Unattended safety.**~~ Decided 2026-12-17: VMs from day one, behind a runner boundary (see Isolation).
-5. **The coding harness.** Claude Agent SDK versus Claude Code headless for Claude engineers, Codex CLI for OpenAI ones, all running inside the VM behind `orchy-runner`: how each takes the model proxy, room tools over MCP, steering mid-run and permission decisions.
+5. ~~**The coding harness.**~~ Decided 2026-12-17: Claude Agent SDK for the Engineer, orchy's own loop for other roles, Codex later (see Stack).
 6. **Roles for real.** Each role's charter, decision rights and system prompt; whether Director and Manager merge.
 7. **Agent tools.** The exact tool set (ask_peer, search_history, post_status, propose_task, request_approval and so on) and their schemas.
 8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
@@ -357,3 +360,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: first real job will be in supernova (tests, strict PR checks, rebase auto-merge); the goal is chosen when v0.1 is ready.
 - 2026-12-17: VMs from day one: runner boundary, room tools over MCP, a model proxy holding the keys; Linux VM per task, macOS VM per room (Apple allows two macOS VMs at once).
 - 2026-12-17: login model settled: model and GitHub credentials stay with orchyd on the Mac, website sessions live in each room's VM; rooms beyond code get a browser in the VM with a live view and purchases behind a needs-you gate.
+- 2026-12-17: Engineer runs on the Claude Agent SDK inside the VM; other roles on orchy's own Go loop; Codex as an Engineer deferred (no documented mid-run steering or per-call permissions).

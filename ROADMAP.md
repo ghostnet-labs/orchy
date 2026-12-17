@@ -34,7 +34,9 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [ ] Event-driven wakes: @mention, assignment, change to an owned task; no polling
 - [ ] Context per wake: role prompt, charter, board, decisions, recent thread, rolling summary; `search_history` for older detail; per-agent notes
-- [ ] Coding runs: the Engineer drives a coding harness in the task's worktree; session id kept on the task to resume
+- [ ] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, `canUseTool` enforcing the role allowlist, Steer via `streamInput`, Stop via `interrupt`, session id kept on the task to resume
+- [ ] Other roles on orchy's own Go agent loop (both providers); their reads and test runs execute in the VM via the runner
+- [ ] Spike first: the SDK's sandbox switched off inside a VM, and its request format through the proxy
 - [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
 - [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 
@@ -161,6 +163,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 - [ ] Cross-room dependencies: a goal waiting on another room's goal, linked by you or the Directors
 - [ ] Claude Managed Agents as an option for running the Engineer
+- [ ] Codex (or another OpenAI coding tool) as an Engineer, once mid-run steering and per-call permissions are possible, or via orchy's own loop with coding tools
 - [ ] Ideas parked from the other concepts (mockups in `design/mockups/`):
   - Constellation: lenses that re-weight the crew graph by flow, cost, load or health
   - Score: per-agent mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a run to extend its time or hand the task to another agent
