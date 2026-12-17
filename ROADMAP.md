@@ -11,6 +11,7 @@ Releases:
 - **v0.3 Many rooms:** rooms, fleet view (web and TUI), global cap and rate-limit governor, templates.
 - **v0.4 Deep tools:** subagents, flight recorder replay, the full inspector with fork, task graph, models panel, Brief me, full ⌘K.
 - **v0.5 Make it yours, take it with you:** live customization and themes, notifications, phone access, the menu bar app.
+- **v0.6 Rooms beyond code:** a browser in the VM with a live view, website sessions per room, purchases behind your approval.
 - **Later:** cross-room work, Managed Agents for the Engineer, ideas parked from the other concepts.
 
 ## v0.1 First loop, on the web
@@ -146,6 +147,15 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Web UI reachable away from home over the tailnet
 - [ ] Menu bar app in Swift showing team status
 - [ ] supernova install hook in `setup/dependencies.sh`
+
+## v0.6 Rooms beyond code
+
+- [ ] Browser tool: an agent drives a browser inside the room's (Linux) VM
+- [ ] Live browser view in the web UI and TUI: watch, take over, sign in yourself
+- [ ] Website sessions kept per room inside its VM; never copied from your Mac
+- [ ] Purchases and other spending stop before the final step as a needs-you card (items, substitutions, slot, total)
+- [ ] CAPTCHAs, one-time codes and sign-ins handed to you in the live view
+- [ ] First such room: groceries, on sites whose terms allow automated shopping
 
 ## Later
 

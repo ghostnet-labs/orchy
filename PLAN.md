@@ -184,6 +184,18 @@ Every command an agent runs happens inside a VM, never on your Mac's own account
 - **Images:** a base image per room type with its toolchains (for supernova: Homebrew, Xcode command line tools or full Xcode for the Swift apps), kept by `orchyd`, rebuilt on demand.
 - **Hard nevers, even inside:** no host paths beyond the worktree, no keys, and nothing that repairs or reconfigures your Mac (`./setup.sh --fix` runs only inside the VM against the VM).
 
+**Where logins live:**
+
+| Login | Lives | How a VM uses it |
+|---|---|---|
+| Model providers (Anthropic, OpenAI) | API keys in the Mac's Keychain, held by `orchyd` | Never sees them; calls go through the model proxy |
+| GitHub | Token on the Mac, held by `orchyd` | Never sees it; `orchyd` pushes and opens PRs after your approval |
+| Websites a room needs (shops and so on) | Inside that room's VM browser | Directly; you sign in yourself through the live browser view |
+
+Your Mac's own browser sessions are never copied into a VM, so each room holds only the accounts it needs.
+
+**Rooms beyond code (for example a grocery room):** an agent drives a browser inside the room's VM (Linux is enough, so no macOS-VM limit applies), and orchy shows a live view of that browser that you can watch and take over. Spending money is always a needs-you gate: the agent stops before the final order button and sends the cart, substitutions, delivery slot and total; only your approval places the order. Sign-ins, CAPTCHAs and one-time codes come to you in the live view; agents never try to get around them. Check a site's terms on automated shopping before building a room around it.
+
 Costs: v0.1 takes longer (images, mounts, networking, the runner); each macOS VM needs tens of GB of disk and several GB of RAM; VMs take seconds to start from a snapshot; and macOS rooms run at most two at a time. The runner boundary also has to be built in v0.1, which it would have been anyway for budgets and keys.
 
 ## UI
@@ -344,3 +356,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: ROADMAP.md places every feature in a release (v0.1 web first, v0.2 full crew and TUI, v0.3 many rooms, v0.4 deep tools, v0.5 customization and reach); checked against the plan and chosen mockups by an independent pass. Status rows go to the room stream compactly; TUI pause is `P`.
 - 2026-12-17: first real job will be in supernova (tests, strict PR checks, rebase auto-merge); the goal is chosen when v0.1 is ready.
 - 2026-12-17: VMs from day one: runner boundary, room tools over MCP, a model proxy holding the keys; Linux VM per task, macOS VM per room (Apple allows two macOS VMs at once).
+- 2026-12-17: login model settled: model and GitHub credentials stay with orchyd on the Mac, website sessions live in each room's VM; rooms beyond code get a browser in the VM with a live view and purchases behind a needs-you gate.
