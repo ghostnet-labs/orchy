@@ -48,6 +48,23 @@ A reviewer from a different model family than the engineer catches different mis
 
 **Four roles (decided 2026-12-17):** the Manager merged into the Director. The Tech Lead took contracts and estimates and `orchyd` writes routine status, so a separate Manager would mostly echo the Director. One coordinator means less echo, less cost and one head for coordination. If the Director ever gets slow to answer you, a Manager can return as a separate role.
 
+### Decision rights (decided 2026-12-17)
+
+The crew decides how to do the work; you decide what they work on, what it may cost, and anything that leaves the room.
+
+| Decision | Who decides |
+|---|---|
+| Split a goal into tasks, assign them, order tasks within a goal | Director |
+| Task contract (acceptance criteria, files to touch) and estimate | Tech Lead (Director in v0.1) |
+| How to implement, within the contract | Engineer |
+| Pass a change or send it back with evidence | Reviewer |
+| Turn a Noticed item into a task | Director, if it fits the room's budget; otherwise you |
+| Re-scope or split an over-budget task | Tech Lead; dropping part of a goal is yours |
+| Pause a stuck agent | Director, and you |
+| New goals, Queue order, budgets and caps | You |
+| Open a PR, push, merge, spend past budget, anything outward-facing, delete | You (the gates) |
+| Add or remove agents, change their models | You |
+
 ## How they talk (the hard part)
 
 - **Event-driven, never polling.** An agent wakes only when it is @mentioned, assigned a task, or a task it owns changes. An idle team costs nothing.
@@ -363,3 +380,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: login model settled: model and GitHub credentials stay with orchyd on the Mac, website sessions live in each room's VM; rooms beyond code get a browser in the VM with a live view and purchases behind a needs-you gate.
 - 2026-12-17: Engineer runs on the Claude Agent SDK inside the VM; other roles on orchy's own Go loop; Codex as an Engineer deferred (no documented mid-run steering or per-call permissions).
 - 2026-12-17: Manager merged into the Director; the crew is Director, Tech Lead, Engineer and Reviewer.
+- 2026-12-17: decision rights settled: the crew decides how, you decide what, how much, and anything leaving the room.
