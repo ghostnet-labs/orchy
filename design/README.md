@@ -10,4 +10,4 @@ Design-canvas sources for the orchy UI, kept for reference. The live canvas is h
 - `Fleet.dc.html`, `TUIFleet.dc.html`: the fleet view across rooms and the room switcher, web and TUI.
 - `TUI.dc.html`: the first TUI mockup.
 
-See `../../PLAN.md`, section UI, for what each one is and why D was picked.
+See `../PLAN.md`, section UI, for what each one is and why D was picked.

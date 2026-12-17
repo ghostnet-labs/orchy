@@ -1,6 +1,6 @@
 # Orchy: plan
 
-Status: planning, started 2026-12-17 on branch `feat/orchy`. Update this file as decisions land; it is the record of what we agreed.
+Status: planning, started 2026-12-17 in supernova and moved to its own private repository, `ghostnet-labs/orchy`, the same day. Update this file as decisions land; it is the record of what we agreed.
 
 ## The idea
 
@@ -8,7 +8,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 
 ## Decided
 
-- Name: orchy, in supernova at `apps/orchy/`.
+- Name: orchy, in its own private repository, `ghostnet-labs/orchy`. supernova gets only an install hook in `setup/dependencies.sh` once there is something to install.
 - About five agent roles plus the user per room; one interface runs many rooms (see Rooms).
 - Each agent has its own model, from any provider (Anthropic, OpenAI, ...).
 - Agents run as a background service, so closing the chat doesn't stop them.
@@ -282,7 +282,7 @@ Any language is allowed; each part gets the one that makes it fastest where it m
 - **Coding harness:** the Claude Agent SDK runs as a subprocess (it ships for TypeScript and Python only) and Codex CLI likewise; `orchyd` starts them per task in the task's worktree and streams their output into the live run panel.
 - **Later, a menu bar app in Swift,** like the other supernova apps.
 
-Cost of this choice: three languages and toolchains (Go, Rust, Node for the web build), so three build and test setups, and CI needs all of them. That also strengthens the case for orchy getting its own repository (see Costs and risks). An all-Rust daemon was the alternative: one language shared with the TUI, but no official provider SDKs, so the API clients would be ours to keep current.
+Cost of this choice: three languages and toolchains (Go, Rust, Node for the web build), so three build and test setups, and CI needs all of them. That is why orchy has its own repository. An all-Rust daemon was the alternative: one language shared with the TUI, but no official provider SDKs, so the API clients would be ours to keep current.
 
 ## Costs and risks
 
@@ -290,12 +290,12 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - Two providers mean two bills and two sets of rate limits. Pay per token has no flat-rate ceiling, so the budgets are the only cap.
 - Unattended agents with a shell: worktrees, allowlists and no push without you.
 - Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
-- supernova is a public dotfiles repo whose CI runs `./setup.sh --test`. Orchy's three toolchains don't fit that well, which argues for its own repository before code lands; keep private project details out of tracked `team.yaml` and prompts either way.
+- The repository is private, so room prompts and crew setups can reflect real projects; making it public later means checking history for anything private first.
 - Confirm the exact API model id of the OpenAI model you want; orchy takes any id string.
 
 ## Open questions (ranked by what blocks building)
 
-1. **Where orchy lives.** Its own repository (recommended, given three toolchains), public or private, and under which owner.
+1. ~~**Where orchy lives.**~~ Decided 2026-12-17: its own private repository, `ghostnet-labs/orchy`.
 2. **The v0.1 cut, redone.** The MVP section predates the stack, rooms and UI decisions. Settle what ships first: one room or several, which three agents, web room view or TUI first, and which advanced tools wait.
 3. **The first real job.** Which repo and goal the team dogfoods on first.
 4. **Unattended safety.** How agents with a shell are contained: worktrees and allowlists only, or also a sandbox (macOS sandbox profiles, a container or a VM), and what they may never touch.
@@ -324,8 +324,9 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: five real concepts on the canvas (Mission control, Constellation, Score, Briefing, Desks); the earlier five styles became themes inside Mission control.
 - 2026-12-17: Mission control chosen as the default screen; three variants (Stage with a crew graph, Cockpit with gauges and crew cards, Focus with a goal tree and run trace), all with live motion.
 - 2026-12-17: favourites A (Stage) and C (Focus), C's live output above all; direction is D, Stage with a live run panel that streams the followed run's output.
-- 2026-12-17: D confirmed as the web design, other mockups kept for reference (canvas and apps/orchy/design/mockups); TUI redesigned to match D.
+- 2026-12-17: D confirmed as the web design, other mockups kept for reference (canvas and design/mockups); TUI redesigned to match D.
 - 2026-12-17: stack chosen for performance: Go daemon (official SDKs), Rust/Ratatui TUI, SolidJS web UI embedded in the daemon, protobuf over WebSocket. Many rooms from one interface, with a fleet view, one needs-you inbox, a global cap and a shared rate-limit governor.
 - 2026-12-17: fleet view and room switcher mocked up for web and TUI.
 - 2026-12-17: single-room screens (web D and Stage TUI) gained room tabs, a switcher, fleet totals and a pointer to needs-you in other rooms; room keys are g0–g9 in the TUI.
 - 2026-12-17: UI direction settled; open questions re-ranked for the move to building.
+- 2026-12-17: moved to its own private repository, ghostnet-labs/orchy, with the plan's history; supernova will only hold an install hook.
