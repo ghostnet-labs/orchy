@@ -97,7 +97,29 @@ The room never blocks you. Your messages are stored and shown at once, and each 
   - **Steer:** about the active task. It goes to the working agent's inbox and is read at the next safe point, between steps of its loop. A note is taken into account; a change of what's wanted goes to the Tech Lead to update the task's contract; stop pauses or cancels the task now.
 - **The Queue** is your ordered list of objectives, separate from the Noticed list (what agents found). You add, reorder, edit and cancel items from the web UI, TUI or CLI (`orchy queue`). When the active objective finishes, the Director starts the next one.
 - **Urgent** jumps the line: the Director pauses the active task at a safe point, commits its work in progress to the task's branch, runs the urgent item, then resumes. Use it sparingly, since switching costs work.
-- **Parallel objectives:** raise the work-in-progress limit and add Engineers. Each task has its own worktree, so they don't collide, but spend grows with each one.
+- **Parallel objectives:** raise the work-in-progress limit; the Engineer fans the tasks out to subagents (see below). Each task has its own worktree, so they don't collide, but spend grows with each one.
+
+## Status updates
+
+Every agent reports on its own, often and plainly, without being asked.
+
+- **When:** at each milestone (started, step done, blocked, consulting a peer, finished) and on a heartbeat while it has active work (every 15 minutes by default, set per room).
+- **One fixed shape:** done since last update, doing now, next, on track or behind, ETA. Short enough to read at a glance.
+- **Nothing new is still an update:** "No change since 14:05, still running the test suite, on track." orchyd writes these from the task's events, with no model call, so they cost nothing.
+- **Behind is measured, not self-reported.** The Tech Lead gives each task an estimate (time and tokens); orchyd compares it with the actuals and marks the task behind. The agent's update must then say so and why, and what it's doing about it.
+- **Where they go:** to the task's thread and the status view, not the main chat, so the room stays readable. The Director rolls them into a short digest for you on a schedule you set.
+
+## Agents as leads of their own work
+
+Each specialist can act as an orchestrator in its own area by starting subagents.
+
+- **What a subagent is:** a temporary worker with its parent's role and tools, one task, its own worktree, and a slice of the parent's budget. It isn't a room member; it shows nested under its parent and reports only to it.
+- **When the parent fans out:** more than X ready tasks (set per role) that are independent, meaning their planned file lists don't overlap, which the task contracts already record. Overlapping tasks run one after another.
+- **Caps:** a maximum number of subagents at once per agent, and the total stays inside the parent's budget.
+- **The parent stays accountable:** it checks each subagent's result against the task's criteria, posts the status updates, and hands finished work to the Reviewer. Branches merge one at a time, each rebased and retested on the last, because tasks with separate files can still break each other.
+- **Who fans out:** the Engineer (tasks in parallel), the Reviewer (several reviews at once), the Tech Lead (subagents that read and research code). Not the Director or Manager: coordination stays in one head.
+- **Model per subagent:** each role can name a cheaper model for its subagents on simple tasks.
+
 
 
 ## Room history is the ledger
@@ -126,6 +148,7 @@ The room never blocks you. Your messages are stored and shown at once, and each 
 - A web UI served by `orchyd`, styled deliberately from the first version. Left: channels and agents (status, model, spend today). Centre: chat with threads. Right: the task board.
 - Your inbox: questions and approval cards from the agents.
 - A Queue panel: drag to reorder, edit, cancel, mark urgent.
+- A status view with two tabs. **Goals:** each objective, its tasks, owner, state, on track or behind, ETA. **Agents:** each agent with its current task, state, last update and how long ago, on track or behind, spend today, and its subagents nested under it.
 - Notifications for approvals; later, reach it from the phone over the tailnet.
 - A TUI (Textual, as elsewhere in supernova) on the same API: chat, board and roster.
 - Both can add, remove and edit members live.
@@ -173,3 +196,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: fix-first escalation ladder with peer second opinions, you as last resort; API keys rather than subscriptions.
 - 2026-12-17: staying on task: fixed contract per task, blocker test, Noticed list parked until promoted, blocker depth limit of one.
 - 2026-12-17: the room never blocks you: ask, queue or steer while it works; an ordered Queue of your objectives; urgent items preempt at a safe point.
+- 2026-12-17: agents post frequent status updates on their own (milestones plus a heartbeat, "nothing new" included, behind measured against estimates); status view by goal and by agent; specialists fan independent tasks out to subagents.
