@@ -37,6 +37,15 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
 - [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 
+**Isolation (VMs from day one)**
+- [ ] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
+- [ ] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM
+- [ ] Room tools served by `orchyd` over MCP, tunnelled through the runner
+- [ ] macOS VM per room, reset to snapshot between goals (supernova); detect a refused start (two-VM limit) and retry or tell you
+- [ ] Base image for supernova: Homebrew and Xcode tooling; rebuilt on demand
+- [ ] Only the task worktree shared in; network limited to `orchyd` and allowed registries
+- [ ] Linux VM per task from a snapshot (for portable repos)
+
 **Work and git**
 - [ ] Tasks with owner, state (todo, doing, review, blocked, done), acceptance criteria and a thread (the Director writes criteria until the Tech Lead arrives in v0.2)
 - [ ] One worktree per task (task = branch = worktree = PR); removed after merge or drop
@@ -107,6 +116,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Global daily cap over room caps; rate-limit governor per provider key, shared by room priority you set
 - [ ] Crew templates: save a crew, start rooms from it; also a blank new room
 - [ ] Pause, archive (still searchable) and delete rooms independently; Pause all; show archived rooms (`z` in the TUI)
+- [ ] Governor queues macOS rooms beyond the two macOS VMs that can run at once
 - [ ] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
 - [ ] Fleet shows when the global cap will be hit at the current rate
 - [ ] Rooms searchable in the ⌘K palette

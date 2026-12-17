@@ -162,11 +162,29 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 
 ## Guardrails
 
+- Every agent command runs inside a VM (see Isolation).
 - A tool allowlist per role: only the Engineer writes files; the Reviewer reads and runs tests.
 - Work happens in git worktrees on branches. Nothing pushes to `main`; changes go through PRs with rebase auto-merge.
 - Human gates: opening PRs or pushing, spending past a budget, anything outward-facing (posting, email), deleting.
 - API keys in the macOS Keychain, never in files.
 - Kill switch: pause the team or one agent from the UI or `orchy pause`.
+
+## Isolation: VMs from day one (decided 2026-12-17)
+
+Every command an agent runs happens inside a VM, never on your Mac's own account. Chosen over sandboxes-first for the stronger boundary (a separate kernel), freedom inside the VM (install anything, run services, even `sudo`), and a clean machine per task.
+
+- **The runner boundary.** An agent's identity, inbox, chat, status and budget stay in `orchyd` on the host. Only its hands run in the VM: the coding tool plus a small `orchy-runner`, which keeps one outbound connection to `orchyd` over the same protobuf protocol as the UIs. Commands go in, output streams out to the live run panel.
+- **Room tools over MCP.** post_status, ask_peer, search_history and the rest are served by `orchyd` as an MCP server, tunnelled through the runner, so an agent in a VM talks to the room exactly as a local one would.
+- **Model calls through a proxy in `orchyd`,** which holds the API keys and counts every token against budgets. No key ever enters a VM.
+- **Files:** only the task's worktree is shared into the VM. **Network:** the VM reaches `orchyd` and, if the room allows, package registries; nothing else.
+- **No credentials inside.** Pushes and PRs are done by `orchyd` on the host after your approval.
+- **Which VM, per room setting:**
+  - **Linux rooms:** a fresh VM per task from a snapshot, discarded after. Cheap and parallel.
+  - **macOS rooms** (supernova, the first job, is one): one VM per room, reset to its snapshot between goals. Apple's licence and its Virtualization framework allow at most **two macOS VMs running at once per Mac**, so at most two macOS rooms can be active together; the governor queues the rest. One unconfirmed report says the framework's VM counter can fail to reset after a shutdown, so `orchyd` must detect a refused start and retry or tell you.
+- **Images:** a base image per room type with its toolchains (for supernova: Homebrew, Xcode command line tools or full Xcode for the Swift apps), kept by `orchyd`, rebuilt on demand.
+- **Hard nevers, even inside:** no host paths beyond the worktree, no keys, and nothing that repairs or reconfigures your Mac (`./setup.sh --fix` runs only inside the VM against the VM).
+
+Costs: v0.1 takes longer (images, mounts, networking, the runner); each macOS VM needs tens of GB of disk and several GB of RAM; VMs take seconds to start from a snapshot; and macOS rooms run at most two at a time. The runner boundary also has to be built in v0.1, which it would have been anyway for budgets and keys.
 
 ## UI
 
@@ -281,7 +299,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 
 - Token spend: agents that talk to each other unattended can burn money fast, so budgets ship in v0.1, not later.
 - Two providers mean two bills and two sets of rate limits. Pay per token has no flat-rate ceiling, so the budgets are the only cap.
-- Unattended agents with a shell: worktrees, allowlists and no push without you.
+- Unattended agents with a shell: VMs, worktrees, allowlists, no keys inside, and no push without you.
 - Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
 - The repository is private, so room prompts and crew setups can reflect real projects; making it public later means checking history for anything private first.
 - Confirm the exact API model id of the OpenAI model you want; orchy takes any id string.
@@ -291,8 +309,8 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 1. ~~**Where orchy lives.**~~ Decided 2026-12-17: its own private repository, `ghostnet-labs/orchy`.
 2. ~~**The v0.1 cut.**~~ Decided 2026-12-17: web first; every feature placed in ROADMAP.md.
 3. ~~**The first real job.**~~ Decided 2026-12-17: supernova. The exact goal is picked when v0.1 runs, so it is current: small, covered by `./setup.sh --test`, one PR, one area, and nothing that repairs the machine (`./setup.sh --fix` stays off limits).
-4. **Unattended safety.** How agents with a shell are contained: worktrees and allowlists only, or also a sandbox (macOS sandbox profiles, a container or a VM), and what they may never touch.
-5. **The coding harness.** Claude Agent SDK as a sidecar versus Claude Code headless for Claude engineers, Codex CLI for OpenAI ones, and how their permissions map onto orchy's role allowlists.
+4. ~~**Unattended safety.**~~ Decided 2026-12-17: VMs from day one, behind a runner boundary (see Isolation).
+5. **The coding harness.** Claude Agent SDK versus Claude Code headless for Claude engineers, Codex CLI for OpenAI ones, all running inside the VM behind `orchy-runner`: how each takes the model proxy, room tools over MCP, steering mid-run and permission decisions.
 6. **Roles for real.** Each role's charter, decision rights and system prompt; whether Director and Manager merge.
 7. **Agent tools.** The exact tool set (ask_peer, search_history, post_status, propose_task, request_approval and so on) and their schemas.
 8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
@@ -325,3 +343,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: moved to its own private repository, ghostnet-labs/orchy, with the plan's history; supernova will only hold an install hook.
 - 2026-12-17: ROADMAP.md places every feature in a release (v0.1 web first, v0.2 full crew and TUI, v0.3 many rooms, v0.4 deep tools, v0.5 customization and reach); checked against the plan and chosen mockups by an independent pass. Status rows go to the room stream compactly; TUI pause is `P`.
 - 2026-12-17: first real job will be in supernova (tests, strict PR checks, rebase auto-merge); the goal is chosen when v0.1 is ready.
+- 2026-12-17: VMs from day one: runner boundary, room tools over MCP, a model proxy holding the keys; Linux VM per task, macOS VM per room (Apple allows two macOS VMs at once).
