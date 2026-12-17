@@ -155,15 +155,17 @@ Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission
 - **Density over decoration:** no gradients, glows only on live elements, no emoji. Every number that matters is on screen without a click.
 - **Theme tokens** in one file that builds both the web CSS and the Textual CSS, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
 
-### Style candidates (pick one as the default; all ship as themes)
+### Concepts to choose from (same data, different ways of working)
 
-Five themes on the same screen, each a full token set (colours, fonts, radii, border weight and style, label case, title weight, background texture):
+A first pass at "five styles" was one layout in five colour schemes; those are now themes inside concept 1. The real candidates differ in layout, interaction and look:
 
-1. **Graphite:** near-black, acid-lime signal, Geist and Geist Mono, soft 10 px corners.
-2. **Paper:** warm off-white, ink text, electric-blue signal, IBM Plex Sans and Mono, 4 px corners. For daylight and long reading.
-3. **Phosphor:** amber CRT. Everything in JetBrains Mono, square corners, faint scanlines, agents told apart by letter and shade.
-4. **Blueprint:** navy with a drafting grid, cyan signal, dashed panel edges, Barlow and Space Mono.
-5. **Swiss:** white, black 2 px rules, one red, Inter Tight at heavy weights, no corners.
+1. **Mission control** (Graphite, Geist): flight recorder across the top, room stream and run inspector below, a status column on the side. Dense and analytical; the default for watching closely. Carries the live theme switcher (Graphite, Paper, Phosphor, Blueprint, Swiss).
+2. **Constellation** (deep navy HUD, IBM Plex): the crew as a live graph. Nodes are agents with a progress ring, edges glow with live traffic (consults, handoffs), subagents orbit their lead. Lenses re-weight the graph by flow, cost, load or health. Floating panels for the room, spend, the selected agent and needs-you. Best for seeing who is talking to whom.
+3. **Score** (DAW charcoal, Archivo and DM Mono): orchy as a music arrangement. Tracks per agent with run clips and token waveforms, a red playhead, markers for events, and a mixer: per agent a spend meter, a budget fader, an effort knob, M to pause and S to focus. Drag a clip edge to give a task more time, drag it to another track to hand it over, alt-drag to fork it onto another model.
+4. **Briefing** (newspaper, Newsreader and Public Sans): a front page of what happened since you left: a lead story, your desk (decisions waiting), decisions made without you with Undo and Discuss, a quote from the room, shipped, in flight, spend, crew, parked items and team health. For catching up, not watching.
+5. **Desks** (Swiss white, black rules, one red, Inter Tight): a column per agent, with a huge letter, now (task, progress, ETA, last status), subagents, log, run stats, next and a direct-message box. A pipeline strip across the top and a red needs-you bar across the bottom. For managing people-style.
+
+These can coexist: Briefing for coming back, Desks or Constellation for overview, Mission control or Score for detail. The choice is the default screen and how much to build first.
 
 ### Live customization
 
@@ -256,3 +258,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: UI design: one look for web and TUI (Tokyo Night, Mona Sans, shared tokens with Agent Workspace), three columns, a distinct look per message kind; mockups on a design canvas.
 - 2026-12-17: UI redone as professional mission control (graphite and lime, Geist): flight recorder, context X-ray inspector with fork from here, task graph, burn forecast, models panel, brief me, command palette; TUI in btop style.
 - 2026-12-17: five style candidates (Graphite, Paper, Phosphor, Blueprint, Swiss) as full themes; live customization of theme, text size, density, side column, and card visibility and order, saved per room and device.
+- 2026-12-17: five real concepts on the canvas (Mission control, Constellation, Score, Briefing, Desks); the earlier five styles became themes inside Mission control.
