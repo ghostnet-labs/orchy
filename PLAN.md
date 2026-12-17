@@ -22,6 +22,14 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - **Config: `team.yaml`.** Per agent: role, model id, effort, prompt file, tool allowlist, budget.
 - Considered: Claude Managed Agents (Anthropic hosts the loop and sandbox, with multi-agent support). Ruled out for the core because the team mixes providers, but it could run the Engineer later.
 
+## Agent lifecycle
+
+- An agent is a lasting identity, not a running process: a row in the store with its role, model, prompt, tasks, notes and rolling summary. It never disappears when idle.
+- LLM calls are stateless, so "alive" means `orchyd` is running and the agent's state is stored. Waking an agent means building its context from the store and making a call; between calls it costs nothing.
+- States shown in the UI: idle, thinking, working (a coding run), waiting on you, paused.
+- A coding run's harness subprocess exits when the run ends; its session id is kept on the task so the next run can pick up from it.
+- Agents are created and removed only by editing `team.yaml` (or the UI), never by a room opening or closing. Closing the UI changes nothing.
+
 ## Team (draft)
 
 | Role | Job | Model (example) |
@@ -97,3 +105,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 ## Log
 
 - 2026-12-17: idea and first plan.
+- 2026-12-17: agents are lasting identities that sleep when idle, not processes that a room spins up and tears down.
