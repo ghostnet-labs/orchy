@@ -73,6 +73,11 @@ Mockups: `Fleet.dc.html` (web) and `TUIFleet.dc.html` (TUI), on the canvas under
 - **Web fleet:** a room switcher in the header (search, `⌘0` fleet, `⌘1`–`⌘9` rooms, needs-you count and state per room, new room from template, archived count); five fleet tiles (rooms live, agents working, needs you, goals on track, spend today against the global cap); one row per room in priority order with its goal's segmented progress bar, a 30-slot activity histogram, crew tiles lit by state, spend against its cap and share of fleet tokens, and its state; the rate-limit governor with each key's usage split by room; and on the right the needs-you inbox for every room, each card tagged with its room and carrying its own one-click answer, over an across-rooms feed.
 - **TUI fleet:** the same in panes: rooms table with `▰▱` progress, spinners, crew letters and spend bars, the selected row marked `›`; governor bars in room colours; the across-rooms feed; the needs-you pane answered with `a`/`h`/`w` and `o` to open the room; and a `g` jump popup with fuzzy search, `⌥enter` to open a room in a split.
 
+**Inside one room** the screen is mission control D (web) and the Stage TUI, with the fleet always one step away:
+
+- **Web:** a row of room tabs under the header (Fleet first, then each room with its colour, needs-you count and a behind or paused flag; `⌘0`–`⌘9`), a room switcher in the header showing the room, base branch and priority, "Pause room" instead of pausing everything, fleet spend and agents working at the end of the tab row, and under this room's needs-you card a line for decisions waiting in other rooms that opens the shared inbox.
+- **TUI:** a `fleet › supernova/main` breadcrumb, a tab line of rooms with the same counts and flags, "▲ 1 HERE · 2 ELSEWHERE" in the top bar, and room keys `g0` (fleet) and `g1`–`g9` (rooms), so plain `1`–`5` stay free for focusing panes. The fleet TUI uses the same `g` keys.
+
 Costs: rooms run in parallel, so spend and rate-limit pressure scale with them; the global cap and governor are what keep that in check, and they ship with multi-room support, not after.
 
 ## When something breaks: fix first, you last
@@ -310,3 +315,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: D confirmed as the web design, other mockups kept for reference (canvas and apps/orchy/design/mockups); TUI redesigned to match D.
 - 2026-12-17: stack chosen for performance: Go daemon (official SDKs), Rust/Ratatui TUI, SolidJS web UI embedded in the daemon, protobuf over WebSocket. Many rooms from one interface, with a fleet view, one needs-you inbox, a global cap and a shared rate-limit governor.
 - 2026-12-17: fleet view and room switcher mocked up for web and TUI.
+- 2026-12-17: single-room screens (web D and Stage TUI) gained room tabs, a switcher, fleet totals and a pointer to needs-you in other rooms; room keys are g0–g9 in the TUI.

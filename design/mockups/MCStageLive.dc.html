@@ -32,11 +32,11 @@ body{margin:0;background:#0A0B0D}
 @media (prefers-reduced-motion: reduce){.run,.grow,.flow,.pulse,.breathe,.caret,.fresh{animation:none}}
 </style>
 </helmet>
-<div style="min-height:1000px;background:#0A0B0D;color:#E6E8EB;font-family:Geist,system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column">
+<div style="min-height:1040px;background:#0A0B0D;color:#E6E8EB;font-family:Geist,system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column">
 
 <header style="height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid #1E2228;flex-wrap:wrap">
   <div style="display:flex;align-items:center;gap:9px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" fill="#D4FF3F"></circle><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2"></circle><circle cx="18" cy="10" r="1.6" fill="#E6E8EB"></circle></svg><span style="font-weight:600;font-size:15px;letter-spacing:-.02em">orchy</span></div>
-  <button class="chip">supernova <span class="m" style="color:#838A95;font-size:11.5px">main</span></button>
+  <button class="chip" style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:2px;background:#D4FF3F"></span><b style="font-weight:600">supernova</b><span class="m" style="color:#838A95;font-size:11.5px">main · P1</span><span style="color:#838A95">▾</span></button>
   <div style="display:flex;align-items:center;gap:7px"><span class="pulse" style="width:7px;height:7px;border-radius:50%;background:#D4FF3F"></span><span class="m" style="font-size:11.5px;color:#D4FF3F">LIVE {{clock}}</span></div>
   <div style="display:flex;align-items:center;gap:10px;margin-left:12px;padding:6px 12px;background:#111317;border:1px solid #1E2228;border-radius:8px">
     <span style="font-weight:600">orchy --install</span>
@@ -53,9 +53,21 @@ body{margin:0;background:#0A0B0D}
     <span>TOK/MIN <b style="color:#E6E8EB;font-weight:500">{{tpm}}</b></span>
     <span style="display:flex;align-items:center;gap:8px">CAP <span style="width:90px;height:6px;background:#1E2228;border-radius:3px;overflow:hidden;display:block"><span class="grow" style="display:block;height:100%;width:21%;background:#D4FF3F"></span></span><b style="color:#E6E8EB;font-weight:500">$4.12/$20</b></span>
   </div>
-  <button class="chip" style="color:#9BA1AB;min-width:170px;text-align:left">Search or command <span class="m" style="float:right;font-size:11px">⌘K</span></button>
-  <button class="chip" style="color:#FF8A80">Pause</button>
+  <button class="chip" style="color:#9BA1AB">⌘K</button>
+  <button class="chip" style="color:#FF8A80">Pause room</button>
 </header>
+<nav aria-label="Rooms" style="display:flex;gap:2px;padding:0 12px;height:34px;align-items:flex-end;border-bottom:1px solid #1E2228;background:#08090B">
+  <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="7">
+    <a href="#" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:7px 7px 0 0;text-decoration:none;font-size:12.5px;color:{{tb.fg}};background:{{tb.bg}};border-top:2px solid {{tb.top}};opacity:{{tb.op}}">
+      <span style="width:7px;height:7px;border-radius:2px;background:{{tb.color}}"></span>{{tb.name}}
+      <sc-if value="{{tb.needs}}" hint-placeholder-val="{{false}}"><span class="m" style="font-size:10px;background:#D4FF3F;color:#0A0B0D;border-radius:999px;padding:0 6px;font-weight:600">{{tb.needs}}</span></sc-if>
+      <sc-if value="{{tb.flag}}" hint-placeholder-val="{{false}}"><span class="m" style="font-size:10px;color:{{tb.flagC}}">{{tb.flag}}</span></sc-if>
+      <span class="m" style="font-size:10px;color:#5E6570">{{tb.key}}</span>
+    </a>
+  </sc-for>
+  <span style="flex:1"></span>
+  <span class="m" style="font-size:11px;color:#838A95;padding-bottom:8px">fleet $11.40/$40 · 9 agents working</span>
+</nav>
 
 <div style="flex:1;display:flex;gap:12px;padding:12px;flex-wrap:wrap">
 
@@ -131,6 +143,7 @@ body{margin:0;background:#0A0B0D}
       <div style="font-size:14px;font-weight:500;margin:10px 0 8px;line-height:1.4">T-14 passed review. Open a PR from <span class="m" style="font-size:12px">feat/orchy-install</span>?</div>
       <div class="m" style="font-size:11px;color:#9BA1AB;display:flex;gap:10px;margin-bottom:12px"><span>review ✓</span><span>41/41</span><span>+142 −18</span><span>$0.86</span></div>
       <div style="display:flex;gap:6px"><button style="flex:1;background:#D4FF3F;color:#0A0B0D;border:0;border-radius:7px;padding:10px;font:inherit;font-weight:600;cursor:pointer">Approve <span class="m" style="font-size:11px;opacity:.7">A</span></button><button class="chip">Hold</button><button class="chip">Why?</button></div>
+      <a href="#" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #2A3214;font-size:12px;color:#9BA1AB;text-decoration:none"><span>+2 waiting in other rooms</span><span style="width:7px;height:7px;border-radius:2px;background:#5CC8FF"></span><span>nova</span><span style="width:7px;height:7px;border-radius:2px;background:#B79CFF"></span><span>swarm-finder</span><span style="margin-left:auto;color:#D4FF3F">open inbox →</span></a>
     </section>
     <section class="pnl" style="padding:14px;flex:1;display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="color:#E6E8EB">Live run</span><span class="m" style="font-size:11px;color:#838A95">S2-0031 · following</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;padding:2px 7px;border-radius:4px;color:#FFB224;border:1px solid #FFB224">RUNNING · +12 MIN</span></div>
@@ -163,7 +176,7 @@ body{margin:0;background:#0A0B0D}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { t: 0 }; }
   componentDidMount() {
@@ -248,7 +261,16 @@ class Component extends DCLogic {
     ];
     const n = this.state.reduced ? all.length : 6 + (Math.floor(t / 2) % (all.length - 5));
     const out = all.slice(Math.max(0, n - 10), n).map((x, i, arr) => ({ t: x[0], c: x[1], cls: i === arr.length - 1 && !this.state.reduced ? 'fresh' : '' }));
-    return { clock, waiting, tpm, nodes, crew, lanes, ticks, stream, steps, elapsed, tokens, cost, rsteps, out };
+    const tab = (name, color, key, o) => Object.assign({ name, color, key, needs: '', flag: '', flagC: '#838A95', fg: '#9BA1AB', bg: 'transparent', top: 'transparent', op: '1' }, o || {});
+    const tabs = [
+      tab('Fleet', '#E6E8EB', '⌘0'),
+      tab('supernova', '#D4FF3F', '⌘1', { needs: '1', fg: '#E6E8EB', bg: '#111317', top: '#D4FF3F' }),
+      tab('nova', '#5CC8FF', '⌘2', { needs: '1' }),
+      tab('swarm-finder', '#B79CFF', '⌘3', { needs: '1', flag: 'behind', flagC: '#FFB224' }),
+      tab('agent-workspace', '#FF8A4C', '⌘4'),
+      tab('hardware-planner', '#8E96A3', '⌘5', { flag: 'paused', op: '.55' })
+    ];
+    return { tabs, clock, waiting, tpm, nodes, crew, lanes, ticks, stream, steps, elapsed, tokens, cost, rsteps, out };
   }
 }
 </script>

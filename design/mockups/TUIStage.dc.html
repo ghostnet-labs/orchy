@@ -27,14 +27,15 @@ body{margin:0}
 
   <div class="pre" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px;align-items:center">
     <span style="color:#E6E8EB;font-weight:700"><span class="k">◉</span> orchy</span>
-    <span>supernova<span class="d">/main</span></span>
+    <span><span class="d">fleet › </span><span class="k">■</span> supernova<span class="d">/main ▾</span></span>
     <span class="k">● LIVE {{clock}}</span>
     <span><span style="color:#E6E8EB">orchy --install</span> <span style="color:#4CE0B3">████████</span><span style="color:#B79CFF">████</span><span style="color:#FFB224">███</span><span style="color:#2C3139">█</span> <span class="d">75% · eta 15:20</span></span>
     <span style="flex:1"></span>
     <span><span class="d">tok/min</span> {{tpm}}</span>
     <span><span class="d">cap</span> <span class="k">███</span><span style="color:#2C3139">███████████</span> $4.12/$20</span>
-    <span style="background:#D4FF3F;color:#0A0B0D;padding:0 6px;font-weight:700">▲ 1 NEEDS YOU</span>
+    <span style="background:#D4FF3F;color:#0A0B0D;padding:0 6px;font-weight:700">▲ 1 HERE · 2 ELSEWHERE</span>
   </div>
+  <div class="pre" style="margin:-12px -12px 0;padding:2px 12px;background:#08090B;border-bottom:1px solid #1E2228"><sc-for list="{{tabs}}" as="tb" hint-placeholder-count="6"><span style="color:{{tb.fg}};background:{{tb.bg}};padding:0 6px"><span class="d">{{tb.key}} </span><span style="color:{{tb.color}}">■</span> {{tb.name}}<span style="color:#D4FF3F;font-weight:700">{{tb.needs}}</span><span style="color:{{tb.flagC}}">{{tb.flag}}</span></span><span style="color:#2C3139"> │ </span></sc-for><span class="d">  fleet $11.40/$40 · 9 working</span></div>
 
   <div style="flex:1;display:flex;gap:12px;min-height:0">
 
@@ -99,7 +100,7 @@ body{margin:0}
     </div>
   </div>
 
-  <div class="pre d" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px"><span><span class="k">^k</span> palette</span><span><span class="k">1-5</span> focus pane</span><span><span class="k">tab</span> next run</span><span><span class="k">⇧tab</span> ask/queue/steer</span><span><span class="k">b</span> brief me</span><span><span class="k">/</span> search history</span><span><span class="k">+</span> add member</span><span><span class="k">c</span> customize</span><span><span class="k">p</span> pause team</span><span><span class="k">?</span> keys</span></div>
+  <div class="pre d" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px"><span><span class="k">^k</span> palette</span><span><span class="k">g1-9</span> room</span><span><span class="k">g0</span> fleet</span><span><span class="k">1-5</span> focus pane</span><span><span class="k">tab</span> next run</span><span><span class="k">⇧tab</span> ask/queue/steer</span><span><span class="k">/</span> search history</span><span><span class="k">+</span> add member</span><span><span class="k">c</span> customize</span><span><span class="k">p</span> pause team</span><span><span class="k">?</span> keys</span></div>
 </div>
 </div>
 </x-dc>
@@ -200,7 +201,9 @@ class Component extends DCLogic {
     const out = all.slice(Math.max(0, n - 14), n).map((x) => ({ t: x[0], c: x[1] }));
     const md = (name, col, model, p50, cost) => L([(name + '           ').slice(0, 11), col], [(model + '               ').slice(0, 15), DIM], [(p50 + '      ').slice(0, 6), FG], [cost, FG]);
     const models = [md('director', C.D, 'opus-5-5', '4.1s', '$0.41'), md('manager', C.M, 'sonnet-5-5', '2.0s', '$0.08'), md('tech lead', C.T, 'gpt-6.3-astra', '6.8s', '$0.62'), md('engineer+2', C.E, 'opus-5-5', '9.2s', '$2.65'), md('reviewer', C.R, 'gpt-6.3-astra', '5.3s', '$0.95')];
-    return { models, clock, waiting, elapsed, tokens, cost, tpm, spin, graph, progress, lanes, axis: ax, stream, raxis, rsteps, out };
+    const tb = (key, color, name, o) => Object.assign({ key, color, name, needs: '', flag: '', flagC: '#838A95', fg: '#9BA1AB', bg: 'transparent' }, o || {});
+    const tabs = [tb('g0', '#E6E8EB', 'fleet'), tb('g1', '#D4FF3F', 'supernova', { needs: ' ●1', fg: '#E6E8EB', bg: '#1E2228' }), tb('g2', '#5CC8FF', 'nova', { needs: ' ●1' }), tb('g3', '#B79CFF', 'swarm-finder', { needs: ' ●1', flag: ' behind', flagC: '#FFB224' }), tb('g4', '#FF8A4C', 'agent-workspace'), tb('g5', '#8E96A3', 'hardware-planner', { flag: ' paused' })];
+    return { tabs, models, clock, waiting, elapsed, tokens, cost, tpm, spin, graph, progress, lanes, axis: ax, stream, raxis, rsteps, out };
   }
 }
 </script>
