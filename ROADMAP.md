@@ -1,0 +1,148 @@
+# Orchy roadmap
+
+Every feature in [PLAN.md](PLAN.md) has a release here, so nothing is lost by not being first. Decided 2026-12-17: the web UI comes first; the TUI follows in v0.2.
+
+**One rule for v0.1:** the data model, event log and wire schema cover every feature below from day one (rooms, subagents, estimates, the Noticed list, decisions, consults), even where the UI for them comes later. Later releases add behaviour and screens, not migrations.
+
+Releases:
+
+- **v0.1 First loop, on the web:** one room, three agents, the full fix-first loop, the room view (design D, core panels).
+- **v0.2 Full crew and the TUI:** Manager and Tech Lead, task contracts and estimates, staying-on-task rules, the TUI room view.
+- **v0.3 Many rooms:** rooms, fleet view (web and TUI), global cap and rate-limit governor, templates.
+- **v0.4 Deep tools:** subagents, flight recorder replay, the full inspector with fork, task graph, models panel, Brief me, full ⌘K.
+- **v0.5 Make it yours, take it with you:** live customization and themes, notifications, phone access, the menu bar app.
+- **Later:** cross-room work, Managed Agents for the Engineer, ideas parked from the other concepts.
+
+## v0.1 First loop, on the web
+
+Done when: you post a goal in the web UI, close the browser, and later come back to a reviewed branch in a worktree waiting on your approval to open the PR, with the conversation that produced it, its live output, and what it cost.
+
+**Daemon and storage**
+- [ ] `orchyd` in Go, run by launchd (login agent, KeepAlive), installed by `orchy --install`; `orchy --help`
+- [ ] SQLite (WAL), one database file per room plus a rooms index (one room used in v0.1)
+- [ ] Append-only room event log; board, decisions and Noticed list built as views of it
+- [ ] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
+- [ ] Every LLM call logged: agent, model, tokens, cost, latency, cache hits
+- [ ] API keys in the macOS Keychain
+- [ ] `orchy` CLI as a full client of the API: `orchy pause`, `orchy queue` (add, list, reorder, cancel), `orchy status`
+
+**Agents and models**
+- [ ] Provider adapters on the official Anthropic and OpenAI Go SDKs, streaming and tool use
+- [ ] Roster in the store: role, model, effort, prompt, tool allowlist, budget per member; changed live, no restart; `team.yaml` import and export
+- [ ] Three agents: Director, Engineer, Reviewer (Reviewer on a different model family from the Engineer), plus you
+- [ ] Agents as lasting identities: idle, thinking, working, waiting on you, paused
+- [ ] Event-driven wakes: @mention, assignment, change to an owned task; no polling
+- [ ] Context per wake: role prompt, charter, board, decisions, recent thread, rolling summary; `search_history` for older detail; per-agent notes
+- [ ] Coding runs: the Engineer drives a coding harness in the task's worktree; session id kept on the task to resume
+- [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
+- [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
+
+**Work and git**
+- [ ] Tasks with owner, state (todo, doing, review, blocked, done), acceptance criteria and a thread (the Director writes criteria until the Tech Lead arrives in v0.2)
+- [ ] One worktree per task (task = branch = worktree = PR); removed after merge or drop
+- [ ] Read-only reference checkout of the base branch per room, refreshed on merge
+- [ ] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
+
+**The loop**
+- [ ] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
+- [ ] Limits per problem: fix attempts, peer consults, token budget each
+- [ ] Straight-to-you cases: gates, missing access, product decisions
+- [ ] Cause-and-fix events written to the ledger
+- [ ] Loop guards: hop limit per thread, "no reply needed" as a valid action
+- [ ] Budgets per task and per day; overrun stops and asks
+- [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting
+- [ ] Kill switch: pause the room or one agent (UI and `orchy pause`)
+
+**Talking to the room**
+- [ ] The room never blocks you; per-agent inboxes
+- [ ] Director answers by default; @mention anyone
+- [ ] Ask, Queue and Steer, chosen by you or sorted by the Director; Steer read at the next safe point; stop pauses or cancels now
+- [ ] The Queue: add, reorder, edit, cancel; the Director replies to a Queue message with its place in line; next objective starts when the active one finishes; one active objective at a time
+
+**Status**
+- [ ] Milestone updates and a heartbeat (15 min default) in one fixed shape: done, doing, next, on track or behind, ETA
+- [ ] "No change" heartbeats written by `orchyd` from events, no model call
+- [ ] Behind measured against an estimate, not self-reported (estimates by the Director until v0.2)
+- [ ] Updates land in full in the task's thread and as one compact row in the room stream; heartbeat rows are muted and hidden by the Status filter; heartbeat interval set per room
+- [ ] Status by goal (goal progress, tasks, ETA) and by agent (crew progress)
+
+**Web UI (SolidJS, embedded in the binary): design D, core panels**
+- [ ] Graphite look: tokens, Geist and Geist Mono, agent hues and letter tiles, states written out, Reduce Motion respected
+- [ ] Header: room, live clock, goal progress bar, tokens per minute, cap meter, ⌘K (basic: jump and actions), Pause
+- [ ] Crew progress: bar, state and ETA per agent
+- [ ] Flight recorder (live, 1 h window; Canvas): runs per lane, now line, overrun hatching; click a run to follow it
+- [ ] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread
+- [ ] Task board (todo, doing, review, blocked, done) and each task's own thread
+- [ ] Rail: Mission control, Room, Settings (Task graph, Worktrees and diffs, Spend and Models arrive in v0.4)
+- [ ] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit
+- [ ] Desktop and browser notifications for needs-you (phone in v0.5)
+- [ ] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
+- [ ] Needs-you card with evidence, waiting timer and one-key answers (approve, hold, why)
+- [ ] Live run panel: step trace against estimate and now, live elapsed, tokens and cost, streaming output, Steer, Ask a peer, Stop
+- [ ] Inspector (basic) for finished runs: tokens, cost, cache hit, tool calls, diff, check
+- [ ] Crew editor: add, remove and edit members live
+- [ ] Spend: today against cap, burn rate
+- [ ] Narrow screens stack the columns
+
+## v0.2 Full crew and the TUI
+
+- [ ] Manager: breaks objectives into tasks, assigns, chases, daily standup; decide whether to merge with Director (PLAN open question 6)
+- [ ] Tech Lead: task contracts (criteria plus planned file list), estimates in time and tokens, unblocks the Engineer
+- [ ] Escalation split: Tech Lead for technical, Director for scope
+- [ ] Staying on task: blocker test, Noticed list (deduplicated, linked, promoted only by Director or you), blocker depth limit of one, files outside the plan need the Tech Lead's OK, Reviewer reviews the diff against criteria, overrun means re-scope
+- [ ] Urgent items preempt at a safe point (work in progress committed to the task branch), then resume
+- [ ] Director's digest on your schedule; Noticed list triaged after each task
+- [ ] Work-in-progress limit configurable
+- [ ] A Steer that changes what's wanted goes to the Tech Lead to update the task contract
+- [ ] TUI room view in Rust and Ratatui (design TUIStage): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop, `i` inspector, `tab` next run, footer keys (`P` pauses the room, so `p` stays ask-a-peer), `--no-motion` and `NO_COLOR`, works over SSH. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
+- [ ] Crew graph in the web UI's left column (Constellation's idea, as in design D)
+- [ ] Theme tokens file shared by the web CSS and the TUI colours
+
+## v0.3 Many rooms
+
+- [ ] Any number of rooms per `orchyd`, isolated; repo binding per room
+- [ ] Fleet view, web (design Fleet): switcher with search and `⌘0`–`⌘9`, five fleet tiles, rooms by priority with progress, activity, crew, spend and state, rate-limit governor, needs-you inbox for every room, across-rooms feed
+- [ ] Fleet view, TUI (design TUIFleet): rooms table, governor bars, feed, inbox with `a`/`h`/`w`/`o`, `g` jump popup with search, `⌥enter` split
+- [ ] Single-room views linked to the fleet: room tabs, switcher, fleet totals, "waiting in other rooms" line; TUI `g0`–`g9`
+- [ ] Global daily cap over room caps; rate-limit governor per provider key, shared by room priority you set
+- [ ] Crew templates: save a crew, start rooms from it; also a blank new room
+- [ ] Pause, archive (still searchable) and delete rooms independently; Pause all; show archived rooms (`z` in the TUI)
+- [ ] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
+- [ ] Fleet shows when the global cap will be hit at the current rate
+- [ ] Rooms searchable in the ⌘K palette
+- [ ] Notifications name their room
+
+## v0.4 Deep tools
+
+- [ ] Subagents: per-role fan-out threshold for independent tasks (no file overlap), caps, slice of parent budget, cheaper model per role, parent accountable, merges one at a time rebased and retested; Engineer, Reviewer and Tech Lead fan out
+- [ ] Flight recorder: 15 min to 24 h windows, consult arcs, scrub and replay
+- [ ] Inspector, the context X-ray: context window as a stacked bar, every tool call, open worktree, replay run, fork from here (other model or a steer)
+- [ ] Fork onto another model from the live run panel (`f` in the TUI)
+- [ ] Focus mode: the live run panel full screen, with goal tree and minimap (design C)
+- [ ] Cockpit mode: gauges and crew cards for overview (design B)
+- [ ] Task graph per goal: dependencies, state, overruns, overlapping file lists linked
+- [ ] Rail gains Task graph, Worktrees and diffs (every task's worktree, branch, diff and checks), Spend and Models
+- [ ] Burn and forecast: cost per goal against budget, cap-hit time
+- [ ] Models panel: per agent p50 latency, tokens, cost, cache hit, refusals and fallbacks; swap live and compare before and after
+- [ ] Brief me: catch-up since you last looked, linked into the recorder, including decisions made without you with Undo and Discuss (from the Briefing concept)
+- [ ] ⌘K full: every action and object, full-text search over room history
+
+## v0.5 Make it yours, take it with you
+
+- [ ] Customize panel (web) and the same in the TUI palette: theme, text size (90 to 125 percent), density, side column, show, hide and reorder cards, drag to move and resize
+- [ ] Themes: Graphite, Paper, Phosphor, Blueprint, Swiss, and your own from the token file
+- [ ] Saved layouts per room and per device; reset to default
+- [ ] Notifications for needs-you on the phone (PLAN open question 11)
+- [ ] Web UI reachable away from home over the tailnet
+- [ ] Menu bar app in Swift showing team status
+- [ ] supernova install hook in `setup/dependencies.sh`
+
+## Later
+
+- [ ] Cross-room dependencies: a goal waiting on another room's goal, linked by you or the Directors
+- [ ] Claude Managed Agents as an option for running the Engineer
+- [ ] Ideas parked from the other concepts (mockups in `design/mockups/`):
+  - Constellation: lenses that re-weight the crew graph by flow, cost, load or health
+  - Score: per-agent mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a run to extend its time or hand the task to another agent
+  - Briefing: a full front-page catch-up screen
+  - Desks: a column per agent with a direct-message box

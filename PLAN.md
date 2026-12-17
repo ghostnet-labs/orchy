@@ -132,7 +132,7 @@ Every agent reports on its own, often and plainly, without being asked.
 - **One fixed shape:** done since last update, doing now, next, on track or behind, ETA. Short enough to read at a glance.
 - **Nothing new is still an update:** "No change since 14:05, still running the test suite, on track." orchyd writes these from the task's events, with no model call, so they cost nothing.
 - **Behind is measured, not self-reported.** The Tech Lead gives each task an estimate (time and tokens); orchyd compares it with the actuals and marks the task behind. The agent's update must then say so and why, and what it's doing about it.
-- **Where they go:** to the task's thread and the status view, not the main chat, so the room stays readable. The Director rolls them into a short digest for you on a schedule you set.
+- **Where they go:** in full to the task's thread and the status view; the room stream gets one compact row per update, and heartbeat rows are muted and hidden by the Status filter, so the room stays readable. The Director rolls them into a short digest for you on a schedule you set.
 
 ## Agents as leads of their own work
 
@@ -246,7 +246,7 @@ Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStag
 - **Left:** `1` crew graph drawn in box characters, with a marching packet along live edges (the Engineer–Reviewer consult) and a pulsing review-passed edge; `2` crew progress, a `▰▱` bar, spinner and ETA per agent and subagent; spend, with burn sparkline, goal budget and a models table (model, p50, cost today).
 - **Centre:** `3` flight recorder in block characters with a lime now line and hatched overruns; `4` room stream with kind tags, a typing indicator and the Ask/Queue/Steer composer.
 - **Right:** needs-you card with a waiting timer, answered with `a`, `h` or `w`; `5` live run for the followed run: step trace against the estimate (`┆`) and now (`│`) markers with the running step shimmering, live elapsed, tokens and cost, and the output streaming like a terminal. Keys: `s` steer, `p` ask a peer, `f` fork onto another model, `x` stop, `i` inspector, `tab` follow the next run.
-- **Footer:** `^k` palette, `1`–`5` focus pane, `⇧tab` message kind, `b` brief me, `/` search history, `+` add member, `c` customize, `p` pause team, `?` keys. Spinners and streaming stop under Reduce Motion (in the terminal, an `--no-motion` flag and `NO_COLOR` too). Works over SSH.
+- **Footer:** `^k` palette, `1`–`5` focus pane, `⇧tab` message kind, `b` brief me, `/` search history, `+` add member, `c` customize, `P` pause the room (shift, so `p` stays ask-a-peer), `?` keys. Spinners and streaming stop under Reduce Motion (in the terminal, an `--no-motion` flag and `NO_COLOR` too). Works over SSH.
 
 ### Both
 
@@ -260,16 +260,9 @@ Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStag
 - Every LLM call is logged with agent, model, tokens, cost and latency; live spend per agent and a daily cap.
 - Replay a thread and see exactly what context an agent had when it acted.
 
-## MVP (v0.1)
+## Releases
 
-1. `orchyd` with SQLite, one channel, @mentions, installed under launchd by `orchy --install`.
-2. Two providers (Anthropic and OpenAI), model per agent from `team.yaml`.
-3. Three agents first (Director, Engineer, Reviewer) plus you; add Manager and Tech Lead once the loop works.
-4. The task board with states.
-5. The web UI: chat, board, spend.
-6. Budgets, hop limit, pause.
-
-Done when: you post a goal, close the browser, and later come back to a reviewed branch in a worktree, with the conversation that produced it and what it cost.
+See [ROADMAP.md](ROADMAP.md): every feature in this plan is assigned to a release there. Decided 2026-12-17: web UI first (v0.1), TUI in v0.2; v0.1's data model and schema cover every feature so later releases add behaviour and screens, not migrations.
 
 ## Stack (decided 2026-12-17: performance over simplicity)
 
@@ -296,7 +289,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 ## Open questions (ranked by what blocks building)
 
 1. ~~**Where orchy lives.**~~ Decided 2026-12-17: its own private repository, `ghostnet-labs/orchy`.
-2. **The v0.1 cut, redone.** The MVP section predates the stack, rooms and UI decisions. Settle what ships first: one room or several, which three agents, web room view or TUI first, and which advanced tools wait.
+2. ~~**The v0.1 cut.**~~ Decided 2026-12-17: web first; every feature placed in ROADMAP.md.
 3. **The first real job.** Which repo and goal the team dogfoods on first.
 4. **Unattended safety.** How agents with a shell are contained: worktrees and allowlists only, or also a sandbox (macOS sandbox profiles, a container or a VM), and what they may never touch.
 5. **The coding harness.** Claude Agent SDK as a sidecar versus Claude Code headless for Claude engineers, Codex CLI for OpenAI ones, and how their permissions map onto orchy's role allowlists.
@@ -330,3 +323,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: single-room screens (web D and Stage TUI) gained room tabs, a switcher, fleet totals and a pointer to needs-you in other rooms; room keys are g0–g9 in the TUI.
 - 2026-12-17: UI direction settled; open questions re-ranked for the move to building.
 - 2026-12-17: moved to its own private repository, ghostnet-labs/orchy, with the plan's history; supernova will only hold an install hook.
+- 2026-12-17: ROADMAP.md places every feature in a release (v0.1 web first, v0.2 full crew and TUI, v0.3 many rooms, v0.4 deep tools, v0.5 customization and reach); checked against the plan and chosen mockups by an independent pass. Status rows go to the room stream compactly; TUI pause is `P`.
