@@ -32,20 +32,21 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - States shown in the UI: idle, thinking, working (a coding run), waiting on you, paused.
 - A coding run's harness subprocess exits when the run ends; its session id is kept on the task so the next run can pick up from it.
 - Members are added and removed live from the web UI, TUI or CLI, never by a room opening or closing. Closing the UI changes nothing.
-- Removing an agent keeps its messages (marked as having left) and hands its open tasks back to the Manager, or to you if there is none.
+- Removing an agent keeps its messages (marked as having left) and hands its open tasks back to the Director.
 
 ## Team (draft)
 
 | Role | Job | Model (example) |
 |---|---|---|
-| Director | Owns goals with you, turns your asks into objectives, makes the calls below your gates. The only agent that messages you unprompted | Claude Opus 5.5 |
-| Manager | Breaks objectives into tasks, assigns them, chases blocked work, writes the daily standup | a cheaper model |
+| Director | Owns goals with you, turns your asks into objectives, breaks them into tasks and assigns them, chases blocked work, runs the Queue, the standup and digest, triages the Noticed list, and makes the calls below your gates. The only agent that messages you unprompted; never does long work itself | Claude Opus 5.5 |
 | Tech Lead | Designs each task, writes acceptance criteria, unblocks the Engineer | OpenAI model of your choice |
 | Engineer | Writes code in a worktree through a coding harness, on a branch | Claude Opus 5.5 |
 | Reviewer | Reviews diffs, runs the tests, approves or sends back with evidence | OpenAI model of your choice |
 | You | Member: @mention anyone, answer questions, approve gates | - |
 
-A reviewer from a different model family than the engineer catches different mistakes; that is a real payoff of per-agent models. Director and Manager overlap: if they just echo each other, merge them.
+A reviewer from a different model family than the engineer catches different mistakes; that is a real payoff of per-agent models.
+
+**Four roles (decided 2026-12-17):** the Manager merged into the Director. The Tech Lead took contracts and estimates and `orchyd` writes routine status, so a separate Manager would mostly echo the Director. One coordinator means less echo, less cost and one head for coordination. If the Director ever gets slow to answer you, a Manager can return as a separate role.
 
 ## How they talk (the hard part)
 
@@ -142,7 +143,7 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 - **When the parent fans out:** more than X ready tasks (set per role) that are independent, meaning their planned file lists don't overlap, which the task contracts already record. Overlapping tasks run one after another.
 - **Caps:** a maximum number of subagents at once per agent, and the total stays inside the parent's budget.
 - **The parent stays accountable:** it checks each subagent's result against the task's criteria, posts the status updates, and hands finished work to the Reviewer. Branches merge one at a time, each rebased and retested on the last, because tasks with separate files can still break each other.
-- **Who fans out:** the Engineer (tasks in parallel), the Reviewer (several reviews at once), the Tech Lead (subagents that read and research code). Not the Director or Manager: coordination stays in one head.
+- **Who fans out:** the Engineer (tasks in parallel), the Reviewer (several reviews at once), the Tech Lead (subagents that read and research code). Not the Director: coordination stays in one head.
 - **Model per subagent:** each role can name a cheaper model for its subagents on simple tasks.
 
 
@@ -206,7 +207,7 @@ Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission
 
 - **Graphite and one signal colour.** Near-black ground (#0A0B0D), panels a step lighter with hairline borders, one acid-lime signal (#D4FF3F) kept for what is live: the now line, the live dot, needs-you, the primary action. Amber means behind, red means stopped or failing.
 - **Type:** Geist for words, Geist Mono with tabular numbers for every id, model, time, count and cost. Small mono capitals label each panel.
-- **Agent identities:** each agent has a hue and a letter tile (Director violet, Manager sky, Tech Lead orange, Engineer mint, Reviewer rose), used on its lane, its name and its rows. States are always written out as well.
+- **Agent identities:** each agent has a hue and a letter tile (Director violet, Tech Lead orange, Engineer mint, Reviewer rose; sky is free for a future role), used on its lane, its name and its rows. States are always written out as well.
 - **Density over decoration:** no gradients, glows only on live elements, no emoji. Every number that matters is on screen without a click.
 - **Theme tokens** in one file that builds both the web CSS and the TUI's colours, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
 
@@ -303,7 +304,7 @@ Any language is allowed; each part gets the one that makes it fastest where it m
 - **Web UI: SolidJS and TypeScript, built with Vite.** Fine-grained reactivity updates the exact DOM nodes that change, with no virtual-DOM diffing, which is what a screen of tickers and streams needs. The flight recorder, crew graph and run trace draw on Canvas (moving to WebGL only if lane counts demand it). The built files are embedded in the `orchyd` binary, so there is one thing to install.
 - **Wire format: Protocol Buffers over WebSocket.** One schema, with types generated for Go, Rust and TypeScript, so the three can't drift; binary frames for the event stream, a JSON mode for debugging. Clients resume from the last sequence number they saw.
 - **Coding harness (decided 2026-12-17): the Claude Agent SDK (TypeScript) for the Engineer,** run inside the VM by `orchy-runner`. It is the only option checked that has everything the runner boundary needs: model calls through the proxy (`ANTHROPIC_BASE_URL`), room tools over MCP (`mcpServers`), a per-call permission decision in code (`canUseTool`, `PreToolUse` hooks) to enforce each role's allowlist, mid-run steering (`streamInput`) and Stop (`interrupt`), streamed steps, and resume by session id. The VM image therefore carries Node, and v0.1's Engineer is a Claude model.
-- **Other roles (Director, Reviewer, later Tech Lead and Manager) run on orchy's own agent loop in Go** on either provider; their file reads and test runs execute in the VM through the runner. The Reviewer can stay on an OpenAI model for a second model family.
+- **Other roles (Director, Reviewer, and from v0.2 the Tech Lead) run on orchy's own agent loop in Go** on either provider; their file reads and test runs execute in the VM through the runner. The Reviewer can stay on an OpenAI model for a second model family.
 - **Codex as an Engineer comes later:** `codex exec` documents no per-call permission decision and no mid-run steering or interrupt (only resume after a run ends), and a custom provider must speak OpenAI's Responses API.
 - **To verify in a spike before relying on it:** how the SDK's own sandbox behaves switched off inside a VM, and the request format it sends through the proxy.
 - **Later, a menu bar app in Swift,** like the other supernova apps.
@@ -326,7 +327,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 3. ~~**The first real job.**~~ Decided 2026-12-17: supernova. The exact goal is picked when v0.1 runs, so it is current: small, covered by `./setup.sh --test`, one PR, one area, and nothing that repairs the machine (`./setup.sh --fix` stays off limits).
 4. ~~**Unattended safety.**~~ Decided 2026-12-17: VMs from day one, behind a runner boundary (see Isolation).
 5. ~~**The coding harness.**~~ Decided 2026-12-17: Claude Agent SDK for the Engineer, orchy's own loop for other roles, Codex later (see Stack).
-6. **Roles for real.** Each role's charter, decision rights and system prompt; whether Director and Manager merge.
+6. **Roles for real.** Each role's charter, decision rights and system prompt. (Decided 2026-12-17: four roles, the Manager merged into the Director.)
 7. **Agent tools.** The exact tool set (ask_peer, search_history, post_status, propose_task, request_approval and so on) and their schemas.
 8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
 9. **Default numbers.** Budgets per task, room and day; hop, attempt and consult limits; heartbeat interval; subagent fan-out threshold.
@@ -361,3 +362,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: VMs from day one: runner boundary, room tools over MCP, a model proxy holding the keys; Linux VM per task, macOS VM per room (Apple allows two macOS VMs at once).
 - 2026-12-17: login model settled: model and GitHub credentials stay with orchyd on the Mac, website sessions live in each room's VM; rooms beyond code get a browser in the VM with a live view and purchases behind a needs-you gate.
 - 2026-12-17: Engineer runs on the Claude Agent SDK inside the VM; other roles on orchy's own Go loop; Codex as an Engineer deferred (no documented mid-run steering or per-call permissions).
+- 2026-12-17: Manager merged into the Director; the crew is Director, Tech Lead, Engineer and Reviewer.

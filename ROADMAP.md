@@ -7,7 +7,7 @@ Every feature in [PLAN.md](PLAN.md) has a release here, so nothing is lost by no
 Releases:
 
 - **v0.1 First loop, on the web:** one room, three agents, the full fix-first loop, the room view (design D, core panels).
-- **v0.2 Full crew and the TUI:** Manager and Tech Lead, task contracts and estimates, staying-on-task rules, the TUI room view.
+- **v0.2 Full crew and the TUI:** the Tech Lead, task contracts and estimates, staying-on-task rules, the TUI room view.
 - **v0.3 Many rooms:** rooms, fleet view (web and TUI), global cap and rate-limit governor, templates.
 - **v0.4 Deep tools:** subagents, flight recorder replay, the full inspector with fork, task graph, models panel, Brief me, full ⌘K.
 - **v0.5 Make it yours, take it with you:** live customization and themes, notifications, phone access, the menu bar app.
@@ -98,7 +98,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.2 Full crew and the TUI
 
-- [ ] Manager: breaks objectives into tasks, assigns, chases, daily standup; decide whether to merge with Director (PLAN open question 6)
+- [ ] Director's coordination duties in full (the merged Manager role): split goals into tasks, assign, chase blocked work, daily standup
 - [ ] Tech Lead: task contracts (criteria plus planned file list), estimates in time and tokens, unblocks the Engineer
 - [ ] Escalation split: Tech Lead for technical, Director for scope
 - [ ] Staying on task: blocker test, Noticed list (deduplicated, linked, promoted only by Director or you), blocker depth limit of one, files outside the plan need the Tech Lead's OK, Reviewer reviews the diff against criteria, overrun means re-scope
