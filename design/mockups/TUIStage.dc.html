@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy TUI, Stage with live run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.pre{white-space:pre}
+.box{position:relative;border:1px solid #2C3139;border-radius:6px;padding:12px 12px 8px;box-sizing:border-box}
+.focus{border-color:#D4FF3F}
+.ttl{position:absolute;top:-9px;left:10px;background:#0A0B0D;padding:0 6px;color:#E6E8EB;font-weight:600;white-space:pre}
+.k{color:#D4FF3F}
+.d{color:#838A95}
+.caret{animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.caret{animation:none}}
+</style>
+</helmet>
+<div style="width:1400px;height:880px;box-sizing:border-box;background:#050506;padding:12px;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#C9CED6">
+<div style="height:100%;box-sizing:border-box;background:#0A0B0D;border:1px solid #1E2228;border-radius:10px;padding:0 12px;display:flex;flex-direction:column;gap:14px;overflow:hidden">
+
+  <div class="pre" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px;align-items:center">
+    <span style="color:#E6E8EB;font-weight:700"><span class="k">◉</span> orchy</span>
+    <span>supernova<span class="d">/main</span></span>
+    <span class="k">● LIVE {{clock}}</span>
+    <span><span style="color:#E6E8EB">orchy --install</span> <span style="color:#4CE0B3">████████</span><span style="color:#B79CFF">████</span><span style="color:#FFB224">███</span><span style="color:#2C3139">█</span> <span class="d">75% · eta 15:20</span></span>
+    <span style="flex:1"></span>
+    <span><span class="d">tok/min</span> {{tpm}}</span>
+    <span><span class="d">cap</span> <span class="k">███</span><span style="color:#2C3139">███████████</span> $4.12/$20</span>
+    <span style="background:#D4FF3F;color:#0A0B0D;padding:0 6px;font-weight:700">▲ 1 NEEDS YOU</span>
+  </div>
+
+  <div style="flex:1;display:flex;gap:12px;min-height:0">
+
+    <div style="width:330px;display:flex;flex-direction:column;gap:14px">
+      <div class="box">
+        <span class="ttl"><span class="k">1</span> crew graph <span class="d">· edges = traffic</span></span>
+        <sc-for list="{{graph}}" as="ln" hint-placeholder-count="11"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+      </div>
+      <div class="box">
+        <span class="ttl"><span class="k">2</span> crew progress <span class="d">· task · eta</span></span>
+        <sc-for list="{{progress}}" as="ln" hint-placeholder-count="7"><div class="pre" style="line-height:22px"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="5"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+      </div>
+      <div class="box" style="flex:1">
+        <span class="ttl"><span class="k">·</span> spend</span>
+        <div class="pre"><span class="d">today </span><span style="color:#E6E8EB">$4.12</span><span class="d"> of $20 · cap 19:40</span></div>
+        <div class="pre"><span class="d">burn  </span><span class="k">▁▂▁▃▃▅▄▆▇▆▇</span><span class="d"> $1.84/h</span></div>
+        <div class="pre"><span class="d">goal  </span><span style="color:#E6E8EB">█████████████</span><span style="color:#2C3139">███████</span><span class="d"> $1.92/$3</span></div>
+        <div class="pre d" style="margin-top:8px">agent      model          p50   today</div>
+        <sc-for list="{{models}}" as="ln" hint-placeholder-count="5"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+      </div>
+    </div>
+
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+      <div class="box">
+        <span class="ttl"><span class="k">3</span> flight recorder <span class="d">· 1h · ←/→ scrub · enter follow</span></span>
+        <div class="pre d">{{axis}}</div>
+        <sc-for list="{{lanes}}" as="ln" hint-placeholder-count="7"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="5"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+      </div>
+      <div class="box" style="flex:1;display:flex;flex-direction:column">
+        <span class="ttl"><span class="k">4</span> room <span class="d">· all chat status consult fix</span></span>
+        <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+          <sc-for list="{{stream}}" as="s" hint-placeholder-count="9">
+            <div style="display:flex;gap:8px"><span class="d" style="flex-shrink:0">{{s.time}}</span><span class="pre" style="flex-shrink:0;width:76px;color:{{s.kc}}">{{s.kind}}</span><span><span style="color:{{s.wc}}">{{s.who}}</span> {{s.text}}</span></div>
+          </sc-for>
+          <div style="display:flex;gap:8px"><span class="d">now  </span><span class="pre" style="width:76px;color:#4CE0B3">TYPING</span><span><span style="color:#8FE9CB">sub-2</span> <span class="d">is writing a status update {{spin}}</span></span></div>
+        </div>
+        <div class="pre" style="border-top:1px solid #2C3139;padding-top:6px;margin-top:6px"><span style="background:#E6E8EB;color:#0A0B0D;padding:0 4px">ask</span> <span class="d">queue steer</span>  <span class="k">›</span> <span class="d">@agent /command or words</span><span class="caret" style="background:#D4FF3F"> </span></div>
+      </div>
+    </div>
+
+    <div style="width:470px;display:flex;flex-direction:column;gap:14px">
+      <div class="box focus">
+        <span class="ttl" style="color:#D4FF3F">▲ needs you <span class="d">· director · waiting {{waiting}}</span></span>
+        <div>T-14 passed review. Open PR from feat/orchy-install, rebase auto-merge?</div>
+        <div class="pre d">review ✓  tests 41/41  +142 −18  $0.86</div>
+        <div class="pre" style="margin-top:4px"><span style="background:#D4FF3F;color:#0A0B0D;padding:0 6px;font-weight:700">a approve</span>  h hold  w why?</div>
+      </div>
+      <div class="box" style="flex:1;display:flex;flex-direction:column;min-height:0">
+        <span class="ttl"><span class="k">5</span> live run <span class="d">· following S2-0031 · tab next run</span></span>
+        <div class="pre" style="display:flex;justify-content:space-between"><span style="color:#E6E8EB;font-weight:700">sub-2 · T-15 uninstall</span><span style="color:#FFB224">{{spin}} RUNNING +12m</span></div>
+        <div class="pre d">sonnet-5-5 · led by engineer · feat/orchy-uninstall</div>
+        <div class="pre" style="margin-top:4px"><span class="d">elapsed</span> {{elapsed}}  <span class="d">tokens</span> {{tokens}}  <span class="d">cost</span> {{cost}}</div>
+        <div class="pre d" style="margin-top:8px">{{raxis}}</div>
+        <sc-for list="{{rsteps}}" as="ln" hint-placeholder-count="9"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}};background:{{c.bg}}">{{c.t}}</span></sc-for></div></sc-for>
+        <div style="flex:1;margin-top:10px;border:1px solid #1E2228;background:#07080A;border-radius:4px;padding:6px 10px;display:flex;flex-direction:column;min-height:0;overflow:hidden">
+          <div class="pre d" style="display:flex;justify-content:space-between;margin-bottom:auto"><span>live output · step 9</span><span>stdout+stderr</span></div>
+          <sc-for list="{{out}}" as="o" hint-placeholder-count="8"><div class="pre" style="color:{{o.c}}">{{o.t}}</div></sc-for>
+          <div><span class="caret" style="display:inline-block;width:7px;height:13px;background:#4CE0B3;vertical-align:-2px"></span></div>
+        </div>
+        <div class="pre d" style="margin-top:6px"><span class="k">s</span> steer  <span class="k">p</span> ask peer  <span class="k">f</span> fork model  <span class="k">x</span> stop  <span class="k">i</span> inspector</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pre d" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px"><span><span class="k">^k</span> palette</span><span><span class="k">1-5</span> focus pane</span><span><span class="k">tab</span> next run</span><span><span class="k">⇧tab</span> ask/queue/steer</span><span><span class="k">b</span> brief me</span><span><span class="k">/</span> search history</span><span><span class="k">+</span> add member</span><span><span class="k">c</span> customize</span><span><span class="k">p</span> pause team</span><span><span class="k">?</span> keys</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":880}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0, reduced: false }; }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => { this.setState({ reduced: mq.matches }); if (mq.matches) { clearInterval(this.timer); this.timer = null; } else if (!this.timer) { this.timer = setInterval(() => this.setState({ t: this.state.t + 1 }), 500); } };
+    mq.addEventListener('change', this.onMq); this.mq = mq; this.onMq();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  renderVals() {
+    const tick = this.state.t, t = Math.floor(tick / 2), pad = (n) => String(n).padStart(2, '0');
+    const FG = '#C9CED6', DIM = '#838A95', OFF = '#2C3139';
+    const C = { D: '#B79CFF', M: '#5CC8FF', T: '#FF8A4C', E: '#4CE0B3', R: '#FF5C8A', S: '#8FE9CB', W: '#FFB224', L: '#D4FF3F', Y: '#E6E8EB' };
+    const L = (...p) => ({ cs: p.map((x) => ({ t: x[0], c: x[1] || FG, w: x[2] ? '700' : '400' })) });
+    const spinF = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+    const spin = this.state.reduced ? '●' : spinF[tick % 10];
+    const secs = 16 * 60 + 32 + t, w = 42 + t, el = 22 * 60 + t;
+    const clock = '14:' + pad(Math.floor(secs / 60) % 60) + ':' + pad(secs % 60);
+    const waiting = Math.floor(w / 60) + ':' + pad(w % 60);
+    const elapsed = Math.floor(el / 60) + 'm' + pad(el % 60) + 's';
+    const tokens = ((96400 + t * 37) / 1000).toFixed(1) + 'k';
+    const cost = '$' + (0.29 + t * 0.0004).toFixed(2);
+    const tpm = (41.2 + ((t * 7) % 11) / 10).toFixed(1) + 'k';
+    const march = (n, dir) => { let s = ''; for (let i = 0; i < n; i++) s += ((dir > 0 ? i - tick : i + tick) % 4 + 4) % 4 === 0 ? (dir > 0 ? '▸' : '◂') : '─'; return s; };
+    const pulse = tick % 2 ? '▲' : '╎';
+    const graph = [
+      L(['               ', FG], ['(Y)', C.Y, 1], [' you', DIM]),
+      L(['                ┆', OFF], [' queued #2', DIM]),
+      L(['     ', FG], ['(M)', C.M, 1], ['───────', OFF], ['(D)', C.D, 1], ['───────', OFF], ['(T)', C.T, 1]),
+      L(['     idle   ', DIM], ['waiting on you', C.L], ['  T-16 4/6', DIM]),
+      L(['      │         ', OFF], [pulse, C.D], ['  review passed', C.D]),
+      L(['      │         ', OFF], ['╎', C.D]),
+      L(['     ', FG], ['(E)', C.E, 1], [march(7, 1), C.E], ['(R)', C.R, 1], ['  ⇄ consult', DIM]),
+      L(['   leads 2   passed T-14', DIM]),
+      L(['     ╱   ', OFF], ['╲', C.W]),
+      L(['  ', FG], ['(1)', C.S, 1], ['   ', FG], ['(2)', C.W, 1]),
+      L(['   ✓    +12m', DIM])
+    ];
+    const bar = (p, col, n) => { const f = Math.round(p * n); return [['▰'.repeat(f), col], ['▱'.repeat(n - f), OFF]]; };
+    const pr = (mono, name, col, p, bcol, eta, ecol, live) => L([mono + ' ', col, 1], [(name + '           ').slice(0, 10), FG], ...bar(p, bcol, 12), [' ' + (live ? spin : ' ') + ' ', bcol], [eta, ecol]);
+    const progress = [
+      pr('D', 'director', C.D, 1, C.D, 'you', C.L), pr('M', 'manager', C.M, 0, C.M, '—', DIM), pr('T', 'tech lead', C.T, 0.66, C.T, '14:30', FG, true),
+      pr('E', 'engineer', C.E, 0.78, C.E, '15:20', C.W, true), pr('1', 'sub-1', C.S, 1, C.S, 'done', C.E), pr('2', 'sub-2', C.S, 0.78, C.W, '+12m', C.W, true), pr('R', 'reviewer', C.R, 1, C.R, 'done', C.E)
+    ];
+    const W = 56, NOW = 52;
+    const lane = (name, col, runs) => {
+      const cells = []; for (let i = 0; i < W; i++) cells.push(i === NOW ? ['│', C.L] : ['·', OFF]);
+      runs.forEach(([s, n, c, ch]) => { for (let i = s; i < Math.min(s + n, W); i++) if (i !== NOW) cells[i] = [ch || '▆', c]; });
+      const out = [[(name + '           ').slice(0, 11), col]];
+      cells.forEach(([ch, c]) => { const last = out[out.length - 1]; if (out.length > 1 && last[1] === c) last[0] += ch; else out.push([ch, c]); });
+      return L(...out);
+    };
+    const lanes = [
+      lane('director', C.D, [[1, 3, C.D], [39, 2, C.D], [50, 2, C.D]]), lane('manager', C.M, [[3, 5, C.M], [32, 2, C.M]]),
+      lane('tech lead', C.T, [[5, 6, C.T], [45, 7, C.T, '▃'], [53, 3, C.T, '▃']]), lane('engineer', C.E, [[10, 12, C.E], [25, 17, C.E], [43, 4, C.E]]),
+      lane(' └ sub-1', C.S, [[11, 11, C.S]]), lane(' └ sub-2', C.S, [[31, 11, C.S], [42, 10, C.W, '▒'], [53, 3, C.W, '▒']]),
+      lane('reviewer', C.R, [[23, 3, C.R], [43, 2, C.R, '▃'], [46, 6, C.R]])
+    ];
+    const ax = (' '.repeat(11) + '13:20' + ' '.repeat(9) + '13:35' + ' '.repeat(9) + '13:50' + ' '.repeat(9) + '14:05' + ' '.repeat(6)).slice(0, 11 + NOW) + 'now';
+    const stream = [
+      { time: '14:16', kind: 'NEEDS YOU', kc: C.L, who: 'director', wc: C.D, text: 'open PR for T-14?' },
+      { time: '14:15', kind: 'HEARTBEAT', kc: DIM, who: 'reviewer', wc: C.R, text: 'no change since 14:05, on track' },
+      { time: '14:14', kind: 'FIXED', kc: C.E, who: 'engineer', wc: C.E, text: 'launchd PATH lacked Homebrew → plist sets PATH; test ✗→✓' },
+      { time: '14:13', kind: 'CONSULT', kc: C.Y, who: 'engineer→reviewer', wc: C.E, text: 'fails only under launchd (2 replies ▸)' },
+      { time: '14:11', kind: 'STATUS', kc: C.M, who: 'engineer', wc: C.E, text: 'done plist · doing bootstrap · next uninstall · on track, eta 15:20' },
+      { time: '14:03', kind: 'BEHIND', kc: C.W, who: 'sub-2', wc: C.S, text: 'T-15 +12m: bootout differs on macOS 27, retrying' },
+      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'you', wc: C.Y, text: '@director after the installer, add orchy --status' },
+      { time: '14:02', kind: 'CHAT', kc: DIM, who: 'director', wc: C.D, text: 'queued #2 · ~40m · ~$0.70' },
+      { time: '14:00', kind: 'STANDUP', kc: C.M, who: 'manager', wc: C.M, text: 'on track, 1 late (T-15), no blockers' }
+    ];
+    const RW = 36, EST = 27, RNOW = 33;
+    const raxis = ' '.repeat(23) + '0' + ' '.repeat(8) + '6' + ' '.repeat(8) + '12' + ' '.repeat(5) + '18est' + ' '.repeat(2) + '24m';
+    const rstep = (ic, icol, label, s, n, col, live) => {
+      const cells = []; for (let i = 0; i < RW; i++) cells.push(i === RNOW ? ['│', C.L] : i === EST ? ['┆', C.W] : [' ', FG]);
+      for (let i = s; i < Math.min(s + n, RW); i++) if (i !== RNOW && i !== EST) cells[i] = [live ? (((i + tick) % 2) ? '▓' : '▒') : '█', col];
+      const out = [[ic + ' ', icol], [(label + '                    ').slice(0, 21), live ? C.Y : FG]];
+      cells.forEach(([ch, c]) => { const last = out[out.length - 1]; if (out.length > 2 && last[1] === c) last[0] += ch; else out.push([ch, c]); });
+      return { cs: out.map(([tx, c]) => ({ t: tx, c, bg: live ? '#16191E' : 'transparent' })) };
+    };
+    const rsteps = [
+      rstep('·', DIM, 'read T-15 contract', 0, 2, '#8E96A3'), rstep('·', DIM, 'read launchd.py', 2, 3, '#8E96A3'), rstep('✎', FG, 'write uninstall', 5, 8, '#B7BEC9'),
+      rstep('✓', C.E, 'unit tests 12/12', 13, 2, C.E), rstep('✗', '#FF8A80', 'bootout by path', 15, 4, '#FF8A80'), rstep('⇄', C.M, 'status: behind, why', 19, 1, C.M),
+      rstep('·', DIM, 'search_history', 20, 2, '#8E96A3'), rstep('✎', FG, 'use service target', 22, 6, '#B7BEC9'), rstep('▶', C.W, 'bootout gui/501', 28, 5, C.W, true)
+    ];
+    const all = [
+      ['$ git switch -c feat/orchy-uninstall', '#9BA1AB'], ['$ pytest tests/dotfiles/test_orchy_uninstall.py -k unit', '#9BA1AB'],
+      ['............ 12 passed in 0.91s', C.E], ['· status posted: behind 12m, bootout differs on macOS 27', C.M],
+      ['$ launchctl bootout gui/501/dev.orchy.agent', '#9BA1AB'], ['Boot-out failed: 5: Input/output error', '#FF8A80'],
+      ['$ launchctl print gui/501 | grep orchy', '#9BA1AB'], ['    dev.orchy.agent = { active count = 1 }', FG],
+      ['→ retrying by service target, not plist path', C.E], ['$ launchctl bootout gui/501/dev.orchy.agent', '#9BA1AB'],
+      ['$ launchctl print gui/501/dev.orchy.agent', '#9BA1AB'], ['Could not find service "dev.orchy.agent"', FG],
+      ['✓ agent unloaded · removing plist', C.E], ['$ pytest tests/dotfiles/test_orchy_uninstall.py', '#9BA1AB'], ['....... 7 passed in 1.84s', C.E]
+    ];
+    const n = this.state.reduced ? all.length : 10 + (Math.floor(t / 2) % (all.length - 9));
+    const out = all.slice(Math.max(0, n - 14), n).map((x) => ({ t: x[0], c: x[1] }));
+    const md = (name, col, model, p50, cost) => L([(name + '           ').slice(0, 11), col], [(model + '               ').slice(0, 15), DIM], [(p50 + '      ').slice(0, 6), FG], [cost, FG]);
+    const models = [md('director', C.D, 'opus-5-5', '4.1s', '$0.41'), md('manager', C.M, 'sonnet-5-5', '2.0s', '$0.08'), md('tech lead', C.T, 'gpt-6.3-astra', '6.8s', '$0.62'), md('engineer+2', C.E, 'opus-5-5', '9.2s', '$2.65'), md('reviewer', C.R, 'gpt-6.3-astra', '5.3s', '$0.95')];
+    return { models, clock, waiting, elapsed, tokens, cost, tpm, spin, graph, progress, lanes, axis: ax, stream, raxis, rsteps, out };
+  }
+}
+</script>
+</body>
+</html>

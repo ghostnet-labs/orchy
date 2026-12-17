@@ -215,7 +215,13 @@ Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, 
 
 ### TUI
 
-The same model in Textual, styled after btop: numbered panes with titles set into their borders (flight recorder, room, inspector, crew, goal, queue), a flight recorder drawn in block characters with a lime now line, context bars and diff bars in blocks, a goal graph in box-drawing characters, and a key footer (`^k` palette, `1`–`6` focus pane, `tab` message kind, `b` brief me, `/` search history, `+` add member, `p` pause). Needs-you cards answer with `a`, `h` or `w`. It works over SSH.
+Matches the chosen web design (D) in Textual, styled after btop: mockup `TUIStage.dc.html` (the first TUI mockup stays as reference). Three columns of numbered panes, titles set into their borders, the focused pane outlined in lime:
+
+- **Top bar:** room, live clock, the goal's progress bar in coloured blocks, tokens per minute, a cap meter, and a lime NEEDS YOU flag.
+- **Left:** `1` crew graph drawn in box characters, with a marching packet along live edges (the Engineer–Reviewer consult) and a pulsing review-passed edge; `2` crew progress, a `▰▱` bar, spinner and ETA per agent and subagent; spend, with burn sparkline, goal budget and a models table (model, p50, cost today).
+- **Centre:** `3` flight recorder in block characters with a lime now line and hatched overruns; `4` room stream with kind tags, a typing indicator and the Ask/Queue/Steer composer.
+- **Right:** needs-you card with a waiting timer, answered with `a`, `h` or `w`; `5` live run for the followed run: step trace against the estimate (`┆`) and now (`│`) markers with the running step shimmering, live elapsed, tokens and cost, and the output streaming like a terminal. Keys: `s` steer, `p` ask a peer, `f` fork onto another model, `x` stop, `i` inspector, `tab` follow the next run.
+- **Footer:** `^k` palette, `1`–`5` focus pane, `⇧tab` message kind, `b` brief me, `/` search history, `+` add member, `c` customize, `p` pause team, `?` keys. Spinners and streaming stop under Reduce Motion (in the terminal, an `--no-motion` flag and `NO_COLOR` too). Works over SSH.
 
 ### Both
 
@@ -273,3 +279,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: five real concepts on the canvas (Mission control, Constellation, Score, Briefing, Desks); the earlier five styles became themes inside Mission control.
 - 2026-12-17: Mission control chosen as the default screen; three variants (Stage with a crew graph, Cockpit with gauges and crew cards, Focus with a goal tree and run trace), all with live motion.
 - 2026-12-17: favourites A (Stage) and C (Focus), C's live output above all; direction is D, Stage with a live run panel that streams the followed run's output.
+- 2026-12-17: D confirmed as the web design, other mockups kept for reference (canvas and apps/orchy/design/mockups); TUI redesigned to match D.
