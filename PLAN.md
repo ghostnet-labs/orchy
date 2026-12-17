@@ -13,6 +13,8 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - Each agent has its own model, from any provider (Anthropic, OpenAI, ...).
 - Agents run as a background service, so closing the chat doesn't stop them.
 - Add, remove and change team members live, from the web UI or a TUI, with no restart.
+- Agents fix what breaks themselves and ask peers before they ask you; you are the last resort (see below).
+- Pay per token with API keys (Anthropic and OpenAI) rather than driving subscriptions through CLIs.
 
 ## Architecture (proposed)
 
@@ -52,6 +54,24 @@ A reviewer from a different model family than the engineer catches different mis
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
 - **Context per agent:** role prompt, team charter, the board, the decisions, the recent messages of the threads it is in, and a rolling summary of the rest. Anything older it looks up with a `search_history` tool.
 - **Per-agent notes** for what one agent wants to remember.
+
+## When something breaks: fix first, you last
+
+An agent never hands you a bare problem. Each failure climbs this ladder and stops at the first rung that fixes it:
+
+1. **Diagnose.** Find the root cause, not the symptom: reproduce it, read the error, the code and the ledger.
+2. **Fix and prove it.** Fix the cause and show a check that passes now and failed before (usually a test). A fix without a check doesn't count.
+3. **Second opinion.** Ask a peer with `ask_peer`, preferring one on a different model family. Send the symptoms and evidence before your own theory, so the peer isn't anchored on it. Try what the peer finds.
+4. **Escalate inside the team:** Tech Lead for technical problems, Director for scope and priorities.
+5. **You, as a last resort, through the Director.** It arrives as a brief, never a bare problem: what failed, the root cause found, what was tried and why each failed, and options with a recommendation, so you can answer with one click.
+
+Rules around the ladder:
+
+- **Limits per problem:** for example three fix attempts and two peer consults, each with a token budget, then the next rung. Without them a stuck team burns money in circles.
+- **Straight to you, skipping the ladder:** anything behind your gates (spending past budget, outward-facing, destructive), missing access or credentials, and product decisions only you can make.
+- **Scope:** a root cause inside the task is fixed in the task. One outside it becomes a new task on the board, linked to the first, so fixes don't sprawl.
+- **Write it down:** every resolved failure posts a short cause-and-fix event to the ledger, so the team learns from it and the same failure is searchable next time.
+- **Consults are messages too:** `ask_peer` opens a thread with the peer, wakes it like an @mention, and shows in the room, so you can watch them work it out.
 
 ## Room history is the ledger
 
@@ -106,7 +126,7 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 ## Costs and risks
 
 - Token spend: agents that talk to each other unattended can burn money fast, so budgets ship in v0.1, not later.
-- Two providers mean two bills and two sets of rate limits.
+- Two providers mean two bills and two sets of rate limits. Pay per token has no flat-rate ceiling, so the budgets are the only cap.
 - Unattended agents with a shell: worktrees, allowlists and no push without you.
 - Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
 - supernova is a public dotfiles repo. Orchy may outgrow it and move to its own repo; keep private project details out of tracked `team.yaml` and prompts.
@@ -114,7 +134,6 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 
 ## Open questions
 
-- Pay per token with API keys, or drive your Claude Code and Codex subscriptions through their CLIs?
 - What is the team's first real job, and in which repo?
 - One team, or a team per project?
 
@@ -123,3 +142,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: idea and first plan.
 - 2026-12-17: agents are lasting identities that sleep when idle, not processes that a room spins up and tears down.
 - 2026-12-17: live roster edits from web UI and TUI; one worktree per task plus a read-only reference checkout per room; the room log is the ledger, with the board and decisions as views of it.
+- 2026-12-17: fix-first escalation ladder with peer second opinions, you as last resort; API keys rather than subscriptions.
