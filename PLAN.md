@@ -293,9 +293,21 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - supernova is a public dotfiles repo whose CI runs `./setup.sh --test`. Orchy's three toolchains don't fit that well, which argues for its own repository before code lands; keep private project details out of tracked `team.yaml` and prompts either way.
 - Confirm the exact API model id of the OpenAI model you want; orchy takes any id string.
 
-## Open questions
+## Open questions (ranked by what blocks building)
 
-- What is the team's first real job, and in which repo?
+1. **Where orchy lives.** Its own repository (recommended, given three toolchains), public or private, and under which owner.
+2. **The v0.1 cut, redone.** The MVP section predates the stack, rooms and UI decisions. Settle what ships first: one room or several, which three agents, web room view or TUI first, and which advanced tools wait.
+3. **The first real job.** Which repo and goal the team dogfoods on first.
+4. **Unattended safety.** How agents with a shell are contained: worktrees and allowlists only, or also a sandbox (macOS sandbox profiles, a container or a VM), and what they may never touch.
+5. **The coding harness.** Claude Agent SDK as a sidecar versus Claude Code headless for Claude engineers, Codex CLI for OpenAI ones, and how their permissions map onto orchy's role allowlists.
+6. **Roles for real.** Each role's charter, decision rights and system prompt; whether Director and Manager merge.
+7. **Agent tools.** The exact tool set (ask_peer, search_history, post_status, propose_task, request_approval and so on) and their schemas.
+8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
+9. **Default numbers.** Budgets per task, room and day; hop, attempt and consult limits; heartbeat interval; subagent fan-out threshold.
+10. **Data model and wire schema.** The event log, the views built from it, and the protobuf messages.
+11. **Notifications and remote access.** How needs-you reaches the phone, and reaching the web UI away from home (tailnet).
+12. **Testing agents cheaply.** Recorded model responses and a fake provider, so tests don't spend tokens.
+13. **Small confirmations.** The exact OpenAI model id; keys in the Keychain versus a Console sign-in for the daemon.
 
 ## Log
 
@@ -316,3 +328,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: stack chosen for performance: Go daemon (official SDKs), Rust/Ratatui TUI, SolidJS web UI embedded in the daemon, protobuf over WebSocket. Many rooms from one interface, with a fleet view, one needs-you inbox, a global cap and a shared rate-limit governor.
 - 2026-12-17: fleet view and room switcher mocked up for web and TUI.
 - 2026-12-17: single-room screens (web D and Stage TUI) gained room tabs, a switcher, fleet totals and a pointer to needs-you in other rooms; room keys are g0–g9 in the TUI.
+- 2026-12-17: UI direction settled; open questions re-ranked for the move to building.
