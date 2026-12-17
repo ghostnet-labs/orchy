@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy fleet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A0B0D}
+.m{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.lbl{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#838A95}
+.pnl{background:#111317;border:1px solid #1E2228;border-radius:10px}
+.chip{background:#16191E;border:1px solid #23272E;border-radius:7px;color:#E6E8EB;font:inherit;font-size:12px;padding:6px 11px;cursor:pointer}
+.run{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px);animation:stripes 1s linear infinite}
+@keyframes stripes{from{background-position:0 0}to{background-position:17px 0}}
+.grow{transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,255,63,.65)}100%{box-shadow:0 0 0 8px rgba(212,255,63,0)}}
+.pop{animation:pop .25s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pop{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion: reduce){.run,.grow,.pulse,.pop{animation:none}}
+</style>
+</helmet>
+<div style="min-height:1000px;position:relative;background:#0A0B0D;color:#E6E8EB;font-family:Geist,system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column">
+
+<header style="height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid #1E2228">
+  <div style="display:flex;align-items:center;gap:9px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" fill="#D4FF3F"></circle><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2"></circle><circle cx="18" cy="10" r="1.6" fill="#E6E8EB"></circle></svg><span style="font-weight:600;font-size:15px;letter-spacing:-.02em">orchy</span></div>
+  <button onClick="{{toggle}}" class="chip" aria-expanded="{{open}}" style="display:flex;align-items:center;gap:10px;min-width:230px;background:{{swBg}}"><span style="width:8px;height:8px;border-radius:2px;background:#D4FF3F"></span><b style="font-weight:600">Fleet</b><span class="m" style="font-size:11px;color:#838A95">5 rooms</span><span style="margin-left:auto;color:#838A95">▾</span></button>
+  <div style="display:flex;align-items:center;gap:7px"><span class="pulse" style="width:7px;height:7px;border-radius:50%;background:#D4FF3F"></span><span class="m" style="font-size:11.5px;color:#D4FF3F">LIVE {{clock}}</span></div>
+  <div style="flex:1"></div>
+  <div class="m" style="display:flex;gap:16px;align-items:center;font-size:11.5px;color:#9BA1AB">
+    <span>TOK/MIN <b style="color:#E6E8EB;font-weight:500">{{tpm}}</b></span>
+    <span style="display:flex;align-items:center;gap:8px">GLOBAL CAP <span style="width:110px;height:6px;background:#1E2228;border-radius:3px;overflow:hidden;display:flex"><sc-for list="{{capSegs}}" as="g" hint-placeholder-count="5"><span class="grow" style="height:100%;width:{{g.w}};background:{{g.c}}"></span></sc-for></span><b style="color:#E6E8EB;font-weight:500">$11.40/$40</b> · 21:10</span>
+  </div>
+  <button class="chip" style="color:#9BA1AB;min-width:190px;text-align:left">Search or command <span class="m" style="float:right;font-size:11px">⌘K</span></button>
+  <button class="chip">+ New room</button>
+  <button class="chip" style="color:#FF8A80">Pause all</button>
+</header>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{false}}">
+<div class="pop pnl" role="menu" aria-label="Rooms" style="position:absolute;left:150px;top:56px;width:360px;z-index:5;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.55)">
+  <label for="rq" style="position:absolute;left:-9999px">Find a room</label>
+  <input id="rq" placeholder="Jump to a room…" style="width:100%;box-sizing:border-box;background:#0A0B0D;border:1px solid #2C3139;border-radius:7px;color:#E6E8EB;font:inherit;height:36px;padding:0 10px;margin-bottom:6px">
+  <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:7px;background:#1A1F12"><span style="width:8px;height:8px;border-radius:2px;background:#D4FF3F"></span><b style="flex:1;font-weight:600">Fleet</b><span class="m" style="font-size:11px;color:#838A95">⌘0</span></div>
+  <sc-for list="{{rooms}}" as="r" hint-placeholder-count="5">
+    <div role="menuitem" style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:7px">
+      <span style="width:8px;height:8px;border-radius:2px;background:{{r.color}}"></span>
+      <div style="flex:1;min-width:0"><div style="font-weight:500">{{r.name}}</div><div class="m" style="font-size:10.5px;color:#838A95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.goal}}</div></div>
+      <sc-if value="{{r.needs}}" hint-placeholder-val="{{false}}"><span class="m" style="font-size:10.5px;background:#D4FF3F;color:#0A0B0D;border-radius:999px;padding:0 7px;font-weight:600">{{r.needs}}</span></sc-if>
+      <span class="m" style="font-size:10.5px;color:{{r.sc}}">{{r.stateShort}}</span>
+      <span class="m" style="font-size:11px;color:#838A95;width:24px;text-align:right">{{r.key}}</span>
+    </div>
+  </sc-for>
+  <div style="border-top:1px solid #1E2228;margin-top:6px;padding:8px;display:flex;justify-content:space-between;font-size:12px;color:#9BA1AB"><span>+ New room from template</span><span>2 archived</span></div>
+</div>
+</sc-if>
+
+<div style="flex:1;display:flex;gap:12px;padding:12px">
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
+        <section class="pnl" style="padding:12px 14px"><div class="lbl">{{k.k}}</div><div class="m" style="font-size:24px;margin-top:4px;color:{{k.c}}">{{k.v}}</div><div class="m" style="font-size:11px;color:#9BA1AB;margin-top:2px">{{k.s}}</div></section>
+      </sc-for>
+    </div>
+
+    <section class="pnl" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #1E2228"><span class="lbl" style="color:#E6E8EB">Rooms</span><span class="m" style="font-size:11px;color:#838A95">sorted by priority · drag to reorder</span><span style="flex:1"></span><span class="m" style="font-size:11px;padding:2px 8px;border-radius:5px;background:#1E2228">Active 4</span><span class="m" style="font-size:11px;color:#838A95">Paused 1</span><span class="m" style="font-size:11px;color:#838A95">Archived 2</span></div>
+      <sc-for list="{{rooms}}" as="r" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:26px 170px minmax(0,1fr) 128px 124px 92px 12px;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px solid #181B20;opacity:{{r.op}};background:{{r.rowbg}}">
+          <span class="m" style="font-size:11px;color:#838A95;text-align:center;border:1px solid #2C3139;border-radius:5px;padding:2px 0">{{r.pri}}</span>
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:{{r.color}}"></span><span style="font-weight:600;font-size:14px">{{r.name}}</span><sc-if value="{{r.needs}}" hint-placeholder-val="{{false}}"><span class="m" style="font-size:10.5px;background:#D4FF3F;color:#0A0B0D;border-radius:999px;padding:0 7px;font-weight:600">{{r.needs}}</span></sc-if></div>
+            <div class="m" style="font-size:10.5px;color:#838A95;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.repo}}</div>
+          </div>
+          <div style="min-width:0">
+            <div style="display:flex;justify-content:space-between;gap:10px"><span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.goal}}</span><span class="m" style="font-size:11px;color:{{r.etaC}};white-space:nowrap">{{r.eta}}</span></div>
+            <div style="display:flex;gap:3px;margin-top:7px"><sc-for list="{{r.segs}}" as="g" hint-placeholder-count="4"><span style="flex:1;height:6px;border-radius:2px;background:#1E2228;overflow:hidden"><span class="{{g.cls}}" style="display:block;height:100%;width:{{g.w}};background-color:{{g.c}}"></span></span></sc-for></div>
+            <div style="display:flex;align-items:flex-end;gap:2px;height:16px;margin-top:6px"><sc-for list="{{r.act}}" as="h" hint-placeholder-count="30"><span style="flex:1;height:{{h}};background:{{r.color}};opacity:.45;border-radius:1px"></span></sc-for></div>
+          </div>
+          <div>
+            <div style="display:flex;gap:4px"><sc-for list="{{r.crew}}" as="c" hint-placeholder-count="5"><span title="{{c.t}}" style="width:20px;height:20px;border-radius:5px;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;color:{{c.fg}};background:{{c.bg}};box-shadow:{{c.ring}}">{{c.m}}</span></sc-for></div>
+            <div class="m" style="font-size:10.5px;color:#9BA1AB;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.crewLine}}</div>
+          </div>
+          <div>
+            <div class="m" style="display:flex;justify-content:space-between;font-size:11px"><span>{{r.spend}}</span><span style="color:#838A95">of {{r.cap}}</span></div>
+            <div style="height:5px;background:#1E2228;border-radius:3px;margin-top:6px;overflow:hidden"><div class="grow" style="height:100%;width:{{r.capP}};background:{{r.capC}};border-radius:3px"></div></div>
+            <div class="m" style="font-size:10.5px;color:#838A95;margin-top:5px;white-space:nowrap">{{r.share}} of tokens</div>
+          </div>
+          <span class="m" style="font-size:10.5px;padding:3px 8px;border-radius:5px;text-align:center;color:{{r.sc}};border:1px solid {{r.sc}}">{{r.state}}</span>
+          <span style="color:#838A95">›</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="pnl" style="padding:12px 16px;flex:1">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span class="lbl" style="color:#E6E8EB">Rate-limit governor</span><span class="m" style="font-size:11px;color:#838A95">shared keys · capacity split by room priority</span></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px">
+        <sc-for list="{{gov}}" as="g" hint-placeholder-count="2">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px"><b style="font-weight:600">{{g.name}}</b><span class="m" style="font-size:11px;color:#9BA1AB">{{g.used}}</span></div>
+            <div style="display:flex;height:10px;border-radius:3px;overflow:hidden;background:#1E2228;margin-top:7px"><sc-for list="{{g.parts}}" as="pt" hint-placeholder-count="4"><span class="grow" style="height:100%;width:{{pt.w}};background:{{pt.c}};border-right:1px solid #111317"></span></sc-for></div>
+            <div class="m" style="font-size:10.5px;color:#838A95;margin-top:6px">{{g.note}}</div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <aside style="flex:0 0 380px;display:flex;flex-direction:column;gap:12px">
+    <section class="pnl" style="padding:14px;border-color:#3F4A1A;background:#13160E">
+      <div style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="lbl" style="color:#D4FF3F">Needs you · 3 across rooms</span><span class="m" style="font-size:11px;color:#9BA1AB">A approve · H hold</span></div>
+      <sc-for list="{{inbox}}" as="n" hint-placeholder-count="3">
+        <div style="padding:12px 0;border-top:1px solid #2A3214">
+          <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:2px;background:{{n.color}}"></span><span class="m" style="font-size:11px;color:{{n.color}}">{{n.room}}</span><span class="m" style="font-size:11px;color:#9BA1AB">· {{n.who}}</span><span style="flex:1"></span><span class="m" style="font-size:10.5px;color:#838A95">{{n.wait}}</span></div>
+          <div style="font-size:13.5px;font-weight:500;margin:6px 0 4px;line-height:1.4">{{n.q}}</div>
+          <div class="m" style="font-size:10.5px;color:#9BA1AB;margin-bottom:8px">{{n.ev}}</div>
+          <div style="display:flex;gap:6px"><button style="flex:1;background:#D4FF3F;color:#0A0B0D;border:0;border-radius:7px;padding:8px;font:inherit;font-weight:600;cursor:pointer">{{n.yes}}</button><button class="chip">Hold</button><button class="chip">Why?</button></div>
+        </div>
+      </sc-for>
+    </section>
+    <section class="pnl" style="padding:12px 14px;flex:1">
+      <div class="lbl" style="color:#E6E8EB;margin-bottom:6px">Across rooms</div>
+      <sc-for list="{{feed}}" as="f" hint-placeholder-count="7">
+        <div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #181B20;align-items:baseline"><span class="m" style="font-size:10.5px;color:#838A95">{{f.t}}</span><span style="width:7px;height:7px;border-radius:2px;background:{{f.color}};flex-shrink:0;align-self:center"></span><span style="font-size:12px;line-height:1.4;color:#C9CED6"><b style="font-weight:600;color:{{f.color}}">{{f.room}}</b> {{f.x}}</span></div>
+      </sc-for>
+    </section>
+  </aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0, open: true }; }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => { if (mq.matches) { clearInterval(this.timer); this.timer = null; } else if (!this.timer) { this.timer = setInterval(() => this.setState({ t: this.state.t + 1 }), 1000); } };
+    mq.addEventListener('change', this.onMq); this.mq = mq; this.onMq();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  renderVals() {
+    const t = this.state.t, pad = (n) => String(n).padStart(2, '0');
+    const secs = 16 * 60 + 32 + t;
+    const clock = '14:' + pad(Math.floor(secs / 60) % 60) + ':' + pad(secs % 60);
+    const tpm = (96.4 + ((t * 7) % 13) / 10).toFixed(1) + 'k';
+    const RC = { sup: '#D4FF3F', nova: '#5CC8FF', swarm: '#B79CFF', aw: '#FF8A4C', hw: '#8E96A3' };
+    const act = (seed, scale) => { const a = []; let x = seed; for (let i = 0; i < 30; i++) { x = (x * 9301 + 49297) % 233280; a.push(Math.round(8 + (x / 233280) * 92 * scale) + '%'); } return a; };
+    const seg = (w, c, live) => ({ w, c, cls: live ? 'run' : 'grow' });
+    const ag = (m, bg, state) => ({ m, bg: state === 'idle' ? '#1E2228' : bg, fg: state === 'idle' ? '#838A95' : '#0A0B0D', ring: state === 'you' ? '0 0 0 2px #D4FF3F' : 'none', t: m + ' ' + state });
+    const crewOf = (states) => { const cols = ['#B79CFF', '#5CC8FF', '#FF8A4C', '#4CE0B3', '#FF5C8A']; return ['D', 'M', 'T', 'E', 'R'].map((m, i) => ag(m, cols[i], states[i])); };
+    const rooms = [
+      { pri: 'P1', name: 'supernova', key: '⌘1', color: RC.sup, repo: 'ghostnet-labs/supernova · main', goal: 'orchy --install', eta: 'ETA 15:20', etaC: '#9BA1AB', segs: [seg('100%', '#4CE0B3'), seg('100%', '#4CE0B3'), seg('100%', '#B79CFF'), seg('78%', '#FFB224', true)], needs: '1', crew: crewOf(['you', 'idle', 'work', 'work', 'work']), crewLine: '3 working · +2 sub', spend: '$4.12', cap: '$20', capP: '21%', capC: '#D4FF3F', share: '41%', state: 'ON TRACK', stateShort: 'on track', sc: '#4CE0B3', op: '1', rowbg: 'transparent', act: act(3, 1) },
+      { pri: 'P2', name: 'nova', key: '⌘2', color: RC.nova, repo: 'ghostnet-labs/nova · main', goal: 'Migrate settings store to SQLite', eta: 'ETA 17:05', etaC: '#9BA1AB', segs: [seg('100%', '#4CE0B3'), seg('60%', '#5CC8FF', true), seg('0%', '#5CC8FF'), seg('0%', '#5CC8FF'), seg('0%', '#5CC8FF')], needs: '1', crew: crewOf(['you', 'work', 'work', 'work', 'idle']), crewLine: '3 working · 1 decision', spend: '$3.05', cap: '$10', capP: '31%', capC: '#5CC8FF', share: '27%', state: 'WAITING', stateShort: 'needs you', sc: '#D4FF3F', op: '1', rowbg: 'transparent', act: act(7, .8) },
+      { pri: 'P3', name: 'swarm-finder', key: '⌘3', color: RC.swarm, repo: 'local · no remote', goal: 'Juror rounds for remediate', eta: '+25 min', etaC: '#FFB224', segs: [seg('100%', '#4CE0B3'), seg('100%', '#4CE0B3'), seg('45%', '#FFB224', true)], needs: '1', crew: crewOf(['you', 'idle', 'idle', 'work', 'work']), crewLine: '2 working · wants budget', spend: '$2.76', cap: '$3', capP: '92%', capC: '#FFB224', share: '22%', state: 'BEHIND', stateShort: 'behind', sc: '#FFB224', op: '1', rowbg: 'transparent', act: act(11, .9) },
+      { pri: 'P4', name: 'agent-workspace', key: '⌘4', color: RC.aw, repo: 'supernova · apps/agent-workspace', goal: 'Session search across worktrees', eta: 'ETA 18:40', etaC: '#9BA1AB', segs: [seg('35%', '#FF8A4C', true), seg('0%', '#FF8A4C'), seg('0%', '#FF8A4C')], needs: '', crew: crewOf(['idle', 'idle', 'work', 'idle', 'idle']), crewLine: 'tech lead planning', spend: '$1.47', cap: '$5', capP: '29%', capC: '#FF8A4C', share: '10%', state: 'ON TRACK', stateShort: 'on track', sc: '#4CE0B3', op: '1', rowbg: 'transparent', act: act(17, .4) },
+      { pri: 'P5', name: 'hardware-planner', key: '⌘5', color: RC.hw, repo: 'supernova · apps/hardware-planner', goal: 'BOM export to CSV (paused by you)', eta: 'paused 2h', etaC: '#838A95', segs: [seg('100%', '#4CE0B3'), seg('50%', '#5A606B'), seg('0%', '#5A606B')], needs: '', crew: crewOf(['idle', 'idle', 'idle', 'idle', 'idle']), crewLine: 'all idle', spend: '$0.00', cap: '$5', capP: '0%', capC: '#8E96A3', share: '0%', state: 'PAUSED', stateShort: 'paused', sc: '#838A95', op: '.55', rowbg: 'transparent', act: act(19, .05) }
+    ];
+    const kpis = [
+      { k: 'Rooms live', v: '4 / 5', s: '1 paused · 2 archived', c: '#E6E8EB' },
+      { k: 'Agents working', v: '9', s: '+3 subagents · 7 idle', c: '#4CE0B3' },
+      { k: 'Needs you', v: '3', s: 'oldest waiting 6 min', c: '#D4FF3F' },
+      { k: 'Goals on track', v: '3 / 4', s: 'swarm-finder +25 min', c: '#FFB224' },
+      { k: 'Spend today', v: '$11.40', s: 'of $40 · cap at 21:10', c: '#E6E8EB' }
+    ];
+    const capSegs = [{ w: '10.3%', c: RC.sup }, { w: '7.6%', c: RC.nova }, { w: '6.9%', c: RC.swarm }, { w: '3.7%', c: RC.aw }];
+    const gov = [
+      { name: 'Anthropic key', used: '72% of tokens/min · 41% of requests/min', parts: [{ w: '34%', c: RC.sup }, { w: '20%', c: RC.nova }, { w: '10%', c: RC.swarm }, { w: '8%', c: RC.aw }], note: 'P1 guaranteed 30% · others share the rest by priority · 0 throttled' },
+      { name: 'OpenAI key', used: '48% of tokens/min · 22% of requests/min', parts: [{ w: '14%', c: RC.sup }, { w: '12%', c: RC.nova }, { w: '20%', c: RC.swarm }, { w: '2%', c: RC.aw }], note: 'reviewer and tech lead traffic · 2 retries in the last hour' }
+    ];
+    const inbox = [
+      { room: 'supernova', color: RC.sup, who: 'Director', wait: '0:' + pad((42 + t) % 60), q: 'T-14 passed review. Open a PR from feat/orchy-install?', ev: 'review ✓ · 41/41 · +142 −18 · $0.86', yes: 'Approve' },
+      { room: 'nova', color: RC.nova, who: 'Tech Lead', wait: '3 min', q: 'Migrate in place (A, recommended) or dual-write for a week (B)?', ev: 'A: 1 PR, 10 min downtime · B: 3 PRs, none', yes: 'Choose A' },
+      { room: 'swarm-finder', color: RC.swarm, who: 'Director', wait: '6 min', q: 'Raise the goal budget from $3 to $5 to finish juror rounds?', ev: '92% spent · 2 of 3 tasks done · est. $1.60 left', yes: 'Raise to $5' }
+    ];
+    const feed = [
+      { t: '14:16', room: 'supernova', color: RC.sup, x: 'T-14 passed review.' },
+      { t: '14:15', room: 'nova', color: RC.nova, x: 'Engineer started T-3 schema migration.' },
+      { t: '14:14', room: 'supernova', color: RC.sup, x: 'Fixed launchd PATH; test ✗ → ✓.' },
+      { t: '14:12', room: 'swarm-finder', color: RC.swarm, x: 'Behind: juror prompt rework, +25 min.' },
+      { t: '14:10', room: 'agent-workspace', color: RC.aw, x: 'Tech Lead drafting the search contract.' },
+      { t: '14:03', room: 'supernova', color: RC.sup, x: 'sub-2 behind 12 min on T-15.' },
+      { t: '12:08', room: 'hardware-planner', color: RC.hw, x: 'Paused by you.' }
+    ];
+    return { clock, tpm, rooms, kpis, capSegs, gov, inbox, feed, open: this.state.open, toggle: () => this.setState({ open: !this.state.open }), swBg: this.state.open ? '#1E2228' : '#16191E' };
+  }
+}
+</script>
+</body>
+</html>

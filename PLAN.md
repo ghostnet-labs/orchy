@@ -68,6 +68,11 @@ One `orchyd` runs any number of rooms, and one web UI or TUI manages them all.
 - **Pause, archive or delete a room** without touching the others; archived rooms keep their database file and stay searchable.
 - **Cross-room work** is off by default. Later, a goal in one room may depend on another room's goal (for example, an API change before its client), linked explicitly by you or the Directors.
 
+Mockups: `Fleet.dc.html` (web) and `TUIFleet.dc.html` (TUI), on the canvas under "Fleet: many rooms".
+
+- **Web fleet:** a room switcher in the header (search, `⌘0` fleet, `⌘1`–`⌘9` rooms, needs-you count and state per room, new room from template, archived count); five fleet tiles (rooms live, agents working, needs you, goals on track, spend today against the global cap); one row per room in priority order with its goal's segmented progress bar, a 30-slot activity histogram, crew tiles lit by state, spend against its cap and share of fleet tokens, and its state; the rate-limit governor with each key's usage split by room; and on the right the needs-you inbox for every room, each card tagged with its room and carrying its own one-click answer, over an across-rooms feed.
+- **TUI fleet:** the same in panes: rooms table with `▰▱` progress, spinners, crew letters and spend bars, the selected row marked `›`; governor bars in room colours; the across-rooms feed; the needs-you pane answered with `a`/`h`/`w` and `o` to open the room; and a `g` jump popup with fuzzy search, `⌥enter` to open a room in a split.
+
 Costs: rooms run in parallel, so spend and rate-limit pressure scale with them; the global cap and governor are what keep that in check, and they ship with multi-room support, not after.
 
 ## When something breaks: fix first, you last
@@ -304,3 +309,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: favourites A (Stage) and C (Focus), C's live output above all; direction is D, Stage with a live run panel that streams the followed run's output.
 - 2026-12-17: D confirmed as the web design, other mockups kept for reference (canvas and apps/orchy/design/mockups); TUI redesigned to match D.
 - 2026-12-17: stack chosen for performance: Go daemon (official SDKs), Rust/Ratatui TUI, SolidJS web UI embedded in the daemon, protobuf over WebSocket. Many rooms from one interface, with a fleet view, one needs-you inbox, a global cap and a shared rate-limit governor.
+- 2026-12-17: fleet view and room switcher mocked up for web and TUI.

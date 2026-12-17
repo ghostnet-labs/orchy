@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchy TUI fleet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.pre{white-space:pre}
+.box{position:relative;border:1px solid #2C3139;border-radius:6px;padding:12px 12px 8px;box-sizing:border-box}
+.ttl{position:absolute;top:-9px;left:10px;background:#0A0B0D;padding:0 6px;color:#E6E8EB;font-weight:600;white-space:pre}
+.k{color:#D4FF3F}
+.d{color:#838A95}
+.caret{animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.caret{animation:none}}
+</style>
+</helmet>
+<div style="width:1400px;height:880px;box-sizing:border-box;background:#050506;padding:12px;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#C9CED6">
+<div style="height:100%;box-sizing:border-box;background:#0A0B0D;border:1px solid #1E2228;border-radius:10px;padding:0 12px;display:flex;flex-direction:column;gap:14px;overflow:hidden;position:relative">
+
+  <div class="pre" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px;align-items:center">
+    <span style="color:#E6E8EB;font-weight:700"><span class="k">◉</span> orchy</span>
+    <span style="background:#1E2228;padding:0 6px"><span class="k">▸</span> fleet <span class="d">· 5 rooms</span></span>
+    <span class="k">● LIVE {{clock}}</span>
+    <span style="flex:1"></span>
+    <span><span class="d">tok/min</span> {{tpm}}</span>
+    <span><span class="d">global cap</span> <span style="color:#D4FF3F">█</span><span style="color:#5CC8FF">█</span><span style="color:#B79CFF">█</span><span style="color:#FF8A4C">▌</span><span style="color:#2C3139">██████████</span> $11.40/$40 <span class="d">→ 21:10</span></span>
+    <span style="background:#D4FF3F;color:#0A0B0D;padding:0 6px;font-weight:700">▲ 3 NEEDS YOU</span>
+  </div>
+
+  <div style="flex:1;display:flex;gap:12px;min-height:0">
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+      <div class="box">
+        <span class="ttl"><span class="k">1</span> rooms <span class="d">· by priority · enter open · J/K reorder · p pause</span></span>
+        <div class="pre d">{{head}}</div>
+        <sc-for list="{{rooms}}" as="r" hint-placeholder-count="5">
+          <div style="background:{{r.bg}};margin:0 -6px;padding:3px 6px;opacity:{{r.op}}">
+            <div class="pre"><sc-for list="{{r.cs}}" as="c" hint-placeholder-count="12"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div>
+            <div class="pre"><sc-for list="{{r.sub}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}}">{{c.t}}</span></sc-for></div>
+          </div>
+        </sc-for>
+        <div class="pre d" style="margin-top:6px">   + n new room from template      2 archived · z to show</div>
+      </div>
+      <div class="box">
+        <span class="ttl"><span class="k">2</span> rate-limit governor <span class="d">· shared keys · split by priority</span></span>
+        <sc-for list="{{gov}}" as="g" hint-placeholder-count="2"><div class="pre"><sc-for list="{{g.cs}}" as="c" hint-placeholder-count="8"><span style="color:{{c.c}}">{{c.t}}</span></sc-for></div></sc-for>
+        <div class="pre d" style="margin-top:4px">anthropic: P1 guaranteed 30%, rest by priority, 0 throttled · openai: 2 retries this hour</div>
+      </div>
+      <div class="box" style="flex:1">
+        <span class="ttl"><span class="k">3</span> across rooms</span>
+        <sc-for list="{{feed}}" as="f" hint-placeholder-count="7"><div class="pre"><span class="d">{{f.t}}  </span><span style="color:{{f.c}}">{{f.room}}</span>{{f.x}}</div></sc-for>
+      </div>
+    </div>
+
+    <div style="width:470px;display:flex;flex-direction:column;gap:14px">
+      <div class="box" style="border-color:#D4FF3F;flex:1">
+        <span class="ttl" style="color:#D4FF3F">▲ needs you <span class="d">· 3 across rooms · tab next</span></span>
+        <sc-for list="{{inbox}}" as="n" hint-placeholder-count="3">
+          <div style="padding:8px 6px;margin:0 -6px;border-bottom:1px solid #1E2228;background:{{n.bg}}">
+            <div class="pre"><span style="color:{{n.c}};font-weight:700">■ {{n.room}}</span><span class="d"> · {{n.who}} · waiting {{n.wait}}</span></div>
+            <div style="color:#E6E8EB;margin:2px 0">{{n.q}}</div>
+            <div class="pre d">{{n.ev}}</div>
+            <div class="pre" style="margin-top:3px"><span style="background:{{n.kbg}};color:{{n.kfg}};padding:0 6px;font-weight:700">a {{n.yes}}</span>  h hold  w why?  o open room</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div class="pre d" style="display:flex;gap:18px;background:#111317;margin:0 -12px;padding:4px 12px"><span><span class="k">g</span> rooms</span><span><span class="k">1-9</span> jump to room</span><span><span class="k">0</span> fleet</span><span><span class="k">enter</span> open room</span><span><span class="k">J/K</span> priority</span><span><span class="k">p</span> pause room</span><span><span class="k">n</span> new room</span><span><span class="k">a/h/w</span> answer</span><span><span class="k">^k</span> palette</span><span><span class="k">?</span> keys</span></div>
+
+  <div style="position:absolute;left:230px;top:84px;width:500px;background:#0D0F13;border:1px solid #D4FF3F;border-radius:6px;padding:10px 12px;box-shadow:0 20px 60px rgba(0,0,0,.7)">
+    <div class="pre"><span class="k">›</span> <span style="color:#E6E8EB">jump to room</span> <span class="d">(g)</span>  <span style="color:#E6E8EB">sw</span><span class="caret" style="background:#D4FF3F"> </span></div>
+    <div style="border-top:1px solid #2C3139;margin:8px 0 6px"></div>
+    <sc-for list="{{jump}}" as="j" hint-placeholder-count="6"><div class="pre" style="background:{{j.bg}};margin:0 -6px;padding:1px 6px"><sc-for list="{{j.cs}}" as="c" hint-placeholder-count="6"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+    <div class="pre d" style="margin-top:6px">enter open · ⌥enter open in split · esc close</div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":880}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0, reduced: false }; }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMq = () => { this.setState({ reduced: mq.matches }); if (mq.matches) { clearInterval(this.timer); this.timer = null; } else if (!this.timer) { this.timer = setInterval(() => this.setState({ t: this.state.t + 1 }), 500); } };
+    mq.addEventListener('change', this.onMq); this.mq = mq; this.onMq();
+  }
+  componentWillUnmount() { clearInterval(this.timer); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  renderVals() {
+    const tick = this.state.t, t = Math.floor(tick / 2), pad = (n) => String(n).padStart(2, '0');
+    const FG = '#C9CED6', DIM = '#838A95', OFF = '#2C3139', L = '#D4FF3F', W = '#FFB224', G = '#4CE0B3';
+    const spin = this.state.reduced ? '●' : '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[tick % 10];
+    const secs = 16 * 60 + 32 + t;
+    const clock = '14:' + pad(Math.floor(secs / 60) % 60) + ':' + pad(secs % 60);
+    const tpm = (96.4 + ((t * 7) % 13) / 10).toFixed(1) + 'k';
+    const P = (s, n) => (s + ' '.repeat(n)).slice(0, n);
+    const ch = (t2, c, w) => ({ t: t2, c: c || FG, w: w ? '700' : '400' });
+    const prog = (parts) => { const out = []; parts.forEach(([n, c]) => out.push(ch('▰'.repeat(n), c))); const used = parts.reduce((a, b) => a + b[0], 0); out.push(ch('▱'.repeat(18 - used), OFF)); return out; };
+    const crew = (s) => { const cols = ['#B79CFF', '#5CC8FF', '#FF8A4C', '#4CE0B3', '#FF5C8A']; return ['D', 'M', 'T', 'E', 'R'].map((m, i) => ch(m, s[i] === '.' ? OFF : s[i] === 'y' ? L : cols[i], s[i] !== '.')); };
+    const spendBar = (f, c) => { const n = Math.round(f * 8); return [ch('█'.repeat(n), c), ch('█'.repeat(8 - n), OFF)]; };
+    const room = (sel, pri, color, name, goal, parts, eta, etaC, crewS, spend, f, state, sc, live, repo, crewLine, op) => ({
+      bg: sel ? '#16191E' : 'transparent', op: op || '1',
+      cs: [ch(sel ? '› ' : '  ', L, 1), ch(P(pri, 4), DIM), ch('■ ', color), ch(P(name, 16), sel ? '#E6E8EB' : FG, sel), ch(P(goal, 30), FG)].concat(prog(parts), [ch(' ' + (live ? spin : ' ') + ' ', W), ch(P(eta, 8), etaC), ch('')], crew(crewS), [ch('   '), ch(P(spend, 7), FG)], spendBar(f, color), [ch('  '), ch(state, sc, 1)]),
+      sub: [ch('         ' + P(repo, 50), DIM), ch(crewLine, DIM)]
+    });
+    const rooms = [
+      room(true, 'P1', L, 'supernova', 'orchy --install', [[9, G], [4, '#B79CFF'], [1, W]], '15:20', FG, 'y.EER'.replace('E', 'T'), '$4.12', 0.21, 'ON TRACK', G, true, 'ghostnet-labs/supernova · main', '3 working · 2 sub · 1 decision'),
+      room(false, 'P2', '#5CC8FF', 'nova', 'migrate settings store to sqlite', [[4, G], [3, '#5CC8FF']], '17:05', FG, 'yMTE.', '$3.05', 0.31, 'NEEDS YOU', L, true, 'ghostnet-labs/nova · main', '3 working · choose migration plan'),
+      room(false, 'P3', '#B79CFF', 'swarm-finder', 'juror rounds for remediate', [[12, G], [2, W]], '+25m', W, 'y..ER', '$2.76', 0.92, 'BEHIND', W, true, 'local · no remote', 'budget 92% · asks for $5'),
+      room(false, 'P4', '#FF8A4C', 'agent-workspace', 'session search across worktrees', [[2, '#FF8A4C']], '18:40', FG, '..T..', '$1.47', 0.29, 'ON TRACK', G, true, 'supernova · apps/agent-workspace', 'tech lead planning'),
+      room(false, 'P5', '#8E96A3', 'hardware-planner', 'BOM export to CSV', [[6, '#5A606B']], 'paused', DIM, '.....', '$0.00', 0, 'PAUSED', DIM, false, 'supernova · apps/hardware-planner', 'paused by you 2h ago', '.55')
+    ];
+    const govLine = (name, parts, used) => ({ cs: [ch(P(name, 11), FG)].concat(parts.map(([n, c]) => ch('█'.repeat(n), c)), [ch('░'.repeat(40 - parts.reduce((a, b) => a + b[0], 0)), OFF), ch('  ' + used, DIM)]) });
+    const gov = [
+      govLine('anthropic', [[14, L], [8, '#5CC8FF'], [4, '#B79CFF'], [3, '#FF8A4C']], '72% tok/min · 41% req/min'),
+      govLine('openai', [[6, L], [5, '#5CC8FF'], [8, '#B79CFF'], [1, '#FF8A4C']], '48% tok/min · 22% req/min')
+    ];
+    const feed = [
+      { t: '14:16', room: 'supernova', c: L, x: '        T-14 passed review' },
+      { t: '14:15', room: 'nova', c: '#5CC8FF', x: '             engineer started T-3 schema migration' },
+      { t: '14:14', room: 'supernova', c: L, x: '        fixed launchd PATH; test ✗→✓' },
+      { t: '14:12', room: 'swarm-finder', c: '#B79CFF', x: '     behind: juror prompt rework, +25m' },
+      { t: '14:10', room: 'agent-workspace', c: '#FF8A4C', x: '  tech lead drafting the search contract' },
+      { t: '14:03', room: 'supernova', c: L, x: '        sub-2 behind 12m on T-15' },
+      { t: '12:08', room: 'hardware-planner', c: '#8E96A3', x: ' paused by you' }
+    ];
+    const inbox = [
+      { room: 'supernova', c: L, who: 'director', wait: '0:' + pad((42 + t) % 60), q: 'T-14 passed review. Open a PR from feat/orchy-install?', ev: 'review ✓  41/41  +142 −18  $0.86', yes: 'approve', bg: '#13160E', kbg: L, kfg: '#0A0B0D' },
+      { room: 'nova', c: '#5CC8FF', who: 'tech lead', wait: '3m', q: 'Migrate in place (A, recommended) or dual-write for a week (B)?', ev: 'A: 1 PR, 10 min downtime · B: 3 PRs, none', yes: 'choose A', bg: 'transparent', kbg: '#2C3139', kfg: '#E6E8EB' },
+      { room: 'swarm-finder', c: '#B79CFF', who: 'director', wait: '6m', q: 'Raise the goal budget from $3 to $5 to finish juror rounds?', ev: '92% spent · 2 of 3 tasks done · est $1.60 left', yes: 'raise to $5', bg: 'transparent', kbg: '#2C3139', kfg: '#E6E8EB' }
+    ];
+    const jl = (sel, key, color, name, goal, needs, state, sc) => ({ bg: sel ? '#1E2228' : 'transparent', cs: [ch(sel ? '› ' : '  ', L, 1), ch(key + '  ', DIM), ch('■ ', color), ch(P(name, 17), sel ? '#E6E8EB' : FG, sel), ch(P(goal, 22), DIM), ch(needs ? '●' + needs + ' ' : '   ', L, 1), ch(state, sc)] });
+    const jump = [
+      jl(true, '3', '#B79CFF', 'swarm-finder', 'juror rounds', '1', 'behind', W),
+      jl(false, '1', L, 'supernova', 'orchy --install', '1', 'on track', G),
+      jl(false, '2', '#5CC8FF', 'nova', 'migrate settings', '1', 'needs you', L),
+      jl(false, '4', '#FF8A4C', 'agent-workspace', 'session search', '', 'on track', G),
+      jl(false, '5', '#8E96A3', 'hardware-planner', 'BOM export', '', 'paused', DIM),
+      jl(false, '0', '#D4FF3F', 'fleet', 'all rooms', '', '', DIM)
+    ];
+    const head = '  ' + P('pri', 4) + '  ' + P('room', 16) + P('goal', 30) + P('progress', 18) + '   ' + P('eta', 8) + P('crew', 5) + '   ' + P('spend', 15) + '  state';
+    return { head, clock, tpm, rooms, gov, feed, inbox, jump };
+  }
+}
+</script>
+</body>
+</html>
