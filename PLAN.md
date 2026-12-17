@@ -155,6 +155,27 @@ Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission
 - **Density over decoration:** no gradients, glows only on live elements, no emoji. Every number that matters is on screen without a click.
 - **Theme tokens** in one file that builds both the web CSS and the Textual CSS, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
 
+### Style candidates (pick one as the default; all ship as themes)
+
+Five themes on the same screen, each a full token set (colours, fonts, radii, border weight and style, label case, title weight, background texture):
+
+1. **Graphite:** near-black, acid-lime signal, Geist and Geist Mono, soft 10 px corners.
+2. **Paper:** warm off-white, ink text, electric-blue signal, IBM Plex Sans and Mono, 4 px corners. For daylight and long reading.
+3. **Phosphor:** amber CRT. Everything in JetBrains Mono, square corners, faint scanlines, agents told apart by letter and shade.
+4. **Blueprint:** navy with a drafting grid, cyan signal, dashed panel edges, Barlow and Space Mono.
+5. **Swiss:** white, black 2 px rules, one red, Inter Tight at heavy weights, no corners.
+
+### Live customization
+
+A Customize panel (and the same settings in the TUI's palette) changes the UI live, with no reload:
+
+- **Theme:** any of the five, or one of your own from the shared token file.
+- **Text size:** 90, 100, 110 or 125 percent.
+- **Density:** compact or roomy row and panel spacing.
+- **Side column:** left or right.
+- **Cards:** show or hide each card (flight recorder, room, inspector, needs you, active goal, queue, models) and reorder them; in the full app, drag a card's title bar to move it and an edge to resize it.
+- **Saved layouts:** per room and per device, so the laptop and the big monitor can differ; reset to the default any time.
+
 ### Layout (web)
 
 - **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Brief me, Pause.
@@ -234,3 +255,4 @@ Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anth
 - 2026-12-17: agents post frequent status updates on their own (milestones plus a heartbeat, "nothing new" included, behind measured against estimates); status view by goal and by agent; specialists fan independent tasks out to subagents.
 - 2026-12-17: UI design: one look for web and TUI (Tokyo Night, Mona Sans, shared tokens with Agent Workspace), three columns, a distinct look per message kind; mockups on a design canvas.
 - 2026-12-17: UI redone as professional mission control (graphite and lime, Geist): flight recorder, context X-ray inspector with fork from here, task graph, burn forecast, models panel, brief me, command palette; TUI in btop style.
+- 2026-12-17: five style candidates (Graphite, Paper, Phosphor, Blueprint, Swiss) as full themes; live customization of theme, text size, density, side column, and card visibility and order, saved per room and device.
