@@ -1,0 +1,99 @@
+# Orchy: plan
+
+Status: planning, started 2026-12-17 on branch `feat/orchy`. Update this file as decisions land; it is the record of what we agreed.
+
+## The idea
+
+A standing team of AI agents. Each has a role and its own model, and you are a member too. The team coordinates work in a shared space and keeps running when the UI is closed.
+
+## Decided
+
+- Name: orchy, in supernova at `apps/orchy/`.
+- About five agent roles plus the user, all on one team.
+- Each agent has its own model, from any provider (Anthropic, OpenAI, ...).
+- Agents run as a background service, so closing the chat doesn't stop them.
+
+## Architecture (proposed)
+
+- **One daemon, `orchyd`**, run by launchd as a login agent with KeepAlive. It owns the message bus, the store, the scheduler and every agent loop. The agents are async workers inside it, not five separate services: they spend nearly all their time idle or waiting on an LLM call, and one process gives one place for budgets, logs and the kill switch. The exception is real coding work: the Engineer starts a coding harness (Claude Agent SDK or Codex CLI) as a subprocess in a git worktree.
+- **Store: SQLite (WAL).** Tables for members, channels, messages, tasks, task events, runs (one row per LLM call: agent, model, tokens, cost, latency) and decisions.
+- **API: HTTP + WebSocket on 127.0.0.1.** The web UI and the `orchy` CLI are both clients; neither has to be open for the team to work.
+- **Provider adapters:** a thin layer per provider (official Anthropic and OpenAI SDKs) behind one interface: messages and tools in, reply, tool calls and usage out.
+- **Config: `team.yaml`.** Per agent: role, model id, effort, prompt file, tool allowlist, budget.
+- Considered: Claude Managed Agents (Anthropic hosts the loop and sandbox, with multi-agent support). Ruled out for the core because the team mixes providers, but it could run the Engineer later.
+
+## Team (draft)
+
+| Role | Job | Model (example) |
+|---|---|---|
+| Director | Owns goals with you, turns your asks into objectives, makes the calls below your gates. The only agent that messages you unprompted | Claude Opus 5.5 |
+| Manager | Breaks objectives into tasks, assigns them, chases blocked work, writes the daily standup | a cheaper model |
+| Tech Lead | Designs each task, writes acceptance criteria, unblocks the Engineer | OpenAI model of your choice |
+| Engineer | Writes code in a worktree through a coding harness, on a branch | Claude Opus 5.5 |
+| Reviewer | Reviews diffs, runs the tests, approves or sends back with evidence | OpenAI model of your choice |
+| You | Member: @mention anyone, answer questions, approve gates | - |
+
+A reviewer from a different model family than the engineer catches different mistakes; that is a real payoff of per-agent models. Director and Manager overlap: if they just echo each other, merge them.
+
+## How they talk (the hard part)
+
+- **Event-driven, never polling.** An agent wakes only when it is @mentioned, assigned a task, or a task it owns changes. An idle team costs nothing.
+- **Tasks are the truth, chat is discussion.** Each task has an owner, a state (todo, doing, review, blocked, done), acceptance criteria and its own thread.
+- **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
+- **Context per agent:** role prompt, team charter, its own tasks, messages addressed to it and a rolling summary of the channel, never the whole history.
+- **Team memory:** a decisions log every agent reads, plus per-agent notes.
+
+## Guardrails
+
+- A tool allowlist per role: only the Engineer writes files; the Reviewer reads and runs tests.
+- Work happens in git worktrees on branches. Nothing pushes to `main`; changes go through PRs with rebase auto-merge.
+- Human gates: opening PRs or pushing, spending past a budget, anything outward-facing (posting, email), deleting.
+- API keys in the macOS Keychain, never in files.
+- Kill switch: pause the team or one agent from the UI or `orchy pause`.
+
+## UI
+
+- A web UI served by `orchyd`, styled deliberately from the first version. Left: channels and agents (status, model, spend today). Centre: chat with threads. Right: the task board.
+- Your inbox: questions and approval cards from the agents.
+- Notifications for approvals; later, reach it from the phone over the tailnet.
+- Later: a menu bar app like the other supernova apps, showing team status.
+
+## Observability
+
+- Every LLM call is logged with agent, model, tokens, cost and latency; live spend per agent and a daily cap.
+- Replay a thread and see exactly what context an agent had when it acted.
+
+## MVP (v0.1)
+
+1. `orchyd` with SQLite, one channel, @mentions, installed under launchd by `orchy --install`.
+2. Two providers (Anthropic and OpenAI), model per agent from `team.yaml`.
+3. Three agents first (Director, Engineer, Reviewer) plus you; add Manager and Tech Lead once the loop works.
+4. The task board with states.
+5. The web UI: chat, board, spend.
+6. Budgets, hop limit, pause.
+
+Done when: you post a goal, close the browser, and later come back to a reviewed branch in a worktree, with the conversation that produced it and what it cost.
+
+## Stack (proposed)
+
+Python 3 with asyncio, stdlib `sqlite3`, a small ASGI server, the official `anthropic` and `openai` SDKs, and the Claude Agent SDK for coding runs. Frontend: plain HTML, JS and one CSS file, no build step. Repo conventions: the command goes in `dotfiles/.bin/orchy` with `--help`, tests in `tests/dotfiles/test_orchy*.py`, dependencies in `setup/dependencies.sh`.
+
+## Costs and risks
+
+- Token spend: agents that talk to each other unattended can burn money fast, so budgets ship in v0.1, not later.
+- Two providers mean two bills and two sets of rate limits.
+- Unattended agents with a shell: worktrees, allowlists and no push without you.
+- Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
+- supernova is a public dotfiles repo. Orchy may outgrow it and move to its own repo; keep private project details out of tracked `team.yaml` and prompts.
+- Confirm the exact API model id of the OpenAI model you want; orchy takes any id string.
+
+## Open questions
+
+- Pay per token with API keys, or drive your Claude Code and Codex subscriptions through their CLIs?
+- What is the team's first real job, and in which repo?
+- Web UI only, or a native app too?
+- One team, or a team per project?
+
+## Log
+
+- 2026-12-17: idea and first plan.
