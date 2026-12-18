@@ -47,55 +47,10 @@ type Hands interface {
 
 func isEngineer(m *member) bool { return m.cfg.GetRole() == pb.Role_ROLE_ENGINEER }
 
-// coding is the run an agent is coding in, or "".
-func (c *Crew) coding(id string) string {
-	c.liveMu.Lock()
-	defer c.liveMu.Unlock()
-	for run, l := range c.live {
-		if l.task != "" && (id == "" || l.who == id) {
-			return run
-		}
-	}
-	return ""
-}
-
-// dispatchEngineer passes what people say to a run under way, or starts the
-// next task that is ready. Anything else said to an Engineer is answered in an
-// ordinary wake.
-func (c *Crew) dispatchEngineer(ctx context.Context, m *member) error {
-	s := c.now
-	why := c.pending[m.id]
-	if c.busy[m.id] != nil {
-		run := c.coding(m.id)
-		if len(why) == 0 || run == "" {
-			return nil
-		}
-		sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		if err := c.hands.Steer(sctx, run, "While you work, this came in. Take it into account, and answer if it needs an answer:\n"+strings.Join(why, "\n")); err != nil {
-			return nil // not started yet; the next event tries again
-		}
-		delete(c.pending, m.id)
-		return nil
-	}
-	t := s.ready(m.id)
-	if t == nil || m.stat == pb.MemberState_MEMBER_STATE_PAUSED || c.coding("") != "" {
-		return nil
-	}
-	if c.hands == nil {
-		return c.tell(ctx, "hands:"+t.id, fmt.Sprintf("%s can't start %s: this room has no repository to work on.", m.cfg.Name, t.id))
-	}
-	if over, err := c.overCap(ctx, s, m.id, t.id); over || err != nil {
-		return err
-	}
-	delete(c.pending, m.id)
-	c.start(ctx, m.id, func(wctx context.Context) { c.code(wctx, ctx, m.id, t.id, why) })
-	return nil
-}
-
 // code is one run of the coding harness on a task. Like wake, one cut off by
 // orchyd stopping is left open and started again; its commits are in the VM.
 func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) {
+	at := c.coderAt(id)
 	run := ulid.Make().String()
 	c.begin(run, id, taskID)
 	defer c.end(run)
@@ -147,7 +102,7 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	}
 	if !l.finished && c.hands != nil { // keep what was done, committed or not
 		rctx, cancel := context.WithTimeout(life, 2*time.Minute)
-		if ch, err := c.hands.Collect(rctx, t.id, s.start(t), t.branch(), true); err == nil && ch.Commits > 0 {
+		if ch, err := at.Collect(rctx, t.id, s.start(t), t.branch(), true); err == nil && ch.Commits > 0 {
 			blocked = strings.TrimPrefix(blocked+fmt.Sprintf(" (%s so far on %s)", plural(ch.Commits, "commit"), t.branch()), " ")
 		}
 		cancel()
@@ -180,7 +135,8 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 
 // harness makes the VM ready, runs the harness and records what it does.
 func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *member, t *task, why []string, fin *pb.RunFinished, add func(*pb.Event)) (hands.Event, error) {
-	if s.cleanFor(t) {
+	if s.cleanFor(t) { // nobody else is coding: dispatch saw to that
+		c.stopVMs()
 		if err := c.hands.Reset(ctx); err != nil {
 			return hands.Event{}, err
 		}
@@ -205,7 +161,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 	go c.heartbeat(watch, s, t, began, &steps, &doing, add)
 
 	about := map[string]string{}
-	return c.hands.Code(ctx, job, func(ev hands.Event) {
+	return c.coderAt(me.id).Code(ctx, job, func(ev hands.Event) {
 		switch ev.Type {
 		case "ready":
 			if ev.Tools != "connected" {
@@ -321,7 +277,7 @@ func assignment(s *state, me *member, t *task, why []string) string {
 	if len(s.decisions) > 0 {
 		fmt.Fprintf(&b, "\n## The room's decisions\n%s\n", strings.Join(bullets(s.decisions), "\n"))
 	}
-	if n := s.notes[me.id]; len(n) > 0 {
+	if n := s.notes[s.root(me.id)]; len(n) > 0 {
 		fmt.Fprintf(&b, "\n## Your notes\n%s\n", strings.Join(bullets(n), "\n"))
 	}
 	if len(why) > 0 {

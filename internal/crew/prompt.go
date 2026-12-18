@@ -113,6 +113,8 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 		case m.left:
 		case m.cfg.GetRole() == pb.Role_ROLE_PERSON:
 			crew = append(crew, "- the person: owns this room")
+		case m.of != "" && id != me.id:
+			crew = append(crew, fmt.Sprintf("- %s, helping %s for now", m.cfg.Name, s.nameOf(m.of)))
 		case id == me.id:
 			crew = append(crew, fmt.Sprintf("- %s, %s: this is you", m.cfg.Name, roleName(m)))
 		default:
@@ -153,7 +155,7 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 		}
 	}
 	section("Waiting on the person", open...)
-	section("Your notes", bullets(s.notes[me.id])...)
+	section("Your notes", bullets(s.notes[s.root(me.id)])...)
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	section("Spend", fmt.Sprintf("%s today, of the room's %s daily cap.", dollars(s.spentSince(midnight, "")), dollars(s.settings.GetDailyCap().GetMicros())))
 

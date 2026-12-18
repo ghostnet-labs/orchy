@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // repo is orchyd's own bare copy of a room's repository. The person's clone is
@@ -52,6 +53,15 @@ func (r *repo) author(ctx context.Context, agent string) (name, email string) {
 	return agent, strings.ReplaceAll(strings.ToLower(agent), " ", "-") + "@orchy.invalid"
 }
 
+// copies has a lock for each room's copy, whose branches several workers move.
+var copies sync.Map
+
+func (r *repo) lock() func() {
+	m, _ := copies.LoadOrStore(r.dir, &sync.Mutex{})
+	m.(*sync.Mutex).Lock()
+	return m.(*sync.Mutex).Unlock
+}
+
 // open makes the copy if there is none yet.
 func (r *repo) open(ctx context.Context) error {
 	if r.from == "" {
@@ -70,6 +80,7 @@ func (r *repo) open(ctx context.Context) error {
 
 // refresh brings the base branch up to date with the person's clone.
 func (r *repo) refresh(ctx context.Context) error {
+	defer r.lock()()
 	if err := r.open(ctx); err != nil {
 		return err
 	}
@@ -95,6 +106,7 @@ func (r *repo) pack(ctx context.Context, to string, branches ...string) error {
 // unpack takes one branch out of a bundle a VM sent, checking every object.
 // The name is orchyd's own, so a VM can move no branch but its task's.
 func (r *repo) unpack(ctx context.Context, bundle, branch string) error {
+	defer r.lock()()
 	_, err := git(ctx, r.dir, "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", "--", bundle, "+refs/heads/"+branch+":refs/heads/"+branch)
 	return err
 }

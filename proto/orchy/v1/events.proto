@@ -133,6 +133,8 @@ message RoomSettings {
   repeated string registries = 12;
   // The hour, local time, of the Director's daily digest: 1 to 24, 0 for none.
   int32 digest_hour = 13;
+  // How many helpers an Engineer or Reviewer may have at once, 0 for none.
+  int32 helpers = 14;
 }
 
 message RoomCreated {

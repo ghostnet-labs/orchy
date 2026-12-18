@@ -132,12 +132,12 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		wg.Go(func() {
 			defer close(over)
 			c.Governor = shared
-			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation) crew.Hands {
+			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation, worker string) crew.Hands {
 				return hands.New(hands.InVM(hands.Config{
-					Dir: filepath.Join(dataDir, "work", r.ID), From: repo.Url, Base: repo.BaseBranch,
+					Dir: filepath.Join(dataDir, "work", r.ID), Worker: worker, From: repo.Url, Base: repo.BaseBranch,
 					Key: func() (string, error) { return keys.Get("anthropic") }, Registries: c.Registries,
 				}, r.ID, kind, func() {
-					c.Say(ctx, "Waiting for a VM: this Mac runs two macOS ones at most, and both are in use.")
+					c.Say(ctx, "Waiting for a VM: as many are running as this Mac has room for.")
 				}), office)
 			}
 			c.Notify = func(id, title, body string) {

@@ -52,10 +52,11 @@ type Machine interface {
 
 // Config describes a room's hands.
 type Config struct {
-	Dir  string // where the room's repository copy and logs are kept
-	From string // the person's clone, or a URL
-	Base string // the base branch
-	Key  func() (string, error)
+	Dir    string // where the room's repository copy and logs are kept
+	Worker string // who uses this one, where a room has several
+	From   string // the person's clone, or a URL
+	Base   string // the base branch
+	Key    func() (string, error)
 	// PerTask gives each task a machine of its own; otherwise the room has one.
 	PerTask  bool
 	Start    func(ctx context.Context, task string, logs io.Writer) (Machine, error)
@@ -78,6 +79,16 @@ var Golden = map[pb.Isolation]string{
 // macs are the macOS VMs that may run at once: Apple allows two on a Mac.
 var macs = make(chan struct{}, 2)
 
+// linuxes are the Linux VMs that may run at once. Each takes 4 GB.
+var linuxes = make(chan struct{}, 5)
+
+// held are the VMs this orchyd runs, by name. Whoever starts one another
+// worker of the room still holds takes it over.
+var (
+	heldMu sync.Mutex
+	held   = map[string]*vm.VM{}
+)
+
 func vmName(room string) string { return "orchy-room-" + room }
 
 // DeleteVM deletes a room's VMs, if it has any.
@@ -92,7 +103,7 @@ func DeleteVM(ctx context.Context, room string) error {
 // InVM fills in how a room's VMs are started and reset. A Linux room has one
 // for each task, so that what one task does to its machine never reaches the
 // next; macOS allows too few at once, so a macOS room has one for each goal.
-// waiting, if set, is called when a macOS room has to wait for another's.
+// waiting, if set, is called when it has to wait for another room's to stop.
 func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 	c.PerTask = kind != pb.Isolation_ISOLATION_MACOS_VM
 	c.Start = func(ctx context.Context, task string, logs io.Writer) (Machine, error) {
@@ -100,35 +111,56 @@ func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 		if c.PerTask && task != "" {
 			name += "." + strings.ToLower(task)
 		}
+		heldMu.Lock()
+		mine := held[name]
+		heldMu.Unlock()
+		if mine != nil {
+			mine.Stop()
+		}
 		if _, left, err := vm.Named(ctx, vmName(room)); err == nil {
 			for _, other := range left {
-				if other != name { // Start sees to its own
+				heldMu.Lock()
+				known := held[other] != nil
+				heldMu.Unlock()
+				if !known && other != name { // Start sees to its own
 					vm.Halt(ctx, other)
 				}
 			}
 		}
-		give := func() {}
+		slots := linuxes
 		if kind == pb.Isolation_ISOLATION_MACOS_VM {
-			select {
-			case macs <- struct{}{}:
-			default:
-				if waiting != nil {
-					waiting()
-				}
-				select {
-				case macs <- struct{}{}:
-				case <-ctx.Done():
-					return nil, ctx.Err()
-				}
-			}
-			give = func() { <-macs }
+			slots = macs
 		}
+		select {
+		case slots <- struct{}{}:
+		default:
+			if waiting != nil {
+				waiting()
+			}
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		give := func() { <-slots }
 		v, err := vm.Start(ctx, name, Golden[kind], logs)
 		if err != nil {
 			give()
 			return nil, err
 		}
-		go func() { <-v.Gone(); give() }()
+		heldMu.Lock()
+		held[name] = v
+		heldMu.Unlock()
+		go func() {
+			<-v.Gone()
+			give()
+			heldMu.Lock()
+			if held[name] == v {
+				delete(held, name)
+			}
+			heldMu.Unlock()
+		}()
 		return v, nil
 	}
 	c.Reset = func(ctx context.Context) error { return DeleteVM(ctx, room) }
@@ -142,7 +174,8 @@ type Hands struct {
 	repo   repo
 	office Office
 
-	boot sync.Mutex // one start or stop at a time
+	boot     sync.Mutex // one start or stop at a time
+	checking sync.Mutex
 
 	mu      sync.Mutex
 	machine Machine
@@ -201,7 +234,7 @@ func (h *Hands) up(ctx context.Context) error {
 		if err := os.MkdirAll(h.cfg.Dir, 0o700); err != nil {
 			return err
 		}
-		logs, err := os.Create(filepath.Join(h.cfg.Dir, "vm.log"))
+		logs, err := os.Create(filepath.Join(h.cfg.Dir, "vm"+h.cfg.Worker+".log"))
 		if err != nil {
 			return err
 		}
@@ -542,7 +575,7 @@ func (h *Hands) must(ctx context.Context, what, script string, args ...string) (
 // ---- Code in, commits out ----
 
 func (h *Hands) sendCode(w http.ResponseWriter, r *http.Request) {
-	http.ServeFile(w, r, filepath.Join(h.cfg.Dir, "code.bundle"))
+	http.ServeFile(w, r, filepath.Join(h.cfg.Dir, "code"+h.cfg.Worker+".bundle"))
 }
 
 // takeWork stores a bundle the VM uploads. Collect asked for it by this id.
@@ -589,7 +622,7 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 			branches = append(branches, b)
 		}
 	}
-	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), branches...); err != nil {
+	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code"+h.cfg.Worker+".bundle"), branches...); err != nil {
 		return end, err
 	}
 	h.forTask(job.Task)
@@ -705,14 +738,11 @@ func (h *Hands) Collect(ctx context.Context, task, base, branch string, rescue b
 // its result can't come from files that were never committed. The base branch
 // is there too, as origin's.
 func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout time.Duration) (string, int, error) {
-	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), h.repo.base, branch); err != nil {
+	h.checking.Lock() // until its code is inside; the commands themselves can run together
+	unlock := sync.OnceFunc(h.checking.Unlock)
+	defer unlock()
+	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code"+h.cfg.Worker+".bundle"), h.repo.base, branch); err != nil {
 		return "", -1, err
-	}
-	h.mu.Lock()
-	idle := h.machine == nil
-	h.mu.Unlock()
-	if idle { // otherwise it shares the one in use: it only needs a clean checkout
-		h.forTask(task)
 	}
 	if err := h.up(ctx); err != nil {
 		return "", -1, err
@@ -723,6 +753,7 @@ func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout
 	if err != nil {
 		return "", -1, err
 	}
+	unlock()
 	return h.exec(ctx, strings.TrimSpace(out), command, timeout)
 }
 

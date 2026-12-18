@@ -20,7 +20,7 @@ const DemoPrefix = "demo-"
 func DefaultSettings() *pb.RoomSettings {
 	return &pb.RoomSettings{
 		DailyCap: &pb.Money{Micros: 20_000_000}, HeartbeatMinutes: 15, ActiveGoalLimit: 1, HopLimit: 8, FixAttempts: 3, PeerConsults: 2,
-		ConsultTokens: 50_000, TaskBudgetFactor: 1.5, NeedsYouReminderMinutes: 30, SummaryAfterMessages: 30, SummaryAfterTokens: 20_000,
+		ConsultTokens: 50_000, TaskBudgetFactor: 1.5, NeedsYouReminderMinutes: 30, SummaryAfterMessages: 30, SummaryAfterTokens: 20_000, Helpers: 2,
 	}
 }
 

@@ -1525,7 +1525,9 @@ type RoomSettings struct {
 	// Package registries a VM may reach, by hostname. Empty means none.
 	Registries []string `protobuf:"bytes,12,rep,name=registries,proto3" json:"registries,omitempty"`
 	// The hour, local time, of the Director's daily digest: 1 to 24, 0 for none.
-	DigestHour    int32 `protobuf:"varint,13,opt,name=digest_hour,json=digestHour,proto3" json:"digest_hour,omitempty"`
+	DigestHour int32 `protobuf:"varint,13,opt,name=digest_hour,json=digestHour,proto3" json:"digest_hour,omitempty"`
+	// How many helpers an Engineer or Reviewer may have at once, 0 for none.
+	Helpers       int32 `protobuf:"varint,14,opt,name=helpers,proto3" json:"helpers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1647,6 +1649,13 @@ func (x *RoomSettings) GetRegistries() []string {
 func (x *RoomSettings) GetDigestHour() int32 {
 	if x != nil {
 		return x.DigestHour
+	}
+	return 0
+}
+
+func (x *RoomSettings) GetHelpers() int32 {
+	if x != nil {
+		return x.Helpers
 	}
 	return 0
 }
@@ -5880,7 +5889,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\vRepoBinding\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1f\n" +
 	"\vbase_branch\x18\x02 \x01(\tR\n" +
-	"baseBranch\"\xb5\x04\n" +
+	"baseBranch\"\xcf\x04\n" +
 	"\fRoomSettings\x12,\n" +
 	"\tdaily_cap\x18\x01 \x01(\v2\x0f.orchy.v1.MoneyR\bdailyCap\x12+\n" +
 	"\x11heartbeat_minutes\x18\x02 \x01(\x05R\x10heartbeatMinutes\x12*\n" +
@@ -5898,7 +5907,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"registries\x18\f \x03(\tR\n" +
 	"registries\x12\x1f\n" +
 	"\vdigest_hour\x18\r \x01(\x05R\n" +
-	"digestHour\"\xec\x01\n" +
+	"digestHour\x12\x18\n" +
+	"\ahelpers\x18\x0e \x01(\x05R\ahelpers\"\xec\x01\n" +
 	"\vRoomCreated\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06colour\x18\x02 \x01(\tR\x06colour\x12)\n" +

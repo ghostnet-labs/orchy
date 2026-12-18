@@ -52,6 +52,7 @@ type member struct {
 	cfg  *pb.MemberConfig
 	stat pb.MemberState
 	left bool
+	of   string // whose helper it is, if it is one
 }
 
 type goal struct {
@@ -105,10 +106,10 @@ func (s *state) start(t *task) string {
 	return s.branch
 }
 
-// ready is the next task an Engineer can work on: one already begun, else the
-// first whose dependencies are done. It is one of the active goal's, or one
-// whose open pull request needs fixing, whatever became of its goal.
-func (s *state) ready(owner string) *task {
+// ready are the tasks an Engineer can work on now: ones already begun, then the
+// rest whose dependencies are done, in order. Each is one of the active goal's,
+// or one whose open pull request needs fixing, whatever became of its goal.
+func (s *state) ready(owner string) (out []*task) {
 	for _, want := range []pb.TaskState{pb.TaskState_TASK_STATE_DOING, pb.TaskState_TASK_STATE_TODO} {
 	next:
 		for _, t := range s.tasks {
@@ -120,15 +121,36 @@ func (s *state) ready(owner string) *task {
 					continue next
 				}
 			}
-			return t
+			out = append(out, t)
 		}
 	}
-	return nil
+	return out
+}
+
+// apart reports whether two tasks can be worked on at once: both say which
+// files they change, and neither touches the other's.
+func (t *task) apart(o *task) bool {
+	mine, theirs := append(slices.Clone(t.contract.GetFiles()), t.files...), append(slices.Clone(o.contract.GetFiles()), o.files...)
+	if len(t.contract.GetFiles()) == 0 || len(o.contract.GetFiles()) == 0 {
+		return false
+	}
+	under := func(a, b string) bool {
+		a, b = strings.TrimPrefix(a, "./"), strings.TrimSuffix(strings.TrimPrefix(b, "./"), "/")
+		return a == b || strings.HasPrefix(a, b+"/")
+	}
+	for _, a := range mine {
+		for _, b := range theirs {
+			if under(a, b) || under(b, a) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (s *state) withRole(role pb.Role) (out []*member) {
 	for _, id := range s.order {
-		if m := s.members[id]; !m.left && m.cfg.GetRole() == role {
+		if m := s.members[id]; !m.left && m.of == "" && m.cfg.GetRole() == role {
 			out = append(out, m)
 		}
 	}
@@ -212,18 +234,26 @@ func (s *state) find(who string) *member {
 	who = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(who), "@"))
 	for _, id := range s.order {
 		m := s.members[id]
-		if !m.left && m.cfg.GetRole() != pb.Role_ROLE_PERSON && (who == id || who == strings.ToLower(m.cfg.GetName())) {
+		if !m.left && m.of == "" && m.cfg.GetRole() != pb.Role_ROLE_PERSON && (who == id || who == strings.ToLower(m.cfg.GetName())) {
 			return m
 		}
 	}
 	for _, id := range s.order {
 		m := s.members[id]
 		role := strings.ToLower(strings.TrimPrefix(m.cfg.GetRole().String(), "ROLE_"))
-		if !m.left && m.cfg.GetRole() != pb.Role_ROLE_PERSON && strings.NewReplacer("-", "_", " ", "_").Replace(who) == role {
+		if !m.left && m.of == "" && m.cfg.GetRole() != pb.Role_ROLE_PERSON && strings.NewReplacer("-", "_", " ", "_").Replace(who) == role {
 			return m
 		}
 	}
 	return nil
+}
+
+// root is who a helper works for, or the member itself.
+func (s *state) root(id string) string {
+	if m := s.members[id]; m != nil && m.of != "" {
+		return m.of
+	}
+	return id
 }
 
 func (s *state) director() *member { return s.find("director") }
@@ -298,10 +328,11 @@ func (s *state) task(id string) *task {
 	return nil
 }
 
-// spentSince adds up what one agent spent, or everyone with who "".
+// spentSince adds up what one agent and its helpers spent, or everyone with
+// who "".
 func (s *state) spentSince(t time.Time, who string) (micros int64) {
 	for _, x := range s.spend {
-		if !x.at.Before(t) && (who == "" || who == x.who) {
+		if !x.at.Before(t) && (who == "" || who == s.root(x.who)) {
 			micros += x.micros
 		}
 	}
@@ -335,6 +366,20 @@ func (s *state) apply(ev *pb.Event) {
 			s.order = append(s.order, x.MemberId)
 		}
 		s.members[x.MemberId] = &member{id: x.MemberId, cfg: x.Config, stat: pb.MemberState_MEMBER_STATE_IDLE}
+	case *pb.Event_SubagentStarted:
+		x := b.SubagentStarted
+		if lead := s.members[x.ParentId]; lead != nil {
+			if s.members[x.SubagentId] == nil {
+				s.order = append(s.order, x.SubagentId)
+			}
+			cfg := proto.CloneOf(x.Config)
+			cfg.Role = lead.cfg.GetRole() // it does its lead's work, with its tools
+			s.members[x.SubagentId] = &member{id: x.SubagentId, cfg: cfg, stat: pb.MemberState_MEMBER_STATE_IDLE, of: x.ParentId}
+		}
+	case *pb.Event_SubagentFinished:
+		if m := s.members[b.SubagentFinished.SubagentId]; m != nil {
+			m.left = true
+		}
 	case *pb.Event_MemberUpdated:
 		if m := s.members[b.MemberUpdated.MemberId]; m != nil {
 			m.cfg = b.MemberUpdated.Config

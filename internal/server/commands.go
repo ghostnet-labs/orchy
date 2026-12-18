@@ -208,6 +208,7 @@ func checkSettings(s *pb.RoomSettings) error {
 		{"consult tokens", s.ConsultTokens, 0, 1_000_000},
 		{"needs-you reminder minutes", int64(s.NeedsYouReminderMinutes), 1, 24 * 60},
 		{"summary after messages", int64(s.SummaryAfterMessages), 5, 500},
+		{"helpers", int64(s.Helpers), 0, 4},
 		{"digest hour", int64(s.DigestHour), 0, 24},
 		{"summary after tokens", s.SummaryAfterTokens, 1_000, 500_000},
 	} {

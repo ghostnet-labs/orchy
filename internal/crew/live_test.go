@@ -98,7 +98,7 @@ func TestLiveTechLead(t *testing.T) {
 	s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: "quinn", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5", Effort: pb.Effort_EFFORT_HIGH}}}})
 	s.liveFor(5*time.Minute, func(ctx context.Context) error {
 		c := New(s.r, provider)
-		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation) Hands { b.office = o; return b }
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { b.office = o; return b }
 		return c.Run(ctx)
 	})
 	s.write("add a --json flag to `tool list`. it's in list.go, which prints one name a line today, with list_test.go beside it. nothing else there matters")

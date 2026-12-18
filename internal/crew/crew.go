@@ -51,9 +51,13 @@ type Crew struct {
 	providers func(pb.Provider) (model.Provider, error)
 
 	// Hands, if set, makes the place this room's code is worked on.
-	Hands func(Office, *pb.RepoBinding, pb.Isolation) Hands
-	hands Hands // nil without a repository; set once, before ready closes
-	ready chan struct{}
+	// Each worker, named by the last argument, has one of its own; "" is the
+	// room's, for its copy of the repository.
+	Hands   func(Office, *pb.RepoBinding, pb.Isolation, string) Hands
+	hands   Hands // nil without a repository; set once, before ready closes
+	ready   chan struct{}
+	handsMu sync.Mutex
+	workers map[string]Hands
 
 	// Governor is shared with every other room.
 	Governor *Governor
@@ -77,6 +81,7 @@ type Crew struct {
 	told        map[string]bool        // things orchyd has already said
 	unanswered  bool                   // the person wrote and there was no Director
 	answered    []*pb.ApprovalAnswered // cards to act on, if orchyd raised them
+	on          map[string]string      // who is coding → the task
 	done        chan string            // agents whose wake has ended
 	errands     sync.WaitGroup         // pull requests being opened or looked at
 	following   atomic.Bool            // one look at them at a time
@@ -104,7 +109,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, ready: make(chan struct{}), done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -131,9 +136,7 @@ func (c *Crew) Run(ctx context.Context) error {
 		}
 		c.errands.Wait()
 		c.Governor.gone(c.room.ID)
-		if c.hands != nil {
-			c.hands.Stop()
-		}
+		c.stopVMs()
 	}()
 	var last int64
 	for first := true; ctx.Err() == nil; first = false {
@@ -145,7 +148,7 @@ func (c *Crew) Run(ctx context.Context) error {
 			err = c.recover(ctx, past)
 			c.caughtUp = true
 			if s := c.now; s.repo != "" && c.Hands != nil {
-				c.hands = c.Hands(c, &pb.RepoBinding{Url: s.repo, BaseBranch: s.branch}, s.isolation)
+				c.hands = c.at("")
 			}
 			close(c.ready)
 		} else {
@@ -196,6 +199,7 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 			see(f)
 		case id := <-c.done:
 			delete(c.busy, id)
+			delete(c.on, id)
 			// What it recorded as it ended decides what comes next.
 			for len(sub.C) > 0 {
 				f, ok := <-sub.C
@@ -204,6 +208,12 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 				}
 				see(f)
 			}
+			if lead := c.now.root(id); lead != id { // what came for a helper too late is its lead's
+				if why := c.pending[id]; len(why) > 0 {
+					c.pending[lead] = append(c.pending[lead], why...)
+				}
+				delete(c.pending, id)
+			}
 		case <-tick.C:
 			c.liveMu.Lock()
 			runs := slices.Collect(maps.Keys(c.live))
@@ -211,9 +221,11 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 			for _, run := range runs {
 				c.recordCost(run)
 			}
-			if c.hands != nil {
-				go c.hands.StopIdle(idleVM)
+			c.handsMu.Lock()
+			for _, h := range c.workers {
+				go h.StopIdle(idleVM)
 			}
+			c.handsMu.Unlock()
 			c.digest(time.Now())
 		case <-look.C:
 			c.lookAtPulls(ctx)
@@ -281,6 +293,16 @@ func (c *Crew) recover(ctx context.Context, past []*pb.Event) error {
 		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, RunId: run, Body: &pb.Event_RunInterrupted{
 			RunInterrupted: &pb.RunInterrupted{Reason: "orchyd stopped; starting again"}}}); err != nil {
 			return err
+		}
+		if lead := c.now.root(id); lead != id { // a helper: its lead takes it from here
+			if why := append(c.pending[id], c.pending[lead]...); len(why) > 0 {
+				c.pending[lead] = why
+			}
+			delete(c.pending, id)
+			if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_SubagentFinished{SubagentFinished: &pb.SubagentFinished{SubagentId: id, Result: pb.RunResult_RUN_RESULT_INTERRUPTED}}}); err != nil {
+				return err
+			}
+			continue
 		}
 		if id == daemon { // a summary; it is tried again when it is next due
 			delete(c.pending, id)
@@ -448,11 +470,11 @@ func (c *Crew) note(ev *pb.Event) {
 		wake(b.EscalationRaised.ToId, "%s escalated to you: %s\n  Root cause: %s\n  Tried: %s\n  Options: %s\n  They recommend: %s", from, x.GetFailed(), x.GetRootCause(), strings.Join(x.GetTried(), "; "), strings.Join(x.GetOptions(), "; "), x.GetRecommendation())
 	case *pb.Event_TaskContractSet:
 		if t := s.task(b.TaskContractSet.TaskId); t != nil && t.state == pb.TaskState_TASK_STATE_DOING {
-			wake(t.owner, "%s changed what %s has to deliver. It is now done when: %s\n  Files: %s\n  Approach: %s", from, t.id, strings.Join(t.contract.GetCriteria(), " | "), strings.Join(t.contract.GetFiles(), ", "), t.contract.GetApproach())
+			wake(c.worksOn(t), "%s changed what %s has to deliver. It is now done when: %s\n  Files: %s\n  Approach: %s", from, t.id, strings.Join(t.contract.GetCriteria(), " | "), strings.Join(t.contract.GetFiles(), ", "), t.contract.GetApproach())
 		}
 	case *pb.Event_TaskFileApproved:
 		if t := s.task(b.TaskFileApproved.TaskId); t != nil {
-			wake(t.owner, "%s says you may change %s for %s: %s", from, b.TaskFileApproved.Path, t.id, b.TaskFileApproved.Reason)
+			wake(c.worksOn(t), "%s says you may change %s for %s: %s", from, b.TaskFileApproved.Path, t.id, b.TaskFileApproved.Reason)
 		}
 	case *pb.Event_QueueItemAdded:
 		if d := s.director(); d != nil && fromPerson {
@@ -551,6 +573,11 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			return err
 		}
 	}
+	for _, m := range s.withRole(pb.Role_ROLE_REVIEWER) {
+		if err := c.helpReview(ctx, m); err != nil {
+			return err
+		}
+	}
 	for id, why := range c.pending {
 		m := s.members[id]
 		var err error
@@ -609,7 +636,7 @@ func today0(now time.Time) time.Time {
 func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent int64) {
 	day := today0(time.Now())
 	t := s.task(taskID)
-	spent, mine := s.spentSince(day, ""), s.spentSince(day, id)
+	spent, mine := s.spentSince(day, ""), s.spentSince(day, s.root(id))
 	var goal int64
 	if t != nil {
 		goal = s.goalSpent(t.goal)
@@ -617,7 +644,7 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 	c.liveMu.Lock()
 	for _, l := range c.live {
 		spent += l.micros
-		if l.who == id {
+		if s.root(l.who) == s.root(id) {
 			mine += l.micros
 		}
 		on := s.goalNow()
@@ -647,7 +674,7 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 	if limit = s.settings.GetDailyCap().GetMicros(); spent >= limit {
 		return fmt.Sprintf("the room's %s daily cap", dollars(limit)), limit, spent
 	}
-	if m := s.members[id]; m != nil {
+	if m := s.members[s.root(id)]; m != nil {
 		if limit = m.cfg.GetBudget().GetMicros(); limit > 0 && mine >= limit {
 			return fmt.Sprintf("%s's own %s daily budget", m.cfg.Name, dollars(limit)), limit, mine
 		}

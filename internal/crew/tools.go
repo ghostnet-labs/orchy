@@ -241,7 +241,7 @@ var tools = []tool{
 				return "", err
 			}
 			limit := time.Duration(min(max(c.in.Minutes, 5), 20)) * time.Minute
-			out, code, err := c.c.hands.Check(c.ctx, t.id, t.branch(), c.in.Command, limit)
+			out, code, err := c.c.checksAt().Check(c.ctx, t.id, t.branch(), c.in.Command, limit)
 			if err != nil {
 				return "", err
 			}
@@ -564,7 +564,7 @@ func (c *Crew) finish(k *call) (string, error) {
 	if !ok || t == nil {
 		return "", errors.New("no task is running")
 	}
-	ch, err := c.hands.Collect(k.ctx, t.id, k.s.start(t), t.branch(), false)
+	ch, err := c.coderAt(k.me.id).Collect(k.ctx, t.id, k.s.start(t), t.branch(), false)
 	switch {
 	case err != nil:
 		return "", err

@@ -188,7 +188,7 @@ func workshop(t *testing.T, b *bench, director, reviewer *model.Fake, budgetUSD 
 			}
 			return director, nil
 		})
-		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation) Hands { b.office = o; return b }
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { b.office = o; return b }
 		c.every = 5 * time.Millisecond
 		return c.Run(ctx)
 	}
