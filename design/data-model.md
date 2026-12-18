@@ -1,6 +1,6 @@
 # Data model
 
-Status: draft for review, 2026-12-17 (PLAN open question 10). The wire format is in `proto/orchy/v1/`.
+Status: approved 2026-12-17 (PLAN open question 10). The wire format is in `proto/orchy/v1/`.
 
 The v0.1 rule: this model covers every feature in ROADMAP.md from day one, so later releases add behaviour and screens, never migrations. Fields and events for later features exist now and simply go unused until then.
 
