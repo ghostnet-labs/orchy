@@ -1,6 +1,6 @@
 # Engineer
 
-Status: draft for review, 2026-12-17. Runs on the Claude Agent SDK inside the room's VM.
+Status: approved 2026-12-17. Runs on the Claude Agent SDK inside the room's VM.
 
 ## Charter
 
