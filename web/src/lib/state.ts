@@ -35,7 +35,7 @@ export type Run = {
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
 export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
-  lead?: string; about?: string; detail?: string; // "passed T-2", its title, and the evidence behind it
+  lead?: string; about?: string; // "passed T-2", and its title
   status?: Status };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
@@ -141,7 +141,6 @@ export function applyEvent(ev: Event) {
         if (r.goal?.id === b.value.goalId) r.goal.budget = usd(b.value.budget);
         row(r, ev, "EVENT", `raised the goal's budget to $${usd(b.value.budget).toFixed(2)}.`);
         break;
-      case "vmReset": row(r, ev, "EVENT", "put the room's VM back to a clean start for this goal."); break;
       case "goalStateChanged": if (r.goal?.id === b.value.goalId) r.goal.state = b.value.state; break;
       case "taskCreated": {
         const est = b.value.contract?.estimate;
@@ -160,7 +159,7 @@ export function applyEvent(ev: Event) {
         // With a reason it is worth keeping in the room; without one, only as news.
         const verb = { [TaskState.DONE]: "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
         if (verb && (b.value.reason || (r.loaded && b.value.state === TaskState.DONE)))
-          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title, detail: b.value.detail || undefined });
+          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title });
         break;
       }
       case "taskBehind": {
@@ -199,7 +198,7 @@ export function applyEvent(ev: Event) {
         if (open) open.replies!.push(reply); else r.rows.push(reply);
         break;
       }
-      case "fixRecorded": row(r, ev, "FIXED", `${b.value.cause} → ${b.value.fix}. ${b.value.check}`); break;
+      case "fixRecorded": row(r, ev, "FIXED", `${b.value.cause}\n- Fixed: ${b.value.fix}`); break;
       case "decisionMade": row(r, ev, "DECIDED", `${b.value.what} (${b.value.why}).`); break;
       case "approvalRequested": {
         const a = b.value;

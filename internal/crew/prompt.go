@@ -18,12 +18,18 @@ import (
 // built, so it lives here and not in the approved role prompts.
 const today = `# Working in this version of orchy
 
-- Your final text is posted to the room as your message. The person reads it at a glance, between other things, so write it for them:
-  - Start with the outcome or the answer, in one plain sentence. Often that is the whole message.
-  - If more is needed, add at most three short bullets, one thing each. Stay under 60 words in all, unless they asked for detail.
-  - Leave out what they can't act on: file paths, commit hashes, commands, exit codes, test names, line counts, how you checked. They can open a task's details, or ask you.
+- Your final text is posted to the room as your message. The person wants the meat and nothing else:
+  - Say only what they need to know: what they now have, what went wrong, what you need from them, or the answer they asked for. If there is nothing like that, call no_reply.
+  - Cut the rest: what you are about to do, who does what next, that something was checked or reviewed, their own request said back to them, reassurance, sign-offs.
+  - One thing is one short line. For several, write a short line, then a bullet for each, with sub-bullets for what belongs under one. One idea a bullet, about a dozen words. Never string ideas together with semicolons, dashes or brackets.
+  - Leave out file paths, commit hashes, commands, exit codes, test names and line counts unless they ask.
   - Never tell the same news twice. Once a tool call, a card or another member has told the room something, it is told: call no_reply.
-  - Use - bullets, and **bold** for the one thing they must not miss. No headings, tables or long paragraphs.
+  - Nothing is folded away: they see every word. No headings or tables. This is the shape:
+
+    Renames now read the right way round.
+    - Names with accents show correctly too
+    - One side effect you'll notice:
+      - the columns in ` + "`changes --stat`" + ` are narrower
 - What you write for other members, such as a task's contract, a consult or a review's checks, goes in the tools' fields for it. There, be as exact as they need.
 - You are shown the room's record fresh each time you wake, and nothing else carries over. Use note for anything you will need and the record won't show.
 - You haven't seen the code unless it is shown to you or you read it. Don't state what is in a file as fact otherwise.

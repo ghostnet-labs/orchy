@@ -396,14 +396,16 @@ fn said(head: Spans, who: Spans, text: &str, rgb: u32, w: usize) -> Vec<Line<'st
     let rest = w.saturating_sub(indent).max(8);
     // Each line an agent wrote starts a new one here; **bold** marks are dropped.
     let text = text.replace("**", "");
-    let mut written = text.lines().map(str::trim).filter(|l| !l.is_empty());
-    let mut parts = wrap(written.next().unwrap_or(""), rest.saturating_sub(name), rest);
+    let mut written = text.lines().map(str::trim_end).filter(|l| !l.is_empty());
+    let mut parts = wrap(written.next().unwrap_or("").trim_start(), rest.saturating_sub(name), rest);
     for l in written {
-        match l.strip_prefix("- ") {
+        match l.trim_start().strip_prefix("- ") {
             Some(item) => {
-                parts.extend(wrap(item, rest - 2, rest - 2).into_iter().enumerate().map(|(i, p)| format!("{}{p}", if i == 0 { "• " } else { "  " })))
+                let (pad, mark) = if l.starts_with("  ") { ("  ", "◦ ") } else { ("", "• ") };
+                let room = rest - pad.len() - 2;
+                parts.extend(wrap(item, room, room).into_iter().enumerate().map(|(i, p)| format!("{pad}{}{p}", if i == 0 { mark } else { "  " })))
             }
-            None => parts.extend(wrap(l, rest, rest)),
+            None => parts.extend(wrap(l.trim_start(), rest, rest)),
         }
     }
     let mut parts = parts.into_iter();
@@ -415,22 +417,18 @@ fn said(head: Spans, who: Spans, text: &str, rgb: u32, w: usize) -> Vec<Line<'st
     out
 }
 
-/// The opening of a long text, as many whole sentences as fit, and whether
-/// there is more of it.
-pub fn brief(text: &str, max: usize) -> (String, bool) {
-    let text = text.trim();
-    if text.len() <= max && text.lines().count() <= 6 {
-        return (text.to_string(), false);
+/// What a long task move opens with: before evidence was kept apart it was part
+/// of the text, and the opening is the part meant for the person.
+pub fn opening(text: &str) -> String {
+    const MAX: usize = 280;
+    if text.len() <= MAX {
+        return text.to_string();
     }
     let line = text.lines().next().unwrap_or_default();
-    if line.len() <= max {
-        return (line.to_string(), true);
-    }
-    let start = &line[..line.floor_char_boundary(max)];
-    let end = [". ", "! ", "? "].iter().filter_map(|e| start.rfind(e)).max();
-    match end {
-        Some(i) => (start[..=i].to_string(), true),
-        None => (format!("{}…", start.rsplit_once(' ').map_or(start, |x| x.0)), true),
+    let start = &line[..line.floor_char_boundary(MAX)];
+    match [". ", "! ", "? "].iter().filter_map(|e| start.rfind(e)).max() {
+        Some(i) => start[..=i].to_string(),
+        None => format!("{}…", start.rsplit_once(' ').map_or(start, |x| x.0)),
     }
 }
 
@@ -466,20 +464,11 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
         if row.repeats > 1 {
             who.push(s(format!(" ×{} since {}", row.repeats, hhmm(row.since)), FAINT));
         }
-        let (head, cut) = brief(&row.text, if matches!(row.kind, Kind::Event) { 220 } else { 320 });
-        let text = match row.replies.len() {
-            _ if app.threads && !row.detail.is_empty() => format!("{}\n{}", row.text, row.detail),
-            _ if app.threads => row.text.clone(),
-            0 if cut || !row.detail.is_empty() => format!("{head} (more ▸)"),
-            0 => row.text.clone(),
-            n => format!("{head} ({n} {} ▸)", if n == 1 { "reply" } else { "replies" }),
-        };
+        let text = if row.kind == Kind::Event { opening(&row.text) } else { row.text.clone() };
         let muted = row.kind == Kind::Heartbeat;
         let mut block = said(vec![s(format!("{} ", hhmm(row.at)), DIM), s(fit(kind, 10), rgb)], who, &text, if muted { FAINT } else { FG }, w);
-        if app.threads {
-            for (who, what) in &row.replies {
-                block.extend(said(vec![s(" ".repeat(14) + "↳ ", DIM)], vec![name(who)], what, FG, w));
-            }
+        for (who, what) in &row.replies {
+            block.extend(said(vec![s(" ".repeat(14) + "↳ ", DIM)], vec![name(who)], what, FG, w));
         }
         up.extend(block.into_iter().rev());
     }

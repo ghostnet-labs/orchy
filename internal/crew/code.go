@@ -262,7 +262,7 @@ const inTheVM = `# Where you are working
 - You are in a VM made for this room, in the task's own checkout, on its branch. The machine is yours: run what you need.
 - The VM has no internet and no package registries, only the tools already installed. If the task needs something that isn't here, say exactly what, and stop.
 - You can't push, and there is nothing to push to. orchyd collects your commits when you call finish_task, and only commits count: leave nothing uncommitted.
-- Your plain text goes to the live output, which the person may be watching; nobody is asked to reply to it. To tell the room something, use post_status. To ask a peer, use ask_peer; their answer arrives as a message while you work.
+- Your plain text goes to the live output, which the person may be watching; nobody is asked to reply to it. To tell the room something, use post_status, but not just before finish_task: that says it. To ask a peer, use ask_peer; their answer arrives as a message while you work.
 - When the criteria pass, commit and call finish_task. Then stop.`
 
 // assignment is the message a coding run starts from.

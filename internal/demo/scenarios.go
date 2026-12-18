@@ -74,7 +74,7 @@ var supernova = Scenario{
 				task("T-14", "launchd plist", 30, 300_000, "orchy/launchd.py", "tests/test_install.py"),
 				task("T-15", "uninstall", 20, 180_000, "orchy/launchd.py"),
 				decided("d1", "Install as a per-user LaunchAgent, not a system daemon", "no sudo, and it runs only while you are logged in"),
-				chat(morgan, "Goal started: orchy --install. 4 tasks for Kai, ~95 min, ~$4.10. Rowan reviews each."),
+				chat(morgan, "Started. Expect it in about 95 minutes, for about $4.10."),
 				taskState(kai, "T-12", pb.TaskState_TASK_STATE_DONE, "41/41 tests pass"),
 				taskState(kai, "T-13", pb.TaskState_TASK_STATE_DONE, "help text matches the repo's format"),
 			})
@@ -162,7 +162,7 @@ var supernova = Scenario{
 		},
 	},
 	Replies: map[string]string{
-		morgan: "On track except T-15 (+12 min, bootout on macOS 27). T-14 waits on your OK to open its PR.",
+		morgan: "The install part is done; uninstall is running late.\n- What's wrong:\n  - macOS 27 stops the agent differently, so Kai is trying another way\n  - about 12 minutes behind\n- What I need from you:\n  - your OK to open the pull request",
 		kai:    "On T-15 uninstall: bootout behaves differently on macOS 27, retrying in the gui/ domain. ETA ~25 min.",
 		rowan:  "T-14 passed: 41/41, only the listed files changed. Nothing waiting on me now.",
 	},

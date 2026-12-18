@@ -76,7 +76,6 @@ pub struct Row {
     pub text: String,
     thread: String,
     pub replies: Vec<(String, String)>, // who, what
-    pub detail: String,                 // the evidence behind it
     pub repeats: usize,
     pub since: i64,
 }
@@ -262,7 +261,6 @@ impl Room {
                 }
                 self.row(at, Kind::Event, actor, format!("raised the goal's budget to ${to:.2}."));
             }
-            Body::VmReset(_) => self.row(at, Kind::Event, actor, "put the room's VM back to a clean start for this goal.".into()),
             Body::TaskCreated(b) => {
                 let est = b.contract.and_then(|c| c.estimate).map_or(0, |e| e.minutes);
                 self.task_order.push(b.task_id.clone());
@@ -291,9 +289,6 @@ impl Room {
                 if !b.reason.is_empty() {
                     let text = format!("{verb} {} {}: {}", b.task_id, t.title, b.reason);
                     self.row(at, Kind::Event, actor, text);
-                    if let Some(r) = self.rows.last_mut() {
-                        r.detail = b.detail;
-                    }
                 } else if s == TaskState::Done {
                     let text = format!("{verb} {} {}", b.task_id, t.title);
                     self.news(at, actor, text);
@@ -362,7 +357,7 @@ impl Room {
                     c.open = false;
                 }
             }
-            Body::FixRecorded(b) => self.row(at, Kind::Fixed, actor, format!("{} → {}. {}", b.cause, b.fix, b.check)),
+            Body::FixRecorded(b) => self.row(at, Kind::Fixed, actor, format!("{}\n- Fixed: {}", b.cause, b.fix)),
             Body::DecisionMade(b) => self.row(at, Kind::Decided, actor, format!("{} ({}).", b.what, b.why)),
             Body::ApprovalRequested(b) => {
                 self.row(at, Kind::NeedsYou, actor.clone(), b.summary.clone());
@@ -462,18 +457,7 @@ impl Room {
     }
 
     fn row(&mut self, at: i64, kind: Kind, actor: String, text: String) {
-        self.rows.push(Row {
-            at,
-            kind,
-            actor,
-            text,
-            to: String::new(),
-            thread: String::new(),
-            replies: vec![],
-            detail: String::new(),
-            repeats: 1,
-            since: 0,
-        });
+        self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0 });
     }
 
     /// A row worth showing only when it happens live, not for the room's past.

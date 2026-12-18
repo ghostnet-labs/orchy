@@ -63,8 +63,8 @@ const noReply = "no_reply"
 
 // How what the person reads in the room is to be written.
 const (
-	forPerson = "For the person, who is glancing at the room: one plain sentence, under 25 words, with no file names, commands, hashes or test names."
-	briefly   = "in plain words, under 12 of them"
+	forPerson = "For the person: only what they need to know, in plain words. One short line if it is one thing; for several, a short line, then a \"- \" bullet on its own line for each, and \"  - \" sub-bullets for what belongs under one. No semicolons, file names, commands, hashes or test names."
+	briefly   = "in a few plain words; if it is several things, a \"- \" bullet on its own line for each"
 )
 
 const str = `{"type":"string","description":%q}`
@@ -159,7 +159,7 @@ var tools = []tool{
 
 	{name: "post_status", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Tell the room where your task stands, at each milestone: started, a step done, blocked, finished.",
 		props: p("done", "What is done since the last update, "+briefly) + "," + p("doing", "What you are on now, "+briefly) + "," + p("next", "What comes after, "+briefly) + `,"on_track":{"type":"boolean","description":"Whether it will meet its estimate"},` +
-			whole("minutes", "Minutes you still need") + "," + p("behind_why", "If behind: why, and what you are doing about it, in one plain sentence"), required: []string{"done", "doing", "next", "on_track"},
+			whole("minutes", "Minutes you still need") + "," + p("behind_why", "If behind: why, and what you are doing about it, "+briefly), required: []string{"done", "doing", "next", "on_track"},
 		do: func(c *call) (string, error) {
 			st := &pb.StatusPosted{Done: c.in.Done, Doing: c.in.Doing, Next: c.in.Next, OnTrack: c.in.OnTrack, BehindWhy: c.in.BehindWhy}
 			if c.in.Minutes > 0 {
@@ -169,13 +169,13 @@ var tools = []tool{
 			return "Posted.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_StatusPosted{StatusPosted: st}})
 		}},
 	{name: "record_fix", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Record a failure you solved, so the same one is quick to solve next time.",
-		props: p("cause", "The root cause") + "," + p("fix", "What fixed it") + "," + p("check", "The check that failed before and passes now"), required: []string{"cause", "fix", "check"},
+		props: p("cause", "The root cause, "+briefly) + "," + p("fix", "What fixed it, "+briefly) + "," + p("check", "The check that failed before and passes now"), required: []string{"cause", "fix", "check"},
 		do: func(c *call) (string, error) {
 			l, _ := c.c.liveRun(c.run)
 			return "Recorded.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: c.in.Cause, Fix: c.in.Fix, Check: c.in.Check}}})
 		}},
 	{name: "finish_task", slow: true, role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Hand your task in for review, once its criteria pass and everything is committed on its branch. This ends your work on it.",
-		props: p("summary", forPerson+" Say what is different now") + "," + p("check", "For the Reviewer: the command that proves it and its result, and anything else they should know"), required: []string{"summary", "check"},
+		props: p("summary", forPerson+" Say what is different for them now, not what you did") + "," + p("check", "For the Reviewer: the command that proves it and its result, and anything else they should know"), required: []string{"summary", "check"},
 		do: func(c *call) (string, error) { return c.c.finish(c) }},
 
 	{name: "read_diff", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "A task's whole change, as a diff from where its branch began.",
@@ -233,7 +233,7 @@ var tools = []tool{
 			return fmt.Sprintf("exit code %d\n%s", code, out), nil
 		}},
 	{name: "verdict", role: pb.Role_ROLE_REVIEWER, desc: "Your decision on a task in review. Pass it when its criteria are met and its checks pass; otherwise send it back with evidence.",
-		props: p("task", "Its id") + "," + one("result", "Your decision", "pass", "send_back") + "," + p("summary", forPerson+" Say whether it does what they wanted, and the one thing they should know, if any") + "," + p("check", "For the crew: the checks you ran and their results") + "," +
+		props: p("task", "Its id") + "," + one("result", "Your decision", "pass", "send_back") + "," + p("summary", forPerson+" For a pass: what they now have, and anything about it that would surprise them. For a send-back: what is wrong") + "," + p("check", "For the crew: the checks you ran and their results") + "," +
 			p("notes", "For a pass: optional suggestions. For a send-back: each problem with its evidence, the criterion it misses, and what would fix it"), required: []string{"task", "result", "summary", "check"},
 		do: func(c *call) (string, error) {
 			t, err := c.branchOf(c.in.Task)

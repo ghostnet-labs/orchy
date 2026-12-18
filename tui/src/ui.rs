@@ -388,7 +388,6 @@ fn footer(f: &mut Frame, app: &App, area: Rect) {
                 ("↵", "write"),
                 ("←→", "filter"),
                 ("↑↓", "scroll"),
-                ("e", "replies"),
                 ("1-5", "pane"),
                 ("tab", "next run"),
                 ("s", "steer"),
@@ -510,7 +509,7 @@ fn pull_request(f: &mut Frame, app: &mut App) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 22] = [
+    const KEYS: [(&str, &str); 21] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -527,7 +526,6 @@ fn help(f: &mut Frame) {
         ("← →", "filter the room; in the recorder, pick a run"),
         ("↑ ↓ PgUp PgDn", "scroll the room, or the output when pane 5 is focused"),
         ("G", "back to the newest"),
-        ("e", "show or hide consult replies, and the rest of long messages"),
         ("", ""),
         ("/pause /resume", "in the composer: pause or resume the room"),
         ("/queue /steer", "in the composer: send as that kind"),
@@ -554,13 +552,11 @@ mod tests {
     }
 
     #[test]
-    fn long_messages_open_with_whole_sentences() {
-        let brief = room::brief;
-        assert_eq!(brief("Short.", 20), ("Short.".into(), false));
-        assert_eq!(brief("One. Two is longer. Three goes past the end", 25), ("One. Two is longer.".into(), true));
-        assert_eq!(brief("no sentence ends in here at all", 15), ("no sentence…".into(), true));
-        assert_eq!(brief("ééééééééééééé", 5).0, "éé…");
-        assert_eq!(brief("First line\n- a\n- b\n- c\n- d\n- e\n- f", 200), ("First line".into(), true));
+    fn an_old_task_move_shows_only_what_it_opens_with() {
+        assert_eq!(room::opening("handed in T-1: It works."), "handed in T-1: It works.");
+        let old = format!("handed in T-1: It works. Check: {}", "make test, é; ".repeat(40));
+        assert_eq!(room::opening(&old), "handed in T-1: It works.");
+        assert!(room::opening(&"é ".repeat(300)).ends_with('…'));
     }
 
     #[test]

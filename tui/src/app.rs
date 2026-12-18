@@ -88,7 +88,6 @@ pub struct App {
     wanted: Option<String>, // --room, until that room is listed
     pub focus: u8,          // 1 crew graph, 2 crew progress, 3 recorder, 4 room, 5 live run
     pub filter: usize,
-    pub threads: bool, // consult replies shown
     pub scroll: usize, // lines up from the room's newest
     pub out_scroll: usize,
     pub scrub: Option<String>, // the run marked in the recorder
@@ -123,7 +122,6 @@ impl App {
             wanted,
             focus: 4,
             filter: 0,
-            threads: false,
             scroll: 0,
             out_scroll: 0,
             scrub: None,
@@ -374,7 +372,6 @@ impl App {
                 (self.cur, self.sel) = (None, i);
             }
             KeyCode::Char('P') => self.toggle_pause(i),
-            KeyCode::Char('e') => self.threads = !self.threads,
             KeyCode::Char('s') => self.compose(2, ""),
             KeyCode::Char('p') => self.compose(0, "@"),
             KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),

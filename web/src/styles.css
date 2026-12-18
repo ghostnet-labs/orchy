@@ -110,11 +110,8 @@ button { font: inherit; color: inherit; }
 .status dt { color: var(--muted); font-size: 11px; line-height: 1.7; }
 .status dd { margin: 0; color: var(--fg-2); }
 .block { margin: 8px 0 0; padding: 8px 10px; background: var(--bg-deep); border: 1px solid var(--line); border-radius: 6px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.detail { margin: 8px 0 2px; padding: 8px 12px; border-left: 2px solid var(--line-strong); background: var(--bg-deep); border-radius: 0 6px 6px 0; font-size: 12px; color: var(--fg-3); }
 .srow.muted .x, .srow.muted .t { color: var(--faint); }
 .srow .x b { font-weight: 600; }
-.srow button.expand { background: none; border: 0; color: var(--blue); font-family: var(--mono); font-size: 11px; cursor: pointer; padding: 2px 0 0; display: block; }
-.srow button.expand:hover { text-decoration: underline; }
 .replies { margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 4px; }
 
 /* Composer */
@@ -127,6 +124,7 @@ button { font: inherit; color: inherit; }
 .composer input:focus { border-color: #4A5260; outline: none; }
 .hint { font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; min-height: 15px; }
 .x .li { display: flex; gap: 8px; margin-top: 5px; }
+.x .li.under { margin: 2px 0 0 18px; color: var(--fg-2); font-size: .95em; }
 .x .li > span:first-child { color: var(--muted); flex: none; }
 .x .para { display: block; margin-top: 8px; }
 .x .para.first { margin-top: 0; }
