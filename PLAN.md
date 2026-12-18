@@ -378,7 +378,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - Unattended agents with a shell: VMs, worktrees, allowlists, no keys inside, and no push without you.
 - Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
 - The repository is private, so room prompts and crew setups can reflect real projects; making it public later means checking history for anything private first.
-- Confirm the exact API model id of the OpenAI model you want; orchy takes any id string.
+- The OpenAI model is `gpt-6.3-astra` (confirmed 2026-12-17 from OpenAI's model page and launch coverage; released 2026-12-11). It is reached through the Responses API, which orchy's OpenAI adapter uses.
 
 ## Open questions (ranked by what blocks building)
 
@@ -440,3 +440,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: data model and schema approved as drafted.
 - 2026-12-17: notifications: browser notifications in v0.1; phone via Tailscale, a Home Screen web app, Web Push and Face ID approvals in v0.5.
 - 2026-12-17: testing through the model proxy: record and replay, a fake provider, a fake VM, whole-room scenarios from the event log, paid evals only on demand.
+- 2026-12-17: OpenAI model id confirmed: gpt-6.3-astra.
