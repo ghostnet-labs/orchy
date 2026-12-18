@@ -1,6 +1,6 @@
 # Tech Lead
 
-Status: draft for review, 2026-12-17. Joins in v0.2; until then the Director writes contracts and estimates.
+Status: approved 2026-12-17. Joins in v0.2; until then the Director writes contracts and estimates.
 
 ## Charter
 
