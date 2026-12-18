@@ -14,25 +14,33 @@ import (
 	"github.com/ghostnet-labs/orchy/roles"
 )
 
-// today is what the crew can and can't do in this version. It changes as
-// orchy is built, so it lives here and not in the approved role prompts.
+// today is how things work in this version of orchy. It changes as orchy is
+// built, so it lives here and not in the approved role prompts.
 const today = `# Working in this version of orchy
 
 - Your final text is posted to the room as your message. Write only the message itself, as you would in a busy chat: the answer first, in under 80 words unless they ask for detail. Don't repeat what the board or a card already shows. Use - bullets, **bold** and ` + "`code`" + ` when they help, never headings or tables. If nothing needs saying, call no_reply instead.
 - You are shown the room's record fresh each time you wake, and nothing else carries over. Use note for anything you will need and the record won't show.
-- orchy is still being built. No Engineer can run code yet, so no task can be carried out, and nobody can open a pull request. You can plan: queue work, start a goal, write tasks with contracts, ask for decisions. When someone wants work done, plan it and say plainly that it can't run yet; never suggest it is under way.
-- You haven't seen the code unless it is shown to you. Don't state what is in a file as fact; say what you would need checked.`
+- You haven't seen the code unless it is shown to you or you read it. Don't state what is in a file as fact otherwise.
+`
+
+const withCode = `- An Engineer starts by itself on its next task whose dependencies are done, one at a time, in a VM with no internet. Nothing needs to tell it to begin; messages to it while it works reach it at its next step. So create tasks only when you mean them to start, in the order they should run, and put what it must know in the contract.
+- A finished task's commits stay in orchyd's copy of the repository, on the task's branch. Nobody can push or open a pull request in this version; the person fetches the branch. So finished work is usually not in the base branch: a task that needs it must name that task in depends_on, or it starts without it. Say so only when it matters.`
+
+const withoutCode = `- This room has no repository, so no Engineer can work in it and no task can be carried out. You can plan: queue work, start a goal, write tasks with contracts, ask for decisions. Say plainly that it can't run; never suggest it is under way.`
 
 // recentTalk is how much of the room's talk an agent sees in full (PLAN:
 // Default numbers); older detail comes from search_history.
 const recentTalk = 30
 
-func system(role pb.Role) (string, error) {
+func system(role pb.Role, code bool) (string, error) {
 	p, err := roles.Prompt(role)
 	if err != nil {
 		return "", err
 	}
-	return p + "\n\n" + today, nil
+	if code {
+		return p + "\n\n" + today + withCode, nil
+	}
+	return p + "\n\n" + today + withoutCode, nil
 }
 
 // contextCap is how many tokens a wake may read, unless the member sets its own.
@@ -76,11 +84,7 @@ func brief(s *state, me *member, why []string, repoRules string, now time.Time) 
 		case id == me.id:
 			crew = append(crew, fmt.Sprintf("- %s, %s: this is you", m.cfg.Name, roleName(m)))
 		default:
-			note := ""
-			if !canRun(m) {
-				note = "; can't run yet"
-			}
-			crew = append(crew, fmt.Sprintf("- %s, %s, on %s%s", m.cfg.Name, roleName(m), m.cfg.Model, note))
+			crew = append(crew, fmt.Sprintf("- %s, %s, on %s: %s", m.cfg.Name, roleName(m), m.cfg.Model, strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(m.stat.String(), "MEMBER_STATE_")), "_", " ")))
 		}
 	}
 	section("The room", crew...)
@@ -130,7 +134,7 @@ func board(s *state) []string {
 	if s.goal == nil || s.goal.state != pb.GoalState_GOAL_STATE_ACTIVE {
 		return []string{"No active goal."}
 	}
-	out := []string{fmt.Sprintf("Active goal: %s (budget %s)", s.goal.title, dollars(s.goal.budget))}
+	out := []string{fmt.Sprintf("Active goal: %s (%s of its %s budget spent)", s.goal.title, dollars(s.goalSpent(s.goal.id)), dollars(s.goal.budget))}
 	for _, t := range s.tasks {
 		if t.goal != s.goal.id {
 			continue
@@ -142,6 +146,9 @@ func board(s *state) []string {
 		if c := t.contract; c != nil {
 			l += fmt.Sprintf("; estimate %d min, %d tokens; files: %s; done when: %s",
 				c.GetEstimate().GetMinutes(), c.GetEstimate().GetTokens(), strings.Join(c.Files, ", "), strings.Join(c.Criteria, " | "))
+		}
+		if t.reason != "" && t.reason != "started" {
+			l += "; last word: " + clip(t.reason, 300)
 		}
 		out = append(out, l)
 	}

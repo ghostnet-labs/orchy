@@ -18,6 +18,7 @@ import (
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/crew"
 	"github.com/ghostnet-labs/orchy/internal/demo"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
@@ -54,7 +55,7 @@ Options:
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
-	crews := startCrews(ctx, s)
+	crews := startCrews(ctx, s, *dataDir)
 	defer crews.Wait() // runs before s.Close, so wakes end while rooms are open
 	if *demoRooms {
 		for _, sc := range demo.Scenarios {
@@ -77,11 +78,18 @@ Options:
 }
 
 // startCrews runs the agents of every real room, and of each room made later.
-func startCrews(ctx context.Context, s *server.Server) *sync.WaitGroup {
+func startCrews(ctx context.Context, s *server.Server, dataDir string) *sync.WaitGroup {
 	var wg sync.WaitGroup
 	start := func(r *room.Room) {
 		wg.Go(func() {
-			if err := crew.New(r, provider).Run(ctx); err != nil && ctx.Err() == nil {
+			c := crew.New(r, provider)
+			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation) crew.Hands {
+				return hands.New(hands.InVM(hands.Config{
+					Dir: filepath.Join(dataDir, "work", r.ID), From: repo.Url, Base: repo.BaseBranch,
+					Key: func() (string, error) { return keys.Get("anthropic") },
+				}, r.ID, kind), office)
+			}
+			if err := c.Run(ctx); err != nil && ctx.Err() == nil {
 				log.Printf("room %s: its crew stopped: %v", r.ID, err)
 			}
 		})

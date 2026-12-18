@@ -1,0 +1,287 @@
+package crew
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
+	"github.com/ghostnet-labs/orchy/internal/model"
+	"github.com/ghostnet-labs/orchy/internal/room"
+)
+
+// bench stands in for a VM: each coding run plays the next script.
+type bench struct {
+	office Office
+	mu     sync.Mutex
+	jobs   []hands.Job
+	steers []string
+	resets int
+	saved  int
+	runs   []func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error)
+}
+
+func (b *bench) Code(ctx context.Context, j hands.Job, on func(hands.Event)) (hands.Event, error) {
+	b.mu.Lock()
+	n := len(b.jobs)
+	b.jobs = append(b.jobs, j)
+	b.mu.Unlock()
+	if n >= len(b.runs) {
+		<-ctx.Done()
+		return hands.Event{Stopped: true}, nil
+	}
+	on(hands.Event{Type: "tool", ID: "1", Name: "Bash", About: "make test"})
+	on(hands.Event{Type: "tool_done", ID: "1", Name: "Bash", Output: "ok", MS: 5})
+	return b.runs[n](ctx, b, j)
+}
+func (b *bench) Steer(_ context.Context, _, text string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.steers = append(b.steers, text)
+	return nil
+}
+func (b *bench) Collect(_ context.Context, _, _, _ string, rescue bool) (hands.Change, error) {
+	if rescue {
+		b.saved++
+	}
+	return hands.Change{Commits: 2, Added: 10, Removed: 1, Files: []string{"a.go"}}, nil
+}
+func (b *bench) Check(context.Context, string, string, string, time.Duration) (string, int, error) {
+	return "FAIL: TestX", 1, nil
+}
+func (b *bench) Diff(_ context.Context, base, branch string, _ int) (string, error) {
+	return "diff of " + branch + " from " + base, nil
+}
+func (b *bench) File(context.Context, string, string) (string, error) { return "", nil }
+func (b *bench) Tree(context.Context, string) (string, error)         { return "", nil }
+func (b *bench) Change(context.Context, string, string) (hands.Change, error) {
+	return hands.Change{Commits: 2}, nil
+}
+func (b *bench) Refresh(context.Context) error { return nil }
+func (b *bench) Reset(context.Context) error   { b.resets++; return nil }
+func (b *bench) StopIdle(time.Duration)        {}
+func (b *bench) Stop()                         {}
+func (b *bench) Repo() string                  { return "/copy.git" }
+
+// count waits until n coding runs have begun, and returns how many have.
+func (b *bench) count(ctx context.Context, n int) int {
+	for {
+		b.mu.Lock()
+		got := len(b.jobs)
+		b.mu.Unlock()
+		if got >= n || ctx.Err() != nil {
+			return got
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func toolCall(tool string, in string) model.ToolCall {
+	return model.ToolCall{Name: tool, Input: []byte(in)}
+}
+
+func handsIn(ctx context.Context, b *bench, j hands.Job) (hands.Event, error) {
+	b.office.Spent(j.Run, model.Usage{Output: 5}, 100_000)
+	if _, err := b.office.Use(ctx, j.Run, toolCall("finish_task", `{"summary":"Did it.","check":"make test: ok"}`)); err != nil {
+		return hands.Event{}, err
+	}
+	return hands.Event{OK: true, Text: "done"}, nil
+}
+
+// workshop is a room with a repository, an active goal and the given tasks,
+// each "owner: title" or "owner: title < T-1".
+func workshop(t *testing.T, b *bench, director, reviewer *model.Fake, budgetUSD float64, tasks ...string) *scene {
+	t.Helper()
+	r, err := room.Open(filepath.Join(t.TempDir(), "r.sqlite"), "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &scene{t: t, r: r, fake: director}
+	t.Cleanup(func() { s.stop(); r.Close() })
+	s.add(person, &pb.Event{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "test", Repo: &pb.RepoBinding{Url: "/src", BaseBranch: "main"},
+		Settings: &pb.RoomSettings{DailyCap: micros(20), HopLimit: 8, FixAttempts: 2}}}})
+	join := func(id string, role pb.Role, p pb.Provider) {
+		s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
+			Name: strings.ToUpper(id[:1]) + id[1:], Role: role, Provider: p, Model: "claude-opus-5-5"}}}})
+	}
+	join("morgan", pb.Role_ROLE_DIRECTOR, pb.Provider_PROVIDER_ANTHROPIC)
+	join("kai", pb.Role_ROLE_ENGINEER, pb.Provider_PROVIDER_ANTHROPIC)
+	if reviewer != nil {
+		join("rowan", pb.Role_ROLE_REVIEWER, pb.Provider_PROVIDER_OPENAI)
+	}
+	s.add("morgan", &pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{GoalId: "g1", Title: "ship", Budget: micros(budgetUSD)}}})
+	for i, x := range tasks {
+		owner, title, _ := strings.Cut(x, ": ")
+		title, dep, _ := strings.Cut(title, " < ")
+		ev := &pb.TaskCreated{TaskId: fmt.Sprintf("T-%d", i+1), GoalId: "g1", Title: title, OwnerId: owner,
+			Contract: &pb.Contract{Criteria: []string{"tests pass"}, Estimate: &pb.Estimate{Minutes: 20}}}
+		if dep != "" {
+			ev.DependsOn = []string{dep}
+		}
+		s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: ev}})
+	}
+	s.begin = func(ctx context.Context) error {
+		c := New(r, func(p pb.Provider) (model.Provider, error) {
+			if p == pb.Provider_PROVIDER_OPENAI {
+				return reviewer, nil
+			}
+			return director, nil
+		})
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation) Hands { b.office = o; return b }
+		return c.Run(ctx)
+	}
+	s.start()
+	return s
+}
+
+func became(task string, st pb.TaskState) func(*pb.Event) bool {
+	return func(ev *pb.Event) bool {
+		x := ev.GetTaskStateChanged()
+		return x.GetTaskId() == task && x.GetState() == st
+	}
+}
+
+func TestATaskIsDoneReviewedAndDelivered(t *testing.T) {
+	rowan := model.NewFake(
+		model.Calls("1", "read_diff", map[string]any{"task": "T-1"}),
+		model.Calls("2", "verdict", map[string]any{"task": "T-1", "result": "pass", "check": "make test: ok"}),
+		model.Calls("3", noReply, map[string]any{"why": "-"}),
+		model.Calls("4", "verdict", map[string]any{"task": "T-2", "result": "pass", "check": "ok"}),
+		model.Calls("5", noReply, map[string]any{"why": "-"}))
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}
+	s := workshop(t, b, model.NewFake(model.Says("T-1 is in."), model.Says("All in.")), rowan, 5, "kai: Write the parser", "kai: use it < T-1")
+	s.until("T-2 done", 1, became("T-2", pb.TaskState_TASK_STATE_DONE))
+	s.until("where T-1 is", 1, said(daemon, "git fetch '/copy.git' orchy/t-1-write-the-parser:orchy/t-1-write-the-parser"))
+	s.until("Morgan told", 1, said("morgan", "All in."))
+
+	if got := rowan.Calls()[1].Messages[2].ToolResults[0].Content; !strings.Contains(got, "diff of orchy/t-1-write-the-parser from main") {
+		t.Errorf("Rowan saw %q", got)
+	}
+	if len(b.jobs) != 2 || b.jobs[0].Start != "main" || b.jobs[1].Start != "orchy/t-1-write-the-parser" || b.resets != 1 {
+		t.Errorf("%d resets, jobs %+v", b.resets, b.jobs)
+	}
+	for _, want := range []string{"tests pass", "orchy/t-1-write-the-parser", "finish_task"} {
+		if !strings.Contains(b.jobs[0].Prompt+b.jobs[0].Role, want) {
+			t.Errorf("Kai wasn't told %q", want)
+		}
+	}
+	var coding *pb.RunFinished
+	for _, ev := range s.events() {
+		if f := ev.GetRunFinished(); f != nil && ev.TaskId == "T-1" {
+			coding = f
+		}
+	}
+	if coding.GetCost().GetMicros() != 100_000 || coding.GetLinesAdded() != 10 || coding.GetCheck() == "" {
+		t.Errorf("the coding run: %v", coding)
+	}
+}
+
+func TestASendBackReturnsWithItsEvidenceThenStopsForHelp(t *testing.T) {
+	back := func(id string) model.Step {
+		return model.Calls(id, "verdict", map[string]any{"task": "T-1", "result": "send_back", "check": "make test: FAIL", "notes": "TestX fails on empty input"})
+	}
+	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}
+	s := workshop(t, b, model.NewFake(model.Says("I'll split it.")), model.NewFake(back("1"), quiet, back("2"), quiet), 5, "kai: parse")
+	s.until("the second send-back", 1, func(ev *pb.Event) bool {
+		return became("T-1", pb.TaskState_TASK_STATE_BLOCKED)(ev) && strings.Contains(ev.GetTaskStateChanged().Reason, "sent it back 2 times")
+	})
+	s.until("Morgan stepping in", 1, said("morgan", "I'll split it."))
+	if !strings.Contains(b.jobs[1].Prompt, "TestX fails on empty input") {
+		t.Errorf("Kai wasn't told why:\n%s", b.jobs[1].Prompt)
+	}
+}
+
+func TestARunThatFailsKeepsItsWorkAndBlocksTheTask(t *testing.T) {
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(context.Context, *bench, hands.Job) (hands.Event, error) {
+			return hands.Event{}, errors.New("the VM went away")
+		}}}
+	s := workshop(t, b, model.NewFake(model.Says("Looking.")), nil, 5, "kai: parse")
+	s.until("the block", 1, func(ev *pb.Event) bool {
+		return became("T-1", pb.TaskState_TASK_STATE_BLOCKED)(ev) && strings.Contains(ev.GetTaskStateChanged().Reason, "the VM went away (2 commits so far on orchy/t-1-parse)")
+	})
+	s.until("Morgan", 1, said("morgan", "Looking."))
+	if b.saved != 1 || len(b.jobs) != 1 {
+		t.Errorf("rescued %d times over %d runs", b.saved, len(b.jobs))
+	}
+}
+
+func TestWordsToAWorkingEngineerAreSteersAndStopStops(t *testing.T) {
+	b := &bench{}
+	s := workshop(t, b, model.NewFake(model.Says("Stopped, then.")), nil, 5, "kai: parse")
+	run := s.until("the run", 1, func(ev *pb.Event) bool {
+		return ev.GetRunStep() != nil || (ev.GetRunStarted() != nil && ev.TaskId == "T-1")
+	})
+	b.count(s.ctx, 1)
+	s.write("@kai use tabs")
+	for s.ctx.Err() == nil {
+		b.mu.Lock()
+		n := len(b.steers)
+		b.mu.Unlock()
+		if n > 0 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if len(b.steers) != 1 || !strings.Contains(b.steers[0], "use tabs") {
+		t.Fatalf("steers: %q", b.steers)
+	}
+	s.add(person, &pb.Event{RunId: run.RunId, Body: &pb.Event_RunInterrupted{RunInterrupted: &pb.RunInterrupted{Reason: "stopped by you"}}})
+	s.until("the block", 1, became("T-1", pb.TaskState_TASK_STATE_BLOCKED))
+}
+
+func TestAGoalsBudgetHoldsWorkUntilThePersonRaisesIt(t *testing.T) {
+	spend := func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error) {
+		b.office.Spent(j.Run, model.Usage{}, 1_000_000)
+		if err := b.office.Allow(ctx, j.Run); err == nil {
+			return hands.Event{}, errors.New("a call past the budget was allowed")
+		}
+		return hands.Event{Text: "refused"}, nil
+	}
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){spend, handsIn}}
+	s := workshop(t, b, model.NewFake(model.Says("Done.")), nil, 1, "kai: parse")
+	card := s.until("the budget card", 1, func(ev *pb.Event) bool { return ev.GetApprovalRequested() != nil }).GetApprovalRequested()
+	if !strings.Contains(card.Summary, "used its $1.00 budget. Raise it to $1.50?") {
+		t.Errorf("card: %s", card.Summary)
+	}
+	if n := b.count(s.ctx, 1); n != 1 {
+		t.Fatalf("%d runs before the answer", n)
+	}
+	s.add(person, &pb.Event{Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{ApprovalId: card.ApprovalId, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}})
+	s.until("the task handed in", 1, became("T-1", pb.TaskState_TASK_STATE_REVIEW))
+}
+
+func TestACodingRunCutOffByARestartStartsAgain(t *testing.T) {
+	b := &bench{}
+	s := workshop(t, b, model.NewFake(), nil, 5, "kai: parse")
+	b.count(s.ctx, 1)
+	s.stop()
+	s.start()
+	if n := b.count(s.ctx, 2); n != 2 || b.resets != 1 {
+		t.Fatalf("%d runs, %d resets", n, b.resets)
+	}
+}
+
+func TestANewGoalCanBuildOnAnEarlierOnesBranch(t *testing.T) {
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}
+	s := workshop(t, b, model.NewFake(
+		model.Calls("1", "set_task_state", map[string]any{"task": "T-1", "state": "done", "reason": "checked"}),
+		model.Calls("2", "finish_goal", map[string]any{"state": "finished", "reason": "shipped"}),
+		model.Calls("3", "start_goal", map[string]any{"title": "more", "budget_usd": 1}),
+		model.Calls("4", "create_task", map[string]any{"title": "extend it", "owner": "kai", "criteria": []string{"x"}, "minutes": 5, "tokens": 10, "depends_on": []string{"T-1"}}),
+		model.Says("Next."), model.Says("In.")), nil, 5, "kai: first")
+	if n := b.count(s.ctx, 2); n != 2 || b.jobs[1].Start != "orchy/t-1-first" {
+		t.Fatalf("%d runs; the second starts from %q", n, b.jobs[n-1].Start)
+	}
+	s.until("T-2 handed in", 1, became("T-2", pb.TaskState_TASK_STATE_REVIEW))
+	if b.resets != 2 {
+		t.Errorf("%d resets for two goals", b.resets)
+	}
+}

@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/oklog/ulid/v2"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/model"
@@ -20,6 +23,11 @@ type args struct {
 	What, Where, Why, Text, Query    string
 	Title, Owner, Approach, Item     string
 	Task, Agent, State, Reason       string
+	Done, Doing, Next, Summary       string
+	Cause, Fix, Check, Path          string
+	Command, Result, Notes           string
+	BehindWhy                        string   `json:"behind_why"`
+	OnTrack                          bool     `json:"on_track"`
 	BudgetUSD                        float64  `json:"budget_usd"`
 	CostUSD                          float64  `json:"cost_usd"`
 	DependsOn                        []string `json:"depends_on"`
@@ -30,6 +38,9 @@ type args struct {
 
 // call is one tool call: who made it, the room at that moment, and its input.
 type call struct {
+	ctx context.Context
+	c   *Crew
+	run string
 	me  *member
 	s   *state
 	in  args
@@ -40,7 +51,10 @@ type tool struct {
 	name, desc string
 	props      string // JSON schema properties
 	required   []string
-	director   bool // only the Director has it
+	director   bool    // only the Director has it
+	role       pb.Role // the one other role that has it, if it isn't for all
+	coding     bool    // only during a coding run
+	slow       bool    // works in the VM, so it does not hold up other tools
 	do         func(c *call) (string, error)
 }
 
@@ -121,8 +135,6 @@ var tools = []tool{
 				return "", fmt.Errorf("there is no %q in this room", c.in.Peer)
 			case m.id == c.me.id:
 				return "", errors.New("that is you; ask someone else")
-			case !canRun(m):
-				return "", fmt.Errorf("%s can't run yet in this version of orchy", m.cfg.Name)
 			}
 			id := fmt.Sprintf("C-%d", len(c.s.consults)+1)
 			return id + " opened; you'll wake with the answer.", c.add(&pb.Event{ThreadId: id, Body: &pb.Event_ConsultOpened{ConsultOpened: &pb.ConsultOpened{
@@ -137,6 +149,114 @@ var tools = []tool{
 			}
 			return "Sent.", c.add(&pb.Event{ThreadId: x.id, Body: &pb.Event_ConsultReplied{ConsultReplied: &pb.ConsultReplied{
 				ConsultId: x.id, Diagnosis: c.in.Diagnosis, Confidence: c.in.Confidence}}})
+		}},
+
+	{name: "post_status", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Tell the room where your task stands, at each milestone: started, a step done, blocked, finished.",
+		props: p("done", "What is done since the last update") + "," + p("doing", "What you are on now") + "," + p("next", "What comes after") + `,"on_track":{"type":"boolean","description":"Whether it will meet its estimate"},` +
+			whole("minutes", "Minutes you still need") + "," + p("behind_why", "If behind: why, and what you are doing about it"), required: []string{"done", "doing", "next", "on_track"},
+		do: func(c *call) (string, error) {
+			st := &pb.StatusPosted{Done: c.in.Done, Doing: c.in.Doing, Next: c.in.Next, OnTrack: c.in.OnTrack, BehindWhy: c.in.BehindWhy}
+			if c.in.Minutes > 0 {
+				st.Eta = timestamppb.New(time.Now().Add(time.Duration(c.in.Minutes) * time.Minute))
+			}
+			l, _ := c.c.liveRun(c.run)
+			return "Posted.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_StatusPosted{StatusPosted: st}})
+		}},
+	{name: "record_fix", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Record a failure you solved, so the same one is quick to solve next time.",
+		props: p("cause", "The root cause") + "," + p("fix", "What fixed it") + "," + p("check", "The check that failed before and passes now"), required: []string{"cause", "fix", "check"},
+		do: func(c *call) (string, error) {
+			l, _ := c.c.liveRun(c.run)
+			return "Recorded.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: c.in.Cause, Fix: c.in.Fix, Check: c.in.Check}}})
+		}},
+	{name: "finish_task", slow: true, role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Hand your task in for review, once its criteria pass and everything is committed on its branch. This ends your work on it.",
+		props: p("summary", "What changed, in two sentences at most") + "," + p("check", "The command that proves it, and its result"), required: []string{"summary", "check"},
+		do: func(c *call) (string, error) { return c.c.finish(c) }},
+
+	{name: "read_diff", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "A task's whole change, as a diff from where its branch began.",
+		props: p("task", "Its id"), required: []string{"task"},
+		do: func(c *call) (string, error) {
+			t, err := c.branchOf(c.in.Task)
+			if err != nil {
+				return "", err
+			}
+			ch, err := c.c.hands.Change(c.ctx, c.s.start(t), t.branch())
+			if err != nil {
+				return "", err
+			}
+			d, err := c.c.hands.Diff(c.ctx, c.s.start(t), t.branch(), 100_000)
+			return fmt.Sprintf("%s, +%d -%d, in: %s\n\n%s", plural(ch.Commits, "commit"), ch.Added, ch.Removed, strings.Join(ch.Files, ", "), d), err
+		}},
+	{name: "read_file", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "One file from the repository, or the list of files if path is empty. Without a task, it reads the base branch.",
+		props: p("path", "Its path") + "," + p("task", "Read it on this task's branch"), required: []string{},
+		do: func(c *call) (string, error) {
+			if c.c.hands == nil {
+				return "", errors.New("this room has no repository")
+			}
+			branch := c.s.branch
+			if c.in.Task != "" {
+				t, err := c.branchOf(c.in.Task)
+				if err != nil {
+					return "", err
+				}
+				branch = t.branch()
+			} else if err := c.c.hands.Refresh(c.ctx); err != nil {
+				return "", err
+			}
+			read := func() (string, error) { return c.c.hands.File(c.ctx, branch, c.in.Path) }
+			if c.in.Path == "" {
+				read = func() (string, error) { return c.c.hands.Tree(c.ctx, branch) }
+			}
+			out, err := read()
+			return clip(out, 60_000), err
+		}},
+	{name: "run_check", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "Run a command on a clean checkout of a task's commits, in the room's VM, which has no internet. Returns its exit code and output. Use the repository's own checks.",
+		props: p("task", "Its id") + "," + p("command", "A shell command, run from the repository's root") + "," + whole("minutes", "Time limit, at most 20"), required: []string{"task", "command"},
+		do: func(c *call) (string, error) {
+			t, err := c.branchOf(c.in.Task)
+			if err != nil {
+				return "", err
+			}
+			limit := time.Duration(min(max(c.in.Minutes, 5), 20)) * time.Minute
+			out, code, err := c.c.hands.Check(c.ctx, t.id, t.branch(), c.in.Command, limit)
+			if err != nil {
+				return "", err
+			}
+			if n := 24_000; len(out) > n { // failures are at the end
+				out = out[:n/4] + "\n… (output cut) …\n" + out[len(out)-n*3/4:]
+			}
+			return fmt.Sprintf("exit code %d\n%s", code, out), nil
+		}},
+	{name: "verdict", role: pb.Role_ROLE_REVIEWER, desc: "Your decision on a task in review. Pass it when its criteria are met and its checks pass; otherwise send it back with evidence.",
+		props: p("task", "Its id") + "," + one("result", "Your decision", "pass", "send_back") + "," + p("check", "The checks you ran and their results") + "," +
+			p("notes", "For a pass: optional suggestions. For a send-back: each problem with its evidence, the criterion it misses, and what would fix it"), required: []string{"task", "result", "check"},
+		do: func(c *call) (string, error) {
+			t, err := c.branchOf(c.in.Task)
+			if err != nil {
+				return "", err
+			}
+			if t.state != pb.TaskState_TASK_STATE_REVIEW {
+				return "", fmt.Errorf("%s is %s, not in review", t.id, short(t.state.String()))
+			}
+			st, reason := pb.TaskState_TASK_STATE_DONE, "checked: "+c.in.Check
+			if c.in.Notes != "" {
+				reason += ". Notes: " + c.in.Notes
+			}
+			if c.in.Result != "pass" {
+				if c.in.Notes == "" {
+					return "", errors.New("a send-back needs the problems and their evidence in notes")
+				}
+				st, reason = pb.TaskState_TASK_STATE_TODO, c.in.Notes+"\nChecks: "+c.in.Check
+				if limit := int(c.s.settings.GetFixAttempts()); limit > 0 && t.sent+1 >= limit {
+					st, reason = pb.TaskState_TASK_STATE_BLOCKED, fmt.Sprintf("review sent it back %d times. The latest: %s", t.sent+1, reason)
+				}
+			}
+			if err := c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: reason}}}); err != nil {
+				return "", err
+			}
+			if st == pb.TaskState_TASK_STATE_DONE {
+				c.c.delivered(c.ctx, t)
+			}
+			return "Recorded, and the crew knows. If you have nothing to add, call no_reply.", nil
 		}},
 
 	{name: "add_to_queue", director: true, desc: "Put new work the person asked for at the end of their Queue, with a rough estimate. Then tell them its place in line.",
@@ -189,7 +309,7 @@ var tools = []tool{
 	{name: "create_task", director: true, desc: "Add a task to the active goal, with its contract. Small enough for one branch and one review.",
 		props: p("title", "The task in a few words") + "," + p("owner", "Who does it, by name") + "," + list("criteria", "What must be true when it is done; each one checkable by a command or a look") + "," +
 			list("files", "Files it should touch, as far as you know") + "," + whole("minutes", "Estimated time") + "," + whole("tokens", "Estimated tokens") + "," +
-			p("approach", "How, only if it matters") + "," + list("depends_on", "Ids of tasks that must finish first"), required: []string{"title", "owner", "criteria", "minutes", "tokens"},
+			p("approach", "How, only if it matters") + "," + list("depends_on", "Ids of the tasks it builds on. It waits for them, and its branch starts from the last one's. Name a finished task from an earlier goal too, if this one needs its work and that isn't in the base branch yet"), required: []string{"title", "owner", "criteria", "minutes", "tokens"},
 		do: func(c *call) (string, error) {
 			g := c.s.goal
 			if g == nil || g.state != pb.GoalState_GOAL_STATE_ACTIVE {
@@ -229,7 +349,16 @@ var tools = []tool{
 			if t == nil || !ok {
 				return "", fmt.Errorf("no task %q, or no state %q", c.in.Task, c.in.State)
 			}
-			return "Moved.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: c.in.Reason}}})
+			if st == pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_REVIEW {
+				return "", fmt.Errorf("%s is %s; only a task that was handed in for review can be done", t.id, short(t.state.String()))
+			}
+			if err := c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: c.in.Reason}}}); err != nil {
+				return "", err
+			}
+			if st == pb.TaskState_TASK_STATE_DONE {
+				c.c.delivered(c.ctx, t)
+			}
+			return "Moved.", nil
 		}},
 	{name: "record_decision", director: true, desc: "Write down a decision so the whole crew works to it: one the person made, or one within your rights.",
 		props: p("what", "The decision") + "," + p("why", "Why, and whose it was"), required: []string{"what", "why"},
@@ -261,10 +390,24 @@ var tools = []tool{
 
 func micros(usd float64) *pb.Money { return &pb.Money{Micros: int64(max(usd, 0)*1e6 + 0.5)} }
 
+// has reports whether a member may use a tool, in a coding run or a wake.
+func (t *tool) has(m *member, coding bool) bool {
+	r := m.cfg.GetRole()
+	switch {
+	case t.coding && !coding:
+		return false
+	case coding && t.name == noReply: // a coding run ends by finishing
+		return false
+	case t.director || t.role != pb.Role_ROLE_UNSPECIFIED:
+		return (t.director && r == pb.Role_ROLE_DIRECTOR) || t.role == r
+	}
+	return true
+}
+
 // toolsFor lists the tools a member has.
-func toolsFor(m *member) (out []model.Tool) {
+func toolsFor(m *member, coding bool) (out []model.Tool) {
 	for _, t := range tools {
-		if t.director && m.cfg.GetRole() != pb.Role_ROLE_DIRECTOR {
+		if !t.has(m, coding) {
 			continue
 		}
 		req, _ := json.Marshal(t.required)
@@ -274,13 +417,56 @@ func toolsFor(m *member) (out []model.Tool) {
 	return out
 }
 
+// branchOf finds a task that has a branch to look at.
+func (c *call) branchOf(id string) (*task, error) {
+	t := c.s.task(id)
+	if t == nil {
+		return nil, fmt.Errorf("there is no task %q", id)
+	}
+	if c.c.hands == nil {
+		return nil, errors.New("this room has no repository")
+	}
+	return t, nil
+}
+
+// finish hands a coding run's task in: its commits are brought out of the VM
+// first, so what is reviewed is exactly what was committed.
+func (c *Crew) finish(k *call) (string, error) {
+	l, ok := c.liveRun(k.run)
+	t := k.s.task(l.task)
+	if !ok || t == nil {
+		return "", errors.New("no task is running")
+	}
+	ch, err := c.hands.Collect(k.ctx, t.id, k.s.start(t), t.branch(), false)
+	switch {
+	case err != nil:
+		return "", err
+	case ch.Dirty:
+		return "", errors.New("there are uncommitted changes; commit what belongs to the task, remove the rest, then finish")
+	case ch.Commits == 0:
+		return "", errors.New("the branch has no commits yet")
+	}
+	reason := fmt.Sprintf("%s Check: %s (%s, +%d -%d, %s)", k.in.Summary, k.in.Check, plural(ch.Commits, "commit"), ch.Added, ch.Removed, plural(len(ch.Files), "file"))
+	if err := k.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_REVIEW, Reason: reason}}}); err != nil {
+		return "", err
+	}
+	c.liveMu.Lock()
+	if l := c.live[k.run]; l != nil {
+		l.finished = true
+		l.change, l.check = ch, k.in.Check
+	}
+	c.liveMu.Unlock()
+	return "Handed in. Your work on this task is over; stop here.", nil
+}
+
 func plain(s string) string { return strings.NewReplacer("`", "", "**", "").Replace(s) }
 
 // use runs one tool call against the room as it is now. Calls run one at a
 // time, so two agents can't both make T-3.
 func (c *Crew) use(ctx context.Context, id, run string, tc model.ToolCall) (string, error) {
 	c.toolMu.Lock()
-	defer c.toolMu.Unlock()
+	unlock := sync.OnceFunc(c.toolMu.Unlock)
+	defer unlock()
 	s, err := c.state(ctx)
 	if err != nil {
 		return "", err
@@ -289,8 +475,9 @@ func (c *Crew) use(ctx context.Context, id, run string, tc model.ToolCall) (stri
 	if me == nil || me.left {
 		return "", errors.New("you have left this room")
 	}
+	l, _ := c.liveRun(run)
 	for _, t := range tools {
-		if t.name != tc.Name || t.do == nil || (t.director && me.cfg.GetRole() != pb.Role_ROLE_DIRECTOR) {
+		if t.name != tc.Name || t.do == nil || !t.has(me, l.task != "") {
 			continue
 		}
 		var in args
@@ -311,7 +498,10 @@ func (c *Crew) use(ctx context.Context, id, run string, tc model.ToolCall) (stri
 				return "", fmt.Errorf("%s is required", r)
 			}
 		}
-		return t.do(&call{me: me, s: s, in: in, add: func(ev *pb.Event) error {
+		if t.slow { // it works in the VM; the crew goes on meanwhile
+			unlock()
+		}
+		return t.do(&call{ctx: ctx, c: c, run: run, me: me, s: s, in: in, add: func(ev *pb.Event) error {
 			ev.ActorId, ev.RunId = id, run
 			_, err := c.room.Append(ctx, ev)
 			return err

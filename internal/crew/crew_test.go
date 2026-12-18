@@ -20,6 +20,8 @@ type scene struct {
 	fake *model.Fake
 	ctx  context.Context
 	stop func()
+	// begin runs the crew; nil for one without a repository.
+	begin func(context.Context) error
 }
 
 func play(t *testing.T, capUSD float64, steps ...model.Step) *scene {
@@ -44,8 +46,12 @@ func (s *scene) start() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	over := make(chan struct{})
 	s.ctx = ctx
-	c := New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil })
-	go func() { c.Run(ctx); close(over) }()
+	if s.begin == nil {
+		s.begin = func(ctx context.Context) error {
+			return New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil }).Run(ctx)
+		}
+	}
+	go func() { s.begin(ctx); close(over) }()
 	s.stop = func() { cancel(); <-over }
 }
 
@@ -134,7 +140,7 @@ func TestAGoalBecomesTasksAndAQuestionForThePerson(t *testing.T) {
 	s.write("ship it")
 	card := s.until("the card", 1, func(ev *pb.Event) bool { return ev.GetApprovalRequested() != nil }).GetApprovalRequested()
 	s.until("the plan", 1, said("morgan", "Planned"))
-	s.until("what Kai can't do", 1, said(daemon, "Kai can't work yet"))
+	s.until("what Kai can't do", 1, said(daemon, "Kai can't start T-1: this room has no repository"))
 	if r := s.fake.Calls()[1].Messages[2].ToolResults[0]; !r.IsError || !strings.Contains(r.Content, "no goal is active") {
 		t.Errorf("a task before its goal gave %+v", r)
 	}
@@ -183,7 +189,7 @@ func TestAStuckWakeEnds(t *testing.T) {
 	s := play(t, 20, model.Repeat(model.Calls("1", "search_history", map[string]any{"query": "x"}), 50)...)
 	s.write("loop")
 	s.until("the run failing", 1, func(ev *pb.Event) bool { return ev.GetRunFinished().GetResult() == pb.RunResult_RUN_RESULT_FAILED })
-	if n := len(s.fake.Calls()); n != maxSteps {
+	if n := len(s.fake.Calls()); n != 12 {
 		t.Fatalf("%d calls", n)
 	}
 }
@@ -202,16 +208,17 @@ func TestAgentsTalkingInCirclesAreStopped(t *testing.T) {
 }
 
 func TestAConsultGoesThereAndBack(t *testing.T) {
-	s := play(t, 20,
+	rowan := model.NewFake(
+		model.Calls("1", "answer_consult", map[string]any{"consult": "C-1", "diagnosis": "yes", "confidence": "high"}),
+		model.Calls("2", noReply, map[string]any{"why": "answered"}))
+	s := workshop(t, &bench{}, model.NewFake(
 		model.Calls("1", "ask_peer", map[string]any{"peer": "Rowan", "question": "is it safe?", "evidence": "it prints OK"}),
 		model.Says("Asking Rowan."),
-		model.Calls("2", "answer_consult", map[string]any{"consult": "C-1", "diagnosis": "yes", "confidence": "high"}),
-		model.Calls("3", noReply, map[string]any{"why": "answered"}),
-		model.Says("Rowan agrees."))
+		model.Says("Rowan agrees.")), rowan, 5)
 	s.write("is it safe?")
 	s.until("the outcome", 1, said("morgan", "Rowan agrees."))
-	if s.fake.Left() != 0 {
-		t.Errorf("%d steps left", s.fake.Left())
+	if got := rowan.Calls()[0].Messages[0].Text; !strings.Contains(got, "it prints OK") {
+		t.Errorf("Rowan didn't get the evidence:\n%s", got)
 	}
 }
 

@@ -41,6 +41,7 @@ message Event {
     QueueItemMarkedUrgent queue_item_marked_urgent = 44;
     GoalStarted goal_started = 45;
     GoalStateChanged goal_state_changed = 46;
+    GoalBudgetChanged goal_budget_changed = 47;
 
     // Tasks
     TaskCreated task_created = 50;
@@ -239,6 +240,12 @@ message GoalStateChanged {
   string goal_id = 1;
   GoalState state = 2;
   string reason = 3;
+}
+
+// The person raised what a goal may cost, by answering a card.
+message GoalBudgetChanged {
+  string goal_id = 1;
+  Money budget = 2;
 }
 
 // ---- Tasks ----

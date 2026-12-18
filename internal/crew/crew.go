@@ -19,38 +19,74 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
 const (
-	maxSteps  = 12     // model calls in one wake; a wake that needs more is stuck
-	maxOutput = 16_000 // tokens one call may write, thinking included
+	maxOutput = 16_000           // tokens one call may write, thinking included
+	idleVM    = 10 * time.Minute // a VM unused this long gives its memory back
 )
+
+// maxSteps is how many model calls one wake may take; one that needs more is
+// stuck. A review reads a diff and runs checks, so it gets more.
+func maxSteps(m *member) int {
+	if m.cfg.GetRole() == pb.Role_ROLE_REVIEWER {
+		return 40
+	}
+	return 12
+}
 
 // Crew runs one room's agents.
 type Crew struct {
 	room      *room.Room
 	providers func(pb.Provider) (model.Provider, error)
 
+	// Hands, if set, makes the place this room's code is worked on.
+	Hands func(Office, *pb.RepoBinding, pb.Isolation) Hands
+	hands Hands // nil without a repository
+
 	toolMu sync.Mutex // one room tool at a time
+
+	liveMu sync.Mutex
+	live   map[string]*live // runs under way, whose cost isn't in the record yet
 
 	// Touched only by Run's goroutine.
 	now        *state              // the room as of the last event seen
 	pending    map[string][]string // why each agent should wake
 	busy       map[string]context.CancelFunc
-	runs       map[string]string // run id → its agent, for the person's Stop
-	hops       map[string]int    // agent-to-agent turns per thread since the last progress
-	told       map[string]bool   // things orchyd has already said
-	unanswered bool              // the person wrote and there was no Director
-	done       chan string       // agents whose wake has ended
+	runs       map[string]string      // run id → its agent, for the person's Stop
+	hops       map[string]int         // agent-to-agent turns per thread since the last progress
+	told       map[string]bool        // things orchyd has already said
+	unanswered bool                   // the person wrote and there was no Director
+	answered   []*pb.ApprovalAnswered // cards to act on, if orchyd raised them
+	done       chan string            // agents whose wake has ended
+}
+
+// live is a run under way.
+type live struct {
+	who, task string
+	micros    int64
+	usage     model.Usage
+	capped    string // the cap that ended it
+	finished  bool   // its task was handed in
+	change    hands.Change
+	check     string
 }
 
 // New makes a room's crew. providers returns the model provider for a member,
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, done: make(chan string)}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, done: make(chan string)}
+}
+
+// oops logs what went wrong with the record itself; orchyd stopping isn't that.
+func (c *Crew) oops(err error) {
+	if !errors.Is(err, context.Canceled) {
+		log.Printf("room %s: %v", c.room.ID, err)
+	}
 }
 
 func (c *Crew) state(ctx context.Context) (*state, error) {
@@ -61,22 +97,15 @@ func (c *Crew) state(ctx context.Context) (*state, error) {
 	return fold(evs), nil
 }
 
-// canRun reports whether an agent can work in this version: the Engineer needs
-// the VM runner, which isn't built yet.
-func canRun(m *member) bool {
-	switch m.cfg.GetRole() {
-	case pb.Role_ROLE_DIRECTOR, pb.Role_ROLE_TECH_LEAD, pb.Role_ROLE_REVIEWER:
-		return true
-	}
-	return false
-}
-
 // Run works the room until ctx ends, then waits for wakes to wind down. What
 // was pending or cut off when orchyd last stopped is picked up again.
 func (c *Crew) Run(ctx context.Context) error {
 	defer func() {
 		for len(c.busy) > 0 { // each ends by itself, at once if ctx did
 			delete(c.busy, <-c.done)
+		}
+		if c.hands != nil {
+			c.hands.Stop()
 		}
 	}()
 	var last int64
@@ -87,6 +116,9 @@ func (c *Crew) Run(ctx context.Context) error {
 		}
 		if first {
 			err = c.recover(ctx, past)
+			if s := c.now; s.repo != "" && c.Hands != nil {
+				c.hands = c.Hands(c, &pb.RepoBinding{Url: s.repo, BaseBranch: s.branch}, s.isolation)
+			}
 		} else {
 			for _, ev := range past {
 				c.note(ev)
@@ -114,7 +146,7 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 	defer tick.Stop()
 	for {
 		if err := c.dispatch(ctx); err != nil && ctx.Err() == nil {
-			log.Printf("room %s: %v", c.room.ID, err)
+			c.oops(err)
 		}
 		select {
 		case <-ctx.Done():
@@ -130,6 +162,9 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 		case id := <-c.done:
 			delete(c.busy, id)
 		case <-tick.C:
+			if c.hands != nil {
+				go c.hands.StopIdle(idleVM)
+			}
 		}
 	}
 }
@@ -209,6 +244,7 @@ func (c *Crew) note(ev *pb.Event) {
 				wake(a.by, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)
 			}
 		}
+		c.answered = append(c.answered, b.ApprovalAnswered)
 	case *pb.Event_ConsultOpened:
 		x := b.ConsultOpened
 		c.hops[ev.ThreadId]++
@@ -224,11 +260,33 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(q.from, "%s answered consult %s (confidence %s): %s", from, x.ConsultId, x.Confidence, x.Diagnosis)
 		}
 	case *pb.Event_TaskCreated:
-		wake(b.TaskCreated.OwnerId, "%s gave you %s: %s", from, b.TaskCreated.TaskId, b.TaskCreated.Title)
+		if m := s.members[b.TaskCreated.OwnerId]; m != nil && !isEngineer(m) { // an Engineer's work starts from the board
+			wake(m.id, "%s gave you %s: %s", from, b.TaskCreated.TaskId, b.TaskCreated.Title)
+		}
 	case *pb.Event_TaskAssigned:
-		wake(b.TaskAssigned.OwnerId, "%s gave you %s", from, b.TaskAssigned.TaskId)
+		if m := s.members[b.TaskAssigned.OwnerId]; m != nil && !isEngineer(m) {
+			wake(m.id, "%s gave you %s", from, b.TaskAssigned.TaskId)
+		}
 	case *pb.Event_TaskStateChanged:
 		clear(c.hops) // progress
+		x := b.TaskStateChanged
+		d := s.director()
+		switch x.State {
+		case pb.TaskState_TASK_STATE_REVIEW:
+			if rs := s.withRole(pb.Role_ROLE_REVIEWER); len(rs) > 0 {
+				wake(rs[0].id, "%s handed in %s for review: %s", from, x.TaskId, x.Reason)
+			} else if d != nil {
+				wake(d.id, "%s handed in %s: %s\n  There is no Reviewer, so check it yourself: read_diff, run_check with the repository's own checks, then set it done, or back to todo with what is wrong.", from, x.TaskId, x.Reason)
+			}
+		case pb.TaskState_TASK_STATE_BLOCKED:
+			if d != nil {
+				wake(d.id, "%s is blocked: %s\n  Decide what happens: set it back to todo to try again, with what should be different in the reason, split it, or ask the person.", x.TaskId, x.Reason)
+			}
+		case pb.TaskState_TASK_STATE_DONE:
+			if d != nil {
+				wake(d.id, "%s passed %s: %s", from, x.TaskId, x.Reason)
+			}
+		}
 	case *pb.Event_RunStarted:
 		c.runs[ev.RunId] = b.RunStarted.MemberId
 	case *pb.Event_RunInterrupted:
@@ -262,8 +320,16 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			return c.say(ctx, daemon, "", "Nobody can answer that: this room has no Director. Add one in Crew.")
 		}
 	}
+	if err := c.budgetAnswers(ctx); err != nil {
+		return err
+	}
 	if s.paused {
 		return nil // kept until the person resumes
+	}
+	for _, m := range s.withRole(pb.Role_ROLE_ENGINEER) {
+		if err := c.dispatchEngineer(ctx, m); err != nil {
+			return err
+		}
 	}
 	for id, why := range c.pending {
 		m := s.members[id]
@@ -273,24 +339,16 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			return nil
 		case c.busy[id] != nil || (m != nil && m.stat == pb.MemberState_MEMBER_STATE_PAUSED):
 			continue // its turn comes when it is free
-		case m == nil || m.left:
-		case !canRun(m):
-			err = c.tell(ctx, "hands:"+id, fmt.Sprintf("%s can't work yet: coding needs a VM to run in, and that part of orchy isn't built. Their tasks stay on the board.", m.cfg.Name))
+		case m == nil || m.left || m.cfg.GetRole() == pb.Role_ROLE_PERSON || m.cfg.GetRole() == pb.Role_ROLE_SUBAGENT:
 		case c.overHops():
 			err = c.tell(ctx, "hops", fmt.Sprintf("The crew passed the limit of %d replies to each other without progress, so I stopped them. Write to say how to go on.", s.settings.GetHopLimit()))
 		default:
-			if over, err := c.overCap(ctx, s, id); err != nil {
+			if over, err := c.overCap(ctx, s, id, ""); err != nil {
 				return err
 			} else if over {
 				continue // held until the cap is raised or the day ends
 			}
-			wctx, cancel := context.WithCancel(ctx)
-			c.busy[id] = cancel
-			go func() {
-				defer cancel()
-				c.wake(wctx, ctx, id, why)
-				c.done <- id
-			}()
+			c.start(ctx, id, func(wctx context.Context) { c.wake(wctx, ctx, id, why) })
 		}
 		delete(c.pending, id)
 		if err != nil {
@@ -298,6 +356,17 @@ func (c *Crew) dispatch(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// start runs one agent's work until it ends; the agent is busy until then.
+func (c *Crew) start(ctx context.Context, id string, work func(context.Context)) {
+	wctx, cancel := context.WithCancel(ctx)
+	c.busy[id] = cancel
+	go func() {
+		defer cancel()
+		work(wctx)
+		c.done <- id
+	}()
 }
 
 func (c *Crew) overHops() bool {
@@ -314,26 +383,46 @@ func today0(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 }
 
-// limits are the caps on an agent's spending today: the room's and its own.
-// extra is what its current wake has cost so far. It returns the cap reached
-// as a person would say it, or "".
-func limits(s *state, id string, extra int64) (name string, limit, spent int64) {
+// limits are the caps on what an agent may spend: the room's today, its own
+// today, and the goal's for work on a task. Runs under way count too. It
+// returns the cap reached as a person would say it, or "".
+func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent int64) {
 	day := today0(time.Now())
-	if limit, spent = s.settings.GetDailyCap().GetMicros(), s.spentSince(day, "")+extra; spent >= limit {
+	t := s.task(taskID)
+	spent, mine := s.spentSince(day, ""), s.spentSince(day, id)
+	var goal int64
+	if t != nil {
+		goal = s.goalSpent(t.goal)
+	}
+	c.liveMu.Lock()
+	for _, l := range c.live {
+		spent += l.micros
+		if l.who == id {
+			mine += l.micros
+		}
+		if lt := s.task(l.task); t != nil && lt != nil && lt.goal == t.goal {
+			goal += l.micros
+		}
+	}
+	c.liveMu.Unlock()
+	if limit = s.settings.GetDailyCap().GetMicros(); spent >= limit {
 		return fmt.Sprintf("the room's %s daily cap", dollars(limit)), limit, spent
 	}
 	if m := s.members[id]; m != nil {
-		if limit, spent = m.cfg.GetBudget().GetMicros(), s.spentSince(day, id)+extra; limit > 0 && spent >= limit {
-			return fmt.Sprintf("%s's own %s daily budget", m.cfg.Name, dollars(limit)), limit, spent
+		if limit = m.cfg.GetBudget().GetMicros(); limit > 0 && mine >= limit {
+			return fmt.Sprintf("%s's own %s daily budget", m.cfg.Name, dollars(limit)), limit, mine
 		}
+	}
+	if t != nil && s.goal != nil && s.goal.id == t.goal && s.goal.budget > 0 && goal >= s.goal.budget {
+		return fmt.Sprintf("the goal's %s budget", dollars(s.goal.budget)), s.goal.budget, goal
 	}
 	return "", 0, 0
 }
 
 // overCap reports whether a cap holds an agent back today, and says so once
 // for each cap and day.
-func (c *Crew) overCap(ctx context.Context, s *state, id string) (bool, error) {
-	name, limit, spent := limits(s, id, 0)
+func (c *Crew) overCap(ctx context.Context, s *state, id, taskID string) (bool, error) {
+	name, limit, spent := c.limits(s, id, taskID)
 	if name == "" {
 		return false, nil
 	}
@@ -344,6 +433,10 @@ func (c *Crew) overCap(ctx context.Context, s *state, id string) (bool, error) {
 	if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_BudgetExceeded{BudgetExceeded: &pb.BudgetExceeded{
 		Scope: name, Budget: &pb.Money{Micros: limit}, Spent: &pb.Money{Micros: spent}}}}); err != nil {
 		return true, err
+	}
+	if strings.HasPrefix(name, "the goal's") {
+		c.told[key] = true
+		return true, c.askForBudget(ctx, s, limit, spent)
 	}
 	return true, c.tell(ctx, key, fmt.Sprintf("Today's spend reached %s (%s), so what's waiting is on hold. Raise it to go on now; otherwise it carries on after midnight.", name, dollars(spent)))
 }
@@ -373,7 +466,9 @@ func (c *Crew) setState(ctx context.Context, id string, st pb.MemberState) error
 // open in the record, and recover starts it again.
 func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 	run := ulid.Make().String()
-	fin := &pb.RunFinished{Result: pb.RunResult_RUN_RESULT_OK, Tokens: &pb.TokenUsage{}, Cost: &pb.Money{}}
+	fin := &pb.RunFinished{Result: pb.RunResult_RUN_RESULT_OK}
+	c.begin(run, id, "")
+	defer c.end(run)
 	err := c.turn(ctx, id, run, why, fin)
 	if life.Err() != nil {
 		return
@@ -391,18 +486,25 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 	ctx = life
 	s, serr := c.state(ctx)
 	if serr != nil {
-		log.Printf("room %s: %v", c.room.ID, serr)
+		c.oops(serr)
 		return
 	}
 	if said != "" {
 		fin.Summary = said
 		if err := c.say(ctx, daemon, run, fmt.Sprintf("%s's turn ended early: %s.", s.nameOf(id), strings.TrimSuffix(said, "."))); err != nil {
-			log.Printf("room %s: %v", c.room.ID, err)
+			c.oops(err)
 		}
 	}
+	c.bill(run, fin)
 	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunFinished{RunFinished: fin}}); err != nil {
-		log.Printf("room %s: %v", c.room.ID, err)
+		c.oops(err)
 	}
+	c.rest(ctx, s, id)
+}
+
+// rest puts an agent back to idle, or waiting on the person if it asked them
+// something; one paused meanwhile stays paused.
+func (c *Crew) rest(ctx context.Context, s *state, id string) {
 	st := pb.MemberState_MEMBER_STATE_IDLE
 	for _, a := range s.approvals {
 		if a.open && a.by == id {
@@ -411,7 +513,7 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 	}
 	if m := s.members[id]; m != nil && m.stat != pb.MemberState_MEMBER_STATE_PAUSED {
 		if err := c.setState(ctx, id, st); err != nil {
-			log.Printf("room %s: %v", c.room.ID, err)
+			c.oops(err)
 		}
 	}
 }
@@ -436,7 +538,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if err != nil {
 		return err
 	}
-	sys, err := system(cfg.Role)
+	sys, err := system(cfg.Role, c.hands != nil)
 	if err != nil {
 		return err
 	}
@@ -444,16 +546,19 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if cfg.Effort == pb.Effort_EFFORT_UNSPECIFIED {
 		effort = "medium"
 	}
-	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me), MaxTokens: maxOutput,
+	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput,
 		Messages: []model.Message{{Role: model.User, Text: brief(s, me, why, rules(ctx, s.repo, s.branch), time.Now())}}}
 
 	var took time.Duration
 	var step int32
 	for n := 1; ; n++ {
-		if n > maxSteps {
-			return fmt.Errorf("it took %d steps without finishing", maxSteps)
+		if n > maxSteps(me) {
+			return fmt.Errorf("it took %d steps without finishing", maxSteps(me))
 		}
-		if err := c.clear(ctx, id, fin); err != nil {
+		if err := c.Allow(ctx, run); err != nil {
+			if ctx.Err() == nil {
+				fin.Result = pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED
+			}
 			return err
 		}
 		began := time.Now()
@@ -463,11 +568,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 		if err != nil {
 			return err
 		}
-		fin.Tokens.Input += resp.Usage.Input
-		fin.Tokens.Output += resp.Usage.Output
-		fin.Tokens.CacheRead += resp.Usage.CacheRead
-		fin.Tokens.CacheWrite += resp.Usage.CacheWrite
-		fin.Cost.Micros += resp.Micros
+		c.Spent(run, resp.Usage, resp.Micros)
 		if resp.Text != "" {
 			c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_NARRATION, []byte(resp.Text+"\n"))
 		}
@@ -516,17 +617,63 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 }
 
-// clear waits while the room or the agent is paused, and stops the wake when
-// a cap is reached, counting what this wake has already spent.
-func (c *Crew) clear(ctx context.Context, id string, fin *pb.RunFinished) error {
+// begin, Spent, bill and end follow what a run costs while it is under way.
+func (c *Crew) begin(run, who, taskID string) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	c.live[run] = &live{who: who, task: taskID}
+}
+
+func (c *Crew) end(run string) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	delete(c.live, run)
+}
+
+// Spent adds one model call to a run.
+func (c *Crew) Spent(run string, u model.Usage, micros int64) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	if l := c.live[run]; l != nil {
+		l.micros += micros
+		l.usage.Input += u.Input
+		l.usage.Output += u.Output
+		l.usage.CacheRead += u.CacheRead
+		l.usage.CacheWrite += u.CacheWrite
+	}
+}
+
+// bill writes a run's total into its last event, and clears the running
+// figure so it isn't counted twice.
+func (c *Crew) bill(run string, fin *pb.RunFinished) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	if l := c.live[run]; l != nil {
+		fin.Cost = &pb.Money{Micros: l.micros}
+		fin.Tokens = &pb.TokenUsage{Input: l.usage.Input, Output: l.usage.Output, CacheRead: l.usage.CacheRead, CacheWrite: l.usage.CacheWrite}
+		l.micros = 0
+	}
+}
+
+// Allow is asked before every model call, wherever it is made. It waits while
+// the room is paused, and refuses once a cap is reached.
+func (c *Crew) Allow(ctx context.Context, run string) error {
+	c.liveMu.Lock()
+	l := c.live[run]
+	c.liveMu.Unlock()
+	if l == nil {
+		return errors.New("this run is over")
+	}
 	for {
 		s, err := c.state(ctx)
 		if err != nil {
 			return err
 		}
 		if !s.paused {
-			if name, _, _ := limits(s, id, fin.Cost.Micros); name != "" {
-				fin.Result = pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED
+			if name, _, _ := c.limits(s, l.who, l.task); name != "" {
+				c.liveMu.Lock()
+				l.capped = name
+				c.liveMu.Unlock()
 				return fmt.Errorf("%s is reached; raise it, then ask again", name)
 			}
 			return nil

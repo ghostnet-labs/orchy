@@ -2,6 +2,7 @@ package crew
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ const (
 // state is the room as an agent needs to see it, folded from its events.
 type state struct {
 	name, repo, branch string
+	isolation          pb.Isolation
 	settings           *pb.RoomSettings
 	paused             bool
 	members            map[string]*member
@@ -30,6 +32,7 @@ type state struct {
 	notes              map[string][]string
 	talk               []line // what people and agents said and did, oldest first
 	spend              []spent
+	vmGoal             string // the goal the room's VM was last made clean for
 }
 
 type member struct {
@@ -50,6 +53,71 @@ type task struct {
 	state                          pb.TaskState
 	contract                       *pb.Contract
 	deps                           []string
+	sent                           int // times a review sent it back
+}
+
+var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+// branch is where a task's commits live, in the VM and in orchyd's copy.
+func (t *task) branch() string {
+	slug := strings.Trim(notSlug.ReplaceAllString(strings.ToLower(t.title), "-"), "-")
+	if len(slug) > 40 {
+		slug = strings.TrimRight(slug[:40], "-")
+	}
+	return "orchy/" + strings.Trim(strings.ToLower(t.id)+"-"+slug, "-")
+}
+
+// start is the branch a task begins from: the last task it depends on, whose
+// work isn't in the base branch yet, or the base branch.
+func (s *state) start(t *task) string {
+	for i := len(t.deps) - 1; i >= 0; i-- {
+		if d := s.task(t.deps[i]); d != nil && d.state == pb.TaskState_TASK_STATE_DONE {
+			return d.branch()
+		}
+	}
+	return s.branch
+}
+
+// ready is the next task an Engineer can work on: one already begun, else the
+// first whose dependencies are done.
+func (s *state) ready(owner string) *task {
+	if s.goal == nil || s.goal.state != pb.GoalState_GOAL_STATE_ACTIVE {
+		return nil
+	}
+	for _, want := range []pb.TaskState{pb.TaskState_TASK_STATE_DOING, pb.TaskState_TASK_STATE_TODO} {
+	next:
+		for _, t := range s.tasks {
+			if t.owner != owner || t.goal != s.goal.id || t.state != want {
+				continue
+			}
+			for _, id := range t.deps {
+				if d := s.task(id); d != nil && d.state != pb.TaskState_TASK_STATE_DONE && d.state != pb.TaskState_TASK_STATE_DROPPED {
+					continue next
+				}
+			}
+			return t
+		}
+	}
+	return nil
+}
+
+func (s *state) withRole(role pb.Role) (out []*member) {
+	for _, id := range s.order {
+		if m := s.members[id]; !m.left && m.cfg.GetRole() == role {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// goalSpent is what the runs on a goal's tasks have cost.
+func (s *state) goalSpent(goal string) (micros int64) {
+	for _, x := range s.spend {
+		if t := s.task(x.task); t != nil && t.goal == goal {
+			micros += x.micros
+		}
+	}
+	return micros
 }
 
 type queueItem struct {
@@ -76,6 +144,7 @@ type line struct {
 
 type spent struct {
 	who    string
+	task   string
 	at     time.Time
 	micros int64
 }
@@ -147,6 +216,7 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_RoomCreated:
 		x := b.RoomCreated
 		s.name, s.repo, s.branch = x.Name, x.GetRepo().GetUrl(), x.GetRepo().GetBaseBranch()
+		s.isolation = x.Isolation
 		if x.Settings != nil {
 			s.settings = x.Settings
 		}
@@ -195,6 +265,15 @@ func (s *state) apply(ev *pb.Event) {
 			s.goal.state = x.State
 			say(false, " marked the goal %s: %s", short(x.State.String()), x.Reason)
 		}
+	case *pb.Event_GoalBudgetChanged:
+		if x := b.GoalBudgetChanged; s.goal != nil && s.goal.id == x.GoalId {
+			s.goal.budget = x.GetBudget().GetMicros()
+			say(false, " raised the goal's budget to %s", dollars(s.goal.budget))
+		}
+	case *pb.Event_VmReset:
+		if s.goal != nil {
+			s.vmGoal = s.goal.id
+		}
 	case *pb.Event_TaskCreated:
 		x := b.TaskCreated
 		s.tasks = append(s.tasks, &task{id: x.TaskId, goal: x.GoalId, title: x.Title, owner: x.OwnerId, state: pb.TaskState_TASK_STATE_TODO, contract: x.Contract, deps: x.DependsOn})
@@ -210,6 +289,9 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_TaskStateChanged:
 		if t := s.task(b.TaskStateChanged.TaskId); t != nil {
+			if t.state == pb.TaskState_TASK_STATE_REVIEW && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {
+				t.sent++
+			}
 			t.state, t.reason = b.TaskStateChanged.State, b.TaskStateChanged.Reason
 			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), t.reason)
 		}
@@ -259,7 +341,7 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunFinished:
-		s.spend = append(s.spend, spent{ev.ActorId, at, b.RunFinished.GetCost().GetMicros()})
+		s.spend = append(s.spend, spent{ev.ActorId, ev.TaskId, at, b.RunFinished.GetCost().GetMicros()})
 	}
 }
 

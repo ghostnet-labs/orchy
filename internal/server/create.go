@@ -28,8 +28,8 @@ var (
 	notSlug = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// create makes a room with the person and a Director in it. The result's
-// message is the new room's id.
+// create makes a room with the person and a Director in it, and with a
+// repository, an Engineer and a Reviewer too. It returns the room's id.
 func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	name := strings.TrimSpace(x.Name)
 	id := strings.Trim(notSlug.ReplaceAllString(strings.ToLower(name), "-"), "-")
@@ -56,14 +56,24 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, ev := range []*pb.Event{
+	join := func(id, name string, role pb.Role, effort pb.Effort, usd, ctxCap int64) *pb.Event {
+		// The Reviewer is meant to run on another model family (PLAN: Team); it
+		// starts on Claude until the OpenAI adapter exists.
+		return &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
+			Name: name, Role: role, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5", Effort: effort,
+			Budget: &pb.Money{Micros: usd * 1_000_000}, ContextCapTokens: ctxCap}}}}
+	}
+	evs := []*pb.Event{
 		{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: name, Colour: colours[len(ids)%len(colours)],
 			Repo: &pb.RepoBinding{Url: repo, BaseBranch: branch}, Isolation: x.Isolation, Settings: DefaultSettings()}}},
 		{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: Person, Config: &pb.MemberConfig{Name: "You", Role: pb.Role_ROLE_PERSON}}}},
-		{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: "morgan", Config: &pb.MemberConfig{
-			Name: "Morgan", Role: pb.Role_ROLE_DIRECTOR, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5",
-			Effort: pb.Effort_EFFORT_MEDIUM, ContextCapTokens: 40_000}}}},
-	} {
+		join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_MEDIUM, 3, 40_000),
+	}
+	if repo != "" { // someone to write the code, and someone to check it
+		evs = append(evs, join("kai", "Kai", pb.Role_ROLE_ENGINEER, pb.Effort_EFFORT_HIGH, 12, 0),
+			join("rowan", "Rowan", pb.Role_ROLE_REVIEWER, pb.Effort_EFFORT_HIGH, 5, 200_000))
+	}
+	for _, ev := range evs {
 		ev.ActorId = Person
 		if _, err := r.Append(ctx, ev); err != nil {
 			return "", err

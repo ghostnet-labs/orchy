@@ -216,6 +216,9 @@ func TestThePersonMakesARoomWithADirector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if kai, _ := r.HasMember(context.Background(), "kai"); kai {
+		t.Error("a room without a repository got an Engineer")
+	}
 	if ok, _ := r.HasMember(context.Background(), "morgan"); !ok {
 		t.Error("the room has no Director")
 	}
