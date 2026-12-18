@@ -379,7 +379,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 7. ~~**Agent tools.**~~ Decided 2026-12-17: `roles/tools.md`.
 8. ~~**Context and memory.**~~ Decided 2026-12-17: fresh context per wake from the record, cached stable prefix, running summaries on Opus at low effort (see How they talk).
 9. ~~**Default numbers.**~~ Decided 2026-12-17: see Default numbers.
-10. **Data model and wire schema.** The event log, the views built from it, and the protobuf messages.
+10. **Data model and wire schema.** Drafted 2026-12-17 in `design/data-model.md` and `proto/orchy/v1/` (common, events, client, runner), awaiting review; not yet compiled, pending a protobuf toolchain (`buf`).
 11. **Notifications and remote access.** How needs-you reaches the phone, and reaching the web UI away from home (tailnet).
 12. **Testing agents cheaply.** Recorded model responses and a fake provider, so tests don't spend tokens.
 13. **Small confirmations.** The exact OpenAI model id; keys in the Keychain versus a Console sign-in for the daemon.
@@ -423,3 +423,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: Claude models in orchy are Opus or above only, enforced by orchyd; cost is managed with effort settings, not smaller models.
 - 2026-12-17: context built fresh per wake from the room's record, stable parts first for caching; running summaries by Opus 5.5 at low effort; the Engineer's SDK session is the exception.
 - 2026-12-17: default numbers approved (caps, budgets, limits, heartbeat, effort, context caps, reminders).
+- 2026-12-17: drafted the data model (one append-only event log per room, views built from it) and the protobuf schema for events, client frames and the runner connection.

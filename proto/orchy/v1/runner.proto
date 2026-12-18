@@ -1,0 +1,131 @@
+// Frames between orchyd and orchy-runner inside a room's VM, over the one
+// connection the runner opens to orchyd. Draft, 2026-12-17.
+//
+// Besides running commands, the connection carries tunnels: the coding tool in
+// the VM talks to orchyd's model proxy and room-tools MCP server through local
+// ports the runner forwards, so no key or address of the host is ever in the VM.
+syntax = "proto3";
+
+package orchy.v1;
+
+import "orchy/v1/common.proto";
+
+// ---- orchy-runner to orchyd ----
+
+message RunnerFrame {
+  oneof frame {
+    RunnerHello hello = 10;
+    ExecOutput exec_output = 11;
+    ExecExited exec_exited = 12;
+    HarnessEvent harness_event = 13;
+    TunnelData tunnel_data = 14;
+    TunnelClosed tunnel_closed = 15;
+  }
+}
+
+// First frame: which VM and room this runner serves. The token is a
+// short-lived one orchyd gave the VM when it started it, never a provider key.
+message RunnerHello {
+  string vm_id = 1;
+  string room_id = 2;
+  string token = 3;
+  string runner_version = 4;
+}
+
+message ExecOutput {
+  string exec_id = 1;
+  OutputStream stream = 2;
+  bytes data = 3;
+}
+
+message ExecExited {
+  string exec_id = 1;
+  int32 exit_code = 2;
+  int64 duration_ms = 3;
+}
+
+// One event from the coding harness (the Claude Agent SDK's messages: steps,
+// tool calls, results), passed through for the live run panel and the log.
+message HarnessEvent {
+  string run_id = 1;
+  string type = 2;
+  bytes json = 3;
+}
+
+// ---- orchyd to orchy-runner ----
+
+message OrchydFrame {
+  oneof frame {
+    StartHarness start_harness = 10;
+    SteerHarness steer_harness = 11;
+    InterruptHarness interrupt_harness = 12;
+    Exec exec = 13;
+    KillExec kill_exec = 14;
+    OpenTunnel open_tunnel = 15;
+    TunnelData tunnel_data = 16;
+    TunnelClosed tunnel_closed = 17;
+  }
+}
+
+// Start a coding run in a task's worktree.
+message StartHarness {
+  string run_id = 1;
+  string worktree = 2;
+  string model = 3;
+  Effort effort = 4;
+  string system_prompt = 5;
+  string task_prompt = 6;
+  // The role's allowlist and the contract's files, enforced in the harness's
+  // permission callback.
+  repeated string allowed_tools = 7;
+  repeated string writable_paths = 8;
+  // Resume a previous session on this task, if any.
+  string resume_session_id = 9;
+}
+
+message SteerHarness {
+  string run_id = 1;
+  string text = 2;
+}
+
+message InterruptHarness {
+  string run_id = 1;
+}
+
+// Run one command in a worktree, for the Reviewer's checks and other roles'
+// reads. read_only refuses changes to tracked files.
+message Exec {
+  string exec_id = 1;
+  string worktree = 2;
+  repeated string argv = 3;
+  bool read_only = 4;
+  int32 timeout_seconds = 5;
+}
+
+message KillExec {
+  string exec_id = 1;
+}
+
+// Forward a local port in the VM (the model proxy, the MCP server) to orchyd.
+message OpenTunnel {
+  string tunnel_id = 1;
+  TunnelTarget target = 2;
+  int32 local_port = 3;
+}
+
+enum TunnelTarget {
+  TUNNEL_TARGET_UNSPECIFIED = 0;
+  TUNNEL_TARGET_MODEL_PROXY = 1;
+  TUNNEL_TARGET_ROOM_TOOLS = 2;
+}
+
+message TunnelData {
+  string tunnel_id = 1;
+  string connection_id = 2;
+  bytes data = 3;
+}
+
+message TunnelClosed {
+  string tunnel_id = 1;
+  string connection_id = 2;
+}

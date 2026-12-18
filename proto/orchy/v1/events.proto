@@ -1,0 +1,546 @@
+// The room's append-only event log. Draft, 2026-12-17.
+// Every room change is one Event; all views are built by replaying them.
+syntax = "proto3";
+
+package orchy.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orchy/v1/common.proto";
+
+message Event {
+  int64 seq = 1;
+  string id = 2;
+  string room_id = 3;
+  google.protobuf.Timestamp at = 4;
+  string actor_id = 5;
+  string task_id = 6;
+  string thread_id = 7;
+  string run_id = 8;
+
+  oneof body {
+    // Room
+    RoomCreated room_created = 20;
+    RoomSettingsChanged room_settings_changed = 21;
+    RoomPaused room_paused = 22;
+    RoomResumed room_resumed = 23;
+    RoomArchived room_archived = 24;
+
+    // Members
+    MemberJoined member_joined = 30;
+    MemberUpdated member_updated = 31;
+    MemberLeft member_left = 32;
+    MemberStateChanged member_state_changed = 33;
+    SubagentStarted subagent_started = 34;
+    SubagentFinished subagent_finished = 35;
+
+    // Queue and goals
+    QueueItemAdded queue_item_added = 40;
+    QueueReordered queue_reordered = 41;
+    QueueItemEdited queue_item_edited = 42;
+    QueueItemCancelled queue_item_cancelled = 43;
+    QueueItemMarkedUrgent queue_item_marked_urgent = 44;
+    GoalStarted goal_started = 45;
+    GoalStateChanged goal_state_changed = 46;
+
+    // Tasks
+    TaskCreated task_created = 50;
+    TaskAssigned task_assigned = 51;
+    TaskContractSet task_contract_set = 52;
+    TaskStateChanged task_state_changed = 53;
+    TaskFileApproved task_file_approved = 54;
+    TaskRescoped task_rescoped = 55;
+    TaskBehind task_behind = 56;
+
+    // Messages and status
+    MessagePosted message_posted = 60;
+    StatusPosted status_posted = 61;
+    HeartbeatPosted heartbeat_posted = 62;
+
+    // Consults, escalation, fixes
+    ConsultOpened consult_opened = 70;
+    ConsultReplied consult_replied = 71;
+    ConsultClosed consult_closed = 72;
+    EscalationRaised escalation_raised = 73;
+    FixRecorded fix_recorded = 74;
+
+    // Noticed list
+    NoticeAdded notice_added = 80;
+    NoticeMerged notice_merged = 81;
+    NoticePromoted notice_promoted = 82;
+    NoticeDismissed notice_dismissed = 83;
+
+    // Decisions and approvals
+    DecisionMade decision_made = 90;
+    ApprovalRequested approval_requested = 91;
+    ApprovalReminded approval_reminded = 92;
+    ApprovalAnswered approval_answered = 93;
+    GateExecuted gate_executed = 94;
+
+    // Runs
+    RunStarted run_started = 100;
+    RunStep run_step = 101;
+    RunSteered run_steered = 102;
+    RunInterrupted run_interrupted = 103;
+    RunFinished run_finished = 104;
+    RunForked run_forked = 105;
+
+    // Spend and limits
+    BudgetExceeded budget_exceeded = 110;
+    LimitHit limit_hit = 111;
+
+    // VMs
+    VmStarted vm_started = 120;
+    VmReset vm_reset = 121;
+    VmRefused vm_refused = 122;
+    VmStopped vm_stopped = 123;
+
+    // Memory
+    SummaryWritten summary_written = 130;
+    NoteWritten note_written = 131;
+
+    // Browser rooms (v0.6)
+    BrowserHandover browser_handover = 140;
+    BrowserHandback browser_handback = 141;
+  }
+}
+
+// ---- Room ----
+
+message RepoBinding {
+  string url = 1;
+  string base_branch = 2;
+}
+
+message RoomSettings {
+  Money daily_cap = 1;
+  int32 heartbeat_minutes = 2;
+  int32 active_goal_limit = 3;
+  int32 hop_limit = 4;
+  int32 fix_attempts = 5;
+  int32 peer_consults = 6;
+  int64 consult_tokens = 7;
+  double task_budget_factor = 8;
+  int32 needs_you_reminder_minutes = 9;
+  int32 summary_after_messages = 10;
+  int64 summary_after_tokens = 11;
+}
+
+message RoomCreated {
+  string name = 1;
+  string colour = 2;
+  RepoBinding repo = 3;
+  Isolation isolation = 4;
+  RoomSettings settings = 5;
+  string template_id = 6;
+}
+
+message RoomSettingsChanged {
+  RoomSettings settings = 1;
+}
+
+message RoomPaused {
+  string reason = 1;
+}
+
+message RoomResumed {}
+
+message RoomArchived {}
+
+// ---- Members ----
+
+message MemberConfig {
+  string name = 1;
+  Role role = 2;
+  Provider provider = 3;
+  string model = 4;
+  Effort effort = 5;
+  string prompt_ref = 6;
+  repeated string tools = 7;
+  Money budget = 8;
+  int64 context_cap_tokens = 9;
+  string parent_id = 10;
+}
+
+message MemberJoined {
+  string member_id = 1;
+  MemberConfig config = 2;
+}
+
+message MemberUpdated {
+  string member_id = 1;
+  MemberConfig config = 2;
+}
+
+message MemberLeft {
+  string member_id = 1;
+  string tasks_handed_to = 2;
+}
+
+message MemberStateChanged {
+  string member_id = 1;
+  MemberState state = 2;
+}
+
+message SubagentStarted {
+  string subagent_id = 1;
+  string parent_id = 2;
+  string task_id = 3;
+  MemberConfig config = 4;
+}
+
+message SubagentFinished {
+  string subagent_id = 1;
+  RunResult result = 2;
+}
+
+// ---- Queue and goals ----
+
+message QueueItemAdded {
+  string item_id = 1;
+  string text = 2;
+  int32 position = 3;
+  Estimate estimate = 4;
+  Money cost_estimate = 5;
+}
+
+message QueueReordered {
+  repeated string item_ids = 1;
+}
+
+message QueueItemEdited {
+  string item_id = 1;
+  string text = 2;
+}
+
+message QueueItemCancelled {
+  string item_id = 1;
+}
+
+message QueueItemMarkedUrgent {
+  string item_id = 1;
+}
+
+message GoalStarted {
+  string goal_id = 1;
+  string queue_item_id = 2;
+  string title = 3;
+  Money budget = 4;
+}
+
+enum GoalState {
+  GOAL_STATE_UNSPECIFIED = 0;
+  GOAL_STATE_ACTIVE = 1;
+  GOAL_STATE_PAUSED = 2;
+  GOAL_STATE_FINISHED = 3;
+  GOAL_STATE_DROPPED = 4;
+}
+
+message GoalStateChanged {
+  string goal_id = 1;
+  GoalState state = 2;
+  string reason = 3;
+}
+
+// ---- Tasks ----
+
+message Contract {
+  repeated string criteria = 1;
+  repeated string files = 2;
+  Estimate estimate = 3;
+  string approach = 4;
+}
+
+message TaskCreated {
+  string task_id = 1;
+  string goal_id = 2;
+  string title = 3;
+  string owner_id = 4;
+  Contract contract = 5;
+  repeated string depends_on = 6;
+}
+
+message TaskAssigned {
+  string task_id = 1;
+  string owner_id = 2;
+}
+
+message TaskContractSet {
+  string task_id = 1;
+  Contract contract = 2;
+}
+
+message TaskStateChanged {
+  string task_id = 1;
+  TaskState state = 2;
+  string reason = 3;
+}
+
+message TaskFileApproved {
+  string task_id = 1;
+  string path = 2;
+  string reason = 3;
+}
+
+message TaskRescoped {
+  string task_id = 1;
+  string change = 2;
+  Contract contract = 3;
+  repeated string new_task_ids = 4;
+}
+
+message TaskBehind {
+  string task_id = 1;
+  Estimate estimate = 2;
+  Estimate actual = 3;
+}
+
+// ---- Messages and status ----
+
+message MessagePosted {
+  string message_id = 1;
+  MessageKind kind = 2;
+  string text = 3;
+  repeated string mentions = 4;
+}
+
+message StatusPosted {
+  string done = 1;
+  string doing = 2;
+  string next = 3;
+  bool on_track = 4;
+  google.protobuf.Timestamp eta = 5;
+  string behind_why = 6;
+}
+
+message HeartbeatPosted {
+  string text = 1;
+  int64 last_change_seq = 2;
+}
+
+// ---- Consults, escalation, fixes ----
+
+message ConsultOpened {
+  string consult_id = 1;
+  string peer_id = 2;
+  string question = 3;
+  string evidence = 4;
+  string theory = 5;
+}
+
+message ConsultReplied {
+  string consult_id = 1;
+  string diagnosis = 2;
+  string confidence = 3;
+}
+
+message ConsultClosed {
+  string consult_id = 1;
+  bool helped = 2;
+}
+
+message Brief {
+  string failed = 1;
+  string root_cause = 2;
+  repeated string tried = 3;
+  repeated string options = 4;
+  string recommendation = 5;
+}
+
+message EscalationRaised {
+  string to_id = 1;
+  Brief brief = 2;
+}
+
+message FixRecorded {
+  string cause = 1;
+  string fix = 2;
+  string check = 3;
+}
+
+// ---- Noticed list ----
+
+message NoticeAdded {
+  string notice_id = 1;
+  string what = 2;
+  string where = 3;
+}
+
+message NoticeMerged {
+  string notice_id = 1;
+  string into_id = 2;
+}
+
+message NoticePromoted {
+  string notice_id = 1;
+  string task_id = 2;
+}
+
+message NoticeDismissed {
+  string notice_id = 1;
+  string reason = 2;
+}
+
+// ---- Decisions and approvals ----
+
+message DecisionMade {
+  string decision_id = 1;
+  string what = 2;
+  string why = 3;
+  bool without_person = 4;
+}
+
+message ApprovalRequested {
+  string approval_id = 1;
+  Gate gate = 2;
+  string summary = 3;
+  repeated string evidence = 4;
+  repeated string options = 5;
+  int32 recommended_option = 6;
+  Money cost = 7;
+}
+
+message ApprovalReminded {
+  string approval_id = 1;
+}
+
+enum ApprovalAnswer {
+  APPROVAL_ANSWER_UNSPECIFIED = 0;
+  APPROVAL_ANSWER_APPROVE = 1;
+  APPROVAL_ANSWER_HOLD = 2;
+  APPROVAL_ANSWER_ASK_WHY = 3;
+  APPROVAL_ANSWER_CHOOSE_OPTION = 4;
+}
+
+message ApprovalAnswered {
+  string approval_id = 1;
+  ApprovalAnswer answer = 2;
+  int32 chosen_option = 3;
+  string note = 4;
+}
+
+message GateExecuted {
+  string approval_id = 1;
+  Gate gate = 2;
+  string result = 3;
+  string url = 4;
+}
+
+// ---- Runs ----
+
+message RunStarted {
+  RunKind kind = 1;
+  string member_id = 2;
+  Provider provider = 3;
+  string model = 4;
+  Effort effort = 5;
+  string session_id = 6;
+  string forked_from_run_id = 7;
+}
+
+message RunStep {
+  int32 index = 1;
+  string tool = 2;
+  string summary = 3;
+  google.protobuf.Timestamp started = 4;
+  int64 duration_ms = 5;
+  bool failed = 6;
+}
+
+message RunSteered {
+  string text = 1;
+}
+
+message RunInterrupted {
+  string reason = 1;
+}
+
+message RunFinished {
+  RunResult result = 1;
+  TokenUsage tokens = 2;
+  Money cost = 3;
+  int64 latency_ms = 4;
+  string summary = 5;
+  string check = 6;
+  int32 lines_added = 7;
+  int32 lines_removed = 8;
+}
+
+message RunForked {
+  string new_run_id = 1;
+  string model = 2;
+  string steer = 3;
+}
+
+// ---- Spend and limits ----
+
+message BudgetExceeded {
+  string scope = 1;
+  Money budget = 2;
+  Money spent = 3;
+}
+
+enum Limit {
+  LIMIT_UNSPECIFIED = 0;
+  LIMIT_HOP = 1;
+  LIMIT_FIX_ATTEMPTS = 2;
+  LIMIT_PEER_CONSULTS = 3;
+  LIMIT_DAILY_CAP = 4;
+  LIMIT_GLOBAL_CAP = 5;
+  LIMIT_CONTEXT = 6;
+}
+
+message LimitHit {
+  Limit limit = 1;
+  string detail = 2;
+}
+
+// ---- VMs ----
+
+message VmStarted {
+  string vm_id = 1;
+  Isolation isolation = 2;
+  string image = 3;
+}
+
+message VmReset {
+  string vm_id = 1;
+}
+
+message VmRefused {
+  string reason = 1;
+}
+
+message VmStopped {
+  string vm_id = 1;
+}
+
+// ---- Memory ----
+
+message SummaryWritten {
+  string summary_id = 1;
+  int64 covers_to_seq = 2;
+  string text = 3;
+}
+
+message NoteWritten {
+  string member_id = 1;
+  string text = 2;
+}
+
+// ---- Browser rooms (v0.6) ----
+
+enum HandoverReason {
+  HANDOVER_REASON_UNSPECIFIED = 0;
+  HANDOVER_REASON_SIGN_IN = 1;
+  HANDOVER_REASON_CAPTCHA = 2;
+  HANDOVER_REASON_ONE_TIME_CODE = 3;
+}
+
+message BrowserHandover {
+  HandoverReason reason = 1;
+  string site = 2;
+}
+
+message BrowserHandback {
+  string site = 1;
+}

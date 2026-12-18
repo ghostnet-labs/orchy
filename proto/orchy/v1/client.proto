@@ -1,0 +1,225 @@
+// Frames between orchyd and its clients (web UI, TUI, CLI) over one
+// WebSocket on 127.0.0.1, binary protobuf frames with a JSON mode for
+// debugging. Draft, 2026-12-17.
+syntax = "proto3";
+
+package orchy.v1;
+
+import "orchy/v1/common.proto";
+import "orchy/v1/events.proto";
+
+// ---- Client to orchyd ----
+
+message ClientFrame {
+  // Echoed in the CommandResult, so a client can match replies.
+  string request_id = 1;
+
+  oneof frame {
+    Subscribe subscribe = 10;
+    Unsubscribe unsubscribe = 11;
+    Command command = 12;
+    Search search = 13;
+  }
+}
+
+// Start receiving a room (or the fleet, with an empty room_id) from after_seq.
+message Subscribe {
+  string room_id = 1;
+  int64 after_seq = 2;
+  bool include_live_output = 3;
+}
+
+message Unsubscribe {
+  string room_id = 1;
+}
+
+message Search {
+  string room_id = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+// Everything the person can do. Agents never send these.
+message Command {
+  string room_id = 1;
+
+  oneof action {
+    SendMessage send_message = 10;
+    AnswerApproval answer_approval = 11;
+    QueueAdd queue_add = 12;
+    QueueReorder queue_reorder = 13;
+    QueueEdit queue_edit = 14;
+    QueueCancel queue_cancel = 15;
+    QueueMarkUrgent queue_mark_urgent = 16;
+    SteerRun steer_run = 17;
+    StopRun stop_run = 18;
+    FollowRun follow_run = 19;
+    PauseRoom pause_room = 20;
+    ResumeRoom resume_room = 21;
+    PauseMember pause_member = 22;
+    ResumeMember resume_member = 23;
+    UpsertMember upsert_member = 24;
+    RemoveMember remove_member = 25;
+    UpdateRoomSettings update_room_settings = 26;
+    PromoteNotice promote_notice = 27;
+    ForkRun fork_run = 28;
+    CreateRoom create_room = 29;
+    ArchiveRoom archive_room = 30;
+    SetRoomPriority set_room_priority = 31;
+  }
+}
+
+message SendMessage {
+  MessageKind kind = 1;
+  string text = 2;
+  string thread_id = 3;
+}
+
+message AnswerApproval {
+  string approval_id = 1;
+  ApprovalAnswer answer = 2;
+  int32 chosen_option = 3;
+  string note = 4;
+}
+
+message QueueAdd {
+  string text = 1;
+  int32 position = 2;
+}
+
+message QueueReorder {
+  repeated string item_ids = 1;
+}
+
+message QueueEdit {
+  string item_id = 1;
+  string text = 2;
+}
+
+message QueueCancel {
+  string item_id = 1;
+}
+
+message QueueMarkUrgent {
+  string item_id = 1;
+}
+
+message SteerRun {
+  string run_id = 1;
+  string text = 2;
+}
+
+message StopRun {
+  string run_id = 1;
+}
+
+message FollowRun {
+  string run_id = 1;
+}
+
+message PauseRoom {
+  string reason = 1;
+}
+
+message ResumeRoom {}
+
+message PauseMember {
+  string member_id = 1;
+  string reason = 2;
+}
+
+message ResumeMember {
+  string member_id = 1;
+}
+
+message UpsertMember {
+  string member_id = 1;
+  MemberConfig config = 2;
+}
+
+message RemoveMember {
+  string member_id = 1;
+}
+
+message UpdateRoomSettings {
+  RoomSettings settings = 1;
+}
+
+message PromoteNotice {
+  string notice_id = 1;
+  string goal_id = 2;
+}
+
+message ForkRun {
+  string run_id = 1;
+  int32 from_step = 2;
+  string model = 3;
+  string steer = 4;
+}
+
+message CreateRoom {
+  string name = 1;
+  RepoBinding repo = 2;
+  Isolation isolation = 3;
+  string template_id = 4;
+}
+
+message ArchiveRoom {}
+
+message SetRoomPriority {
+  int32 priority = 1;
+}
+
+// ---- orchyd to client ----
+
+message ServerFrame {
+  oneof frame {
+    Snapshot snapshot = 10;
+    Event event = 11;
+    OutputChunk output = 12;
+    CommandResult result = 13;
+    SearchResults search_results = 14;
+    Error error = 15;
+  }
+}
+
+// The current views of a room, sent on subscribe or after falling too far
+// behind; events with seq > as_of_seq follow.
+message Snapshot {
+  string room_id = 1;
+  int64 as_of_seq = 2;
+  // Views encoded as their own messages; defined as the views are built.
+  bytes views = 3;
+}
+
+// Live output of a run: terminal lines and tool output, not in the event log.
+message OutputChunk {
+  string room_id = 1;
+  string run_id = 2;
+  int64 seq = 3;
+  OutputStream stream = 4;
+  bytes data = 5;
+}
+
+message CommandResult {
+  string request_id = 1;
+  bool ok = 2;
+  string message = 3;
+  int64 event_seq = 4;
+}
+
+message SearchResults {
+  string request_id = 1;
+  repeated SearchHit hits = 2;
+}
+
+message SearchHit {
+  int64 seq = 1;
+  string snippet = 2;
+}
+
+message Error {
+  string request_id = 1;
+  string code = 2;
+  string message = 3;
+}

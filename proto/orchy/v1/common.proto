@@ -1,0 +1,121 @@
+// Shared types for orchy's wire format. Draft, 2026-12-17.
+syntax = "proto3";
+
+package orchy.v1;
+
+// Money in micro-dollars, so sums never round.
+message Money {
+  int64 micros = 1;
+}
+
+// Token counts for one model call or an aggregate of many.
+message TokenUsage {
+  int64 input = 1;
+  int64 output = 2;
+  int64 cache_read = 3;
+  int64 cache_write = 4;
+}
+
+// An estimate set in a task's contract, and the actuals measured against it.
+message Estimate {
+  int32 minutes = 1;
+  int64 tokens = 2;
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_PERSON = 1;
+  ROLE_DIRECTOR = 2;
+  ROLE_TECH_LEAD = 3;
+  ROLE_ENGINEER = 4;
+  ROLE_REVIEWER = 5;
+  ROLE_SUBAGENT = 6;
+}
+
+enum MemberState {
+  MEMBER_STATE_UNSPECIFIED = 0;
+  MEMBER_STATE_IDLE = 1;
+  MEMBER_STATE_THINKING = 2;
+  MEMBER_STATE_WORKING = 3;
+  MEMBER_STATE_WAITING_ON_YOU = 4;
+  MEMBER_STATE_PAUSED = 5;
+}
+
+enum Provider {
+  PROVIDER_UNSPECIFIED = 0;
+  PROVIDER_ANTHROPIC = 1;
+  PROVIDER_OPENAI = 2;
+}
+
+enum Effort {
+  EFFORT_UNSPECIFIED = 0;
+  EFFORT_LOW = 1;
+  EFFORT_MEDIUM = 2;
+  EFFORT_HIGH = 3;
+  EFFORT_XHIGH = 4;
+  EFFORT_MAX = 5;
+}
+
+enum TaskState {
+  TASK_STATE_UNSPECIFIED = 0;
+  TASK_STATE_TODO = 1;
+  TASK_STATE_DOING = 2;
+  TASK_STATE_REVIEW = 3;
+  TASK_STATE_BLOCKED = 4;
+  TASK_STATE_DONE = 5;
+  TASK_STATE_DROPPED = 6;
+}
+
+enum MessageKind {
+  MESSAGE_KIND_UNSPECIFIED = 0;
+  MESSAGE_KIND_CHAT = 1;
+  MESSAGE_KIND_ASK = 2;
+  MESSAGE_KIND_QUEUE = 3;
+  MESSAGE_KIND_STEER = 4;
+  MESSAGE_KIND_DIGEST = 5;
+}
+
+// The actions only the person can allow.
+enum Gate {
+  GATE_UNSPECIFIED = 0;
+  GATE_OPEN_PR = 1;
+  GATE_PUSH = 2;
+  GATE_MERGE = 3;
+  GATE_SPEND_PAST_BUDGET = 4;
+  GATE_OUTWARD_FACING = 5;
+  GATE_DELETE = 6;
+  GATE_PURCHASE = 7;
+  GATE_DECISION = 8;
+}
+
+enum RunKind {
+  RUN_KIND_UNSPECIFIED = 0;
+  RUN_KIND_MODEL_CALL = 1;
+  RUN_KIND_CODING = 2;
+  RUN_KIND_CHECK = 3;
+  RUN_KIND_BROWSER = 4;
+  RUN_KIND_SUMMARY = 5;
+}
+
+enum RunResult {
+  RUN_RESULT_UNSPECIFIED = 0;
+  RUN_RESULT_OK = 1;
+  RUN_RESULT_FAILED = 2;
+  RUN_RESULT_INTERRUPTED = 3;
+  RUN_RESULT_BUDGET_EXCEEDED = 4;
+  RUN_RESULT_REFUSED = 5;
+}
+
+enum Isolation {
+  ISOLATION_UNSPECIFIED = 0;
+  ISOLATION_MACOS_VM = 1;
+  ISOLATION_LINUX_VM = 2;
+}
+
+// Which stream a piece of live output came from.
+enum OutputStream {
+  OUTPUT_STREAM_UNSPECIFIED = 0;
+  OUTPUT_STREAM_STDOUT = 1;
+  OUTPUT_STREAM_STDERR = 2;
+  OUTPUT_STREAM_NARRATION = 3;
+}
