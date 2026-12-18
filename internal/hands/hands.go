@@ -238,6 +238,14 @@ func (h *Hands) up(ctx context.Context) error {
 
 // Stop shuts the machine down, keeping its disk.
 func (h *Hands) Stop() {
+	h.mu.Lock()
+	up := h.machine != nil && h.conn != nil
+	h.mu.Unlock()
+	if up { // a VM that doesn't shut down in time is switched off, with what it hadn't written yet
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		h.exec(ctx, "", "sync", 8*time.Second)
+		cancel()
+	}
 	h.boot.Lock()
 	defer h.boot.Unlock()
 	h.mu.Lock()

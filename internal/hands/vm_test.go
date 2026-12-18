@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +25,10 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	}
 	src := t.TempDir()
 	sh(t, src, `git init -q -b main; echo one > a.txt; git add .; git commit -qm "feat: start"`)
+	var asked []string
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		asked = append(asked, string(b))
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, ev := range []string{
 			`{"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":1}}}`,
@@ -41,7 +45,8 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	}))
 	defer api.Close()
 	dir := t.TempDir()
-	h := New(InVM(Config{Upstream: api.URL, Dir: dir, From: src, Base: "main", Key: func() (string, error) { return "k", nil }}, "test-"+os.Getenv("ORCHY_VM"), kind, nil), &office{})
+	var allowed []string
+	h := New(InVM(Config{Registries: func() []string { return allowed }, Upstream: api.URL, Dir: dir, From: src, Base: "main", Key: func() (string, error) { return "k", nil }}, "test-"+os.Getenv("ORCHY_VM"), kind, nil), &office{})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	defer func() {
@@ -124,4 +129,23 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("start again, disk kept: %s", time.Since(began).Round(100*time.Millisecond))
+
+	// The task's next run knows what was said in its last one, though the VM
+	// restarted in between.
+	if end, err := h.Code(ctx, Job{Run: "r2", Task: "T-1", Branch: "orchy/t-1", Start: "main", Model: "claude-opus-5-5", Author: "Kai", Prompt: "Carry on."}, func(Event) {}); err != nil || !end.OK {
+		t.Errorf("the second run: %+v, %v", end, err)
+	}
+	if last := asked[len(asked)-1]; !strings.Contains(last, "Say hello.") || !strings.Contains(last, "hello from the API") || !strings.Contains(last, "Carry on.") {
+		t.Errorf("the second run started afresh; it asked %d bytes", len(last))
+	}
+
+	// A registry the person allows can be reached, and still nothing else.
+	const fetch = `cd /tmp; npm view is-odd version 2>&1 | tail -1; curl -s -m 5 -o /dev/null https://example.com; echo "elsewhere $?"`
+	before, _, _ := h.exec(ctx, "", fetch, 3*time.Minute)
+	allowed = []string{"registry.npmjs.org"}
+	after, _, err := h.exec(ctx, "", fetch, 3*time.Minute)
+	t.Logf("npm before: %s\nnpm after: %s", before, after)
+	if err != nil || strings.Contains(before, "3.0.1") || !strings.Contains(after, "3.0.1") || strings.Contains(after, "elsewhere 0") {
+		t.Error("the registry wasn't reached only once it was allowed")
+	}
 }

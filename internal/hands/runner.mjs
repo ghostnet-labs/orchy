@@ -182,6 +182,7 @@ async function harness(job, fresh = false) {
           const call = b.type === "tool_result" && open.get(b.tool_use_id);
           if (!call) continue;
           open.delete(b.tool_use_id);
+          spawn("sync", { stdio: "ignore" }).on("error", () => {}); // so that orchyd or the Mac stopping loses no work
           emit("tool_done", { id: b.tool_use_id, name: call.name, at: call.at, ms: Date.now() - call.at, failed: !!b.is_error, output: textOf(b.content).slice(0, 8000) });
         }
       } else if (m.type === "result") {
