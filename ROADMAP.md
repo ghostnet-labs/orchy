@@ -45,7 +45,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Testing**
 - [ ] Model proxy record and replay mode, secrets scrubbed; stale recordings fail with a re-record message
-- [ ] Fake provider with scripted replies (refusal, timeout, looping agent, limits)
+- [x] Fake provider with scripted replies (refusal, timeout, looping agent, limits)
 - [ ] Fake VM running commands in a temp folder; real-VM suite on demand
 - [ ] Whole-room scenario tests asserting the event log
 - [ ] On-demand paid evals with a spending cap
