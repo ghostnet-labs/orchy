@@ -328,3 +328,26 @@ func TestAGoalCostsWhatTheWholeCrewSpentOnIt(t *testing.T) {
 		t.Errorf("the goal cost %s, not $6.50", dollars(got))
 	}
 }
+
+func TestAnAgentOrchydKeepsStoppingUnderIsPaused(t *testing.T) {
+	hang := model.Hangs(time.Minute)
+	s := play(t, 20, hang, hang, hang, model.Says("back"))
+	s.write("@morgan are you there?")
+	for n := 1; n <= maxCuts; n++ {
+		for len(s.fake.Calls()) < n {
+			if s.ctx.Err() != nil {
+				t.Fatalf("it wasn't woken for time %d", n)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		s.stop()
+		s.start()
+	}
+	s.until("orchyd saying so", 1, said(daemon, "cut off 3 times in a row"))
+	time.Sleep(50 * time.Millisecond)
+	if n := len(s.fake.Calls()); n != maxCuts {
+		t.Fatalf("%d calls; want %d", n, maxCuts)
+	}
+	s.add(person, &pb.Event{Body: &pb.Event_MemberStateChanged{MemberStateChanged: &pb.MemberStateChanged{MemberId: "morgan", State: pb.MemberState_MEMBER_STATE_IDLE}}})
+	s.until("the reply once resumed", 1, said("morgan", "back"))
+}

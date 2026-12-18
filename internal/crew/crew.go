@@ -28,6 +28,7 @@ import (
 const (
 	maxOutput = 16_000           // tokens one call may write, thinking included
 	idleVM    = 10 * time.Minute // a VM unused this long gives its memory back
+	maxCuts   = 3                // times orchyd may stop under one agent before it isn't woken again
 )
 
 // maxSteps is how many model calls one wake may take; one that needs more is
@@ -184,6 +185,7 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 func (c *Crew) recover(ctx context.Context, past []*pb.Event) error {
 	taken := map[string][]string{} // run → the reasons it was dealing with
 	coding := map[string]bool{}
+	cut := map[string]int{} // times in a row that orchyd stopping cut an agent off
 	for _, ev := range past {
 		switch b := ev.Body.(type) {
 		case *pb.Event_RunStarted:
@@ -192,6 +194,11 @@ func (c *Crew) recover(ctx context.Context, past []*pb.Event) error {
 			coding[ev.RunId] = b.RunStarted.Kind == pb.RunKind_RUN_KIND_CODING
 		case *pb.Event_RunFinished, *pb.Event_RunInterrupted:
 			delete(taken, ev.RunId)
+			if id := c.runs[ev.RunId]; ev.GetRunInterrupted() != nil && ev.ActorId == daemon {
+				cut[id]++
+			} else {
+				cut[id] = 0
+			}
 			if coding[ev.RunId] { // what was said during it was passed on as steers
 				delete(c.pending, c.runs[ev.RunId])
 			}
@@ -205,7 +212,18 @@ func (c *Crew) recover(ctx context.Context, past []*pb.Event) error {
 			RunInterrupted: &pb.RunInterrupted{Reason: "orchyd stopped; starting again"}}}); err != nil {
 			return err
 		}
-		if err := c.setState(ctx, id, pb.MemberState_MEMBER_STATE_IDLE); err != nil {
+		// launchd starts orchyd again seconds after it stops. If this agent's work
+		// is what stops it, waking it every time would spend without end, and a
+		// run that was cut off has no cost in the record for a cap to see.
+		st := pb.MemberState_MEMBER_STATE_IDLE
+		if cut[id]+1 >= maxCuts {
+			st = pb.MemberState_MEMBER_STATE_PAUSED
+			c.now.members[id].stat = st // before the event comes back, so it isn't woken meanwhile
+			if err := c.say(ctx, daemon, "", fmt.Sprintf("%s was cut off %d times in a row because orchyd stopped, so I've paused them. Something may be wrong with orchyd itself: see ~/Library/Logs/orchy/orchyd.log. Resume them in Crew to try again.", c.now.nameOf(id), maxCuts)); err != nil {
+				return err
+			}
+		}
+		if err := c.setState(ctx, id, st); err != nil {
 			return err
 		}
 	}

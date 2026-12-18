@@ -1,0 +1,70 @@
+// orchy installs orchyd, the daemon that runs your rooms, and says how it is.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+)
+
+// source is the checkout this was built from, set when orchy installs itself,
+// so that `orchy --install` updates from anywhere.
+var source string
+
+const help = `Usage:
+  orchy --install [--now]
+  orchy --status
+  orchy --uninstall
+  orchy -h | --help
+
+Description:
+  Keep orchyd, the daemon that runs your rooms' agents, running on this Mac:
+  from when you log in, and again if it ever stops. Agents then work, and spend
+  up to each room's daily cap, whether or not a page or terminal is open. To
+  stop the spending without removing anything, pause the room.
+
+Options:
+  --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui
+                 in ~/.local/bin, and start orchyd as a login agent. Run it
+                 again after a git pull to update. It won't interrupt agents
+                 that are working.
+  --now          With --install, update even while agents are working. What they
+                 were doing starts again afterwards.
+  --status       Say whether orchyd is running, and how each room is.
+  --uninstall    Stop orchyd and remove it and its login agent. Rooms are kept.
+  -h, --help     Show this help.
+
+Examples:
+  go run ./cmd/orchy --install    the first time, from the checkout
+  orchy --status
+  git pull && orchy --install
+  orchy --uninstall
+`
+
+func main() {
+	install := flag.Bool("install", false, "")
+	now := flag.Bool("now", false, "")
+	status := flag.Bool("status", false, "")
+	uninstall := flag.Bool("uninstall", false, "")
+	flag.Usage = func() { fmt.Fprint(flag.CommandLine.Output(), help) }
+	flag.Parse()
+
+	s, err := standard()
+	if err == nil {
+		switch {
+		case flag.NArg() > 0 || flag.NFlag() == 0 || (*now && !*install) || (*install && (*status || *uninstall)) || (*status && *uninstall):
+			flag.Usage()
+			os.Exit(2)
+		case *install:
+			err = s.install(*now)
+		case *uninstall:
+			err = s.uninstall()
+		default:
+			err = s.status()
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "orchy:", err)
+		os.Exit(1)
+	}
+}

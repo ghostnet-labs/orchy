@@ -160,13 +160,9 @@ func spa(ui fs.FS) http.Handler {
 	})
 }
 
-// Serve listens on addr until ctx ends.
-func (s *Server) Serve(ctx context.Context, addr string) error {
-	srv := &http.Server{Addr: addr, Handler: s.Handler()}
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
+// Serve answers on ln until ctx ends.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	srv := &http.Server{Handler: s.Handler()}
 	go func() {
 		<-ctx.Done()
 		srv.Close()

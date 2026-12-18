@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -45,6 +46,15 @@ Options:
 	}
 	flag.Parse()
 
+	// Both before any agent wakes: a second orchyd on the same rooms would run
+	// every agent twice.
+	if err := lock(*dataDir); err != nil {
+		log.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		log.Fatal(err)
+	}
 	s, err := server.New(*dataDir, web.Dist())
 	if err != nil {
 		log.Fatal(err)
@@ -71,10 +81,25 @@ Options:
 		}
 	}
 	log.Printf("orchyd serving http://%s (data in %s)", *addr, *dataDir)
-	if err := s.Serve(ctx, *addr); err != nil {
+	if err := s.Serve(ctx, ln); err != nil {
 		log.Print(err)
 		stop()
 	}
+}
+
+// lock claims the data folder for this process, until it ends.
+func lock(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	fd, err := syscall.Open(filepath.Join(dir, "orchyd.lock"), syscall.O_CREAT|syscall.O_RDWR|syscall.O_CLOEXEC, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return fmt.Errorf("another orchyd is already running the rooms in %s", dir)
+	}
+	return nil
 }
 
 // startCrews runs the agents of every real room, and of each room made later.

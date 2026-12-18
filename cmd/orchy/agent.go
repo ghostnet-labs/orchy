@@ -1,0 +1,345 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/room"
+)
+
+// setup is one installation: the person's, or a throwaway one in tests.
+type setup struct {
+	label string // the login agent's
+	addr  string
+	bin   string   // where the programs go
+	plist string   // the login agent's file
+	log   string   // what orchyd prints
+	args  []string // orchyd's, beyond the defaults
+	out   io.Writer
+	build func(to string) error // puts the programs in a folder
+}
+
+var programs = []string{"orchyd", "orchy", "orchy-tui"}
+
+func standard() (*setup, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	const label = "com.ghostnet.orchyd"
+	s := &setup{label: label, addr: "127.0.0.1:7477", bin: filepath.Join(home, ".local", "bin"), out: os.Stdout,
+		plist: filepath.Join(home, "Library", "LaunchAgents", label+".plist"), log: filepath.Join(home, "Library", "Logs", "orchy", "orchyd.log")}
+	s.build = s.fromCheckout
+	return s, nil
+}
+
+func (s *setup) say(format string, args ...any) { fmt.Fprintf(s.out, format+"\n", args...) }
+
+func (s *setup) domain() string  { return fmt.Sprintf("gui/%d", os.Getuid()) }
+func (s *setup) service() string { return s.domain() + "/" + s.label }
+
+// ---- Building ----
+
+// checkout finds orchy's source: around the current folder, or where this
+// program was built from.
+func checkout() (string, error) {
+	isOrchy := func(dir string) bool {
+		mod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+		return err == nil && bytes.HasPrefix(mod, []byte("module github.com/ghostnet-labs/orchy\n"))
+	}
+	if dir, err := os.Getwd(); err == nil {
+		for ; dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if isOrchy(dir) {
+				return dir, nil
+			}
+		}
+	}
+	if source != "" && isOrchy(source) {
+		return source, nil
+	}
+	return "", errors.New("run this from orchy's checkout; it is built from there")
+}
+
+func (s *setup) fromCheckout(to string) error {
+	src, err := checkout()
+	if err != nil {
+		return err
+	}
+	run := func(dir, name string, args ...string) error {
+		c := exec.Command(name, args...)
+		c.Dir = filepath.Join(src, dir)
+		if out, err := c.CombinedOutput(); err != nil {
+			return fmt.Errorf("%s %s failed: %v\n%s", filepath.Base(name), strings.Join(args, " "), err, out)
+		}
+		return nil
+	}
+	s.say("Building from %s", src)
+	if _, err := os.Stat(filepath.Join(src, "web", "node_modules")); err != nil {
+		if err := run("web", "npm", "ci"); err != nil {
+			return err
+		}
+	}
+	if err := run("web", "npm", "run", "build"); err != nil {
+		return err
+	}
+	if err := run("", "go", "build", "-o", filepath.Join(to, "orchyd"), "./cmd/orchyd"); err != nil {
+		return err
+	}
+	if err := run("", "go", "build", "-ldflags", "-X 'main.source="+src+"'", "-o", filepath.Join(to, "orchy"), "./cmd/orchy"); err != nil {
+		return err
+	}
+	// Homebrew's rustup doesn't put cargo on PATH.
+	os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/opt/rustup/bin")
+	if _, err := exec.LookPath("cargo"); err != nil {
+		s.say("  Skipped orchy-tui, the terminal app: it needs Rust (brew install rustup).")
+		return nil
+	}
+	if err := run("tui", "cargo", "build", "--release", "--quiet"); err != nil {
+		return err
+	}
+	built, err := os.ReadFile(filepath.Join(src, "tui", "target", "release", "orchy-tui"))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(to, "orchy-tui"), built, 0o755)
+}
+
+// ---- The login agent ----
+
+func (s *setup) agentFile() []byte {
+	home, _ := os.UserHomeDir()
+	esc := func(t string) string {
+		var b bytes.Buffer
+		xml.EscapeText(&b, []byte(t))
+		return b.String()
+	}
+	var args strings.Builder
+	for _, a := range append([]string{filepath.Join(s.bin, "orchyd")}, s.args...) {
+		args.WriteString("\n\t\t<string>" + esc(a) + "</string>")
+	}
+	// launchd's own PATH lacks Homebrew, where gh is, and ~/.local/bin, where
+	// Tart and Softnet are. Interactive keeps it from slowing the rooms' VMs. A
+	// room's VM is shut down from inside, which takes longer than the 20 seconds
+	// launchd allows by default.
+	path := filepath.Join(home, ".local", "bin") + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	return []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>` + esc(s.label) + `</string>
+	<key>ProgramArguments</key>
+	<array>` + args.String() + `
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>` + esc(path) + `</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>ExitTimeOut</key>
+	<integer>60</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>` + esc(s.log) + `</string>
+	<key>StandardErrorPath</key>
+	<string>` + esc(s.log) + `</string>
+</dict>
+</plist>
+`)
+}
+
+func launchctl(args ...string) (string, error) {
+	out, err := exec.Command("launchctl", args...).CombinedOutput()
+	if err != nil {
+		return string(out), fmt.Errorf("launchctl %s: %s", args[0], strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}
+
+var (
+	pidLine  = regexp.MustCompile(`(?m)^\tpid = (\d+)`)
+	exitLine = regexp.MustCompile(`(?m)^\tlast exit code = (.+)`)
+)
+
+// loaded says whether launchd has the agent, and its process if it runs.
+func (s *setup) loaded() (ok bool, pid, lastExit string) {
+	out, err := launchctl("print", s.service())
+	if err != nil {
+		return false, "", ""
+	}
+	if m := pidLine.FindStringSubmatch(out); m != nil {
+		pid = m[1]
+	}
+	if m := exitLine.FindStringSubmatch(out); m != nil {
+		lastExit = m[1]
+	}
+	return true, pid, lastExit
+}
+
+// stop unloads the agent and waits until it is gone: launchctl returns before.
+func (s *setup) stop() error {
+	if ok, _, _ := s.loaded(); !ok {
+		return nil
+	}
+	launchctl("bootout", s.service())
+	for range 140 {
+		if ok, _, _ := s.loaded(); !ok {
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return errors.New("orchyd didn't stop; see launchctl print " + s.service())
+}
+
+// rooms asks the running orchyd how its rooms are.
+func (s *setup) rooms() ([]room.Summary, error) {
+	c := http.Client{Timeout: 5 * time.Second}
+	resp, err := c.Get("http://" + s.addr + "/api/rooms")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var out []room.Summary
+	return out, json.NewDecoder(resp.Body).Decode(&out)
+}
+
+func (s *setup) install(now bool) error {
+	ours, pid, _ := s.loaded()
+	if ours && pid != "" && !now {
+		if rooms, err := s.rooms(); err == nil {
+			for _, r := range rooms {
+				if r.Busy > 0 {
+					return fmt.Errorf("agents are working in %s, and an update would cut them off. Run this again when they're done, or with --now", r.Name)
+				}
+			}
+		}
+	}
+	if !ours { // something else there would make orchyd fail, again and again
+		if c, err := net.DialTimeout("tcp", s.addr, time.Second); err == nil {
+			c.Close()
+			return fmt.Errorf("something is already using %s, perhaps an orchyd started by hand. Stop it first: lsof -nP -iTCP:%s -sTCP:LISTEN", s.addr, s.addr[strings.LastIndex(s.addr, ":")+1:])
+		}
+	}
+	for _, dir := range []string{s.bin, filepath.Dir(s.plist), filepath.Dir(s.log)} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	// Built beside where it goes, so that putting it in place is one rename and
+	// a failed build leaves what was there.
+	fresh, err := os.MkdirTemp(s.bin, ".orchy-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(fresh)
+	if err := s.build(fresh); err != nil {
+		return err
+	}
+	if err := s.stop(); err != nil {
+		return err
+	}
+	for _, name := range programs {
+		if err := os.Rename(filepath.Join(fresh, name), filepath.Join(s.bin, name)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if err := os.WriteFile(s.plist, s.agentFile(), 0o644); err != nil {
+		return err
+	}
+	if _, err := launchctl("bootstrap", s.domain(), s.plist); err != nil {
+		return err
+	}
+	for range 60 {
+		if _, err := s.rooms(); err == nil {
+			s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
+			s.missing()
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("orchyd was installed but doesn't answer at %s. What it printed is in %s", s.addr, s.log)
+}
+
+// missing names what rooms need and this Mac lacks. orchyd runs without them.
+func (s *setup) missing() {
+	if !keys.Present("anthropic") {
+		s.say("  No Anthropic key yet, so agents can't think. Add it with: %s", keys.Add("anthropic"))
+	}
+	for tool, why := range map[string]string{"tart": "rooms that work on code can't start their VM", "softnet": "rooms that work on code can't start their VM", "gh": "pull requests can't be opened"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			if _, err := os.Stat(filepath.Join(s.bin, tool)); err != nil {
+				s.say("  %s isn't installed, so %s.", tool, why)
+			}
+		}
+	}
+}
+
+func (s *setup) uninstall() error {
+	if err := s.stop(); err != nil {
+		return err
+	}
+	for _, name := range programs {
+		if err := os.Remove(filepath.Join(s.bin, name)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if err := os.Remove(s.plist); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	s.say("orchyd is stopped and removed. Your rooms are still in ~/Library/Application Support/orchy, their VMs in Tart (tart list), and your keys in the Keychain.")
+	return nil
+}
+
+func (s *setup) status() error {
+	ok, pid, lastExit := s.loaded()
+	rooms, err := s.rooms()
+	switch {
+	case !ok && err == nil:
+		s.say("orchyd answers at http://%s, but isn't installed: it stops when whatever started it does. Install it with orchy --install.", s.addr)
+	case !ok:
+		return errors.New("orchyd isn't installed; install it with orchy --install")
+	case err != nil:
+		return fmt.Errorf("orchyd is installed but doesn't answer (last exit: %s). What it printed is in %s", lastExit, s.log)
+	default:
+		s.say("orchyd is running at http://%s (process %s).", s.addr, pid)
+	}
+	for _, r := range rooms {
+		l := fmt.Sprintf("  %s: ", r.Name)
+		switch {
+		case r.Paused:
+			l += "paused"
+		case r.Busy > 0:
+			l += fmt.Sprintf("%d working", r.Busy)
+		default:
+			l += "idle"
+		}
+		if r.Needs > 0 {
+			l += fmt.Sprintf(", %d waiting on you", r.Needs)
+		}
+		if r.Goal != "" {
+			l += ", goal: " + r.Goal
+		}
+		s.say("%s", l)
+	}
+	return nil
+}

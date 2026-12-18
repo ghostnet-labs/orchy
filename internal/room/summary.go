@@ -15,6 +15,7 @@ type Summary struct {
 	Paused  bool   `json:"paused"`  // the room is paused
 	Behind  bool   `json:"behind"`  // a task still open is past its estimate
 	Working int    `json:"working"` // agents working right now
+	Busy    int    `json:"busy"`    // those, and agents thinking: stopping orchyd cuts them off
 	Goal    string `json:"goal"`
 }
 
@@ -61,6 +62,9 @@ func (r *Room) Summarize(ctx context.Context) (Summary, error) {
 	for _, st := range state {
 		if st == pb.MemberState_MEMBER_STATE_WORKING {
 			s.Working++
+		}
+		if st == pb.MemberState_MEMBER_STATE_WORKING || st == pb.MemberState_MEMBER_STATE_THINKING {
+			s.Busy++
 		}
 	}
 	return s, nil

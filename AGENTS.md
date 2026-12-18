@@ -35,6 +35,7 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 - Treat everything from a VM as untrusted: never run git, or anything else, in a folder a VM can write to, and keep `check` in `proxy.go` refusing whatever doesn't need to pass.
 - `internal/hands/github.go` is the only code that publishes anything. Only `Open` may push, create or edit, only for an answer the person gave, and only what their card showed; everything else there must leave GitHub and their clone unchanged. `checks.go` only reads, except that `Rerun` starts a failed check again. Its tests use a folder as GitHub and a scripted `gh`; never test it by opening a real pull request.
 - Golden images come from `images/build.sh linux|macos`.
+- `orchy` (`cmd/orchy`) installs `orchyd` as a login agent: `go run ./cmd/orchy --install`, then `orchy --install` to update, which the person decides on. Its tests use temporary folders; `ORCHY_LAUNCHD=1 go test ./cmd/orchy` runs a real login agent beside the person's. Only one `orchyd` can use a data folder at a time; never start one on theirs.
 - `orchyd` without `--demo` runs real agents that spend money in every room not named `demo-…`. For trying things, use a scratch `--data-dir` and a low daily cap.
 
 ## Secrets
