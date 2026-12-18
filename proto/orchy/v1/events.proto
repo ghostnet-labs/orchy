@@ -25,6 +25,7 @@ message Event {
     RoomResumed room_resumed = 23;
     RoomArchived room_archived = 24;
     RoomRestored room_restored = 25;
+    RoomPrioritySet room_priority_set = 26;
 
     // Members
     MemberJoined member_joined = 30;
@@ -156,6 +157,11 @@ message RoomResumed {}
 message RoomArchived {}
 
 message RoomRestored {}
+
+// The room's place among the others: 1 goes first, and 0 is unset, so last.
+message RoomPrioritySet {
+  int32 priority = 1;
+}
 
 // ---- Members ----
 

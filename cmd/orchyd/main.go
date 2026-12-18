@@ -108,7 +108,7 @@ func lock(dir string) error {
 func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sync.WaitGroup {
 	var wg sync.WaitGroup
 	now := time.Now()
-	spent, err := s.SpentSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+	spent, err := s.SpentBy(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
 	if err != nil {
 		log.Fatal(err)
 	}

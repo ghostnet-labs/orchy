@@ -168,6 +168,11 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		ev.Body = &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: a.QueueMarkUrgent.ItemId}}
 	case *pb.Command_PromoteNotice:
 		ev.Body = &pb.Event_NoticePromoted{NoticePromoted: &pb.NoticePromoted{NoticeId: a.PromoteNotice.NoticeId}}
+	case *pb.Command_SetRoomPriority:
+		if a.SetRoomPriority.Priority < 0 {
+			return &pb.CommandResult{Message: "a room's place is 1 or more, or 0 for none"}
+		}
+		ev.Body = &pb.Event_RoomPrioritySet{RoomPrioritySet: &pb.RoomPrioritySet{Priority: a.SetRoomPriority.Priority}}
 	case *pb.Command_DismissNotice:
 		ev.Body = &pb.Event_NoticeDismissed{NoticeDismissed: &pb.NoticeDismissed{NoticeId: a.DismissNotice.NoticeId, Reason: a.DismissNotice.Reason}}
 	case *pb.Command_RemoveMember:

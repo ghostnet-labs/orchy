@@ -52,7 +52,7 @@ func TestATaskThatOutgrowsItsPlanIsPlannedAgain(t *testing.T) {
 }
 
 func TestTheCapAcrossRoomsHoldsEveryRoom(t *testing.T) {
-	g := NewGovernor(900_000, func() int64 { return 1_000_000 })
+	g := NewGovernor(map[string]int64{"other": 900_000}, func() int64 { return 1_000_000 })
 	s := play(t, 20)
 	s.stop()
 	c := New(s.r, nil)
@@ -60,27 +60,27 @@ func TestTheCapAcrossRoomsHoldsEveryRoom(t *testing.T) {
 	if name, _, _ := c.limits(fold(nil), "morgan", ""); strings.Contains(name, "across") {
 		t.Errorf("held early by %s", name)
 	}
-	New(s.r, nil).Governor.add(5_000_000) // another orchyd's, in a test
-	g.add(100_000)                        // another room's
+	New(s.r, nil).Governor.add("r", 5_000_000) // another orchyd's, in a test
+	g.add("other", 100_000)                    // another room's
 	if name, _, spent := c.limits(fold(nil), "morgan", ""); name != "the $1.00 daily cap across all rooms" || spent != 1_000_000 {
 		t.Errorf("%q at %d", name, spent)
 	}
 }
 
 func TestABusyProviderIsWaitedForByAll(t *testing.T) {
-	g := NewGovernor(0, func() int64 { return 0 })
+	g := NewGovernor(nil, func() int64 { return 0 })
 	g.hold(pb.Provider_PROVIDER_ANTHROPIC, 80*time.Millisecond)
 	began := time.Now()
-	if err := g.wait(context.Background(), pb.Provider_PROVIDER_OPENAI); err != nil || time.Since(began) > 50*time.Millisecond {
+	if err := g.wait(context.Background(), pb.Provider_PROVIDER_OPENAI, "r"); err != nil || time.Since(began) > 50*time.Millisecond {
 		t.Errorf("another provider waited %s: %v", time.Since(began), err)
 	}
-	if err := g.wait(context.Background(), pb.Provider_PROVIDER_ANTHROPIC); err != nil || time.Since(began) < 80*time.Millisecond {
+	if err := g.wait(context.Background(), pb.Provider_PROVIDER_ANTHROPIC, "r"); err != nil || time.Since(began) < 80*time.Millisecond {
 		t.Errorf("waited only %s: %v", time.Since(began), err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	g.hold(pb.Provider_PROVIDER_ANTHROPIC, time.Minute)
-	if g.wait(ctx, pb.Provider_PROVIDER_ANTHROPIC) == nil {
+	if g.wait(ctx, pb.Provider_PROVIDER_ANTHROPIC, "r") == nil {
 		t.Error("it didn't stop with its context")
 	}
 }
@@ -96,5 +96,29 @@ func TestSecondOpinionsRunOut(t *testing.T) {
 	st.apply(&pb.Event{Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: "T-1", State: pb.TaskState_TASK_STATE_DONE}}})
 	if st.asked["kai"] != 0 {
 		t.Error("progress didn't start the count over")
+	}
+}
+
+func TestTheRoomPutFirstKeepsAShareAndGoesFirst(t *testing.T) {
+	g := NewGovernor(nil, func() int64 { return 10_000_000 })
+	g.set("top", "Top", 1)
+	g.set("low", "Low", 2)
+	g.set("rest", "Rest", 0)
+	g.add("low", 7_000_000)
+	for room, held := range map[string]bool{"top": false, "low": true, "rest": true} {
+		if limit, spent, kept := g.today(room); (spent >= limit) != held || (kept == "Top") != held {
+			t.Errorf("%s: %d of %d, kept for %q", room, spent, limit, kept)
+		}
+	}
+	g.add("top", 3_000_000) // it had its share
+	if limit, _, kept := g.today("low"); limit != 10_000_000 || kept != "" {
+		t.Errorf("still keeping some: %d %q", limit, kept)
+	}
+	if g.rank("top") != 0 || g.rank("low") != 1 || g.rank("rest") != 2 {
+		t.Errorf("order %d %d %d", g.rank("top"), g.rank("low"), g.rank("rest"))
+	}
+	g.gone("top")
+	if g.rank("low") != 0 {
+		t.Error("a room that is gone still goes first")
 	}
 }

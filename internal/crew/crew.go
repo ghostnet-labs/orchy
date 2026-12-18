@@ -102,7 +102,7 @@ type live struct {
 // New makes a room's crew. providers returns the model provider for a member,
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
-	return &Crew{room: r, providers: providers, Governor: NewGovernor(0, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
+	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
 		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
 }
 
@@ -129,6 +129,7 @@ func (c *Crew) Run(ctx context.Context) error {
 			delete(c.busy, <-c.done)
 		}
 		c.errands.Wait()
+		c.Governor.gone(c.room.ID)
 		if c.hands != nil {
 			c.hands.Stop()
 		}
@@ -307,6 +308,7 @@ var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
 func (c *Crew) note(ev *pb.Event) {
 	c.now.apply(ev)
 	s := c.now
+	c.Governor.set(c.room.ID, s.name, s.priority)
 	from := s.nameOf(ev.ActorId)
 	wake := func(id, format string, args ...any) {
 		if id != "" && id != person && id != ev.ActorId {
@@ -337,6 +339,9 @@ func (c *Crew) note(ev *pb.Event) {
 		}
 		if fromPerson && len(woken) == 0 {
 			d := s.director()
+			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_STEER && s.lead() != nil {
+				d = s.lead() // who decides what a task has to deliver
+			}
 			if d == nil {
 				c.unanswered = true
 				return
@@ -506,7 +511,7 @@ func sentAs(k pb.MessageKind) string {
 	case pb.MessageKind_MESSAGE_KIND_QUEUE:
 		return " (as Queue: new work for their Queue)"
 	case pb.MessageKind_MESSAGE_KIND_STEER:
-		return " (as a Steer: about the active task)"
+		return " (as a Steer, about the active task. If it changes what the task has to deliver, set that with write_contract, and its owner hears of it at once; if not, pass it on by mentioning them)"
 	}
 	return ""
 }
@@ -630,8 +635,12 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 		}
 	}
 	c.liveMu.Unlock()
-	if limit, all := c.Governor.today(); limit > 0 && all >= limit {
-		return fmt.Sprintf("the %s daily cap across all rooms", dollars(limit)), limit, all
+	if limit, all, kept := c.Governor.today(c.room.ID); limit > 0 && all >= limit {
+		name := fmt.Sprintf("the %s daily cap across all rooms", dollars(c.Governor.Cap()))
+		if kept != "" {
+			name += ", less what is kept for " + kept + ", which goes first"
+		}
+		return name, limit, all
 	}
 	if limit = s.settings.GetDailyCap().GetMicros(); spent >= limit {
 		return fmt.Sprintf("the room's %s daily cap", dollars(limit)), limit, spent
@@ -891,7 +900,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 // holds every room back and not just this one.
 func (c *Crew) complete(ctx context.Context, p pb.Provider, to model.Provider, req *model.Request) (*model.Response, error) {
 	for try := 1; ; try++ {
-		if err := c.Governor.wait(ctx, p); err != nil {
+		if err := c.Governor.wait(ctx, p, c.room.ID); err != nil {
 			return nil, err
 		}
 		resp, err := to.Complete(ctx, req)
@@ -956,7 +965,7 @@ func (c *Crew) end(run string) {
 
 // Spent adds one model call to a run.
 func (c *Crew) Spent(run string, u model.Usage, micros int64) {
-	c.Governor.add(micros)
+	c.Governor.add(c.room.ID, micros)
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
 	if l := c.live[run]; l != nil {

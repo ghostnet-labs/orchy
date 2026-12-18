@@ -149,3 +149,14 @@ func TestNoticedThingsAreListedOnceAndSettled(t *testing.T) {
 		t.Error("it is still there")
 	}
 }
+
+func TestASteerGoesToWhoeverPlansTheTask(t *testing.T) {
+	quinn := model.NewFake(model.Says("Changed."))
+	s := workshop(t, &bench{}, model.NewFake(), quinn, 5)
+	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "rowan", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_OPENAI, Model: "x"}}}})
+	s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_STEER, Text: "make it blue"}}})
+	s.until("Quinn", 1, said("rowan", "Changed."))
+	if got := quinn.Calls()[0].Messages[0].Text; !strings.Contains(got, "write_contract") || !strings.Contains(got, "make it blue") {
+		t.Errorf("Quinn woke to:\n%s", got)
+	}
+}

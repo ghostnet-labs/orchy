@@ -24,6 +24,7 @@ type state struct {
 	isolation          pb.Isolation
 	settings           *pb.RoomSettings
 	paused             bool
+	priority           int32
 	members            map[string]*member
 	order              []string
 	goal               *goal // the latest
@@ -313,6 +314,8 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_RoomSettingsChanged:
 		s.settings = b.RoomSettingsChanged.GetSettings()
+	case *pb.Event_RoomPrioritySet:
+		s.priority = b.RoomPrioritySet.Priority
 	case *pb.Event_RoomPaused:
 		s.paused = true
 	case *pb.Event_RoomResumed:

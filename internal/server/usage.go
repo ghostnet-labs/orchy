@@ -112,9 +112,19 @@ func (s *Server) DailyCap() int64 {
 
 // SpentSince adds up what every real room has spent since a day began.
 func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64, err error) {
+	by, err := s.SpentBy(ctx, since)
+	for _, n := range by {
+		micros += n
+	}
+	return micros, err
+}
+
+// SpentBy is the same by room, with rooms deleted since then together as "".
+func (s *Server) SpentBy(ctx context.Context, since time.Time) (map[string]int64, error) {
+	out := map[string]int64{}
 	ids, err := s.RoomIDs()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	for _, id := range ids {
 		if strings.HasPrefix(id, DemoPrefix) {
@@ -122,20 +132,23 @@ func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64,
 		}
 		r, err := s.Room(id)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		by, err := r.Spent(ctx, since)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		for _, n := range by {
-			micros += n
+			out[id] += n
 		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.limits()
-	return micros + all[goneDay(since)], err
+	if n := all[goneDay(since)]; n > 0 {
+		out[""] = n
+	}
+	return out, err
 }
 
 // saveLimit changes one entry of limits.json.

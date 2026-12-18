@@ -80,10 +80,15 @@ func setup(t *testing.T, upstream string) (*Hands, *office, string) {
 	sh(t, src, `git init -q -b main; git config user.name Pat; git config user.email pat@example.com; echo one > a.txt; git add .; git commit -qm "feat: start"`)
 	sdk, _ := filepath.Abs("testdata/fake-sdk.mjs")
 	o := &office{}
+	base := home
 	h := New(Config{Dir: dir, From: src, Base: "main", Upstream: upstream, Key: func() (string, error) { return "the-real-key", nil },
-		Start: func(ctx context.Context, logs io.Writer) (Machine, error) {
+		PerTask: true, Start: func(ctx context.Context, task string, logs io.Writer) (Machine, error) {
 			l, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
+				return nil, err
+			}
+			home := filepath.Join(base, task) // a disk for each, as each VM has
+			if err := os.MkdirAll(home, 0o700); err != nil {
 				return nil, err
 			}
 			js := filepath.Join(home, "runner.mjs")
@@ -100,7 +105,13 @@ func setup(t *testing.T, upstream string) (*Hands, *office, string) {
 			go func() { m.cmd.Wait(); close(m.gone) }()
 			return m, nil
 		},
-		Reset: func(context.Context) error { return os.RemoveAll(filepath.Join(home, "work")) },
+		Reset: func(context.Context) error {
+			dirs, _ := filepath.Glob(filepath.Join(base, "*"))
+			for _, d := range dirs {
+				os.RemoveAll(d)
+			}
+			return nil
+		},
 	}, o)
 	t.Cleanup(h.Stop)
 	return h, o, src
@@ -354,5 +365,26 @@ func TestATasksNextRunCarriesOnItsSession(t *testing.T) {
 	}
 	if a, b := say("r1"), say("r2"); a != "new" || b != "resumed" {
 		t.Errorf("%q, then %q", a, b)
+	}
+}
+
+func TestEachTaskHasItsOwnMachine(t *testing.T) {
+	h, _, _ := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	run := func(id, task, prompt string) (out string) {
+		j := job(id, prompt)
+		j.Task, j.Branch = task, "orchy/"+strings.ToLower(task)
+		if _, err := h.Code(ctx, j, func(ev Event) { out += ev.Output }); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	run("r1", "T-1", "RUN echo broken > $HOME/mess")
+	if got := run("r2", "T-2", "RUN ls $HOME"); strings.Contains(got, "mess") {
+		t.Errorf("T-2 saw what T-1 left: %s", got)
+	}
+	if got := run("r3", "T-1", "RUN cat $HOME/mess"); !strings.Contains(got, "broken") {
+		t.Errorf("T-1 lost its machine: %s", got)
 	}
 }

@@ -90,6 +90,34 @@ func get(ctx context.Context, name string) (info, error) {
 	return i, err
 }
 
+// Named lists the VMs whose name is one of these, or starts with it and a dot.
+func Named(ctx context.Context, name string) (all, running []string, err error) {
+	out, err := tart(ctx, "list", "--source", "local", "--format", "json")
+	if err != nil {
+		return nil, nil, err
+	}
+	var vms []struct {
+		Name    string
+		Running bool
+	}
+	if err := json.Unmarshal(out, &vms); err != nil {
+		return nil, nil, err
+	}
+	for _, v := range vms {
+		if v.Name == name || strings.HasPrefix(v.Name, name+".") {
+			all = append(all, v.Name)
+			if v.Running {
+				running = append(running, v.Name)
+			}
+		}
+	}
+	return all, running, nil
+}
+
+// Halt stops a VM nobody holds any more, such as one left by an orchyd that
+// was killed.
+func Halt(ctx context.Context, name string) { tart(ctx, "stop", name, "--timeout", "5") }
+
 // Reset deletes a VM; its next Start begins from a fresh clone.
 func Reset(ctx context.Context, name string) error {
 	if i, err := get(ctx, name); err != nil {

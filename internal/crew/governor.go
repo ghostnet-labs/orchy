@@ -16,31 +16,87 @@ type Governor struct {
 
 	mu    sync.Mutex
 	day   time.Time
-	spent int64
+	spent map[string]int64 // today, by room
 	until map[pb.Provider]time.Time
+	rooms map[string]place
 }
+
+// place is a room's among the others.
+type place struct {
+	name     string
+	priority int32 // 1 goes first, 0 is unset
+}
+
+// behind is how long a room lets each one before it go first.
+const behind = 2 * time.Second
+
+// topShare is the part of the cap across rooms that is kept for the first one.
+const topShare = 0.3
 
 // NewGovernor starts from what was already spent today.
-func NewGovernor(spentToday int64, cap func() int64) *Governor {
-	return &Governor{Cap: cap, day: today0(time.Now()), spent: spentToday, until: map[pb.Provider]time.Time{}}
+func NewGovernor(spentToday map[string]int64, cap func() int64) *Governor {
+	if spentToday == nil {
+		spentToday = map[string]int64{}
+	}
+	return &Governor{Cap: cap, day: today0(time.Now()), spent: spentToday, until: map[pb.Provider]time.Time{}, rooms: map[string]place{}}
 }
 
-func (g *Governor) add(micros int64) {
+// set says where a room stands; gone, that it is no longer worked.
+func (g *Governor) set(room, name string, priority int32) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.rooms[room] = place{name, priority}
+}
+
+func (g *Governor) gone(room string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.rooms, room)
+}
+
+// rank is how many rooms go before this one; the caller holds g.mu. Only rooms
+// the person put in order go before others.
+func (g *Governor) rank(room string) (n int) {
+	mine := g.rooms[room].priority
+	for id, p := range g.rooms {
+		if id != room && p.priority > 0 && (mine == 0 || p.priority < mine) {
+			n++
+		}
+	}
+	return n
+}
+
+func (g *Governor) add(room string, micros int64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if d := today0(time.Now()); d.After(g.day) {
-		g.day, g.spent = d, 0
+		g.day, g.spent = d, map[string]int64{}
 	}
-	g.spent += micros
+	g.spent[room] += micros
 }
 
-// today is the cap, and what has been spent toward it.
-func (g *Governor) today() (limit, spent int64) {
-	g.add(0)
+// today is what this room must stop at, and what every room has spent toward
+// it. Part of the cap is kept for the room the person put first. kept names it.
+func (g *Governor) today(room string) (limit, spent int64, kept string) {
+	g.add(room, 0)
 	limit = g.Cap()
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return limit, g.spent
+	for _, n := range g.spent {
+		spent += n
+	}
+	if limit == 0 || g.rank(room) == 0 {
+		return limit, spent, ""
+	}
+	for id, p := range g.rooms {
+		if p.priority > 0 && g.rank(id) == 0 {
+			if left := int64(float64(limit)*topShare) - g.spent[id]; left > 0 {
+				limit, kept = limit-left, p.name
+			}
+			break
+		}
+	}
+	return limit, spent, kept
 }
 
 // hold keeps every room from calling a provider that asked to be left alone.
@@ -52,11 +108,15 @@ func (g *Governor) hold(p pb.Provider, d time.Duration) {
 	}
 }
 
-// wait returns once a provider may be called again.
-func (g *Governor) wait(ctx context.Context, p pb.Provider) error {
+// wait returns once a provider may be called again: a little later for each
+// room that goes first, so that what there is of the limit goes to them.
+func (g *Governor) wait(ctx context.Context, p pb.Provider, room string) error {
 	for {
 		g.mu.Lock()
 		d := time.Until(g.until[p])
+		if d > 0 {
+			d += time.Duration(g.rank(room)) * behind
+		}
 		g.mu.Unlock()
 		if d <= 0 {
 			return ctx.Err()

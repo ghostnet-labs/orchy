@@ -52,11 +52,13 @@ type Machine interface {
 
 // Config describes a room's hands.
 type Config struct {
-	Dir      string // where the room's repository copy and logs are kept
-	From     string // the person's clone, or a URL
-	Base     string // the base branch
-	Key      func() (string, error)
-	Start    func(ctx context.Context, logs io.Writer) (Machine, error)
+	Dir  string // where the room's repository copy and logs are kept
+	From string // the person's clone, or a URL
+	Base string // the base branch
+	Key  func() (string, error)
+	// PerTask gives each task a machine of its own; otherwise the room has one.
+	PerTask  bool
+	Start    func(ctx context.Context, task string, logs io.Writer) (Machine, error)
 	Reset    func(ctx context.Context) error
 	Upstream string // the model API; "" for Anthropic's
 	GitHub   string // "" for https://github.com
@@ -78,14 +80,33 @@ var macs = make(chan struct{}, 2)
 
 func vmName(room string) string { return "orchy-room-" + room }
 
-// DeleteVM deletes a room's VM, if it has one.
-func DeleteVM(ctx context.Context, room string) error { return vm.Reset(ctx, vmName(room)) }
+// DeleteVM deletes a room's VMs, if it has any.
+func DeleteVM(ctx context.Context, room string) error {
+	all, _, err := vm.Named(ctx, vmName(room))
+	for _, name := range all {
+		err = errors.Join(err, vm.Reset(ctx, name))
+	}
+	return err
+}
 
-// InVM fills in how a room's VM is started and reset. waiting, if set, is
-// called when a macOS room has to wait for another's VM to stop.
+// InVM fills in how a room's VMs are started and reset. A Linux room has one
+// for each task, so that what one task does to its machine never reaches the
+// next; macOS allows too few at once, so a macOS room has one for each goal.
+// waiting, if set, is called when a macOS room has to wait for another's.
 func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
-	name := vmName(room)
-	c.Start = func(ctx context.Context, logs io.Writer) (Machine, error) {
+	c.PerTask = kind != pb.Isolation_ISOLATION_MACOS_VM
+	c.Start = func(ctx context.Context, task string, logs io.Writer) (Machine, error) {
+		name := vmName(room)
+		if c.PerTask && task != "" {
+			name += "." + strings.ToLower(task)
+		}
+		if _, left, err := vm.Named(ctx, vmName(room)); err == nil {
+			for _, other := range left {
+				if other != name { // Start sees to its own
+					vm.Halt(ctx, other)
+				}
+			}
+		}
 		give := func() {}
 		if kind == pb.Isolation_ISOLATION_MACOS_VM {
 			select {
@@ -110,7 +131,7 @@ func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 		go func() { <-v.Gone(); give() }()
 		return v, nil
 	}
-	c.Reset = func(ctx context.Context) error { return vm.Reset(ctx, name) }
+	c.Reset = func(ctx context.Context) error { return DeleteVM(ctx, room) }
 	return c
 }
 
@@ -133,6 +154,7 @@ type Hands struct {
 	ended   chan Event // the run's end, apart so that it always fits
 	execs   map[string]*command
 	used    time.Time
+	task    string // whose machine it is, where each has its own
 }
 
 func New(c Config, office Office) *Hands {
@@ -183,7 +205,7 @@ func (h *Hands) up(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if m, err = h.cfg.Start(ctx, logs); err != nil {
+		if m, err = h.cfg.Start(ctx, h.task, logs); err != nil {
 			logs.Close()
 			return err
 		}
@@ -254,6 +276,19 @@ func (h *Hands) Stop() {
 	h.mu.Unlock()
 	if m != nil {
 		m.Stop()
+	}
+}
+
+// forTask makes the machine the next thing runs on the task's own.
+func (h *Hands) forTask(task string) {
+	h.mu.Lock()
+	other := h.cfg.PerTask && h.task != task
+	h.mu.Unlock()
+	if other {
+		h.Stop()
+		h.mu.Lock()
+		h.task = task
+		h.mu.Unlock()
 	}
 }
 
@@ -557,6 +592,7 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), branches...); err != nil {
 		return end, err
 	}
+	h.forTask(job.Task)
 	if err := h.up(ctx); err != nil {
 		return end, err
 	}
@@ -671,6 +707,12 @@ func (h *Hands) Collect(ctx context.Context, task, base, branch string, rescue b
 func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout time.Duration) (string, int, error) {
 	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), h.repo.base, branch); err != nil {
 		return "", -1, err
+	}
+	h.mu.Lock()
+	idle := h.machine == nil
+	h.mu.Unlock()
+	if idle { // otherwise it shares the one in use: it only needs a clean checkout
+		h.forTask(task)
 	}
 	if err := h.up(ctx); err != nil {
 		return "", -1, err
