@@ -166,3 +166,62 @@ func TestReopenContinuesTheLog(t *testing.T) {
 		t.Fatalf("Since(1): %v", texts)
 	}
 }
+
+func TestSubscribeHasNoGapBetweenPastAndLive(t *testing.T) {
+	r, _ := open(t)
+	mustAppend(t, r, posted("you", "one"), posted("you", "two"))
+	past, sub, err := r.Subscribe(ctx, 1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Unsubscribe(sub)
+	if len(past) != 1 || past[0].Seq != 2 {
+		t.Fatalf("past: %v", past)
+	}
+	mustAppend(t, r, posted("you", "three"))
+	if err := r.AppendOutput(ctx, "run1", pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte("ok\n")); err != nil {
+		t.Fatal(err)
+	}
+	if f := <-sub.C; f.GetEvent().GetSeq() != 3 {
+		t.Fatalf("live: %v", f)
+	}
+	select {
+	case f := <-sub.C:
+		t.Fatalf("got output without asking for it: %v", f)
+	default:
+	}
+}
+
+func TestOutputReachesSubscribersThatAskAndIsKept(t *testing.T) {
+	r, _ := open(t)
+	_, sub, _ := r.Subscribe(ctx, 0, true)
+	defer r.Unsubscribe(sub)
+	for _, line := range []string{"a\n", "b\n", "c\n"} {
+		if err := r.AppendOutput(ctx, "run1", pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte(line)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f := <-sub.C; string(f.GetOutput().GetData()) != "a\n" {
+		t.Fatalf("live output: %v", f)
+	}
+	last, err := r.Output(ctx, "run1", 2)
+	if err != nil || len(last) != 2 || string(last[0].Data) != "b\n" || string(last[1].Data) != "c\n" {
+		t.Fatalf("kept output: %v, %v", last, err)
+	}
+}
+
+func TestSlowSubscriberIsDroppedNotBlocking(t *testing.T) {
+	r, _ := open(t)
+	_, sub, _ := r.Subscribe(ctx, 0, false)
+	for i := 0; i < subBuffer+1; i++ {
+		mustAppend(t, r, posted("you", "x"))
+	}
+	n := 0
+	for range sub.C {
+		n++
+	}
+	if n != subBuffer {
+		t.Fatalf("buffered %d before closing, want %d", n, subBuffer)
+	}
+	r.Unsubscribe(sub) // already dropped: must not panic
+}

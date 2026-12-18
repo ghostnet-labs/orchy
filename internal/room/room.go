@@ -39,6 +39,16 @@ CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
 	BEGIN SELECT RAISE(ABORT, 'the event log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
 	BEGIN SELECT RAISE(ABORT, 'the event log is append-only'); END;
+
+-- Live output of runs: high-volume, so kept apart from the event log.
+CREATE TABLE IF NOT EXISTS run_output (
+	seq    INTEGER PRIMARY KEY,
+	run_id TEXT    NOT NULL,
+	stream INTEGER NOT NULL,
+	data   BLOB    NOT NULL,
+	at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000000 AS INTEGER))
+);
+CREATE INDEX IF NOT EXISTS run_output_run ON run_output(run_id, seq);
 `
 
 // Room is one room's database. Appends are serialised; reads run alongside them (WAL).
@@ -46,8 +56,9 @@ type Room struct {
 	ID string
 	db *sql.DB
 
-	mu      sync.Mutex // serialises appends and guards lastSeq
+	mu      sync.Mutex // serialises appends; guards lastSeq and subs
 	lastSeq int64
+	subs    map[*Sub]struct{}
 }
 
 // Open opens or creates the room database at path.
@@ -130,10 +141,11 @@ func (r *Room) Append(ctx context.Context, ev *pb.Event) (*pb.Event, error) {
 		return nil, err
 	}
 	r.lastSeq = ev.Seq
+	r.publish(&pb.ServerFrame{Frame: &pb.ServerFrame_Event{Event: ev}}, false)
 	return ev, nil
 }
 
-// Since returns up to limit events after seq, oldest first.
+// Since returns up to limit events after seq, oldest first; a negative limit means all.
 func (r *Room) Since(ctx context.Context, seq int64, limit int) ([]*pb.Event, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT body FROM events WHERE seq > ? ORDER BY seq LIMIT ?`, seq, limit)
 	if err != nil {
