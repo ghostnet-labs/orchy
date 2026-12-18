@@ -53,9 +53,10 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 **Isolation (VMs from day one)**
 - [ ] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
 - [ ] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM
-- [ ] Room tools served by `orchyd` over MCP, tunnelled through the runner
+- [ ] Room tools served by `orchyd` over MCP (streamable HTTP, official MCP Go SDK) on its tunnel address
 - [ ] Tart for VMs: golden image per room type, `tart clone` per room or task, reset by delete and re-clone
-- [ ] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack
+- [ ] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack (WireGuard Go library plus gVisor netstack), UDP bound to loopback; `orchyd` closes its socket copies after handing them to Softnet and Tart
+- [ ] Golden images mount the worktree at boot and set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` for the harness
 - [ ] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
 - [ ] macOS VM per room, reset between goals (supernova); detect a refused start (two-VM limit) and retry or tell you
 - [ ] Base image for supernova: Homebrew and Xcode tooling; rebuilt on demand

@@ -222,8 +222,8 @@ Starting values, all editable per room in Settings. First guesses, to be tuned f
 
 Every command an agent runs happens inside a VM, never on your Mac's own account. Chosen over sandboxes-first for the stronger boundary (a separate kernel), freedom inside the VM (install anything, run services, even `sudo`), and a clean machine per task.
 
-- **The runner boundary.** An agent's identity, inbox, chat, status and budget stay in `orchyd` on the host. Only its hands run in the VM: the coding tool plus a small `orchy-runner`, which keeps one outbound connection to `orchyd` over the same protobuf protocol as the UIs. Commands go in, output streams out to the live run panel.
-- **Room tools over MCP.** post_status, ask_peer, search_history and the rest are served by `orchyd` as an MCP server, tunnelled through the runner, so an agent in a VM talks to the room exactly as a local one would.
+- **The runner boundary.** An agent's identity, inbox, chat, status and budget stay in `orchyd` on the host. Only its hands run in the VM: the coding tool plus a small `orchy-runner` that starts and steers the harness, runs commands and streams output, connecting to `orchyd` over the protobuf protocol. Inside the VM, `orchyd` is simply `10.77.0.1`, the far end of Softnet's WireGuard tunnel, and the only thing the VM can reach.
+- **Room tools over MCP.** post_status, ask_peer, search_history and the rest are served by `orchyd` as an MCP server (streamable HTTP) on its tunnel address, so an agent in a VM talks to the room exactly as a local one would (proved in spike 3).
 - **Model calls through a proxy in `orchyd`,** which holds the API keys and counts every token against budgets. No key ever enters a VM.
 - **Files:** only the task's worktree is shared into the VM. **Network:** the VM reaches `orchyd` and, if the room allows, package registries; nothing else.
 - **No credentials inside.** Pushes and PRs are done by `orchyd` on the host after your approval.
@@ -405,7 +405,7 @@ Short, throwaway experiments that answer what the docs couldn't, before v0.1's r
 
 1. ~~**VM manager.**~~ Done 2026-12-17: Tart plus Softnet (`design/spikes/01-vm-manager.md`).
 2. ~~**Agent SDK in the VM.**~~ Done 2026-12-17 (`design/spikes/02-agent-sdk.md`): proxy, MCP room tool, permission check, Steer (`priority: "next"`), Stop and resume all work; about $0.29 spent.
-3. **The runner connection:** `orchy-runner` reaching `orchyd` only through Softnet's WireGuard tunnel (everything else blocked, `@host` included), running commands, and carrying the model proxy, room tools and a registry proxy.
+3. ~~**The runner connection.**~~ Done 2026-12-17 (`design/spikes/03-runner-tunnel.md`): the VM reaches only `orchyd` at `10.77.0.1` through Softnet's WireGuard tunnel; the Agent SDK works through it with the model proxy and room tools over HTTP MCP; host services, the internet and DNS are blocked. The runner needs no port tunnels, so they were dropped from `runner.proto`.
 4. **A supernova image:** a macOS Tart image that can run supernova's `./setup.sh --test`, and how long it takes to boot and reset; needs about 6 GB of RAM free beyond the host's reserve, so one of supernova's Lima CI VMs stops during the test.
 
 Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks Homebrew source builds and may matter for building VM images; updating them is the person's call (System Settings, Software Update).
@@ -459,3 +459,4 @@ Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks 
 - 2026-12-17: spike 1 done for Linux: Tart plus Softnet recommended; clones and resets under a second, boot under ten seconds, one folder shared; Softnet's @host exposes all host services, so orchyd will be reached through Softnet's WireGuard tunnel (spike 3).
 - 2026-12-17: Tart plus Softnet adopted as the VM manager.
 - 2026-12-17: spike 2 done: the Agent SDK runs in a Tart VM with no key, model calls through a host proxy, room tools over MCP, permission denials, Steer, Stop and resume all working (~$0.29).
+- 2026-12-17: spike 3 done: VMs reach only orchyd at 10.77.0.1 through Softnet's WireGuard tunnel ending in orchyd's own network stack; the Agent SDK works through it (model proxy, room tools over HTTP MCP); runner port tunnels dropped from the schema.

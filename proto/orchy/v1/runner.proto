@@ -1,9 +1,10 @@
-// Frames between orchyd and orchy-runner inside a room's VM, over the one
-// connection the runner opens to orchyd. Draft, 2026-12-17.
+// Frames between orchyd and orchy-runner inside a room's VM. Draft,
+// 2026-12-17; revised after spike 3.
 //
-// Besides running commands, the connection carries tunnels: the coding tool in
-// the VM talks to orchyd's model proxy and room-tools MCP server through local
-// ports the runner forwards, so no key or address of the host is ever in the VM.
+// The VM's only network path is Softnet's WireGuard tunnel to orchyd, which
+// appears inside the VM as 10.77.0.1. The runner connects to orchyd there; the
+// coding tool reaches orchyd's model proxy and room-tools MCP server there
+// directly, so the runner carries no port tunnels.
 syntax = "proto3";
 
 package orchy.v1;
@@ -18,9 +19,8 @@ message RunnerFrame {
     ExecOutput exec_output = 11;
     ExecExited exec_exited = 12;
     HarnessEvent harness_event = 13;
-    TunnelData tunnel_data = 14;
-    TunnelClosed tunnel_closed = 15;
   }
+  reserved 14, 15;
 }
 
 // First frame: which VM and room this runner serves. The token is a
@@ -61,10 +61,8 @@ message OrchydFrame {
     InterruptHarness interrupt_harness = 12;
     Exec exec = 13;
     KillExec kill_exec = 14;
-    OpenTunnel open_tunnel = 15;
-    TunnelData tunnel_data = 16;
-    TunnelClosed tunnel_closed = 17;
   }
+  reserved 15, 16, 17;
 }
 
 // Start a coding run in a task's worktree.
@@ -104,28 +102,4 @@ message Exec {
 
 message KillExec {
   string exec_id = 1;
-}
-
-// Forward a local port in the VM (the model proxy, the MCP server) to orchyd.
-message OpenTunnel {
-  string tunnel_id = 1;
-  TunnelTarget target = 2;
-  int32 local_port = 3;
-}
-
-enum TunnelTarget {
-  TUNNEL_TARGET_UNSPECIFIED = 0;
-  TUNNEL_TARGET_MODEL_PROXY = 1;
-  TUNNEL_TARGET_ROOM_TOOLS = 2;
-}
-
-message TunnelData {
-  string tunnel_id = 1;
-  string connection_id = 2;
-  bytes data = 3;
-}
-
-message TunnelClosed {
-  string tunnel_id = 1;
-  string connection_id = 2;
 }
