@@ -174,6 +174,27 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 
 
 
+## Default numbers (decided 2026-12-17)
+
+Starting values, all editable per room in Settings. First guesses, to be tuned from v0.1's measured costs and times.
+
+| Setting | Default |
+|---|---|
+| Room daily spending cap | $20 |
+| Task budget | 1.5× the task's estimate, then it stops and goes to the Tech Lead (the Director in v0.1) to re-plan |
+| Goal budget | the sum of its task estimates plus 25%, never above the room's daily cap |
+| Hop limit | 8 agent-to-agent replies in a thread with no task progress, then the Director steps in |
+| Fix attempts per problem | 3 |
+| Peer consults per problem | 2, up to 50k tokens each |
+| Heartbeat while working | every 15 minutes |
+| Active goals | 1 at a time |
+| Subagents (v0.4) | start at 3 or more independent ready tasks; at most 2 at once per agent |
+| Effort | Director medium, Tech Lead high, Engineer high, Reviewer high, summaries low |
+| Context cap per wake | Director 40k tokens, Tech Lead 120k, Reviewer 200k; the Engineer's SDK session manages its own |
+| Agent notes | 2k tokens each |
+| Summarize a thread | past 30 messages or 20k tokens |
+| Unanswered needs-you | a reminder after 30 minutes; nothing is ever approved automatically |
+
 ## Room history is the ledger
 
 - The room's message log is the one append-only record of everything: chat, plus structured event messages for task created, assigned, moved, decision made, run finished, member joined or left.
@@ -357,7 +378,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 6. ~~**Roles for real.**~~ Decided 2026-12-17: four roles with human names, decision rights, and the charter and prompts in `roles/`, all approved.
 7. ~~**Agent tools.**~~ Decided 2026-12-17: `roles/tools.md`.
 8. ~~**Context and memory.**~~ Decided 2026-12-17: fresh context per wake from the record, cached stable prefix, running summaries on Opus at low effort (see How they talk).
-9. **Default numbers.** Budgets per task, room and day; hop, attempt and consult limits; heartbeat interval; subagent fan-out threshold.
+9. ~~**Default numbers.**~~ Decided 2026-12-17: see Default numbers.
 10. **Data model and wire schema.** The event log, the views built from it, and the protobuf messages.
 11. **Notifications and remote access.** How needs-you reaches the phone, and reaching the web UI away from home (tailnet).
 12. **Testing agents cheaply.** Recorded model responses and a fake provider, so tests don't spend tokens.
@@ -401,3 +422,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: agent tool set approved (roles/tools.md): room tools over MCP, role tools checked against decision rights, code tools in the VM, gated actions held by no agent.
 - 2026-12-17: Claude models in orchy are Opus or above only, enforced by orchyd; cost is managed with effort settings, not smaller models.
 - 2026-12-17: context built fresh per wake from the room's record, stable parts first for caching; running summaries by Opus 5.5 at low effort; the Engineer's SDK session is the exception.
+- 2026-12-17: default numbers approved (caps, budgets, limits, heartbeat, effort, context caps, reminders).

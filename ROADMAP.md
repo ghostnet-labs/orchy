@@ -89,7 +89,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread
 - [ ] Task board (todo, doing, review, blocked, done) and each task's own thread
 - [ ] Rail: Mission control, Room, Settings (Task graph, Worktrees and diffs, Spend and Models arrive in v0.4)
-- [ ] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit
+- [ ] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit, effort and context caps per role, needs-you reminder; seeded with PLAN's Default numbers
 - [ ] Desktop and browser notifications for needs-you (phone in v0.5)
 - [ ] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
 - [ ] Needs-you card with evidence, waiting timer and one-key answers (approve, hold, why)
