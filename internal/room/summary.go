@@ -9,15 +9,18 @@ import (
 
 // Summary is what the room tabs show about a room you aren't looking at.
 type Summary struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Colour  string `json:"colour"`
-	Needs   int    `json:"needs"`   // decisions waiting on you
-	Paused  bool   `json:"paused"`  // the room is paused
-	Behind  bool   `json:"behind"`  // a task still open is past its estimate
-	Working int    `json:"working"` // agents working right now
-	Busy    int    `json:"busy"`    // those, and agents thinking: stopping orchyd cuts them off
-	Goal    string `json:"goal"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Colour    string `json:"colour"`
+	Needs     int    `json:"needs"`   // decisions waiting on you
+	Paused    bool   `json:"paused"`  // the room is paused
+	Behind    bool   `json:"behind"`  // a task still open is past its estimate
+	Working   int    `json:"working"` // agents working right now
+	Busy      int    `json:"busy"`    // those, and agents thinking: stopping orchyd cuts them off
+	Goal      string `json:"goal"`
+	Archived  bool   `json:"archived"`
+	PausedWhy string `json:"-"`
+	Queue     Queue  `json:"queue"`
 }
 
 // Spent adds up what runs ending since a time have cost, by provider.
@@ -51,7 +54,7 @@ func (r *Room) Spent(ctx context.Context, since time.Time) (map[pb.Provider]int6
 
 // Summarize folds the room's log into its Summary.
 func (r *Room) Summarize(ctx context.Context) (Summary, error) {
-	s := Summary{ID: r.ID, Name: r.ID, Colour: "#9BA1AB"}
+	s := Summary{ID: r.ID, Name: r.ID, Colour: "#9BA1AB", Queue: Queue{}}
 	evs, err := r.Since(ctx, 0, -1)
 	if err != nil {
 		return s, err
@@ -60,11 +63,16 @@ func (r *Room) Summarize(ctx context.Context) (Summary, error) {
 	behind := map[string]bool{} // tasks behind and not finished
 	state := map[string]pb.MemberState{}
 	for _, ev := range evs {
+		s.Queue.Apply(ev)
 		switch b := ev.Body.(type) {
 		case *pb.Event_RoomCreated:
 			s.Name, s.Colour = b.RoomCreated.Name, b.RoomCreated.Colour
 		case *pb.Event_RoomPaused:
-			s.Paused = true
+			s.Paused, s.PausedWhy = true, b.RoomPaused.Reason
+		case *pb.Event_RoomArchived:
+			s.Archived = true
+		case *pb.Event_RoomRestored:
+			s.Archived = false
 		case *pb.Event_RoomResumed:
 			s.Paused = false
 		case *pb.Event_GoalStarted:

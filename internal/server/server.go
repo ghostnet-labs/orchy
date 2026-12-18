@@ -26,8 +26,12 @@ import (
 type Server struct {
 	dataDir string
 	ui      fs.FS
-	// OnRoom, if set, is called with each room the person creates.
+	// OnRoom, if set, is called with each room the person creates or restores.
 	OnRoom func(*room.Room)
+	// OnGone, if set, is called when a room is archived, and returns once its
+	// agents have stopped. OnDelete removes what a room has outside its record.
+	OnGone   func(id string)
+	OnDelete func(ctx context.Context, id string) error
 
 	mu    sync.Mutex
 	rooms map[string]*room.Room

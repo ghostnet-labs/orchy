@@ -373,6 +373,9 @@ func (s *setup) status() error {
 		s.say("orchyd is running at http://%s (process %s).", s.addr, pid)
 	}
 	for _, r := range rooms {
+		if r.Archived {
+			continue
+		}
 		l := fmt.Sprintf("  %s: ", r.Name)
 		switch {
 		case r.Paused:

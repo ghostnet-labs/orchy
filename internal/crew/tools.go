@@ -294,12 +294,12 @@ var tools = []tool{
 	{name: "start_goal", director: true, desc: "Make a piece of work the active goal: the next Queue item, or what the person just asked to start now. Only the person's own asks become goals.",
 		props: p("title", "The goal in a few words") + "," + p("item", "The Queue item's id, if it came from the Queue") + "," + num("budget_usd", "What it may cost in dollars"), required: []string{"title", "budget_usd"},
 		do: func(c *call) (string, error) {
-			q := c.s.queued(c.in.Item)
+			q := c.s.queue.Find(c.in.Item)
 			if c.in.Item != "" && q == nil {
 				return "", fmt.Errorf("no Queue item %q", c.in.Item)
 			}
 			active := c.s.goalNow() != ""
-			if active && (q == nil || !q.urgent) {
+			if active && (q == nil || !q.Urgent) {
 				return "", fmt.Errorf("%q is still active; finish or drop it first. Only what the person marked urgent goes ahead of it", c.s.goal.title)
 			}
 			if cap := c.s.settings.GetDailyCap().GetMicros(); micros(c.in.BudgetUSD).Micros > cap {

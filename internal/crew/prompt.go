@@ -119,11 +119,11 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	section("Board", board(s)...)
 	var queue []string
 	for i, q := range s.queue {
-		l := fmt.Sprintf("%d. [%s] %s", i+1, q.id, q.text)
-		if q.minutes > 0 {
-			l += fmt.Sprintf(" (estimate %d min, %s)", q.minutes, dollars(q.micros))
+		l := fmt.Sprintf("%d. [%s] %s", i+1, q.ID, q.Text)
+		if q.Minutes > 0 {
+			l += fmt.Sprintf(" (estimate %d min, %s)", q.Minutes, dollars(q.Micros))
 		}
-		if q.urgent {
+		if q.Urgent {
 			l += " URGENT"
 		}
 		queue = append(queue, l)

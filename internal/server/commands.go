@@ -17,6 +17,8 @@ const Person = "you"
 
 var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
 
+const notQueued = "that isn't on the Queue any more"
+
 var hostname = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
 
 // command turns one of the person's commands into an event in the room.
@@ -40,9 +42,39 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		}
 		return &pb.CommandResult{Ok: true, Message: id}
 	}
+	done := func(err error) *pb.CommandResult {
+		if err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		return &pb.CommandResult{Ok: true}
+	}
+	if cmd.GetPauseAll() != nil || cmd.GetResumeAll() != nil {
+		return done(s.pauseAll(ctx, cmd.GetPauseAll() != nil))
+	}
 	r, err := s.Room(cmd.RoomId)
 	if err != nil {
 		return &pb.CommandResult{Message: err.Error()}
+	}
+	sum, err := r.Summarize(ctx)
+	if err != nil {
+		return done(err)
+	}
+	switch a := cmd.Action.(type) {
+	case *pb.Command_DeleteRoom:
+		return done(s.remove(ctx, r, a.DeleteRoom.Name))
+	case *pb.Command_RestoreRoom:
+		if !sum.Archived {
+			return done(nil)
+		}
+		return done(s.restore(ctx, r))
+	case *pb.Command_ArchiveRoom:
+		if sum.Archived {
+			return done(nil)
+		}
+		return done(s.archive(ctx, r))
+	}
+	if sum.Archived {
+		return &pb.CommandResult{Message: "this room is archived; restore it first"}
 	}
 	ev := &pb.Event{ActorId: Person}
 	switch a := cmd.Action.(type) {
@@ -116,14 +148,23 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 	case *pb.Command_QueueReorder:
 		ev.Body = &pb.Event_QueueReordered{QueueReordered: &pb.QueueReordered{ItemIds: a.QueueReorder.ItemIds}}
 	case *pb.Command_QueueEdit:
+		if sum.Queue.Find(a.QueueEdit.ItemId) == nil {
+			return &pb.CommandResult{Message: notQueued}
+		}
 		text := strings.TrimSpace(a.QueueEdit.Text)
 		if text == "" {
 			return &pb.CommandResult{Message: "the text is empty; cancel the item instead"}
 		}
 		ev.Body = &pb.Event_QueueItemEdited{QueueItemEdited: &pb.QueueItemEdited{ItemId: a.QueueEdit.ItemId, Text: text}}
 	case *pb.Command_QueueCancel:
+		if sum.Queue.Find(a.QueueCancel.ItemId) == nil {
+			return &pb.CommandResult{Message: notQueued}
+		}
 		ev.Body = &pb.Event_QueueItemCancelled{QueueItemCancelled: &pb.QueueItemCancelled{ItemId: a.QueueCancel.ItemId}}
 	case *pb.Command_QueueMarkUrgent:
+		if sum.Queue.Find(a.QueueMarkUrgent.ItemId) == nil {
+			return &pb.CommandResult{Message: notQueued}
+		}
 		ev.Body = &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: a.QueueMarkUrgent.ItemId}}
 	case *pb.Command_PromoteNotice:
 		ev.Body = &pb.Event_NoticePromoted{NoticePromoted: &pb.NoticePromoted{NoticeId: a.PromoteNotice.NoticeId}}

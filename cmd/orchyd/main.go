@@ -113,8 +113,22 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		log.Fatal(err)
 	}
 	shared := crew.NewGovernor(spent, s.DailyCap)
+	// A room's crew runs until orchyd stops or the room is archived.
+	type running struct {
+		stop context.CancelFunc
+		over chan struct{}
+	}
+	var mu sync.Mutex
+	crews := map[string]running{}
+	orchyd := ctx
 	start := func(r *room.Room) {
+		ctx, stop := context.WithCancel(orchyd)
+		over := make(chan struct{})
+		mu.Lock()
+		crews[r.ID] = running{stop, over}
+		mu.Unlock()
 		wg.Go(func() {
+			defer close(over)
 			c := crew.New(r, provider)
 			c.Governor = shared
 			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation) crew.Hands {
@@ -141,6 +155,22 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		})
 	}
 	s.OnRoom = start
+	s.OnGone = func(id string) {
+		mu.Lock()
+		c, ok := crews[id]
+		delete(crews, id)
+		mu.Unlock()
+		if ok {
+			c.stop()
+			<-c.over
+		}
+	}
+	s.OnDelete = func(ctx context.Context, id string) error {
+		if err := hands.DeleteVM(ctx, id); err != nil {
+			return fmt.Errorf("its VM couldn't be deleted: %w", err)
+		}
+		return os.RemoveAll(filepath.Join(dataDir, "work", id))
+	}
 	ids, err := s.RoomIDs()
 	if err != nil {
 		log.Fatal(err)
@@ -152,6 +182,9 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		r, err := s.Room(id)
 		if err != nil {
 			log.Printf("room %s: %v", id, err)
+			continue
+		}
+		if sum, err := r.Summarize(ctx); err == nil && sum.Archived {
 			continue
 		}
 		start(r)

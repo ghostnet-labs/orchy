@@ -1,4 +1,5 @@
-// orchy installs orchyd, the daemon that runs your rooms, and says how it is.
+// orchy installs orchyd, the daemon that runs your rooms, says how it is, and
+// works the rooms from a terminal.
 package main
 
 import (
@@ -15,6 +16,14 @@ const help = `Usage:
   orchy --install [--now]
   orchy --status
   orchy --uninstall
+  orchy pause [<room>]
+  orchy resume [<room>]
+  orchy queue <room>
+  orchy queue <room> add <text>
+  orchy queue <room> edit <number> <text>
+  orchy queue <room> move <number> <to>
+  orchy queue <room> urgent <number>
+  orchy queue <room> cancel <number>
   orchy -h | --help
 
 Description:
@@ -22,6 +31,15 @@ Description:
   from when you log in, and again if it ever stops. Agents then work, and spend
   up to each room's daily cap, whether or not a page or terminal is open. To
   stop the spending without removing anything, pause the room.
+
+Commands:
+  pause          Pause a room, or every room. Agents finish the step they are on
+                 and make no more calls until you resume.
+  resume         Take a room up again, or every room that was paused with them
+                 all.
+  queue          Show a room's Queue, the work waiting behind its goal, and add
+                 to it, change an item, give it another place, drop it, or mark
+                 it urgent, which sets the goal aside for it.
 
 Options:
   --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui
@@ -39,6 +57,8 @@ Examples:
   go run ./cmd/orchy --install    the first time, from the checkout
   orchy --status
   git pull && orchy --install
+  orchy pause
+  orchy queue supernova add "Update the Go toolchain"
   orchy --uninstall
 `
 
@@ -53,6 +73,8 @@ func main() {
 	s, err := standard()
 	if err == nil {
 		switch {
+		case flag.NArg() > 0 && flag.NFlag() == 0:
+			err = s.work(flag.Args())
 		case flag.NArg() > 0 || flag.NFlag() == 0 || (*now && !*install) || (*install && (*status || *uninstall)) || (*status && *uninstall):
 			flag.Usage()
 			os.Exit(2)
@@ -63,6 +85,10 @@ func main() {
 		default:
 			err = s.status()
 		}
+	}
+	if err == errUsage {
+		flag.Usage()
+		os.Exit(2)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "orchy:", err)

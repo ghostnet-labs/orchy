@@ -76,10 +76,15 @@ var Golden = map[pb.Isolation]string{
 // macs are the macOS VMs that may run at once: Apple allows two on a Mac.
 var macs = make(chan struct{}, 2)
 
+func vmName(room string) string { return "orchy-room-" + room }
+
+// DeleteVM deletes a room's VM, if it has one.
+func DeleteVM(ctx context.Context, room string) error { return vm.Reset(ctx, vmName(room)) }
+
 // InVM fills in how a room's VM is started and reset. waiting, if set, is
 // called when a macOS room has to wait for another's VM to stop.
 func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
-	name := "orchy-room-" + room
+	name := vmName(room)
 	c.Start = func(ctx context.Context, logs io.Writer) (Machine, error) {
 		give := func() {}
 		if kind == pb.Isolation_ISOLATION_MACOS_VM {

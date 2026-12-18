@@ -1,7 +1,6 @@
 package crew
 
 import (
-	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -11,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
 const (
@@ -29,7 +29,7 @@ type state struct {
 	goal               *goal // the latest
 	goals              map[string]*goal
 	tasks              []*task
-	queue              []*queueItem
+	queue              room.Queue
 	decisions          []string
 	notices            []*notice
 	approvals          []*approval
@@ -153,13 +153,6 @@ func (s *state) goalSpent(goal string) (micros int64) {
 	return micros
 }
 
-type queueItem struct {
-	id, text string
-	minutes  int32
-	micros   int64
-	urgent   bool
-}
-
 // notice is something found on the way that isn't part of the work.
 type notice struct {
 	id, what, where, task string
@@ -243,15 +236,6 @@ func (s *state) planner() *member {
 		return l
 	}
 	return s.director()
-}
-
-func (s *state) queued(id string) *queueItem {
-	for _, q := range s.queue {
-		if strings.EqualFold(q.id, id) {
-			return q
-		}
-	}
-	return nil
 }
 
 // settle takes an item off the Noticed list.
@@ -353,45 +337,27 @@ func (s *state) apply(ev *pb.Event) {
 			m.stat = b.MemberStateChanged.State
 		}
 	case *pb.Event_QueueItemAdded:
-		x := b.QueueItemAdded
-		q := &queueItem{id: x.ItemId, text: x.Text, minutes: x.GetEstimate().GetMinutes(), micros: x.GetCostEstimate().GetMicros()}
-		at := len(s.queue)
-		if n := int(x.Position) - 1; n >= 0 && n < at {
-			at = n
-		}
-		s.queue = slices.Insert(s.queue, at, q)
-		say(false, " added to the Queue: %s", x.Text)
+		s.queue.Apply(ev)
+		say(false, " added to the Queue: %s", b.QueueItemAdded.Text)
 	case *pb.Event_QueueReordered:
-		place := map[string]int{}
-		for i, id := range b.QueueReordered.ItemIds {
-			place[id] = i + 1
-		}
-		slices.SortStableFunc(s.queue, func(a, b *queueItem) int { return cmp.Compare(place[a.id], place[b.id]) })
+		s.queue.Apply(ev)
 		say(false, " put the Queue in another order")
 	case *pb.Event_QueueItemEdited:
-		if q := s.queued(b.QueueItemEdited.ItemId); q != nil {
-			q.text = b.QueueItemEdited.Text
-			say(false, " changed [%s] on the Queue to: %s", q.id, q.text)
-		}
+		s.queue.Apply(ev)
+		say(false, " changed [%s] on the Queue to: %s", b.QueueItemEdited.ItemId, b.QueueItemEdited.Text)
 	case *pb.Event_QueueItemCancelled:
-		if q := s.queued(b.QueueItemCancelled.ItemId); q != nil {
-			s.queue = slices.DeleteFunc(s.queue, func(x *queueItem) bool { return x == q })
-			say(false, " took off the Queue: %s", q.text)
+		if q := s.queue.Find(b.QueueItemCancelled.ItemId); q != nil {
+			say(false, " took off the Queue: %s", q.Text)
 		}
+		s.queue.Apply(ev)
 	case *pb.Event_QueueItemMarkedUrgent:
-		if q := s.queued(b.QueueItemMarkedUrgent.ItemId); q != nil {
-			q.urgent = true
-			s.queue = slices.Insert(slices.DeleteFunc(s.queue, func(x *queueItem) bool { return x == q }), 0, q)
-			say(false, " marked as urgent: %s", q.text)
+		s.queue.Apply(ev)
+		if q := s.queue.Find(b.QueueItemMarkedUrgent.ItemId); q != nil {
+			say(false, " marked as urgent: %s", q.Text)
 		}
 	case *pb.Event_GoalStarted:
 		x := b.GoalStarted
-		for i, q := range s.queue {
-			if q.id == x.QueueItemId {
-				s.queue = append(s.queue[:i], s.queue[i+1:]...)
-				break
-			}
-		}
+		s.queue.Apply(ev)
 		s.goal = &goal{x.GoalId, x.Title, x.GetBudget().GetMicros(), pb.GoalState_GOAL_STATE_ACTIVE}
 		s.goals[x.GoalId] = s.goal
 		say(false, " started the goal: %s", x.Title)

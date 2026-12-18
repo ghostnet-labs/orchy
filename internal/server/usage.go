@@ -73,6 +73,7 @@ func (s *Server) Usage(ctx context.Context, now time.Time) ([]KeyUsage, error) {
 	}
 	var out []KeyUsage
 	for _, p := range providers {
+		spent[p.pb] += limits[goneMonth(now, p.id)]
 		out = append(out, KeyUsage{Provider: p.id, Installed: keys.Present(p.id), Resets: to,
 			Spent: float64(spent[p.pb]) / 1e6, Limit: float64(limits[p.id]) / 1e6})
 	}
@@ -109,7 +110,7 @@ func (s *Server) DailyCap() int64 {
 	return all[dailyCap]
 }
 
-// SpentSince adds up what every real room has spent since a time.
+// SpentSince adds up what every real room has spent since a day began.
 func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64, err error) {
 	ids, err := s.RoomIDs()
 	if err != nil {
@@ -131,7 +132,10 @@ func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64,
 			micros += n
 		}
 	}
-	return micros, nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.limits()
+	return micros + all[goneDay(since)], err
 }
 
 // saveLimit changes one entry of limits.json.

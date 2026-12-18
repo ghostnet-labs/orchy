@@ -93,7 +93,7 @@ func TestThePersonsQueueIsInTheirOrder(t *testing.T) {
 	add(&pb.Event{Body: &pb.Event_QueueItemCancelled{QueueItemCancelled: &pb.QueueItemCancelled{ItemId: "b"}}})
 	add(&pb.Event{Body: &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: "a"}}})
 	q := fold(evs).queue
-	if len(q) != 2 || q[0].id != "a" || !q[0].urgent || q[1].text != "C2" {
+	if len(q) != 2 || q[0].ID != "a" || !q[0].Urgent || q[1].Text != "C2" {
 		t.Errorf("%v %v", q[0], q[1])
 	}
 }

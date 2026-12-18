@@ -456,8 +456,8 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(d.id, "The person put this on the Queue: [%s] %s\n  %s", b.QueueItemAdded.ItemId, b.QueueItemAdded.Text, now)
 		}
 	case *pb.Event_QueueItemMarkedUrgent:
-		if d, q := s.director(), s.queued(b.QueueItemMarkedUrgent.ItemId); d != nil && q != nil {
-			wake(d.id, "The person marked this urgent: [%s] %s\n  Start it now with start_goal. The active goal is set aside, its work kept, and taken up again by itself afterwards.", q.id, q.text)
+		if d, q := s.director(), s.queue.Find(b.QueueItemMarkedUrgent.ItemId); d != nil && q != nil {
+			wake(d.id, "The person marked this urgent: [%s] %s\n  Start it now with start_goal. The active goal is set aside, its work kept, and taken up again by itself afterwards.", q.ID, q.Text)
 		}
 	case *pb.Event_NoticePromoted:
 		if d := s.director(); d != nil && fromPerson {
@@ -471,7 +471,7 @@ func (c *Crew) note(ev *pb.Event) {
 			// The one who closed it is the one to start the next, so this isn't
 			// held back for being their own doing.
 			if d := s.director(); d != nil && s.waitingGoal() == nil && len(s.queue) > 0 {
-				c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf("- The goal is closed, and next on the Queue is [%s] %s\n  Start it now with start_goal, and plan it.", s.queue[0].id, s.queue[0].text))
+				c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf("- The goal is closed, and next on the Queue is [%s] %s\n  Start it now with start_goal, and plan it.", s.queue[0].ID, s.queue[0].Text))
 			}
 		}
 	case *pb.Event_RunStarted:

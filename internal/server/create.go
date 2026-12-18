@@ -53,6 +53,10 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 			return "", fmt.Errorf("there is already a room %q", id)
 		}
 	}
+	settings, crew, err := s.template(ctx, x.TemplateId)
+	if err != nil {
+		return "", err
+	}
 	r, err := s.CreateRoom(id)
 	if err != nil {
 		return "", err
@@ -70,11 +74,14 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	}
 	evs := []*pb.Event{
 		{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: name, Colour: colours[len(ids)%len(colours)],
-			Repo: &pb.RepoBinding{Url: repo, BaseBranch: branch}, Isolation: x.Isolation, Settings: DefaultSettings()}}},
+			Repo: &pb.RepoBinding{Url: repo, BaseBranch: branch}, Isolation: x.Isolation, TemplateId: x.TemplateId, Settings: settings}}},
 		{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: Person, Config: &pb.MemberConfig{Name: "You", Role: pb.Role_ROLE_PERSON}}}},
-		join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_MEDIUM, 3, 40_000),
 	}
-	if repo != "" { // someone to write the code, and someone to check it
+	evs = append(evs, crew...)
+	if x.TemplateId == "" {
+		evs = append(evs, join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_MEDIUM, 3, 40_000))
+	}
+	if repo != "" && x.TemplateId == "" { // someone to write the code, and someone to check it
 		evs = append(evs, join("kai", "Kai", pb.Role_ROLE_ENGINEER, pb.Effort_EFFORT_HIGH, 12, 0),
 			join("rowan", "Rowan", pb.Role_ROLE_REVIEWER, pb.Effort_EFFORT_HIGH, 5, 200_000))
 	}
@@ -88,6 +95,48 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 		s.OnRoom(r)
 	}
 	return id, nil
+}
+
+// template is another room's settings and crew, for a new room to start with;
+// with no id, the defaults and nobody.
+func (s *Server) template(ctx context.Context, id string) (*pb.RoomSettings, []*pb.Event, error) {
+	settings := DefaultSettings()
+	if id == "" {
+		return settings, nil, nil
+	}
+	r, err := s.Room(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	evs, err := r.Since(ctx, 0, -1)
+	if err != nil {
+		return nil, nil, err
+	}
+	var order []string
+	crew := map[string]*pb.MemberConfig{}
+	for _, ev := range evs {
+		switch b := ev.Body.(type) {
+		case *pb.Event_RoomCreated:
+			settings = b.RoomCreated.Settings
+		case *pb.Event_RoomSettingsChanged:
+			settings = b.RoomSettingsChanged.Settings
+		case *pb.Event_MemberJoined:
+			order = append(order, b.MemberJoined.MemberId)
+			crew[b.MemberJoined.MemberId] = b.MemberJoined.Config
+		case *pb.Event_MemberUpdated:
+			crew[b.MemberUpdated.MemberId] = b.MemberUpdated.Config
+		case *pb.Event_MemberLeft:
+			delete(crew, b.MemberLeft.MemberId)
+		}
+	}
+	var out []*pb.Event
+	for _, id := range order {
+		if c := crew[id]; c != nil && c.Role != pb.Role_ROLE_PERSON && c.Role != pb.Role_ROLE_SUBAGENT {
+			out = append(out, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: c}}})
+			delete(crew, id)
+		}
+	}
+	return settings, out, nil
 }
 
 // checkRepo accepts no repository, a URL, or a local clone, whose branch must

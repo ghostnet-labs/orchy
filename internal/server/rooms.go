@@ -1,0 +1,141 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/room"
+)
+
+// everyRoom is why a room is paused when the person paused them all, so that
+// resuming them all leaves alone the ones paused for another reason.
+const everyRoom = "every room"
+
+// pauseAll pauses or resumes every room in use.
+func (s *Server) pauseAll(ctx context.Context, pause bool) error {
+	ids, err := s.RoomIDs()
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		r, err := s.Room(id)
+		if err != nil {
+			return err
+		}
+		sum, err := r.Summarize(ctx)
+		if err != nil {
+			return err
+		}
+		ev := &pb.Event{ActorId: Person, Body: &pb.Event_RoomPaused{RoomPaused: &pb.RoomPaused{Reason: everyRoom}}}
+		if !pause {
+			ev.Body = &pb.Event_RoomResumed{RoomResumed: &pb.RoomResumed{}}
+		}
+		if sum.Archived || sum.Paused == pause || (!pause && sum.PausedWhy != everyRoom) {
+			continue
+		}
+		if _, err := r.Append(ctx, ev); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// archive stops a room's crew and puts the room away; restoring it starts the
+// crew where it left off.
+func (s *Server) archive(ctx context.Context, r *room.Room) error {
+	if _, err := r.Append(ctx, &pb.Event{ActorId: Person, Body: &pb.Event_RoomArchived{RoomArchived: &pb.RoomArchived{}}}); err != nil {
+		return err
+	}
+	if s.OnGone != nil {
+		s.OnGone(r.ID)
+	}
+	return nil
+}
+
+func (s *Server) restore(ctx context.Context, r *room.Room) error {
+	if _, err := r.Append(ctx, &pb.Event{ActorId: Person, Body: &pb.Event_RoomRestored{RoomRestored: &pb.RoomRestored{}}}); err != nil {
+		return err
+	}
+	if s.OnRoom != nil && !strings.HasPrefix(r.ID, DemoPrefix) {
+		s.OnRoom(r)
+	}
+	return nil
+}
+
+// remove deletes an archived room for good: its record, its work and its VM.
+// What it cost still counts toward the day and the month.
+func (s *Server) remove(ctx context.Context, r *room.Room, typed string) error {
+	sum, err := r.Summarize(ctx)
+	if err != nil {
+		return err
+	}
+	if !sum.Archived {
+		return errors.New("archive the room first")
+	}
+	if strings.TrimSpace(typed) != sum.Name {
+		return fmt.Errorf("type the room's name, %s, to delete it", sum.Name)
+	}
+	if !strings.HasPrefix(r.ID, DemoPrefix) {
+		if err := s.keepSpend(ctx, r, time.Now()); err != nil {
+			return err
+		}
+	}
+	if s.OnDelete != nil {
+		if err := s.OnDelete(ctx, r.ID); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.rooms, r.ID)
+	r.Close()
+	path := filepath.Join(s.dataDir, "rooms", r.ID+".sqlite")
+	for _, f := range []string{path + "-wal", path + "-shm", path} {
+		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+func goneDay(t time.Time) string             { return "gone:" + t.Format(time.DateOnly) }
+func goneMonth(t time.Time, p string) string { return "gone:" + t.UTC().Format("2006-01") + ":" + p }
+
+// keepSpend adds what a room has cost lately to the totals kept for deleted
+// rooms, beside the limits.
+func (s *Server) keepSpend(ctx context.Context, r *room.Room, now time.Time) error {
+	from, _ := month(now)
+	by, err := r.Spent(ctx, from)
+	if err != nil {
+		return err
+	}
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today, err := r.Spent(ctx, day)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	all, err := s.limits()
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	for _, p := range providers {
+		if by[p.pb] > 0 {
+			if err := s.saveLimit(goneMonth(now, p.id), all[goneMonth(now, p.id)]+by[p.pb]); err != nil {
+				return err
+			}
+		}
+	}
+	sum := all[goneDay(day)]
+	for _, micros := range today {
+		sum += micros
+	}
+	return s.saveLimit(goneDay(day), sum)
+}
