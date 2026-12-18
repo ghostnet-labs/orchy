@@ -103,7 +103,7 @@ class Component extends DCLogic {
     const P = (s, n) => (s + ' '.repeat(n)).slice(0, n);
     const ch = (t2, c, w) => ({ t: t2, c: c || FG, w: w ? '700' : '400' });
     const prog = (parts) => { const out = []; parts.forEach(([n, c]) => out.push(ch('▰'.repeat(n), c))); const used = parts.reduce((a, b) => a + b[0], 0); out.push(ch('▱'.repeat(18 - used), OFF)); return out; };
-    const crew = (s) => { const cols = ['#B79CFF', '#5CC8FF', '#FF8A4C', '#4CE0B3', '#FF5C8A']; return ['D', 'M', 'T', 'E', 'R'].map((m, i) => ch(m, s[i] === '.' ? OFF : s[i] === 'y' ? L : cols[i], s[i] !== '.')); };
+    const crew = (s) => { const cols = ['#B79CFF', '#FF8A4C', '#4CE0B3', '#FF5C8A']; return ['M', 'Q', 'K', 'R'].map((m, i) => ch(m, s[i] === '.' ? OFF : s[i] === 'y' ? L : cols[i], s[i] !== '.')); };
     const spendBar = (f, c) => { const n = Math.round(f * 8); return [ch('█'.repeat(n), c), ch('█'.repeat(8 - n), OFF)]; };
     const room = (sel, pri, color, name, goal, parts, eta, etaC, crewS, spend, f, state, sc, live, repo, crewLine, op) => ({
       bg: sel ? '#16191E' : 'transparent', op: op || '1',
@@ -111,11 +111,11 @@ class Component extends DCLogic {
       sub: [ch('         ' + P(repo, 50), DIM), ch(crewLine, DIM)]
     });
     const rooms = [
-      room(true, 'P1', L, 'supernova', 'orchy --install', [[9, G], [4, '#B79CFF'], [1, W]], '15:20', FG, 'y.EER'.replace('E', 'T'), '$4.12', 0.21, 'ON TRACK', G, true, 'ghostnet-labs/supernova · main', '3 working · 2 sub · 1 decision'),
-      room(false, 'P2', '#5CC8FF', 'nova', 'migrate settings store to sqlite', [[4, G], [3, '#5CC8FF']], '17:05', FG, 'yMTE.', '$3.05', 0.31, 'NEEDS YOU', L, true, 'ghostnet-labs/nova · main', '3 working · choose migration plan'),
-      room(false, 'P3', '#B79CFF', 'swarm-finder', 'juror rounds for remediate', [[12, G], [2, W]], '+25m', W, 'y..ER', '$2.76', 0.92, 'BEHIND', W, true, 'local · no remote', 'budget 92% · asks for $5'),
-      room(false, 'P4', '#FF8A4C', 'agent-workspace', 'session search across worktrees', [[2, '#FF8A4C']], '18:40', FG, '..T..', '$1.47', 0.29, 'ON TRACK', G, true, 'supernova · apps/agent-workspace', 'tech lead planning'),
-      room(false, 'P5', '#8E96A3', 'hardware-planner', 'BOM export to CSV', [[6, '#5A606B']], 'paused', DIM, '.....', '$0.00', 0, 'PAUSED', DIM, false, 'supernova · apps/hardware-planner', 'paused by you 2h ago', '.55')
+      room(true, 'P1', L, 'supernova', 'orchy --install', [[9, G], [4, '#B79CFF'], [1, W]], '15:20', FG, 'yTER', '$4.12', 0.21, 'ON TRACK', G, true, 'ghostnet-labs/supernova · main', '3 working · 2 sub · 1 decision'),
+      room(false, 'P2', '#5CC8FF', 'nova', 'migrate settings store to sqlite', [[4, G], [3, '#5CC8FF']], '17:05', FG, 'yTE.', '$3.05', 0.31, 'NEEDS YOU', L, true, 'ghostnet-labs/nova · main', '2 working · choose migration plan'),
+      room(false, 'P3', '#B79CFF', 'swarm-finder', 'juror rounds for remediate', [[12, G], [2, W]], '+25m', W, 'y.ER', '$2.76', 0.92, 'BEHIND', W, true, 'local · no remote', 'budget 92% · asks for $5'),
+      room(false, 'P4', '#FF8A4C', 'agent-workspace', 'session search across worktrees', [[2, '#FF8A4C']], '18:40', FG, '.T..', '$1.47', 0.29, 'ON TRACK', G, true, 'supernova · apps/agent-workspace', 'quinn planning'),
+      room(false, 'P5', '#8E96A3', 'hardware-planner', 'BOM export to CSV', [[6, '#5A606B']], 'paused', DIM, '....', '$0.00', 0, 'PAUSED', DIM, false, 'supernova · apps/hardware-planner', 'paused by you 2h ago', '.55')
     ];
     const govLine = (name, parts, used) => ({ cs: [ch(P(name, 11), FG)].concat(parts.map(([n, c]) => ch('█'.repeat(n), c)), [ch('░'.repeat(40 - parts.reduce((a, b) => a + b[0], 0)), OFF), ch('  ' + used, DIM)]) });
     const gov = [
@@ -124,17 +124,17 @@ class Component extends DCLogic {
     ];
     const feed = [
       { t: '14:16', room: 'supernova', c: L, x: '        T-14 passed review' },
-      { t: '14:15', room: 'nova', c: '#5CC8FF', x: '             engineer started T-3 schema migration' },
+      { t: '14:15', room: 'nova', c: '#5CC8FF', x: '             kai started T-3 schema migration' },
       { t: '14:14', room: 'supernova', c: L, x: '        fixed launchd PATH; test ✗→✓' },
       { t: '14:12', room: 'swarm-finder', c: '#B79CFF', x: '     behind: juror prompt rework, +25m' },
-      { t: '14:10', room: 'agent-workspace', c: '#FF8A4C', x: '  tech lead drafting the search contract' },
-      { t: '14:03', room: 'supernova', c: L, x: '        sub-2 behind 12m on T-15' },
+      { t: '14:10', room: 'agent-workspace', c: '#FF8A4C', x: '  quinn drafting the search contract' },
+      { t: '14:03', room: 'supernova', c: L, x: '        kai·2 behind 12m on T-15' },
       { t: '12:08', room: 'hardware-planner', c: '#8E96A3', x: ' paused by you' }
     ];
     const inbox = [
-      { room: 'supernova', c: L, who: 'director', wait: '0:' + pad((42 + t) % 60), q: 'T-14 passed review. Open a PR from feat/orchy-install?', ev: 'review ✓  41/41  +142 −18  $0.86', yes: 'approve', bg: '#13160E', kbg: L, kfg: '#0A0B0D' },
-      { room: 'nova', c: '#5CC8FF', who: 'tech lead', wait: '3m', q: 'Migrate in place (A, recommended) or dual-write for a week (B)?', ev: 'A: 1 PR, 10 min downtime · B: 3 PRs, none', yes: 'choose A', bg: 'transparent', kbg: '#2C3139', kfg: '#E6E8EB' },
-      { room: 'swarm-finder', c: '#B79CFF', who: 'director', wait: '6m', q: 'Raise the goal budget from $3 to $5 to finish juror rounds?', ev: '92% spent · 2 of 3 tasks done · est $1.60 left', yes: 'raise to $5', bg: 'transparent', kbg: '#2C3139', kfg: '#E6E8EB' }
+      { room: 'supernova', c: L, who: 'morgan', wait: '0:' + pad((42 + t) % 60), q: 'T-14 passed review. Open a PR from feat/orchy-install?', ev: 'review ✓  41/41  +142 −18  $0.86', yes: 'approve', bg: '#13160E', kbg: L, kfg: '#0A0B0D' },
+      { room: 'nova', c: '#5CC8FF', who: 'quinn', wait: '3m', q: 'Migrate in place (A, recommended) or dual-write for a week (B)?', ev: 'A: 1 PR, 10 min downtime · B: 3 PRs, none', yes: 'choose A', bg: 'transparent', kbg: '#2C3139', kfg: '#E6E8EB' },
+      { room: 'swarm-finder', c: '#B79CFF', who: 'morgan', wait: '6m', q: 'Raise the goal budget from $3 to $5 to finish juror rounds?', ev: '92% spent · 2 of 3 tasks done · est $1.60 left', yes: 'raise to $5', bg: 'transparent', kbg: '#2C3139', kfg: '#E6E8EB' }
     ];
     const jl = (sel, key, color, name, goal, needs, state, sc) => ({ bg: sel ? '#1E2228' : 'transparent', cs: [ch(sel ? '› ' : '  ', L, 1), ch(key + '  ', DIM), ch('■ ', color), ch(P(name, 17), sel ? '#E6E8EB' : FG, sel), ch(P(goal, 22), DIM), ch(needs ? '●' + needs + ' ' : '   ', L, 1), ch(state, sc)] });
     const jump = [

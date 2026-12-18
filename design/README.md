@@ -11,3 +11,5 @@ Design-canvas sources for the orchy UI, kept for reference. The live canvas is h
 - `TUI.dc.html`: the first TUI mockup.
 
 See `../PLAN.md`, section UI, for what each one is and why D was picked.
+
+The chosen four (`MCStageLive`, `TUIStage`, `Fleet`, `TUIFleet`) show the current crew: Morgan, Quinn, Kai and Rowan, with subagents Kai·1 and Kai·2 on Opus. The reference mockups are left as drawn, so they still show role names, the Manager that merged into the Director, and Sonnet subagents, which orchy no longer allows.

@@ -46,7 +46,7 @@ body{margin:0}
       </div>
       <div class="box">
         <span class="ttl"><span class="k">2</span> crew progress <span class="d">· task · eta</span></span>
-        <sc-for list="{{progress}}" as="ln" hint-placeholder-count="7"><div class="pre" style="line-height:22px"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="5"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+        <sc-for list="{{progress}}" as="ln" hint-placeholder-count="6"><div class="pre" style="line-height:22px"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="5"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
       </div>
       <div class="box" style="flex:1">
         <span class="ttl"><span class="k">·</span> spend</span>
@@ -54,7 +54,7 @@ body{margin:0}
         <div class="pre"><span class="d">burn  </span><span class="k">▁▂▁▃▃▅▄▆▇▆▇</span><span class="d"> $1.84/h</span></div>
         <div class="pre"><span class="d">goal  </span><span style="color:#E6E8EB">█████████████</span><span style="color:#2C3139">███████</span><span class="d"> $1.92/$3</span></div>
         <div class="pre d" style="margin-top:8px">agent      model          p50   today</div>
-        <sc-for list="{{models}}" as="ln" hint-placeholder-count="5"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+        <sc-for list="{{models}}" as="ln" hint-placeholder-count="4"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
       </div>
     </div>
 
@@ -62,7 +62,7 @@ body{margin:0}
       <div class="box">
         <span class="ttl"><span class="k">3</span> flight recorder <span class="d">· 1h · ←/→ scrub · enter follow</span></span>
         <div class="pre d">{{axis}}</div>
-        <sc-for list="{{lanes}}" as="ln" hint-placeholder-count="7"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="5"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
+        <sc-for list="{{lanes}}" as="ln" hint-placeholder-count="6"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="5"><span style="color:{{c.c}};font-weight:{{c.w}}">{{c.t}}</span></sc-for></div></sc-for>
       </div>
       <div class="box" style="flex:1;display:flex;flex-direction:column">
         <span class="ttl"><span class="k">4</span> room <span class="d">· all chat status consult fix</span></span>
@@ -70,7 +70,7 @@ body{margin:0}
           <sc-for list="{{stream}}" as="s" hint-placeholder-count="9">
             <div style="display:flex;gap:8px"><span class="d" style="flex-shrink:0">{{s.time}}</span><span class="pre" style="flex-shrink:0;width:76px;color:{{s.kc}}">{{s.kind}}</span><span><span style="color:{{s.wc}}">{{s.who}}</span> {{s.text}}</span></div>
           </sc-for>
-          <div style="display:flex;gap:8px"><span class="d">now  </span><span class="pre" style="width:76px;color:#4CE0B3">TYPING</span><span><span style="color:#8FE9CB">sub-2</span> <span class="d">is writing a status update {{spin}}</span></span></div>
+          <div style="display:flex;gap:8px"><span class="d">now  </span><span class="pre" style="width:76px;color:#4CE0B3">TYPING</span><span><span style="color:#8FE9CB">kai·2</span> <span class="d">is writing a status update {{spin}}</span></span></div>
         </div>
         <div class="pre" style="border-top:1px solid #2C3139;padding-top:6px;margin-top:6px"><span style="background:#E6E8EB;color:#0A0B0D;padding:0 4px">ask</span> <span class="d">queue steer</span>  <span class="k">›</span> <span class="d">@agent /command or words</span><span class="caret" style="background:#D4FF3F"> </span></div>
       </div>
@@ -78,15 +78,15 @@ body{margin:0}
 
     <div style="width:470px;display:flex;flex-direction:column;gap:14px">
       <div class="box focus">
-        <span class="ttl" style="color:#D4FF3F">▲ needs you <span class="d">· director · waiting {{waiting}}</span></span>
+        <span class="ttl" style="color:#D4FF3F">▲ needs you <span class="d">· morgan · waiting {{waiting}}</span></span>
         <div>T-14 passed review. Open PR from feat/orchy-install, rebase auto-merge?</div>
         <div class="pre d">review ✓  tests 41/41  +142 −18  $0.86</div>
         <div class="pre" style="margin-top:4px"><span style="background:#D4FF3F;color:#0A0B0D;padding:0 6px;font-weight:700">a approve</span>  h hold  w why?</div>
       </div>
       <div class="box" style="flex:1;display:flex;flex-direction:column;min-height:0">
         <span class="ttl"><span class="k">5</span> live run <span class="d">· following S2-0031 · tab next run</span></span>
-        <div class="pre" style="display:flex;justify-content:space-between"><span style="color:#E6E8EB;font-weight:700">sub-2 · T-15 uninstall</span><span style="color:#FFB224">{{spin}} RUNNING +12m</span></div>
-        <div class="pre d">sonnet-5-5 · led by engineer · feat/orchy-uninstall</div>
+        <div class="pre" style="display:flex;justify-content:space-between"><span style="color:#E6E8EB;font-weight:700">kai·2 · T-15 uninstall</span><span style="color:#FFB224">{{spin}} RUNNING +12m</span></div>
+        <div class="pre d">opus-5-5 · low effort · led by kai · feat/orchy-uninstall</div>
         <div class="pre" style="margin-top:4px"><span class="d">elapsed</span> {{elapsed}}  <span class="d">tokens</span> {{tokens}}  <span class="d">cost</span> {{cost}}</div>
         <div class="pre d" style="margin-top:8px">{{raxis}}</div>
         <sc-for list="{{rsteps}}" as="ln" hint-placeholder-count="9"><div class="pre"><sc-for list="{{ln.cs}}" as="c" hint-placeholder-count="4"><span style="color:{{c.c}};background:{{c.bg}}">{{c.t}}</span></sc-for></div></sc-for>
@@ -132,11 +132,11 @@ class Component extends DCLogic {
     const graph = [
       L(['               ', FG], ['(Y)', C.Y, 1], [' you', DIM]),
       L(['                ┆', OFF], [' queued #2', DIM]),
-      L(['     ', FG], ['(M)', C.M, 1], ['───────', OFF], ['(D)', C.D, 1], ['───────', OFF], ['(T)', C.T, 1]),
-      L(['     idle   ', DIM], ['waiting on you', C.L], ['  T-16 4/6', DIM]),
-      L(['      │         ', OFF], [pulse, C.D], ['  review passed', C.D]),
+      L(['               ', FG], ['(M)', C.D, 1], ['───────', OFF], ['(Q)', C.T, 1]),
+      L(['            ', DIM], ['waiting on you', C.L], ['  T-16 4/6', DIM]),
+      L(['      ╭─────────', OFF], [pulse, C.D], ['  review passed', C.D]),
       L(['      │         ', OFF], ['╎', C.D]),
-      L(['     ', FG], ['(E)', C.E, 1], [march(7, 1), C.E], ['(R)', C.R, 1], ['  ⇄ consult', DIM]),
+      L(['     ', FG], ['(K)', C.E, 1], [march(7, 1), C.E], ['(R)', C.R, 1], ['  ⇄ consult', DIM]),
       L(['   leads 2   passed T-14', DIM]),
       L(['     ╱   ', OFF], ['╲', C.W]),
       L(['  ', FG], ['(1)', C.S, 1], ['   ', FG], ['(2)', C.W, 1]),
@@ -145,8 +145,8 @@ class Component extends DCLogic {
     const bar = (p, col, n) => { const f = Math.round(p * n); return [['▰'.repeat(f), col], ['▱'.repeat(n - f), OFF]]; };
     const pr = (mono, name, col, p, bcol, eta, ecol, live) => L([mono + ' ', col, 1], [(name + '           ').slice(0, 10), FG], ...bar(p, bcol, 12), [' ' + (live ? spin : ' ') + ' ', bcol], [eta, ecol]);
     const progress = [
-      pr('D', 'director', C.D, 1, C.D, 'you', C.L), pr('M', 'manager', C.M, 0, C.M, '—', DIM), pr('T', 'tech lead', C.T, 0.66, C.T, '14:30', FG, true),
-      pr('E', 'engineer', C.E, 0.78, C.E, '15:20', C.W, true), pr('1', 'sub-1', C.S, 1, C.S, 'done', C.E), pr('2', 'sub-2', C.S, 0.78, C.W, '+12m', C.W, true), pr('R', 'reviewer', C.R, 1, C.R, 'done', C.E)
+      pr('M', 'morgan', C.D, 1, C.D, 'you', C.L), pr('Q', 'quinn', C.T, 0.66, C.T, '14:30', FG, true),
+      pr('K', 'kai', C.E, 0.78, C.E, '15:20', C.W, true), pr('1', 'kai·1', C.S, 1, C.S, 'done', C.E), pr('2', 'kai·2', C.S, 0.78, C.W, '+12m', C.W, true), pr('R', 'rowan', C.R, 1, C.R, 'done', C.E)
     ];
     const W = 56, NOW = 52;
     const lane = (name, col, runs) => {
@@ -157,22 +157,22 @@ class Component extends DCLogic {
       return L(...out);
     };
     const lanes = [
-      lane('director', C.D, [[1, 3, C.D], [39, 2, C.D], [50, 2, C.D]]), lane('manager', C.M, [[3, 5, C.M], [32, 2, C.M]]),
-      lane('tech lead', C.T, [[5, 6, C.T], [45, 7, C.T, '▃'], [53, 3, C.T, '▃']]), lane('engineer', C.E, [[10, 12, C.E], [25, 17, C.E], [43, 4, C.E]]),
-      lane(' └ sub-1', C.S, [[11, 11, C.S]]), lane(' └ sub-2', C.S, [[31, 11, C.S], [42, 10, C.W, '▒'], [53, 3, C.W, '▒']]),
-      lane('reviewer', C.R, [[23, 3, C.R], [43, 2, C.R, '▃'], [46, 6, C.R]])
+      lane('morgan', C.D, [[1, 7, C.D], [32, 2, C.D], [39, 2, C.D], [50, 2, C.D]]),
+      lane('quinn', C.T, [[5, 6, C.T], [45, 7, C.T, '▃'], [53, 3, C.T, '▃']]), lane('kai', C.E, [[10, 12, C.E], [25, 17, C.E], [43, 4, C.E]]),
+      lane(' └ kai·1', C.S, [[11, 11, C.S]]), lane(' └ kai·2', C.S, [[31, 11, C.S], [42, 10, C.W, '▒'], [53, 3, C.W, '▒']]),
+      lane('rowan', C.R, [[23, 3, C.R], [43, 2, C.R, '▃'], [46, 6, C.R]])
     ];
     const ax = (' '.repeat(11) + '13:20' + ' '.repeat(9) + '13:35' + ' '.repeat(9) + '13:50' + ' '.repeat(9) + '14:05' + ' '.repeat(6)).slice(0, 11 + NOW) + 'now';
     const stream = [
-      { time: '14:16', kind: 'NEEDS YOU', kc: C.L, who: 'director', wc: C.D, text: 'open PR for T-14?' },
-      { time: '14:15', kind: 'HEARTBEAT', kc: DIM, who: 'reviewer', wc: C.R, text: 'no change since 14:05, on track' },
-      { time: '14:14', kind: 'FIXED', kc: C.E, who: 'engineer', wc: C.E, text: 'launchd PATH lacked Homebrew → plist sets PATH; test ✗→✓' },
-      { time: '14:13', kind: 'CONSULT', kc: C.Y, who: 'engineer→reviewer', wc: C.E, text: 'fails only under launchd (2 replies ▸)' },
-      { time: '14:11', kind: 'STATUS', kc: C.M, who: 'engineer', wc: C.E, text: 'done plist · doing bootstrap · next uninstall · on track, eta 15:20' },
-      { time: '14:03', kind: 'BEHIND', kc: C.W, who: 'sub-2', wc: C.S, text: 'T-15 +12m: bootout differs on macOS 27, retrying' },
-      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'you', wc: C.Y, text: '@director after the installer, add orchy --status' },
-      { time: '14:02', kind: 'CHAT', kc: DIM, who: 'director', wc: C.D, text: 'queued #2 · ~40m · ~$0.70' },
-      { time: '14:00', kind: 'STANDUP', kc: C.M, who: 'manager', wc: C.M, text: 'on track, 1 late (T-15), no blockers' }
+      { time: '14:16', kind: 'NEEDS YOU', kc: C.L, who: 'morgan', wc: C.D, text: 'open PR for T-14?' },
+      { time: '14:15', kind: 'HEARTBEAT', kc: DIM, who: 'rowan', wc: C.R, text: 'no change since 14:05, on track' },
+      { time: '14:14', kind: 'FIXED', kc: C.E, who: 'kai', wc: C.E, text: 'launchd PATH lacked Homebrew → plist sets PATH; test ✗→✓' },
+      { time: '14:13', kind: 'CONSULT', kc: C.Y, who: 'kai→rowan', wc: C.E, text: 'fails only under launchd (2 replies ▸)' },
+      { time: '14:11', kind: 'STATUS', kc: C.M, who: 'kai', wc: C.E, text: 'done plist · doing bootstrap · next uninstall · on track, eta 15:20' },
+      { time: '14:03', kind: 'BEHIND', kc: C.W, who: 'kai·2', wc: C.S, text: 'T-15 +12m: bootout differs on macOS 27, retrying' },
+      { time: '14:02', kind: 'QUEUE', kc: C.M, who: 'you', wc: C.Y, text: '@morgan after the installer, add orchy --status' },
+      { time: '14:02', kind: 'CHAT', kc: DIM, who: 'morgan', wc: C.D, text: 'queued #2 · ~40m · ~$0.70' },
+      { time: '14:00', kind: 'STANDUP', kc: C.M, who: 'morgan', wc: C.D, text: 'on track, 1 late (T-15), no blockers' }
     ];
     const RW = 36, EST = 27, RNOW = 33;
     const raxis = ' '.repeat(23) + '0' + ' '.repeat(8) + '6' + ' '.repeat(8) + '12' + ' '.repeat(5) + '18est' + ' '.repeat(2) + '24m';
@@ -200,7 +200,7 @@ class Component extends DCLogic {
     const n = this.state.reduced ? all.length : 10 + (Math.floor(t / 2) % (all.length - 9));
     const out = all.slice(Math.max(0, n - 14), n).map((x) => ({ t: x[0], c: x[1] }));
     const md = (name, col, model, p50, cost) => L([(name + '           ').slice(0, 11), col], [(model + '               ').slice(0, 15), DIM], [(p50 + '      ').slice(0, 6), FG], [cost, FG]);
-    const models = [md('director', C.D, 'opus-5-5', '4.1s', '$0.41'), md('manager', C.M, 'sonnet-5-5', '2.0s', '$0.08'), md('tech lead', C.T, 'gpt-6.3-astra', '6.8s', '$0.62'), md('engineer+2', C.E, 'opus-5-5', '9.2s', '$2.65'), md('reviewer', C.R, 'gpt-6.3-astra', '5.3s', '$0.95')];
+    const models = [md('morgan', C.D, 'opus-5-5', '4.1s', '$0.49'), md('quinn', C.T, 'gpt-6.3-astra', '6.8s', '$0.62'), md('kai+2', C.E, 'opus-5-5', '9.2s', '$2.65'), md('rowan', C.R, 'gpt-6.3-astra', '5.3s', '$0.95')];
     const tb = (key, color, name, o) => Object.assign({ key, color, name, needs: '', flag: '', flagC: '#838A95', fg: '#9BA1AB', bg: 'transparent' }, o || {});
     const tabs = [tb('g0', '#E6E8EB', 'fleet'), tb('g1', '#D4FF3F', 'supernova', { needs: ' ●1', fg: '#E6E8EB', bg: '#1E2228' }), tb('g2', '#5CC8FF', 'nova', { needs: ' ●1' }), tb('g3', '#B79CFF', 'swarm-finder', { needs: ' ●1', flag: ' behind', flagC: '#FFB224' }), tb('g4', '#FF8A4C', 'agent-workspace'), tb('g5', '#8E96A3', 'hardware-planner', { flag: ' paused' })];
     return { tabs, models, clock, waiting, elapsed, tokens, cost, tpm, spin, graph, progress, lanes, axis: ax, stream, raxis, rsteps, out };
