@@ -234,7 +234,7 @@ func TestARunThatFailsKeepsItsWorkAndBlocksTheTask(t *testing.T) {
 
 func TestWordsToAWorkingEngineerAreSteersAndStopStops(t *testing.T) {
 	b := &bench{}
-	s := workshop(t, b, model.NewFake(model.Says("Stopped, then.")), nil, 5, "kai: parse")
+	s := workshop(t, b, model.NewFake(model.Says("Stopped, then."), model.Says("Still here.")), nil, 5, "kai: parse")
 	run := s.until("the run", 1, func(ev *pb.Event) bool {
 		return ev.GetRunStep() != nil || (ev.GetRunStarted() != nil && ev.TaskId == "T-1")
 	})
@@ -254,6 +254,16 @@ func TestWordsToAWorkingEngineerAreSteersAndStopStops(t *testing.T) {
 	}
 	s.add(person, &pb.Event{RunId: run.RunId, Body: &pb.Event_RunInterrupted{RunInterrupted: &pb.RunInterrupted{Reason: "stopped by you"}}})
 	s.until("the block", 1, became("T-1", pb.TaskState_TASK_STATE_BLOCKED))
+	s.until("Morgan", 1, said("morgan", "Stopped, then."))
+	s.stop() // a steer already passed on doesn't wake Kai again
+	s.start()
+	s.write("there?")
+	s.until("Morgan after the restart", 1, said("morgan", "Still here."))
+	for _, ev := range s.events() {
+		if x := ev.GetRunStarted(); x.GetMemberId() == "kai" && x.Kind != pb.RunKind_RUN_KIND_CODING {
+			t.Error("Kai woke for a message already passed on")
+		}
+	}
 }
 
 func TestAGoalsBudgetHoldsWorkUntilThePersonRaisesIt(t *testing.T) {

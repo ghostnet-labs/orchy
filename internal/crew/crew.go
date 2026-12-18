@@ -174,13 +174,18 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 // recover works out, from the record, what each agent still has to wake for.
 func (c *Crew) recover(ctx context.Context, past []*pb.Event) error {
 	taken := map[string][]string{} // run → the reasons it was dealing with
+	coding := map[string]bool{}
 	for _, ev := range past {
 		switch b := ev.Body.(type) {
 		case *pb.Event_RunStarted:
 			taken[ev.RunId] = c.pending[b.RunStarted.MemberId]
 			delete(c.pending, b.RunStarted.MemberId)
+			coding[ev.RunId] = b.RunStarted.Kind == pb.RunKind_RUN_KIND_CODING
 		case *pb.Event_RunFinished, *pb.Event_RunInterrupted:
 			delete(taken, ev.RunId)
+			if coding[ev.RunId] { // what was said during it was passed on as steers
+				delete(c.pending, c.runs[ev.RunId])
+			}
 		}
 		c.note(ev)
 	}
