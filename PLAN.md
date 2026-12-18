@@ -349,7 +349,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 3. ~~**The first real job.**~~ Decided 2026-12-17: supernova. The exact goal is picked when v0.1 runs, so it is current: small, covered by `./setup.sh --test`, one PR, one area, and nothing that repairs the machine (`./setup.sh --fix` stays off limits).
 4. ~~**Unattended safety.**~~ Decided 2026-12-17: VMs from day one, behind a runner boundary (see Isolation).
 5. ~~**The coding harness.**~~ Decided 2026-12-17: Claude Agent SDK for the Engineer, orchy's own loop for other roles, Codex later (see Stack).
-6. **Roles for real.** Each role's charter, decision rights and system prompt. (Decided 2026-12-17: four roles, the Manager merged into the Director.)
+6. **Roles for real.** Four roles (Manager merged into Director) and decision rights decided 2026-12-17. Charters and system prompts drafted in `roles/`, awaiting review.
 7. **Agent tools.** The exact tool set (ask_peer, search_history, post_status, propose_task, request_approval and so on) and their schemas.
 8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
 9. **Default numbers.** Budgets per task, room and day; hop, attempt and consult limits; heartbeat interval; subagent fan-out threshold.
@@ -387,3 +387,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: Manager merged into the Director; the crew is Director, Tech Lead, Engineer and Reviewer.
 - 2026-12-17: decision rights settled: the crew decides how, you decide what, how much, and anything leaving the room.
 - 2026-12-17: orchy's repo stays private and changes go straight to main; local hooks scan for secrets and check commit messages. Agents follow each room repo's own standards (templates, commit format, checks).
+- 2026-12-17: drafted roles/: a shared team charter plus charter and system prompt for Director, Tech Lead, Engineer and Reviewer.
