@@ -1,6 +1,6 @@
 # Agent tools
 
-Status: draft for review, 2026-12-17 (PLAN open question 7).
+Status: approved 2026-12-17 (PLAN open question 7).
 
 Three kinds of tool, so every capability has exactly one place it comes from:
 

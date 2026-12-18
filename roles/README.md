@@ -10,4 +10,4 @@ Each agent loads `charter.md` first, then its own role file's system prompt. The
 - [engineer.md](engineer.md): implementation in the task's worktree, proven by checks (Claude Agent SDK in the VM).
 - [reviewer.md](reviewer.md): evidence-based verdicts and second opinions (a different model family).
 
-- [tools.md](tools.md): every tool each agent has, and what no agent has (draft for review).
+- [tools.md](tools.md): every tool each agent has, and what no agent has.

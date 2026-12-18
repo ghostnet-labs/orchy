@@ -352,7 +352,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 4. ~~**Unattended safety.**~~ Decided 2026-12-17: VMs from day one, behind a runner boundary (see Isolation).
 5. ~~**The coding harness.**~~ Decided 2026-12-17: Claude Agent SDK for the Engineer, orchy's own loop for other roles, Codex later (see Stack).
 6. ~~**Roles for real.**~~ Decided 2026-12-17: four roles with human names, decision rights, and the charter and prompts in `roles/`, all approved.
-7. **Agent tools.** The exact tool set (ask_peer, search_history, post_status, propose_task, request_approval and so on) and their schemas.
+7. ~~**Agent tools.**~~ Decided 2026-12-17: `roles/tools.md`.
 8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
 9. **Default numbers.** Budgets per task, room and day; hop, attempt and consult limits; heartbeat interval; subagent fan-out threshold.
 10. **Data model and wire schema.** The event log, the views built from it, and the protobuf messages.
@@ -395,3 +395,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: Tech Lead (Quinn) prompt approved as drafted.
 - 2026-12-17: Engineer (Kai) prompt approved as drafted.
 - 2026-12-17: Reviewer (Rowan) prompt approved; all of roles/ approved.
+- 2026-12-17: agent tool set approved (roles/tools.md): room tools over MCP, role tools checked against decision rights, code tools in the VM, gated actions held by no agent.
