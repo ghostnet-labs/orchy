@@ -394,7 +394,20 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 10. ~~**Data model and wire schema.**~~ Decided 2026-12-17: `design/data-model.md` and `proto/orchy/v1/`, compiled and linted with buf.
 11. ~~**Notifications and remote access.**~~ Decided 2026-12-17: browser notifications in v0.1; Tailscale, a Home Screen web app with Web Push and passkey approvals in v0.5 (see UI, Both).
 12. ~~**Testing agents cheaply.**~~ Decided 2026-12-17: see Testing.
-13. **Small confirmations.** The exact OpenAI model id; keys in the Keychain versus a Console sign-in for the daemon.
+13. ~~**Small confirmations.**~~ Decided 2026-12-17: the OpenAI model is `gpt-6.3-astra`; `orchyd` uses a dedicated API key per provider, named "orchy" and stored in the macOS Keychain, each with a spending limit set in that provider's console as a backstop to orchy's own caps.
+
+All thirteen are settled. What remains is found by building; see Next: spikes before v0.1.
+
+## Next: spikes before v0.1
+
+Short, throwaway experiments that answer what the docs couldn't, before v0.1's real code:
+
+1. **VM manager:** how `orchyd` creates, snapshots, resets and talks to macOS and Linux VMs (candidates: Tart, Lima, or Apple's Virtualization framework directly from Go), including sharing one worktree in and limiting the network.
+2. **Agent SDK in the VM:** the Claude Agent SDK running inside a VM with its own sandbox off, calling the model through a proxy on the host, with room tools over MCP, `canUseTool`, `streamInput` and `interrupt` all working; record the exact request format the proxy sees.
+3. **The runner connection:** `orchy-runner` opening one connection out, running commands and tunnelling the proxy and MCP ports over it.
+4. **A supernova image:** a macOS VM image that can run supernova's `./setup.sh --test`, and how long it takes to boot and reset.
+
+Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks Homebrew source builds and may matter for building VM images; updating them is the person's call (System Settings, Software Update).
 
 ## Log
 
@@ -441,3 +454,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: notifications: browser notifications in v0.1; phone via Tailscale, a Home Screen web app, Web Push and Face ID approvals in v0.5.
 - 2026-12-17: testing through the model proxy: record and replay, a fake provider, a fake VM, whole-room scenarios from the event log, paid evals only on demand.
 - 2026-12-17: OpenAI model id confirmed: gpt-6.3-astra.
+- 2026-12-17: dedicated API keys per provider in the Keychain. All open questions settled; next come four spikes before v0.1 (VM manager, Agent SDK in a VM, runner connection, supernova image).

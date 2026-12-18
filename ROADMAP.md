@@ -24,7 +24,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Append-only room event log; board, decisions and Noticed list built as views of it
 - [ ] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
 - [ ] Every LLM call logged: agent, model, tokens, cost, latency, cache hits
-- [ ] API keys in the macOS Keychain
+- [ ] A dedicated API key per provider (named "orchy") in the macOS Keychain, with a spending limit set in each provider's console
 - [ ] `orchy` CLI as a full client of the API: `orchy pause`, `orchy queue` (add, list, reorder, cancel), `orchy status`
 
 **Agents and models**
