@@ -34,7 +34,9 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Three agents: Director, Engineer, Reviewer (Reviewer on a different model family from the Engineer), plus you
 - [ ] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [ ] Event-driven wakes: @mention, assignment, change to an owned task; no polling
-- [ ] Context per wake: role prompt, charter, board, decisions, recent thread, rolling summary; `search_history` for older detail; per-agent notes
+- [ ] Context per wake, built fresh in cache-friendly order: charter, role prompt and tools; decisions and the repo's `AGENTS.md` summary; board; agent notes (capped); thread summaries plus recent messages; the wake reason. Context cap per role; `search_history` for older detail
+- [ ] Running thread summaries by Opus 5.5 at low effort past a size threshold, stored in the record
+- [ ] Prompt caching on the stable prefix for both providers, with cache hits logged
 - [ ] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, `canUseTool` enforcing the role allowlist, Steer via `streamInput`, Stop via `interrupt`, session id kept on the task to resume
 - [ ] Other roles on orchy's own Go agent loop (both providers); their reads and test runs execute in the VM via the runner
 - [ ] Spike first: the SDK's sandbox switched off inside a VM, and its request format through the proxy

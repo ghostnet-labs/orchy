@@ -77,7 +77,9 @@ The crew decides how to do the work; you decide what they work on, what it may c
 - **Event-driven, never polling.** An agent wakes only when it is @mentioned, assigned a task, or a task it owns changes. An idle team costs nothing.
 - **Tasks are the truth, chat is discussion.** Each task has an owner, a state (todo, doing, review, blocked, done), acceptance criteria and its own thread.
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
-- **Context per agent:** role prompt, team charter, the board, the decisions, the recent messages of the threads it is in, and a rolling summary of the rest. Anything older it looks up with a `search_history` tool.
+- **Context per agent (decided 2026-12-17):** every wake builds the agent's context fresh from the room's record instead of carrying one growing conversation. In order, most stable first so prompt caching covers it: (1) the team charter, the role prompt and the tool list; (2) the room's decisions and a summary of the repository's `AGENTS.md`; (3) the board; (4) the agent's own notes, capped and kept tidy by the agent; (5) a running summary of each thread it is in, plus the most recent messages in full; (6) the reason it woke. Each role has a context cap per wake, smaller for the Director so it stays quick. Anything older comes from `search_history`.
+- **Running summaries** are written by Claude Opus 5.5 at low effort when a thread passes a size threshold, and stored in the room's record so they can be rebuilt. Summaries can drop detail; `search_history` is the backstop.
+- **The Engineer's coding run is the exception:** one Agent SDK session per task that compacts its own context and resumes by session id.
 - **Per-agent notes** for what one agent wants to remember.
 
 ## Rooms: many from one interface (decided 2026-12-17)
@@ -354,7 +356,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 5. ~~**The coding harness.**~~ Decided 2026-12-17: Claude Agent SDK for the Engineer, orchy's own loop for other roles, Codex later (see Stack).
 6. ~~**Roles for real.**~~ Decided 2026-12-17: four roles with human names, decision rights, and the charter and prompts in `roles/`, all approved.
 7. ~~**Agent tools.**~~ Decided 2026-12-17: `roles/tools.md`.
-8. **Context and memory.** Rolling summaries, prompt caching, compaction, and what each agent loads per wake.
+8. ~~**Context and memory.**~~ Decided 2026-12-17: fresh context per wake from the record, cached stable prefix, running summaries on Opus at low effort (see How they talk).
 9. **Default numbers.** Budgets per task, room and day; hop, attempt and consult limits; heartbeat interval; subagent fan-out threshold.
 10. **Data model and wire schema.** The event log, the views built from it, and the protobuf messages.
 11. **Notifications and remote access.** How needs-you reaches the phone, and reaching the web UI away from home (tailnet).
@@ -398,3 +400,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: Reviewer (Rowan) prompt approved; all of roles/ approved.
 - 2026-12-17: agent tool set approved (roles/tools.md): room tools over MCP, role tools checked against decision rights, code tools in the VM, gated actions held by no agent.
 - 2026-12-17: Claude models in orchy are Opus or above only, enforced by orchyd; cost is managed with effort settings, not smaller models.
+- 2026-12-17: context built fresh per wake from the room's record, stable parts first for caching; running summaries by Opus 5.5 at low effort; the Engineer's SDK session is the exception.
