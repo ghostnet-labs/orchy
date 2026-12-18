@@ -1,6 +1,6 @@
 # Spike 1: VM manager
 
-Status: docs survey and Linux hands-on test done 2026-12-17; Softnet lockdown and the macOS image still to test.
+Status: done 2026-12-17 for Linux, including Softnet lockdown. The macOS image moves to spike 4 (the supernova image). Recommendation: Tart plus Softnet.
 
 **Question:** how does `orchyd` create, reset and isolate the VMs every agent command runs in, for macOS rooms (one VM per room, reset between goals) and Linux rooms (a fresh VM per task)?
 
@@ -59,12 +59,34 @@ Conclusions so far:
 - **The default network is wide open,** as expected: Softnet (or another lockdown) is required, not optional.
 - `tart exec` gives `orchyd` a way to run commands without SSH; `orchy-runner` will replace it for streaming and tunnels.
 
-## Still to test
+## Hands-on test, Softnet lockdown (2026-12-17)
 
-1. **Softnet lockdown:** block everything, then allow only the host's `orchyd` port and a package registry; confirm everything else is refused. Needs Softnet to get root, through a SUID bit (`sudo chown root ~/.local/bin/softnet && sudo chmod u+s ~/.local/bin/softnet`) or a passwordless sudo rule for it. That is a system security change, and the binary is unsigned, so it is the person's decision.
-2. **macOS image** (tens of GB): boot, share, reset, timings. Needs about 6 GB of RAM free beyond the 8 GB host reserve, so one of supernova's Lima CI VMs would have to be stopped during the test.
+Softnet was given root by the person (`sudo chown root ~/.local/bin/softnet && sudo chmod u+s ~/.local/bin/softnet`); it drops root after setting up the network.
 
-Test VMs left on this Mac: `orchy-spike-golden` and `orchy-spike-task1` (stopped); remove with `tart delete` when the spike ends.
+| Setup | orchyd stand-in on the host | another host service listening on all interfaces | internet | DNS |
+|---|---|---|---|---|
+| Default NAT, no Softnet | reachable | (not tested) | reachable | works |
+| Softnet, `--net-softnet-block=0.0.0.0/0 --net-softnet-allow=<fixed address>` | blocked | blocked | blocked | fails |
+| Softnet, `--net-softnet-block=0.0.0.0/0 --net-softnet-allow=@host` | **reachable** | **reachable** | blocked | works (through the host) |
+
+Findings:
+
+- **Under Softnet each VM gets its own small subnet, and the address changes from boot to boot** (seen: `10.163.51.113`, `192.168.98.1`, `192.168.97.201`). A fixed address in an allow rule doesn't work; the `@host` token does, in Tart's flag as well as Softnet's own policy.
+- **Softnet's rules work on whole addresses, not ports.** Allowing `@host` exposes every service on the Mac that listens on all interfaces. Today that is the AirPlay receiver (ports 5000 and 7000) and Apple's Continuity service (`rapportd`, port 50021), and it would include any dev server started on all interfaces.
+- **The fix is in Softnet itself:** its WireGuard tunnel (`softnet.wireguard.set`) carries traffic regardless of the allow and block rules. So the VM can block everything, `@host` included, and reach `orchyd` only through a tunnel whose far end is `orchyd`'s own user-space network stack, never the Mac's other services. Registries are reached through a proxy in `orchyd` over that tunnel, by hostname. To be proved in spike 3 (the runner connection).
+- **`orchyd` drives Softnet directly** through its JSON-RPC control socket (`--control-fd`): initialise up to five VMs per Softnet process, set or change a running VM's policy atomically (`softnet.policy.set`), and give VMs `.internal` DNS names. Tart accepts a prepared network through `--net-fd`.
+
+## Conclusion
+
+**Tart plus Softnet**, driven by `orchyd`:
+
+- Tart for macOS and Linux VMs: clones and resets under a second, boots under ten seconds (Linux), one folder shared in.
+- Softnet for the network: block everything; reach `orchyd` only through a WireGuard tunnel ending in `orchyd` (spike 3), with registries through `orchyd`'s proxy.
+- The macOS image and its timings move to spike 4.
+
+Costs: Softnet runs with root during setup from an unsigned binary (checksum-verified from the official release); Tart and Softnet are FSL-1.1-ALv2, which allows this use; two more tools to keep updated outside Homebrew until the Command Line Tools are current.
+
+Test VMs left on this Mac: `orchy-spike-golden` and `orchy-spike-task1` (stopped), kept for spikes 2 and 3; remove with `tart delete` afterwards.
 
 ## Sources
 

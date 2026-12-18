@@ -455,3 +455,4 @@ Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks 
 - 2026-12-17: testing through the model proxy: record and replay, a fake provider, a fake VM, whole-room scenarios from the event log, paid evals only on demand.
 - 2026-12-17: OpenAI model id confirmed: gpt-6.3-astra.
 - 2026-12-17: dedicated API keys per provider in the Keychain. All open questions settled; next come four spikes before v0.1 (VM manager, Agent SDK in a VM, runner connection, supernova image).
+- 2026-12-17: spike 1 done for Linux: Tart plus Softnet recommended; clones and resets under a second, boot under ten seconds, one folder shared; Softnet's @host exposes all host services, so orchyd will be reached through Softnet's WireGuard tunnel (spike 3).
