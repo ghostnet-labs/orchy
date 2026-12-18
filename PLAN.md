@@ -391,5 +391,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: orchy's repo stays private and changes go straight to main; local hooks scan for secrets and check commit messages. Agents follow each room repo's own standards (templates, commit format, checks).
 - 2026-12-17: drafted roles/: a shared team charter plus charter and system prompt for Director, Tech Lead, Engineer and Reviewer.
 - 2026-12-17: team charter approved as drafted. Agents get human names (defaults Morgan, Quinn, Kai, Rowan), editable per room; subagents are Kai·1, Kai·2.
-
 - 2026-12-17: Director (Morgan) prompt approved as drafted.
