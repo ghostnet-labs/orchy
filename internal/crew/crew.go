@@ -28,10 +28,12 @@ import (
 )
 
 const (
-	maxOutput = 16_000           // tokens one call may write, thinking included
-	idleVM    = 10 * time.Minute // a VM unused this long gives its memory back
-	busyWait  = 10 * time.Second // after the first refusal for being busy, longer each time
-	maxCuts   = 3                // times orchyd may stop under one agent before it isn't woken again
+	maxOutput = 16_000 // tokens one call may write, thinking included
+	// OpenAI's models reason at greater length, and cutting one off loses it all.
+	maxOutputOpenAI = 32_000
+	idleVM          = 10 * time.Minute // a VM unused this long gives its memory back
+	busyWait        = 10 * time.Second // after the first refusal for being busy, longer each time
+	maxCuts         = 3                // times orchyd may stop under one agent before it isn't woken again
 )
 
 // maxSteps is how many model calls one wake may take; one that needs more is
@@ -784,6 +786,9 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput,
 		Messages: []model.Message{{Role: model.User, Text: brief(s, me, why, time.Now())}}}
 
+	if cfg.Provider == pb.Provider_PROVIDER_OPENAI {
+		req.MaxTokens = maxOutputOpenAI
+	}
 	var took time.Duration
 	var step int32
 	for n := 1; ; n++ {

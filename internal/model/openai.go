@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/option"
@@ -163,7 +165,8 @@ func readableOpenAI(err error) error {
 		case "organization_spend_limit_exceeded", "project_spend_limit_exceeded", "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded":
 			return errors.New("a spending limit set at OpenAI is reached; raise it in the OpenAI console")
 		}
-		return errors.New("OpenAI's rate limit is reached; try again in a minute")
+		after, _ := strconv.Atoi(e.Response.Header.Get("Retry-After"))
+		return &Busy{After: time.Duration(after) * time.Second, Why: "OpenAI is busy or its rate limit is reached; try again in a few minutes"}
 	}
 	if e.Message != "" {
 		return fmt.Errorf("OpenAI answered %d: %s", e.StatusCode, e.Message)

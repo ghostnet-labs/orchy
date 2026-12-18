@@ -82,6 +82,9 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if c := x.GetConfig(); c.GetEffort() == pb.Effort_EFFORT_LOW && strings.HasPrefix(c.GetModel(), "claude-opus-") {
 			return &pb.CommandResult{Message: "Opus runs at medium effort or above here"}
 		}
+		if c := x.GetConfig(); c.GetRole() == pb.Role_ROLE_ENGINEER && c.GetProvider() == pb.Provider_PROVIDER_OPENAI {
+			return &pb.CommandResult{Message: "an Engineer runs on Claude: its coding tool is Anthropic's"}
+		}
 		exists, err := r.HasMember(ctx, x.MemberId)
 		if err != nil {
 			return &pb.CommandResult{Message: err.Error()}

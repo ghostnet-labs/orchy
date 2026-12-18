@@ -1,12 +1,13 @@
 import { For, Show, createResource, createSignal } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
-import { command, models } from "../lib/conn";
+import { command, keys, models } from "../lib/conn";
 import { duty, hue, roleName, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
 
 // What a provider's agents start with; orchyd lists the rest, with prices.
 const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-5", [Provider.OPENAI]: "gpt-6.3-astra" };
 const [offered] = createResource(models, { initialValue: [] });
+const [present] = createResource(keys);
 function choicesFor(provider: Provider, current: string) {
   const known = offered().filter((m) => (m.provider === "anthropic") === (provider === Provider.ANTHROPIC))
     .map((m) => ({ id: m.id, label: `${m.name} · $${m.in} in, $${m.out} out · ${m.note}` }));
@@ -19,8 +20,7 @@ const effortsFor = (model: string) => (model.startsWith("claude-opus-") ? effort
 const roles: Role[] = [Role.DIRECTOR, Role.TECH_LEAD, Role.ENGINEER, Role.REVIEWER];
 
 // Defaults per role, from PLAN's Default numbers. The Tech Lead and Reviewer
-// are meant for another model family; they start on Claude until orchyd can
-// call OpenAI.
+// are meant for another model family, and get it once there is an OpenAI key.
 const preset: Record<number, { name: string; provider: Provider; model: string; effort: Effort; ctxCap: number; budget: number }> = {
   [Role.DIRECTOR]: { name: "Morgan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.MEDIUM, ctxCap: 40_000, budget: 3 },
   [Role.TECH_LEAD]: { name: "Quinn", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 120_000, budget: 4 },
@@ -40,7 +40,8 @@ export default function CrewEditor() {
   const [adding, setAdding] = createSignal<Draft | null>(null);
 
   const startAdd = (role: Role) => {
-    const p = preset[role];
+    const p = { ...preset[role] };
+    if (present()?.openai && (role === Role.TECH_LEAD || role === Role.REVIEWER)) Object.assign(p, { provider: Provider.OPENAI, model: first[Provider.OPENAI] });
     const taken = members().some((m) => m.id === p.name.toLowerCase());
     const name = taken ? `${roleName[role]} ${members().filter((m) => m.role === role).length + 1}` : p.name;
     setAdding({ id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap });
@@ -113,7 +114,10 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
       <p class="duty">{duty[d().role]?.does} <span>Never {duty[d().role]?.never}.</span></p>
       <div class="fields">
         <label>Role
-          <select value={d().role} onChange={(e) => set("role", Number(e.currentTarget.value) as Role)}>
+          <select value={d().role} onChange={(e) => {
+            const role = Number(e.currentTarget.value) as Role;
+            change(role === Role.ENGINEER && d().provider === Provider.OPENAI ? { role, provider: Provider.ANTHROPIC, model: first[Provider.ANTHROPIC] } : { role });
+          }}>
             <For each={roles}>{(r) => <option value={r}>{roleName[r]}</option>}</For>
           </select>
         </label>
@@ -123,14 +127,14 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
             change({ provider: pv, model: first[pv] });
           }}>
             <option value={Provider.ANTHROPIC}>Anthropic</option>
-            <option value={Provider.OPENAI}>OpenAI</option>
+            <Show when={d().role !== Role.ENGINEER || d().provider === Provider.OPENAI}><option value={Provider.OPENAI}>OpenAI</option></Show>
           </select>
         </label>
         <label class="wide">Model
           <select value={d().model} onChange={(e) => set("model", e.currentTarget.value)}>
             <For each={choicesFor(d().provider, d().model)}>{(m) => <option value={m.id} selected={m.id === d().model}>{m.label}</option>}</For>
           </select>
-          <Show when={d().provider === Provider.OPENAI}><span class="hintline">OpenAI isn't connected yet, so this agent can't run.</span></Show>
+          <Show when={d().provider === Provider.OPENAI && present() && !present()!.openai}><span class="hintline">There's no OpenAI key yet, so they can't run. Settings says how to add one.</span></Show>
         </label>
         <label class="wide">Effort
           <div class="effort" role="radiogroup" aria-label="Effort">

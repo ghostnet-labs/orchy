@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/keys"
 )
 
 // DemoPrefix marks rooms played from a script; no agent ever runs in them.
@@ -57,10 +58,14 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 		return "", err
 	}
 	join := func(id, name string, role pb.Role, effort pb.Effort, usd, ctxCap int64) *pb.Event {
-		// The Reviewer is meant to run on another model family (PLAN: Team); it
-		// starts on Claude until the OpenAI adapter exists.
+		provider, model := pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5"
+		// Another model family looks at Claude's work with other blind spots
+		// (PLAN: Team), where there is a key for one.
+		if role == pb.Role_ROLE_REVIEWER && keys.Present("openai") {
+			provider, model = pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra"
+		}
 		return &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
-			Name: name, Role: role, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5", Effort: effort,
+			Name: name, Role: role, Provider: provider, Model: model, Effort: effort,
 			Budget: &pb.Money{Micros: usd * 1_000_000}, ContextCapTokens: ctxCap}}}}
 	}
 	evs := []*pb.Event{
