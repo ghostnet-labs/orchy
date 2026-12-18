@@ -1,0 +1,227 @@
+// The room as the UI sees it: every panel reads this store, and the store is
+// built only by folding the room's events (and live output) in order, the same
+// way orchyd builds its views.
+import { createStore, produce } from "solid-js/store";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
+import type { Event } from "../gen/orchy/v1/events_pb";
+import { ApprovalAnswer, GoalState } from "../gen/orchy/v1/events_pb";
+import {
+  Effort, Gate, MemberState, MessageKind, OutputStream, Provider, Role, RunKind, RunResult, TaskState,
+} from "../gen/orchy/v1/common_pb";
+import type { OutputChunk } from "../gen/orchy/v1/client_pb";
+
+export type Member = {
+  id: string; name: string; role: Role; model: string; provider: Provider; effort: Effort;
+  state: MemberState; left: boolean; parent: string;
+};
+export type Task = {
+  id: string; title: string; owner: string; goal: string; state: TaskState;
+  estMin: number; estTokens: number; files: string[]; behindMin: number; createdAt: number;
+};
+export type Step = { index: number; tool: string; summary: string; at: number; ms: number; failed: boolean };
+export type Line = { seq: bigint; stream: OutputStream; text: string };
+export type Run = {
+  id: string; member: string; task: string; kind: RunKind; model: string; effort: Effort;
+  start: number; end: number; result: RunResult; steps: Step[];
+  tokensIn: number; tokensOut: number; cacheRead: number; cost: number; summary: string; check: string;
+  added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
+};
+export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
+export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[] };
+export type Approval = {
+  id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
+  at: number; actor: string; task: string; answer: ApprovalAnswer; answeredAt: number;
+};
+export type Status = { at: number; done: string; doing: string; next: string; onTrack: boolean; eta: number; why: string; task: string };
+
+export type Room = {
+  id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; paused: boolean;
+  goal: { id: string; title: string; budget: number; state: GoalState } | null;
+  members: Record<string, Member>; order: string[];
+  tasks: Record<string, Task>; taskOrder: string[];
+  runs: Record<string, Run>; runOrder: string[];
+  rows: Row[]; approvals: Approval[]; status: Record<string, Status>;
+  queue: { id: string; text: string }[];
+  lastSeq: bigint; loaded: boolean; loadedSeq: number; // rows after loadedSeq arrived live
+};
+
+const empty = (id: string): Room => ({
+  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null,
+  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [],
+  lastSeq: 0n, loaded: false, loadedSeq: 0,
+});
+
+export const [room, setRoom] = createStore<Room>(empty(""));
+export const resetRoom = (id: string) => setRoom(empty(id));
+
+const num = (b: bigint | undefined) => Number(b ?? 0n);
+const usd = (m?: { micros: bigint }) => num(m?.micros) / 1e6;
+export const nameOf = (r: Room, id: string) => (id === "orchyd" ? "orchyd" : r.members[id]?.name ?? id);
+
+const kindName: Record<number, Kind> = {
+  [MessageKind.CHAT]: "CHAT", [MessageKind.ASK]: "ASK", [MessageKind.QUEUE]: "QUEUE",
+  [MessageKind.STEER]: "STEER", [MessageKind.DIGEST]: "DIGEST",
+};
+
+function row(r: Room, ev: Event, kind: Kind, text: string, extra: Partial<Row> = {}) {
+  r.rows.push({ seq: num(ev.seq), at: ev.at ? timestampMs(ev.at) : Date.now(), kind, actor: ev.actorId, text, ...extra });
+}
+
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+
+export function applyEvent(ev: Event) {
+  if (ev.seq <= room.lastSeq) return; // replays after a reconnect may overlap
+  setRoom(produce((r) => {
+    r.lastSeq = ev.seq;
+    const at = ev.at ? timestampMs(ev.at) : Date.now();
+    const b = ev.body;
+    switch (b.case) {
+      case "roomCreated": {
+        r.name = b.value.name; r.colour = b.value.colour || r.colour;
+        r.repo = b.value.repo?.url ?? ""; r.branch = b.value.repo?.baseBranch ?? "";
+        r.capMicros = num(b.value.settings?.dailyCap?.micros);
+        break;
+      }
+      case "roomPaused": r.paused = true; row(r, ev, "EVENT", `paused the room${b.value.reason ? `: ${b.value.reason}` : ""}.`); break;
+      case "roomResumed": r.paused = false; row(r, ev, "EVENT", "resumed the room."); break;
+      case "memberJoined": {
+        const c = b.value.config!;
+        r.members[b.value.memberId] = {
+          id: b.value.memberId, name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort,
+          state: MemberState.IDLE, left: false, parent: c.parentId,
+        };
+        if (!r.order.includes(b.value.memberId)) r.order.push(b.value.memberId);
+        if (c.role !== Role.PERSON && r.loaded) row(r, ev, "EVENT", `added ${c.name} (${c.model}).`);
+        break;
+      }
+      case "memberUpdated": {
+        const m = r.members[b.value.memberId], c = b.value.config!;
+        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort });
+        break;
+      }
+      case "memberLeft": {
+        const m = r.members[b.value.memberId];
+        if (m) { m.left = true; row(r, ev, "EVENT", `removed ${m.name}; their messages stay.`); }
+        break;
+      }
+      case "memberStateChanged": { const m = r.members[b.value.memberId]; if (m) m.state = b.value.state; break; }
+      case "queueItemAdded": r.queue.push({ id: b.value.itemId, text: b.value.text }); break;
+      case "goalStarted":
+        r.goal = { id: b.value.goalId, title: b.value.title, budget: usd(b.value.budget), state: GoalState.ACTIVE };
+        r.queue = r.queue.filter((q) => q.id !== b.value.queueItemId);
+        row(r, ev, "EVENT", `started the goal “${b.value.title}”.`);
+        break;
+      case "goalStateChanged": if (r.goal?.id === b.value.goalId) r.goal.state = b.value.state; break;
+      case "taskCreated": {
+        const est = b.value.contract?.estimate;
+        r.tasks[b.value.taskId] = {
+          id: b.value.taskId, title: b.value.title, owner: b.value.ownerId, goal: b.value.goalId, state: TaskState.TODO,
+          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], behindMin: 0, createdAt: at,
+        };
+        r.taskOrder.push(b.value.taskId);
+        break;
+      }
+      case "taskAssigned": { const t = r.tasks[b.value.taskId]; if (t) t.owner = b.value.ownerId; break; }
+      case "taskStateChanged": {
+        const t = r.tasks[b.value.taskId];
+        if (!t) break;
+        t.state = b.value.state;
+        if (b.value.state === TaskState.DONE && r.loaded)
+          row(r, ev, "EVENT", `passed ${t.id} ${t.title}${b.value.reason ? ` · ${b.value.reason}` : ""}.`);
+        break;
+      }
+      case "taskBehind": {
+        const t = r.tasks[b.value.taskId];
+        const over = (b.value.actual?.minutes ?? 0) - (b.value.estimate?.minutes ?? 0);
+        if (t) t.behindMin = over;
+        row(r, { ...ev, actorId: t?.owner ?? ev.actorId } as Event, "BEHIND", `${b.value.taskId} is ${over} min over its ${b.value.estimate?.minutes} min estimate.`);
+        break;
+      }
+      case "messagePosted":
+        row(r, ev, kindName[b.value.kind] ?? "CHAT", b.value.text, { thread: ev.threadId || undefined });
+        break;
+      case "statusPosted": {
+        const s = b.value, eta = s.eta ? timestampMs(s.eta) : 0;
+        r.status[ev.actorId] = { at, done: s.done, doing: s.doing, next: s.next, onTrack: s.onTrack, eta, why: s.behindWhy, task: ev.taskId };
+        const parts = [s.done && `Done ${s.done}`, s.doing && `doing ${s.doing}`, s.next && `next ${s.next}`].filter(Boolean).join(" · ");
+        row(r, ev, "STATUS", `${parts}. ${s.onTrack ? "On track" : `Behind: ${s.behindWhy}`}${eta ? `, ETA ${hhmm(eta)}` : ""}.`);
+        break;
+      }
+      case "heartbeatPosted": row(r, ev, "HEARTBEAT", b.value.text); break;
+      case "consultOpened":
+        row(r, ev, "CONSULT", b.value.question, { to: b.value.peerId, thread: b.value.consultId, replies: [] });
+        break;
+      case "consultReplied": {
+        const open = r.rows.find((x) => x.kind === "CONSULT" && x.thread === b.value.consultId);
+        const reply: Row = { seq: num(ev.seq), at, kind: "CONSULT", actor: ev.actorId, text: b.value.diagnosis };
+        if (open) open.replies!.push(reply); else r.rows.push(reply);
+        break;
+      }
+      case "fixRecorded": row(r, ev, "FIXED", `${b.value.cause} → ${b.value.fix}. ${b.value.check}`); break;
+      case "decisionMade": row(r, ev, "DECIDED", `${b.value.what} (${b.value.why}).`); break;
+      case "approvalRequested": {
+        const a = b.value;
+        r.approvals.push({
+          id: a.approvalId, gate: a.gate, summary: a.summary, evidence: a.evidence, options: a.options,
+          recommended: a.recommendedOption, at, actor: ev.actorId, task: ev.taskId, answer: ApprovalAnswer.UNSPECIFIED, answeredAt: 0,
+        });
+        row(r, ev, "NEEDS YOU", a.summary);
+        break;
+      }
+      case "approvalAnswered": {
+        const a = r.approvals.find((x) => x.id === b.value.approvalId);
+        if (a) { a.answer = b.value.answer; a.answeredAt = at; }
+        const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose an option for", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
+        row(r, ev, "EVENT", `${verb}: ${a?.summary ?? b.value.approvalId}`);
+        break;
+      }
+      case "gateExecuted": row(r, ev, "EVENT", b.value.result); break;
+      case "runStarted": {
+        r.runs[ev.runId] = {
+          id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, kind: b.value.kind, model: b.value.model, effort: b.value.effort,
+          start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0,
+          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [],
+        };
+        r.runOrder.push(ev.runId);
+        break;
+      }
+      case "runStep": {
+        const run = r.runs[ev.runId];
+        if (run) run.steps.push({
+          index: b.value.index, tool: b.value.tool, summary: b.value.summary,
+          at: b.value.started ? timestampMs(b.value.started) : at, ms: num(b.value.durationMs), failed: b.value.failed,
+        });
+        break;
+      }
+      case "runSteered": { const run = r.runs[ev.runId]; if (run) run.steered.push(b.value.text); row(r, ev, "STEER", b.value.text); break; }
+      case "runInterrupted": {
+        const run = r.runs[ev.runId];
+        if (run) { run.end = at; run.result = RunResult.INTERRUPTED; }
+        row(r, ev, "EVENT", `stopped ${run?.task || ev.runId}${b.value.reason ? `: ${b.value.reason}` : ""}.`);
+        break;
+      }
+      case "runFinished": {
+        const run = r.runs[ev.runId], f = b.value;
+        if (!run) break;
+        Object.assign(run, {
+          end: at, result: f.result, tokensIn: num(f.tokens?.input), tokensOut: num(f.tokens?.output), cacheRead: num(f.tokens?.cacheRead),
+          cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved,
+        });
+        break;
+      }
+    }
+  }));
+}
+
+export function applyOutput(c: OutputChunk) {
+  setRoom(produce((r) => {
+    const run = r.runs[c.runId];
+    if (!run || c.seq <= run.lastOut) return; // the tail sent on subscribe can overlap live output
+    run.lastOut = c.seq;
+    for (const text of new TextDecoder().decode(c.data).replace(/\n$/, "").split("\n"))
+      run.out.push({ seq: c.seq, stream: c.stream, text });
+    if (run.out.length > 400) run.out.splice(0, run.out.length - 400);
+  }));
+}
+
+export const markLoaded = () => setRoom({ loaded: true, loadedSeq: Number(room.lastSeq) });

@@ -22,7 +22,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] `orchyd` in Go, run by launchd (login agent, KeepAlive), installed by `orchy --install`; `orchy --help`
 - [ ] SQLite (WAL), one database file per room plus a rooms index (one room used in v0.1)
 - [ ] Append-only room event log; board, decisions and Noticed list built as views of it
-- [ ] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
+- [x] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
 - [ ] Every LLM call logged: agent, model, tokens, cost, latency, cache hits
 - [ ] A dedicated API key per provider (named "orchy") in the macOS Keychain, with a spending limit set in each provider's console
 - [ ] `orchy` CLI as a full client of the API: `orchy pause`, `orchy queue` (add, list, reorder, cancel), `orchy status`
@@ -93,22 +93,22 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Status by goal (goal progress, tasks, ETA) and by agent (crew progress)
 
 **Web UI (SolidJS, embedded in the binary): design D, core panels**
-- [ ] Graphite look: tokens, Geist and Geist Mono, agent hues and letter tiles, states written out, Reduce Motion respected
+- [x] Graphite look: tokens, Geist and Geist Mono, agent hues and letter tiles, states written out, Reduce Motion respected
 - [ ] Header: room, live clock, goal progress bar, tokens per minute, cap meter, ⌘K (basic: jump and actions), Pause
-- [ ] Crew progress: bar, state and ETA per agent
-- [ ] Flight recorder (live, 1 h window; Canvas): runs per lane, now line, overrun hatching; click a run to follow it
-- [ ] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread
+- [x] Crew progress: bar, state and ETA per agent
+- [x] Flight recorder (live, 1 h window; Canvas): runs per lane, now line, overrun hatching; click a run to follow it
+- [x] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread
 - [ ] Task board (todo, doing, review, blocked, done) and each task's own thread
 - [ ] Rail: Mission control, Room, Settings (Task graph, Worktrees and diffs, Spend and Models arrive in v0.4)
 - [ ] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit, effort and context caps per role, needs-you reminder; seeded with PLAN's Default numbers
 - [ ] Desktop and browser notifications for needs-you (phone in v0.5)
-- [ ] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
-- [ ] Needs-you card with evidence, waiting timer and one-key answers (approve, hold, why)
-- [ ] Live run panel: step trace against estimate and now, live elapsed, tokens and cost, streaming output, Steer, Ask a peer, Stop
+- [x] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
+- [x] Needs-you card with evidence, waiting timer and one-key answers (approve, hold, why)
+- [x] Live run panel: step trace against estimate and now, live elapsed, tokens and cost, streaming output, Steer, Ask a peer, Stop
 - [ ] Inspector (basic) for finished runs: tokens, cost, cache hit, tool calls, diff, check
 - [ ] Crew editor: add, remove and edit members live
-- [ ] Spend: today against cap, burn rate
-- [ ] Narrow screens stack the columns
+- [x] Spend: today against cap, burn rate
+- [x] Narrow screens stack the columns
 
 ## v0.2 Full crew and the TUI
 

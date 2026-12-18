@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -128,5 +130,28 @@ func TestBadRoomIDIsRefused(t *testing.T) {
 	s, _ := start(t)
 	if _, err := s.Room("../etc"); err == nil {
 		t.Fatal("opened a room outside the data folder")
+	}
+}
+
+func TestUIRoutesFallBackToIndex(t *testing.T) {
+	s, err := New(t.TempDir(), fstest.MapFS{
+		"index.html":    {Data: []byte("<!doctype html>app")},
+		"assets/app.js": {Data: []byte("js")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	for path, want := range map[string]string{"/": "app", "/rooms/demo": "app", "/assets/app.js": "js"} {
+		resp, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if !strings.Contains(string(body), want) {
+			t.Errorf("%s: %q", path, body)
+		}
 	}
 }

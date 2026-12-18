@@ -26,6 +26,8 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 
 - `orchyd` is Go (`cmd/`, `internal/`), with types generated from the schema into `gen/go/`. Check every change with `go vet ./... && go test ./...`.
 - `protoc-gen-go` is a Go tool dependency (`go tool protoc-gen-go`), so nothing is installed system-wide.
+- The web UI is SolidJS in `web/` (`cd web && npm install` once). `npm run build` type-checks and writes `web/dist/`, which `orchyd` embeds, so rebuild the UI before `go build` to ship UI changes. For live work: `go run ./cmd/orchyd --demo --data-dir /tmp/orchy-demo` and `npm run dev` (Vite on 127.0.0.1:5173, proxying the API).
+- `--demo` plays a scripted crew in the room `demo` through the real event log; use it to check UI changes, with screenshots at desktop and narrow widths.
 
 ## Secrets
 

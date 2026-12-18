@@ -71,6 +71,12 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		} else {
 			ev.Body = &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: x.MemberId, Config: x.Config}}
 		}
+	case *pb.Command_SteerRun:
+		ev.RunId = a.SteerRun.RunId
+		ev.Body = &pb.Event_RunSteered{RunSteered: &pb.RunSteered{Text: a.SteerRun.Text}}
+	case *pb.Command_StopRun:
+		ev.RunId = a.StopRun.RunId
+		ev.Body = &pb.Event_RunInterrupted{RunInterrupted: &pb.RunInterrupted{Reason: "stopped by you"}}
 	case *pb.Command_RemoveMember:
 		ev.Body = &pb.Event_MemberLeft{MemberLeft: &pb.MemberLeft{MemberId: a.RemoveMember.MemberId}}
 	default:

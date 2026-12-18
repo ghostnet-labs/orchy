@@ -1,0 +1,66 @@
+import { For, Show, createMemo } from "solid-js";
+import { TaskState } from "../gen/orchy/v1/common_pb";
+import { command, online } from "../lib/conn";
+import { goalTasks, now, spentToday, tokensPerMin } from "../lib/derive";
+import { clock, money, tokens } from "../lib/look";
+import { room } from "../lib/state";
+
+const segColour: Record<number, string> = {
+  [TaskState.DONE]: "#4CE0B3", [TaskState.REVIEW]: "#B79CFF", [TaskState.DOING]: "#FFB224",
+  [TaskState.BLOCKED]: "#FF8A80", [TaskState.TODO]: "transparent",
+};
+
+export default function Header() {
+  const done = createMemo(() => goalTasks().filter((t) => t.state === TaskState.DONE).length);
+  const pct = () => (goalTasks().length ? Math.round((100 * done()) / goalTasks().length) : 0);
+  const eta = createMemo(() => Math.max(0, ...Object.values(room.status).map((s) => s.eta)));
+  const cap = () => room.capMicros / 1e6;
+  const capPct = () => (cap() ? Math.min(100, (100 * spentToday()) / cap()) : 0);
+
+  return (
+    <header class="top">
+      <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="2.5" fill="#D4FF3F" /><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2" /><circle cx="18" cy="10" r="1.6" fill="#E6E8EB" />
+        </svg>
+        orchy
+      </div>
+      <div class="roomchip chip" title={room.repo}>
+        <span class="swatch" style={{ background: room.colour }} />
+        <b style={{ "font-weight": 600 }}>{room.name}</b>
+        <Show when={room.branch}><span class="m" style={{ color: "var(--muted)", "font-size": "11.5px" }}>{room.branch}</span></Show>
+      </div>
+      <div class={`live m ${online() ? "" : "off"}`} role="status">
+        <span class={`dot ${online() && !room.paused ? "pulse" : ""}`} />
+        {!online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
+      </div>
+      <Show when={room.goal}>
+        <div class="goal" aria-label={`Goal ${room.goal!.title}, ${pct()}% done`}>
+          <span style={{ "font-weight": 600 }}>{room.goal!.title}</span>
+          <div class="segs">
+            <For each={goalTasks()}>{(t) => (
+              <span class="seg" title={`${t.id} ${t.title}`} style={{ background: t.state === TaskState.DOING && t.behindMin > 0 ? "#3A2E14" : undefined }}>
+                <span class={t.state === TaskState.DOING ? "run" : "grow"} style={{
+                  width: t.state === TaskState.TODO ? "0%" : t.state === TaskState.DOING ? "60%" : "100%",
+                  "background-color": segColour[t.state] ?? "transparent",
+                }} />
+              </span>
+            )}</For>
+          </div>
+          <span class="m" style={{ "font-size": "11.5px", color: "var(--fg-3)" }}>{pct()}%{eta() ? ` · ETA ${clock(eta())}` : ""}</span>
+        </div>
+      </Show>
+      <div class="meters m">
+        <span>TOK/MIN <b>{tokens(Math.round(tokensPerMin()))}</b></span>
+        <span style={{ display: "flex", "align-items": "center", gap: "8px" }}>
+          CAP <span class="bar" style={{ width: "90px" }}><span class="grow" style={{ width: `${capPct()}%`, background: capPct() > 85 ? "var(--amber)" : "var(--lime)" }} /></span>
+          <b>{money(spentToday())}/{money(cap())}</b>
+        </span>
+      </div>
+      <button class={`chip ${room.paused ? "" : "danger"}`} onClick={() =>
+        command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } })}>
+        {room.paused ? "Resume room" : "Pause room"}
+      </button>
+    </header>
+  );
+}

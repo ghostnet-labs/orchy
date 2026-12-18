@@ -286,6 +286,10 @@ func (p *player) answer(ctx context.Context, sub *room.Sub) {
 					who = w
 				}
 			}
+			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_QUEUE {
+				reply = append(reply, &pb.Event{ActorId: morgan, Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{
+					ItemId: ulid.Make().String(), Text: b.MessagePosted.Text, Position: int32(p.queue + 1)}}})
+			}
 			reply = append(reply, chat(who, replyTo(who, b.MessagePosted, &p.queue)))
 		case *pb.Event_ApprovalAnswered:
 			if b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE {

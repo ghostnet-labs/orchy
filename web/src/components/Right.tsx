@@ -1,0 +1,128 @@
+import { For, Show, createMemo, onCleanup, onMount } from "solid-js";
+import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
+import { OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
+import { command } from "../lib/conn";
+import { followed, now, running, waiting } from "../lib/derive";
+import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
+import { nameOf, room } from "../lib/state";
+import { focusComposer } from "./Stream";
+
+const typing = () => {
+  const el = document.activeElement;
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+};
+
+// The needs-you card: the oldest waiting decision with its evidence, how long
+// it has waited, and one-key answers (A approve, H hold, W why).
+export function NeedsYou() {
+  const a = () => waiting()[0];
+  const answer = (answer: ApprovalAnswer) => a() && command({ case: "answerApproval", value: { approvalId: a()!.id, answer } });
+  onMount(() => {
+    const key = (e: KeyboardEvent) => {
+      if (typing() || e.metaKey || e.ctrlKey || e.altKey || !a()) return;
+      const k = { a: ApprovalAnswer.APPROVE, h: ApprovalAnswer.HOLD, w: ApprovalAnswer.ASK_WHY }[e.key.toLowerCase()];
+      if (k) { e.preventDefault(); answer(k); }
+    };
+    addEventListener("keydown", key);
+    onCleanup(() => removeEventListener("keydown", key));
+  });
+  return (
+    <Show when={a()} fallback={
+      <section class="pnl needs calm" aria-label="Needs you">
+        <div class="pnl-head"><span class="lbl">Needs you · 0</span></div>
+        <p style={{ margin: "10px 0 0", color: "var(--fg-3)", "font-size": "12.5px" }}>Nothing is waiting on you. The crew brings decisions here with a recommendation.</p>
+      </section>
+    }>
+      <section class="pnl needs" aria-label="Needs you">
+        <div class="pnl-head">
+          <span class="lbl" style={{ color: "var(--lime)" }}>Needs you · {waiting().length}</span>
+          <span class="m" style={{ "font-size": "11px", color: "var(--fg-3)" }}>{nameOf(room, a()!.actor)} · waiting {dur(now() - a()!.at)}</span>
+        </div>
+        <h2>{a()!.summary}</h2>
+        <div class="evidence m"><For each={a()!.evidence}>{(e) => <span>{e}</span>}</For></div>
+        <div class="answers">
+          <button class="approve" onClick={() => answer(ApprovalAnswer.APPROVE)}>{a()!.options[a()!.recommended] || "Approve"}<kbd>A</kbd></button>
+          <button class="chip" onClick={() => answer(ApprovalAnswer.HOLD)}>Hold<kbd>H</kbd></button>
+          <button class="chip" onClick={() => answer(ApprovalAnswer.ASK_WHY)}>Why?<kbd>W</kbd></button>
+        </div>
+      </section>
+    </Show>
+  );
+}
+
+const icon = (tool: string, failed: boolean) =>
+  failed ? ["✗", "#FF8A80"] : tool === "Edit" || tool === "Write" ? ["✎", "#B7BEC9"] : tool === "ask_peer" ? ["⇄", "#5CC8FF"] : tool === "Bash" ? ["✓", "#4CE0B3"] : ["·", "#8E96A3"];
+const lineColour: Record<number, string> = { [OutputStream.STDERR]: "#FF8A80", [OutputStream.NARRATION]: "#4CE0B3", [OutputStream.STDOUT]: "#C9CED6" };
+
+// The live run panel: the followed run's steps against its estimate and now,
+// its elapsed time, tokens and cost, and its output as it streams.
+export function LiveRun() {
+  const r = followed;
+  const task = () => (r() ? room.tasks[r()!.task] : undefined);
+  const member = () => (r() ? room.members[r()!.member] : undefined);
+  const elapsed = () => (r() ? (r()!.end || now()) - r()!.start : 0);
+  // Scale: the larger of the estimate and the elapsed time, plus headroom.
+  const span = createMemo(() => Math.max((task()?.estMin ?? 0) * 60_000, elapsed()) * 1.15 || 60_000);
+  const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - r()!.start) / span()) * 100))}%`;
+  const badge = () => {
+    if (!r()) return { t: "", c: "" };
+    if (running(r()!)) return task()?.behindMin ? { t: `RUNNING · +${task()!.behindMin} MIN`, c: "#FFB224" } : { t: "RUNNING", c: "#4CE0B3" };
+    return r()!.result === RunResult.OK ? { t: "FINISHED", c: "#9BA1AB" } : { t: RunResult[r()!.result], c: "#FF8A80" };
+  };
+  return (
+    <section class="pnl liverun" aria-label="Live run">
+      <Show when={r()} fallback={<><div class="pnl-head"><span class="lbl">Live run</span></div><p style={{ color: "var(--fg-3)" }}>No runs yet.</p></>}>
+        <div class="pnl-head">
+          <span class="lbl">Live run</span>
+          <span class="m" style={{ "font-size": "11px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id} · following</span>
+          <span class="m badge" style={{ color: badge().c }}>{badge().t}</span>
+        </div>
+        <div style={{ display: "flex", "align-items": "flex-end", gap: "12px" }}>
+          <div style={{ flex: 1, "min-width": 0 }}>
+            <div style={{ "font-size": "16px", "font-weight": 600, color: hueOf(member()) }}>
+              {member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · {task() ? `${task()!.id} ${task()!.title}` : "run"}</span>
+            </div>
+            <div class="m" style={{ "font-size": "11px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}</div>
+          </div>
+          <div class="figures m">
+            <div><div class="lbl">Elapsed</div><div>{dur(elapsed())}</div></div>
+            <div><div class="lbl">Tokens</div><div>{r()!.end ? tokens(r()!.tokensIn + r()!.tokensOut) : "…"}</div></div>
+            <div><div class="lbl">Cost</div><div>{r()!.end ? money(r()!.cost) : "…"}</div></div>
+          </div>
+        </div>
+        <div class="trace">
+          <Show when={task()?.estMin}>
+            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${(task()!.estMin * 60_000) / span()})`, top: 0, bottom: 0, "border-left": "1px dashed #FFB224", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />
+          </Show>
+          <Show when={running(r()!)}>
+            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "#D4FF3F", "box-shadow": "0 0 8px #D4FF3F", "z-index": 1 }} />
+          </Show>
+          <For each={r()!.steps}>{(s) => {
+            const [i, c] = icon(s.tool, s.failed);
+            return (
+              <div class="trace-row">
+                <span class="i m" style={{ color: c }}>{i}</span>
+                <span class="n" title={s.summary}>{s.tool} {s.summary}</span>
+                <div class="lane"><span class="grow" style={{ left: pos(s.at), width: `${Math.max(0.8, (s.ms / span()) * 100)}%`, background: c }} /></div>
+              </div>
+            );
+          }}</For>
+        </div>
+        <div class="term m" role="log" aria-label="Live output">
+          <div class="term-head"><span>live output · step {r()!.steps.length}</span><span>stdout + stderr</span></div>
+          <For each={r()!.out.slice(-14)}>{(l, i) => (
+            <div class={i() === Math.min(13, r()!.out.length - 1) ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "#C9CED6" }}>
+              {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
+            </div>
+          )}</For>
+          <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "#4CE0B3", "vertical-align": "-2px" }} /></div></Show>
+        </div>
+        <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
+          <button class="chip" disabled={!running(r()!)} onClick={() => focusComposer("", 2)}>Steer</button>
+          <button class="chip" onClick={() => focusComposer("@rowan ", 0)}>Ask a peer</button>
+          <button class="chip danger" disabled={!running(r()!)} onClick={() => command({ case: "stopRun", value: { runId: r()!.id } })}>Stop</button>
+        </div>
+      </Show>
+    </section>
+  );
+}
