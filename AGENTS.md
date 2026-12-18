@@ -30,6 +30,9 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 - The TUI is Rust with Ratatui in `tui/`. Rust comes from `brew install rustup` and `rustup default stable`; rustup isn't on PATH by default, so run `export PATH="/opt/homebrew/opt/rustup/bin:$PATH"` first. Check every change with `cd tui && cargo fmt --check && cargo clippy --all-targets && cargo test`, then run `cargo run --release` against a demo `orchyd` at about 190×48, 120×40 and 80×24. `tui/build.rs` builds its types from `proto/`, so there is nothing to regenerate.
 - `--demo` plays scripted crews in three rooms through the real event log; use it to check UI changes, with screenshots at desktop and narrow widths.
 
+- Agents run in `internal/crew` (the loop, context and room tools) with prompts from `roles/`, which are approved text: change them only with the person's OK, and put what is true only for now in `crew/prompt.go`. Test crew behaviour with `model.Fake`. Provider calls are replayed from `internal/model/testdata/`; after changing the adapter, re-record with `ORCHY_RECORD=1 go test ./internal/model -run ToolRoundTrip` (about a cent, on orchy's own key).
+- `orchyd` without `--demo` runs real agents that spend money in every room not named `demo-…`. For trying things, use a scratch `--data-dir` and a low daily cap.
+
 ## Secrets
 
 - `.githooks/pre-commit` runs `gitleaks` on staged changes and blocks any secret. It needs `gitleaks` installed.

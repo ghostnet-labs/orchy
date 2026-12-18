@@ -24,7 +24,10 @@ Every call is logged with the caller, the arguments and the result, and shows in
 | `read_board` | goal? | The board: goals, tasks, owners, states, estimates against actuals |
 | `note` | text | Writes to the agent's own notes, loaded on its next wake |
 
-Ending a wake without calling anything is the "no reply needed" outcome.
+| `answer_consult` | consult, diagnosis, confidence | Answers a consult a peer opened |
+| `no_reply` | why | Ends the wake without a message |
+
+An agent's final text is its message, posted to the room as it ends its wake, so there is no `post_message` call for that; `no_reply` is the "no reply needed" outcome. (Changed 2026-12-18, when the loop was built.)
 
 ## Role tools
 
@@ -35,7 +38,9 @@ Ending a wake without calling anything is the "no reply needed" outcome.
 | `create_task` | goal, title, owner, contract? | Adds a task; until a Tech Lead joins, with its contract |
 | `assign_task` | task, owner | Changes the owner |
 | `set_task_state` | task, state, reason | todo, doing, review, blocked, done |
-| `queue_reply` | item, position, estimate | Answers your Queue message with its place in line |
+| `add_to_queue` | text, minutes, cost_usd | Puts your Queue message on the Queue with an estimate, and says its place in line |
+| `start_goal`, `finish_goal` | title, item?, budget; state, reason | Makes your ask or the next Queue item the active goal, and closes it. Finishing needs every task done |
+| `record_decision` | what, why | Writes a decision into the record every agent works to |
 | `promote_notice` | item, goal | Turns a Noticed item into a task, only within the room's budget |
 | `pause_agent` | agent, reason | Pauses a looping or stuck agent |
 | `request_approval` | gate, summary, evidence, options[], recommendation | The needs-you card; the only way anything reaches you unprompted |
@@ -76,3 +81,7 @@ Ending a wake without calling anything is the "no reply needed" outcome.
 
 - **Subagents (v0.4):** `start_subagent(task, model?)` for the Engineer, Reviewer and Tech Lead, within their caps and budget.
 - **Browser rooms (v0.6):** `browse`, `click`, `type`, `read_page` in the VM's browser, with checkout and sign-in steps always ending in `request_approval` or a hand-over to you.
+
+## Built so far (2026-12-18)
+
+`no_reply`, `search_history`, `note`, `notice`, `ask_peer` and `answer_consult` for everyone; `add_to_queue`, `start_goal`, `finish_goal`, `create_task`, `assign_task`, `set_task_state`, `record_decision`, `pause_agent` and `request_approval` (decisions only) for the Director. They run inside `orchyd` (`internal/crew/tools.go`); serving them over MCP comes with the Engineer's VM. The rest arrive with the features that need them.

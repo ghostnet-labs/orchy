@@ -21,22 +21,24 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 **Daemon and storage**
 - [ ] `orchyd` in Go, run by launchd (login agent, KeepAlive), installed by `orchy --install`; `orchy --help`
 - [ ] SQLite (WAL), one database file per room plus a rooms index (one room used in v0.1)
-- [ ] Append-only room event log; board, decisions and Noticed list built as views of it
+- [x] Append-only room event log; board, decisions and Noticed list built as views of it
 - [x] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
-- [ ] Every LLM call logged: agent, model, tokens, cost, latency, cache hits
-- [ ] A dedicated API key per provider (named "orchy") in the macOS Keychain, with a spending limit set in each provider's console
+- [x] Every turn logged: agent, model, tokens, cost, latency, cache hits (per turn; per call inside a turn comes with the Inspector)
+- [x] A dedicated API key per provider (named "orchy") in the macOS Keychain (Anthropic's is in use; OpenAI's isn't added yet), with a spending limit set in each provider's console
 - [ ] `orchy` CLI as a full client of the API: `orchy pause`, `orchy queue` (add, list, reorder, cancel), `orchy status`
 
 **Agents and models**
-- [ ] Provider adapters on the official Anthropic and OpenAI Go SDKs, streaming and tool use
-- [ ] `orchyd` refuses any Claude model below Opus in the roster or settings
+- [x] Anthropic adapter on the official Go SDK, with tool use, prompt caching, per-model prices and a fallback to Opus 4.8 when a request is declined
+- [ ] OpenAI adapter on the official Go SDK; streaming replies for both
+- [x] `orchyd` refuses any Claude model below Opus in the roster or settings
 - [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
-- [ ] Three agents: Director, Engineer, Reviewer (Reviewer on a different model family from the Engineer), plus you
-- [ ] Agents as lasting identities: idle, thinking, working, waiting on you, paused
-- [ ] Event-driven wakes: @mention, assignment, change to an owned task; no polling
-- [ ] Context per wake, built fresh in cache-friendly order: charter, role prompt and tools; decisions and the repo's `AGENTS.md` summary; board; agent notes (capped); thread summaries plus recent messages; the wake reason. Context cap per role; `search_history` for older detail
+- [ ] Three agents: Director (done: Morgan answers, plans and asks), Engineer, Reviewer (its loop runs; its tools need the VM), plus you
+- [x] Agents as lasting identities: idle, thinking, working, waiting on you, paused
+- [x] Event-driven wakes: @mention, assignment, change to an owned task; no polling
+- [x] Context per wake, built fresh: charter, role prompt and tools (cached); the repo's `AGENTS.md`; roster, decisions, board, Queue, notes, spend; recent messages within the role's cap; the wake reason. `search_history` for older detail
 - [ ] Running thread summaries by Opus 5.5 at low effort past a size threshold, stored in the record
-- [ ] Prompt caching on the stable prefix for both providers, with cache hits logged
+- [x] Prompt caching on the stable prefix for Anthropic, with cache hits logged
+- [ ] The same for OpenAI
 - [ ] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, `canUseTool` enforcing the role allowlist, Steer via `streamInput`, Stop via `interrupt`, session id kept on the task to resume
 - [ ] Other roles on orchy's own Go agent loop (both providers); their reads and test runs execute in the VM via the runner
 - [ ] Runner treats the stream error after Stop as a normal end; `PreToolUse` hook logs every tool call for the Inspector; golden images carry Node and the Agent SDK preinstalled
@@ -75,14 +77,15 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Limits per problem: fix attempts, peer consults, token budget each
 - [ ] Straight-to-you cases: gates, missing access, product decisions
 - [ ] Cause-and-fix events written to the ledger
-- [ ] Loop guards: hop limit per thread, "no reply needed" as a valid action
-- [ ] Budgets per task and per day; overrun stops and asks
-- [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting
-- [ ] Kill switch: pause the room or one agent (UI and `orchy pause`)
+- [x] Loop guards: hop limit per thread, a limit of 12 model calls a turn, "no reply needed" as a valid action
+- [x] Daily caps for the room and for each agent, checked before every model call; overrun stops and says so
+- [ ] Budgets per task and per goal
+- [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting (decision cards work; the gates arrive with the work behind them)
+- [x] Kill switch: pause the room or one agent, stop a run (UIs; `orchy pause` comes with the CLI)
 
 **Talking to the room**
 - [ ] The room never blocks you; per-agent inboxes
-- [ ] Director answers by default; @mention anyone
+- [x] Director answers by default; @mention anyone
 - [ ] Ask, Queue and Steer, chosen by you or sorted by the Director; Steer read at the next safe point; stop pauses or cancels now
 - [ ] The Queue: add, reorder, edit, cancel; the Director replies to a Queue message with its place in line; next objective starts when the active one finishes; one active objective at a time
 
@@ -104,7 +107,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit, effort and context caps per role, needs-you reminder; seeded with PLAN's Default numbers
 - [ ] Desktop and browser notifications for needs-you (phone in v0.5)
 - [x] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
-- [x] Needs-you card with evidence, waiting timer and one-key answers (approve, hold, why)
+- [x] Making a room: name, repository and base branch, starting with you and Morgan
+- [x] Needs-you card with evidence, every option answerable, waiting timer and one-key answers (approve, hold, why)
 - [x] Live run panel: step trace against estimate and now, live elapsed, tokens and cost, streaming output, Steer, Ask a peer, Stop
 - [ ] Inspector (basic) for finished runs: tokens, cost, cache hit, tool calls, diff, check
 - [x] Crew editor: add, remove and edit members live
