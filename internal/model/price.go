@@ -20,22 +20,61 @@ var prices = map[string]price{
 	"claude-fable-5-1":  {10, 50, 0.25, 12.5},
 	"claude-mythos-5-1": {10, 50, 0.25, 12.5},
 	"claude-fable-5":    {10, 50, 1, 12.5},
+	"claude-sonnet-5-5": {2, 10, 0.10, 2.5},
+	"claude-sonnet-5":   {2, 10, 0.20, 2.5},
+	"claude-haiku-5-5":  {0.10, 0.50, 0.01, 0.125},
+}
+
+// Haiku 5.5 costs five times as much for a prompt of more than 100,000 tokens,
+// cached ones included.
+const longPrompt = 100_000
+
+var longPrices = map[string]price{"claude-haiku-5-5": {0.50, 2.50, 0.05, 0.625}}
+
+// Choice is a model the person can give an agent. The first is the default.
+type Choice struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Provider string  `json:"provider"`
+	Note     string  `json:"note"`
+	In       float64 `json:"in"` // dollars per million tokens
+	Out      float64 `json:"out"`
+}
+
+// Choices are the current models, with what they cost. Older ones still work
+// where they are already set.
+func Choices() []Choice {
+	out := []Choice{
+		{ID: "claude-opus-5-5", Name: "Opus 5.5", Note: "the default"},
+		{ID: "claude-fable-5-2", Name: "Fable 5.2", Note: "the most capable, for the hardest work"},
+		{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", Note: "faster and cheaper"},
+		{ID: "claude-haiku-5-5", Name: "Haiku 5.5", Note: "cheapest, for simple work"},
+	}
+	for i := range out {
+		p := prices[out[i].ID]
+		out[i].Provider, out[i].In, out[i].Out = "anthropic", p.in, p.out
+	}
+	return out
 }
 
 // Cost prices a call in micro-dollars. It reports false for a model with no
 // known price: orchy can't hold a cap on spending it can't count.
 func Cost(id string, u Usage) (int64, bool) {
+	name := id
 	p, ok := prices[id]
 	if !ok {
 		// The API may answer with a dated id such as claude-opus-4-8-20260401.
 		for known := range prices {
 			if date, found := strings.CutPrefix(id, known+"-"); found && len(date) == 8 && strings.Trim(date, "0123456789") == "" {
-				p, ok = prices[known], true
+				name, p, ok = known, prices[known], true
 			}
 		}
 	}
 	if !ok {
 		return 0, false
+	}
+	if long, tiered := longPrices[name]; tiered && u.Input+u.CacheRead+u.CacheWrite > longPrompt {
+		p = long
 	}
 	c := float64(u.Input)*p.in + float64(u.Output)*p.out + float64(u.CacheRead)*p.cacheRead + float64(u.CacheWrite)*p.cacheWrite
 	return int64(c + 0.5), true

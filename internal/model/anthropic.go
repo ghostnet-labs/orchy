@@ -12,11 +12,24 @@ import (
 )
 
 // fallback answers when the model's safety classifiers decline a request by
-// mistake. It is an Opus, so a refusal never drops a crew below Opus.
+// mistake. It is an Opus, so a refusal doesn't drop an agent below Opus unless
+// the person put it there.
 const fallback = "claude-opus-4-8"
 
 // Anthropic calls Claude through the official SDK.
 type Anthropic struct{ client anthropic.Client }
+
+// fallbackFor is the model that takes over a request another declined, or "".
+// The API allows only Sonnet 5 after Sonnet 5.5, and none after Haiku.
+func fallbackFor(id string) string {
+	switch {
+	case id == "claude-sonnet-5-5":
+		return "claude-sonnet-5"
+	case id == fallback || BelowOpus(id):
+		return ""
+	}
+	return fallback
+}
 
 // NewAnthropic uses key for every call. transport is nil for the network, or a
 // cassette in tests.
@@ -32,9 +45,6 @@ func (a *Anthropic) Complete(ctx context.Context, req *Request) (*Response, erro
 	if err := CheckModel(req.Model); err != nil {
 		return nil, err
 	}
-	if _, ok := Cost(req.Model, Usage{}); !ok {
-		return nil, fmt.Errorf("orchy has no price for %s, so it can't hold the room's cap; add it to internal/model/price.go", req.Model)
-	}
 	p := anthropic.BetaMessageNewParams{
 		Model:     req.Model,
 		MaxTokens: int64(req.MaxTokens),
@@ -44,9 +54,9 @@ func (a *Anthropic) Complete(ctx context.Context, req *Request) (*Response, erro
 		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffort(req.Effort)},
 	}
-	if req.Model != fallback {
+	if to := fallbackFor(req.Model); to != "" {
 		p.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
-		p.Fallbacks = anthropic.BetaFallbacksParamUnion{OfBetaFallbackArray: []anthropic.BetaFallbackParam{{Model: fallback}}}
+		p.Fallbacks = anthropic.BetaFallbacksParamUnion{OfBetaFallbackArray: []anthropic.BetaFallbackParam{{Model: anthropic.Model(to)}}}
 	}
 	for _, t := range req.Tools {
 		var schema struct {

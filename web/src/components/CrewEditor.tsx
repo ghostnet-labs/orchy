@@ -1,13 +1,18 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createResource, createSignal } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
-import { command } from "../lib/conn";
+import { command, models } from "../lib/conn";
 import { duty, hue, roleName, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
 
-const models: Record<number, string[]> = {
-  [Provider.ANTHROPIC]: ["claude-opus-5-5", "claude-opus-5", "claude-fable-5-2"],
-  [Provider.OPENAI]: ["gpt-6.3-astra"],
-};
+// What a provider's agents start with; orchyd lists the rest, with prices.
+const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-5", [Provider.OPENAI]: "gpt-6.3-astra" };
+const [offered] = createResource(models, { initialValue: [] });
+function choicesFor(provider: Provider, current: string) {
+  const known = offered().filter((m) => (m.provider === "anthropic") === (provider === Provider.ANTHROPIC))
+    .map((m) => ({ id: m.id, label: `${m.name} · $${m.in} in, $${m.out} out · ${m.note}` }));
+  // One set earlier, or by hand, stays choosable.
+  return current && !known.some((m) => m.id === current) ? [{ id: current, label: current }, ...known] : known;
+}
 const efforts: [Effort, string][] = [[Effort.LOW, "low"], [Effort.MEDIUM, "medium"], [Effort.HIGH, "high"], [Effort.XHIGH, "xhigh"], [Effort.MAX, "max"]];
 // Opus doesn't run at low effort; orchyd refuses it too.
 const effortsFor = (model: string) => (model.startsWith("claude-opus-") ? efforts.filter(([e]) => e !== Effort.LOW) : efforts);
@@ -46,7 +51,7 @@ export default function CrewEditor() {
       <header class="page-head">
         <div>
           <h1>Crew</h1>
-          <p>Changes land at once: each agent's next model call uses them. Claude models are Opus or above; lower the effort to spend less.</p>
+          <p>Changes land at once: each agent's next model call uses them. Opus is the default; prices are per million tokens.</p>
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
           <span class="hintline">Add</span>
@@ -77,7 +82,6 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => change({ [k]: v });
   const dirty = () => p.fresh || JSON.stringify(d()) !== JSON.stringify(draftOf(p.member!));
   const colour = () => hue[d().role] ?? "#9BA1AB";
-  const belowOpus = () => d().model.startsWith("claude-") && !/^claude-(opus|fable|mythos)-/.test(d().model);
 
   async function save() {
     const x = d();
@@ -116,16 +120,17 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         <label>Provider
           <select value={d().provider} onChange={(e) => {
             const pv = Number(e.currentTarget.value) as Provider;
-            change({ provider: pv, model: models[pv][0] });
+            change({ provider: pv, model: first[pv] });
           }}>
             <option value={Provider.ANTHROPIC}>Anthropic</option>
             <option value={Provider.OPENAI}>OpenAI</option>
           </select>
         </label>
         <label class="wide">Model
-          <input list={`models-${d().provider}`} value={d().model} onInput={(e) => set("model", e.currentTarget.value)} aria-invalid={belowOpus()} />
-          <datalist id={`models-${d().provider}`}><For each={models[d().provider]}>{(m) => <option value={m} />}</For></datalist>
-          <Show when={belowOpus()}><span class="fielderr">Below Opus: orchyd will refuse it.</span></Show>
+          <select value={d().model} onChange={(e) => set("model", e.currentTarget.value)}>
+            <For each={choicesFor(d().provider, d().model)}>{(m) => <option value={m.id} selected={m.id === d().model}>{m.label}</option>}</For>
+          </select>
+          <Show when={d().provider === Provider.OPENAI}><span class="hintline">OpenAI isn't connected yet, so this agent can't run.</span></Show>
         </label>
         <label class="wide">Effort
           <div class="effort" role="radiogroup" aria-label="Effort">

@@ -61,6 +61,12 @@ type tool struct {
 // noReply ends a wake without a message.
 const noReply = "no_reply"
 
+// How what the person reads in the room is to be written.
+const (
+	forPerson = "For the person, who is glancing at the room: one plain sentence, under 25 words, with no file names, commands, hashes or test names."
+	briefly   = "in plain words, under 12 of them"
+)
+
 const str = `{"type":"string","description":%q}`
 
 func p(name, desc string) string { return fmt.Sprintf(`%q:`+str, name, desc) }
@@ -152,8 +158,8 @@ var tools = []tool{
 		}},
 
 	{name: "post_status", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Tell the room where your task stands, at each milestone: started, a step done, blocked, finished.",
-		props: p("done", "What is done since the last update") + "," + p("doing", "What you are on now") + "," + p("next", "What comes after") + `,"on_track":{"type":"boolean","description":"Whether it will meet its estimate"},` +
-			whole("minutes", "Minutes you still need") + "," + p("behind_why", "If behind: why, and what you are doing about it"), required: []string{"done", "doing", "next", "on_track"},
+		props: p("done", "What is done since the last update, "+briefly) + "," + p("doing", "What you are on now, "+briefly) + "," + p("next", "What comes after, "+briefly) + `,"on_track":{"type":"boolean","description":"Whether it will meet its estimate"},` +
+			whole("minutes", "Minutes you still need") + "," + p("behind_why", "If behind: why, and what you are doing about it, in one plain sentence"), required: []string{"done", "doing", "next", "on_track"},
 		do: func(c *call) (string, error) {
 			st := &pb.StatusPosted{Done: c.in.Done, Doing: c.in.Doing, Next: c.in.Next, OnTrack: c.in.OnTrack, BehindWhy: c.in.BehindWhy}
 			if c.in.Minutes > 0 {
@@ -169,7 +175,7 @@ var tools = []tool{
 			return "Recorded.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: c.in.Cause, Fix: c.in.Fix, Check: c.in.Check}}})
 		}},
 	{name: "finish_task", slow: true, role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Hand your task in for review, once its criteria pass and everything is committed on its branch. This ends your work on it.",
-		props: p("summary", "What changed, in two sentences at most") + "," + p("check", "The command that proves it, and its result"), required: []string{"summary", "check"},
+		props: p("summary", forPerson+" Say what is different now") + "," + p("check", "For the Reviewer: the command that proves it and its result, and anything else they should know"), required: []string{"summary", "check"},
 		do: func(c *call) (string, error) { return c.c.finish(c) }},
 
 	{name: "read_diff", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "A task's whole change, as a diff from where its branch began.",
@@ -227,8 +233,8 @@ var tools = []tool{
 			return fmt.Sprintf("exit code %d\n%s", code, out), nil
 		}},
 	{name: "verdict", role: pb.Role_ROLE_REVIEWER, desc: "Your decision on a task in review. Pass it when its criteria are met and its checks pass; otherwise send it back with evidence.",
-		props: p("task", "Its id") + "," + one("result", "Your decision", "pass", "send_back") + "," + p("check", "The checks you ran and their results") + "," +
-			p("notes", "For a pass: optional suggestions. For a send-back: each problem with its evidence, the criterion it misses, and what would fix it"), required: []string{"task", "result", "check"},
+		props: p("task", "Its id") + "," + one("result", "Your decision", "pass", "send_back") + "," + p("summary", forPerson+" Say whether it does what they wanted, and the one thing they should know, if any") + "," + p("check", "For the crew: the checks you ran and their results") + "," +
+			p("notes", "For a pass: optional suggestions. For a send-back: each problem with its evidence, the criterion it misses, and what would fix it"), required: []string{"task", "result", "summary", "check"},
 		do: func(c *call) (string, error) {
 			t, err := c.branchOf(c.in.Task)
 			if err != nil {
@@ -237,26 +243,26 @@ var tools = []tool{
 			if t.state != pb.TaskState_TASK_STATE_REVIEW {
 				return "", fmt.Errorf("%s is %s, not in review", t.id, short(t.state.String()))
 			}
-			st, reason := pb.TaskState_TASK_STATE_DONE, "checked: "+c.in.Check
+			st, reason, detail := pb.TaskState_TASK_STATE_DONE, c.in.Summary, "Checks: "+c.in.Check
 			if c.in.Notes != "" {
-				reason += ". Notes: " + c.in.Notes
+				detail = c.in.Notes + "\n" + detail
 			}
 			if c.in.Result != "pass" {
 				if c.in.Notes == "" {
 					return "", errors.New("a send-back needs the problems and their evidence in notes")
 				}
-				st, reason = pb.TaskState_TASK_STATE_TODO, c.in.Notes+"\nChecks: "+c.in.Check
+				st = pb.TaskState_TASK_STATE_TODO
 				if limit := int(c.s.settings.GetFixAttempts()); limit > 0 && t.sent+1 >= limit {
-					st, reason = pb.TaskState_TASK_STATE_BLOCKED, fmt.Sprintf("review sent it back %d times. The latest: %s", t.sent+1, reason)
+					st, reason = pb.TaskState_TASK_STATE_BLOCKED, fmt.Sprintf("Review sent it back %d times. The latest: %s", t.sent+1, reason)
 				}
 			}
-			if err := c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: reason}}}); err != nil {
+			if err := c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: reason, Detail: detail}}}); err != nil {
 				return "", err
 			}
 			if st == pb.TaskState_TASK_STATE_DONE {
 				c.c.delivered(c.ctx, t)
 			}
-			return "Recorded, and the crew knows. If you have nothing to add, call no_reply.", nil
+			return "Recorded. The room shows your summary and the crew has the details, so don't say it again: call no_reply.", nil
 		}},
 
 	{name: "add_to_queue", director: true, desc: "Put new work the person asked for at the end of their Queue, with a rough estimate. Then tell them its place in line.",
@@ -451,8 +457,8 @@ func (c *Crew) finish(k *call) (string, error) {
 	case ch.Commits == 0:
 		return "", errors.New("the branch has no commits yet")
 	}
-	reason := fmt.Sprintf("%s Check: %s (%s, +%d -%d, %s)", k.in.Summary, k.in.Check, plural(ch.Commits, "commit"), ch.Added, ch.Removed, plural(len(ch.Files), "file"))
-	if err := k.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_REVIEW, Reason: reason}}}); err != nil {
+	detail := fmt.Sprintf("Check: %s\n%s, +%d -%d, %s", k.in.Check, plural(ch.Commits, "commit"), ch.Added, ch.Removed, plural(len(ch.Files), "file"))
+	if err := k.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_REVIEW, Reason: k.in.Summary, Detail: detail}}}); err != nil {
 		return "", err
 	}
 	c.liveMu.Lock()

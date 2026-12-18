@@ -19,7 +19,7 @@ func propose(id, title string) model.Step {
 // finishedTask plays T-1 to done and leaves Morgan's script to propose it.
 func finishedTask(t *testing.T, b *bench, morgan ...model.Step) *scene {
 	b.github, b.runs = "o/r", []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn}
-	rowan := model.NewFake(model.Calls("1", "verdict", map[string]any{"task": "T-1", "result": "pass", "check": "make test: ok"}),
+	rowan := model.NewFake(model.Calls("1", "verdict", map[string]any{"task": "T-1", "result": "pass", "summary": "It works.", "check": "make test: ok"}),
 		model.Calls("2", noReply, map[string]any{"why": "-"}))
 	return workshop(t, b, model.NewFake(morgan...), rowan, 5, "kai: parse")
 }
@@ -38,7 +38,7 @@ func TestAnApprovedPullRequestOpensAsItWasShown(t *testing.T) {
 	ev := s.until("the card", 1, card)
 	s.until("Morgan", 1, said("morgan", "It's with you."))
 	x := ev.GetApprovalRequested()
-	if x.Gate != pb.Gate_GATE_OPEN_PR || x.PullRequest.Title != "feat: parse" || x.PullRequest.Body != "## Why\nIt's needed." || !strings.Contains(strings.Join(x.Evidence, "|"), "make test: ok") {
+	if x.Gate != pb.Gate_GATE_OPEN_PR || x.PullRequest.Title != "feat: parse" || x.PullRequest.Body != "## Why\nIt's needed." || !strings.Contains(strings.Join(x.Evidence, "|"), "It works.") {
 		t.Errorf("the card: %v", x)
 	}
 	if !strings.Contains(b.checks[1], `PR_BODY='## Why`+"\n"+`It'\''s needed.'`) || !strings.Contains(b.checks[1], "PR_BASE='origin/main'") {

@@ -30,8 +30,60 @@ function Said(p: { text: string }) {
   return <For each={lines()}>{(l, i) => {
     const bullet = /^([-*•]|\d+\.)\s+/.exec(l);
     if (bullet) return <span class="li"><span>{/\d/.test(bullet[1]) ? bullet[1] : "•"}</span><span>{inline(l.slice(bullet[0].length))}</span></span>;
-    return i() === 0 ? inline(l) : <span class="para">{inline(l)}</span>;
+    return <span class="para" classList={{ first: i() === 0 }}>{inline(l)}</span>;
   }}</For>;
+}
+
+// The part of a long text worth reading first: as many of its opening sentences
+// as fit, or the start of one that doesn't. The rest is one click away.
+function brief(text: string, max: number) {
+  const t = text.trim();
+  if (t.length <= max && t.split("\n").length <= 8) return { head: t, cut: false };
+  const line = t.split("\n")[0];
+  if (line.length <= max) return { head: line, cut: true };
+  const ends = [...line.slice(0, max).matchAll(/[.!?](?=\s)/g)];
+  if (ends.length) return { head: line.slice(0, ends.at(-1)!.index + 1), cut: true };
+  return { head: `${line.slice(0, line.lastIndexOf(" ", max))}…`, cut: true };
+}
+const talk: Kind[] = ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT"];
+
+// One row of the room. What someone says gets room to be read; what happened is
+// a line, with the evidence behind "more".
+function Entry(p: { r: Row }) {
+  const [open, setOpen] = createSignal(false);
+  const said = () => talk.includes(p.r.kind);
+  const short = () => brief(p.r.text, said() ? 320 : 200);
+  const more = () => short().cut || !!p.r.detail || !!p.r.replies?.length;
+  const label = () => (open() ? "less" : p.r.replies?.length ? `${p.r.replies.length} ${p.r.replies.length === 1 ? "reply" : "replies"}` : "more");
+  return (
+    <div class="x" classList={{ saying: said(), oneline: !said() && !p.r.lead && !p.r.status }}>
+      <div class="by">
+        <Who id={p.r.actor} />
+        <Show when={p.r.to}><span class="dim">→</span><Who id={p.r.to!} /></Show>
+        <Show when={p.r.lead}><span>{p.r.lead}</span><span class="dim about">{p.r.about}</span></Show>
+        <Show when={p.r.status}>{(s) => <>
+          <span class="m track" classList={{ late: !s().onTrack }}>{s().onTrack ? "on track" : "behind"}</span>
+          <Show when={s().eta}><span class="m dim">ready about {clock(s().eta)}</span></Show>
+        </>}</Show>
+        <Show when={p.r.repeats}><span class="m dim">×{p.r.repeats} since {clock(p.r.since!)}</span></Show>
+      </div>
+      <Show when={p.r.status} fallback={<Show when={p.r.text}><div class="msg"><Said text={open() ? p.r.text : short().head} /></div></Show>}>{(s) => (
+        <dl class="status">
+          <For each={[["Done", s().done], ["Now", s().doing], ["Next", s().next], ["Why", s().onTrack ? "" : s().why]]}>{([k, v]) => (
+            <Show when={v}><dt>{k}</dt><dd>{open() ? v : brief(v, 130).head}</dd></Show>
+          )}</For>
+        </dl>
+      )}</Show>
+      <Show when={p.r.link}><a class="m" href={p.r.link} target="_blank" rel="noreferrer">{p.r.link!.replace("https://", "")} ↗</a></Show>
+      <Show when={open() && p.r.detail}><div class="detail"><Said text={p.r.detail!} /></div></Show>
+      <Show when={open() && p.r.replies?.length}>
+        <div class="replies"><For each={p.r.replies}>{(x) => <div><Who id={x.actor} /> <Said text={x.text} /></div>}</For></div>
+      </Show>
+      <Show when={p.r.status ? [p.r.status.done, p.r.status.doing, p.r.status.next, p.r.status.why].some((v) => brief(v, 130).cut) : more()}>
+        <button class="expand" aria-expanded={open()} onClick={() => setOpen(!open())}>{label()}</button>
+      </Show>
+    </div>
+  );
 }
 
 function Who(p: { id: string }) {
@@ -42,7 +94,6 @@ function Who(p: { id: string }) {
 // that open to their thread, and who is thinking right now.
 export function Stream() {
   const [filter, setFilter] = createSignal(0);
-  const [open, setOpen] = createSignal<Record<string, boolean>>({});
   const rows = createMemo(() => room.rows.filter(filters[filter()][1]));
   const thinking = createMemo(() => agents().filter((m) => m.state === MemberState.THINKING));
 
@@ -65,23 +116,7 @@ export function Stream() {
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
             <span class="k m" style={{ color: kindColour[r.kind] }}>{r.kind}</span>
-            <div class="x">
-              <Who id={r.actor} />
-              <Show when={r.repeats}><span class="m" style={{ color: "var(--faint)", "font-size": "11px" }}> ×{r.repeats} since {clock(r.since!)}</span></Show>
-              <Show when={r.to}> → <Who id={r.to!} /></Show>{" "}
-              <Said text={r.text} />
-              <Show when={r.link}>{" "}<a class="m" href={r.link} target="_blank" rel="noreferrer">{r.link!.replace("https://", "")} ↗</a></Show>
-              <Show when={r.replies?.length}>
-                <button class="expand" aria-expanded={!!open()[r.thread!]} onClick={() => setOpen({ ...open(), [r.thread!]: !open()[r.thread!] })}>
-                  {open()[r.thread!] ? "hide" : `${r.replies!.length} ${r.replies!.length === 1 ? "reply" : "replies"} ▸`}
-                </button>
-                <Show when={open()[r.thread!]}>
-                  <div class="replies">
-                    <For each={r.replies}>{(x) => <div><Who id={x.actor} /> <Said text={x.text} /></div>}</For>
-                  </div>
-                </Show>
-              </Show>
-            </div>
+            <Entry r={r} />
           </div>
         )}</For>
         <For each={thinking()}>{(m) => (

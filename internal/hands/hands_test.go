@@ -247,14 +247,18 @@ func TestTheProxyRefusesWaysAroundTheRules(t *testing.T) {
 		"an image from a URL":        `{"model":"claude-opus-5-5","messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"https://x"}}]}]}`,
 		"a URL inside a tool result": `{"model":"claude-opus-5-5","messages":[{"role":"user","content":[{"type":"tool_result","content":[{"type":"document","source":{"type":"url","url":"https://x"}}]}]}]}`,
 	} {
-		if _, err := check([]byte(body)); err == nil {
+		if _, err := check([]byte(body), "claude-opus-5-5"); err == nil {
 			t.Errorf("%s was let through", what)
 		}
 	}
 	ok := `{"model":"claude-opus-5-5","tools":[{"name":"Bash","input_schema":{}},{"type":"custom","name":"x"},{"type":"tool_search_tool_regex_20251119"}],
 		"fallbacks":[{"model":"claude-opus-4-8"}],"messages":[{"role":"assistant","content":[{"type":"tool_use","input":{"source":{"type":"url"}}}]},{"role":"user","content":"hi"}]}`
-	if id, err := check([]byte(ok)); err != nil || id != "claude-opus-5-5" {
+	if id, err := check([]byte(ok), "claude-opus-5-5"); err != nil || id != "claude-opus-5-5" {
 		t.Errorf("an ordinary request: %q %v", id, err)
+	}
+	// Where the person chose a smaller model, it and its own fallback pass.
+	if _, err := check([]byte(`{"model":"claude-sonnet-5-5","fallbacks":[{"model":"claude-sonnet-5"}]}`), "claude-sonnet-5-5"); err != nil {
+		t.Errorf("the model the person chose: %v", err)
 	}
 }
 

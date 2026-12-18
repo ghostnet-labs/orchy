@@ -31,7 +31,7 @@ func openPull(t *testing.T, b *bench, rowan *model.Fake, morgan ...model.Step) *
 }
 
 func passes(id string) model.Step {
-	return model.Calls(id, "verdict", map[string]any{"task": "T-1", "result": "pass", "check": "make test: ok"})
+	return model.Calls(id, "verdict", map[string]any{"task": "T-1", "result": "pass", "summary": "It works.", "check": "make test: ok"})
 }
 
 func TestACheckThatReallyFailsIsFixedReviewedAndPushed(t *testing.T) {

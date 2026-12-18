@@ -527,7 +527,7 @@ fn help(f: &mut Frame) {
         ("← →", "filter the room; in the recorder, pick a run"),
         ("↑ ↓ PgUp PgDn", "scroll the room, or the output when pane 5 is focused"),
         ("G", "back to the newest"),
-        ("e", "show or hide consult replies"),
+        ("e", "show or hide consult replies, and the rest of long messages"),
         ("", ""),
         ("/pause /resume", "in the composer: pause or resume the room"),
         ("/queue /steer", "in the composer: send as that kind"),
@@ -551,6 +551,16 @@ mod tests {
         let l = wrap("a status about https://example.com/a/very/long/path and 日本語 text", 6, 12);
         assert!(l[0].width() <= 6 && l[1..].iter().all(|x| x.width() <= 12), "{l:?}");
         assert_eq!(l.concat().replace(' ', ""), "astatusabouthttps://example.com/a/very/long/pathand日本語text");
+    }
+
+    #[test]
+    fn long_messages_open_with_whole_sentences() {
+        let brief = room::brief;
+        assert_eq!(brief("Short.", 20), ("Short.".into(), false));
+        assert_eq!(brief("One. Two is longer. Three goes past the end", 25), ("One. Two is longer.".into(), true));
+        assert_eq!(brief("no sentence ends in here at all", 15), ("no sentence…".into(), true));
+        assert_eq!(brief("ééééééééééééé", 5).0, "éé…");
+        assert_eq!(brief("First line\n- a\n- b\n- c\n- d\n- e\n- f", 200), ("First line".into(), true));
     }
 
     #[test]

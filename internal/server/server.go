@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
@@ -117,6 +118,7 @@ func (s *Server) Handler() http.Handler {
 		// Whether each key exists; the keys themselves are never read here.
 		writeJSON(w, map[string]bool{"anthropic": keys.Present("anthropic"), "openai": keys.Present("openai")})
 	})
+	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })
 	if s.ui != nil {
 		mux.Handle("GET /", spa(s.ui))
 	}

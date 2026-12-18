@@ -286,7 +286,7 @@ func assignment(s *state, me *member, t *task, why []string) string {
 	}
 	b.WriteString(" Start by looking at git log and git status: earlier work on this task may already be there. Read the repository's AGENTS.md or CLAUDE.md first and follow it.\n")
 	if t.reason != "" && t.reason != "started" {
-		fmt.Fprintf(&b, "\n## What was said when it came back to you\n%s\n", t.reason)
+		fmt.Fprintf(&b, "\n## What was said when it came back to you\n%s\n", strings.TrimSpace(t.reason+"\n"+t.detail))
 	}
 	if t.pr.open {
 		fmt.Fprintf(&b, "\n## Its pull request\nThis task's work is already in an open pull request, %s, titled %q. What you hand in goes there once it is reviewed and the person approves, replacing what is there. Whether to amend the commits or add one is the repository's rule to make. If the failure isn't from this change, or can't be fixed in this repository, change nothing: say so in your last message and stop.\n", t.pr.Url, t.pr.Title)

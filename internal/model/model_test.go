@@ -7,16 +7,29 @@ import (
 	"time"
 )
 
-func TestCheckModelAllowsOnlyOpusOrAboveForClaude(t *testing.T) {
-	for _, id := range []string{"claude-opus-5-5", "claude-opus-4-8", "claude-fable-5-2", "claude-mythos-5-2", "gpt-6.3-astra"} {
+func TestAClaudeModelNeedsAPriceToBeUsed(t *testing.T) {
+	for _, id := range []string{"claude-opus-4-8", "claude-opus-4-8-20260401", "claude-mythos-5-2", "gpt-6.3-astra"} {
 		if err := CheckModel(id); err != nil {
 			t.Errorf("%s refused: %v", id, err)
 		}
 	}
-	for _, id := range []string{"claude-sonnet-5-5", "claude-haiku-5-5", "claude-sonnet-4-6", "claude-3-7-sonnet", "claude-instant-1"} {
+	for _, c := range Choices() {
+		if err := CheckModel(c.ID); err != nil || c.In == 0 || c.Out == 0 {
+			t.Errorf("%+v is offered: %v", c, err)
+		}
+	}
+	for _, id := range []string{"claude-opus-99", "claude-3-7-sonnet", "claude-instant-1"} {
 		if CheckModel(id) == nil {
 			t.Errorf("%s allowed", id)
 		}
+	}
+}
+
+func TestHaikuCostsMoreForALongPrompt(t *testing.T) {
+	short, _ := Cost("claude-haiku-5-5", Usage{Input: 10_000, CacheRead: 90_000, Output: 1000})
+	long, _ := Cost("claude-haiku-5-5", Usage{Input: 10_000, CacheRead: 90_001, Output: 1000})
+	if short != 2400 || long != 12_000 {
+		t.Errorf("%d then %d micro-dollars", short, long)
 	}
 }
 

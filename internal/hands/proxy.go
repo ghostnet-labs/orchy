@@ -22,6 +22,7 @@ type proxy struct {
 	upstream string
 	key      func() (string, error)
 	allow    func(r *http.Request) error       // may this run make a call now?
+	model    func() string                     // the one the person gave its agent
 	spent    func(u model.Usage, micros int64) // what a call cost
 	client   http.RoundTripper                 // nil for the network
 }
@@ -37,7 +38,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusRequestEntityTooLarge, "request_too_large", err.Error())
 		return
 	}
-	id, err := check(body)
+	id, err := check(body, p.model())
 	if err != nil {
 		refuse(w, http.StatusForbidden, "permission_error", "orchy: "+err.Error())
 		return
@@ -110,7 +111,7 @@ func (o object) empty(key string) bool {
 
 // check reads a request the way the API will, and refuses what would get
 // around the crew's rules. It returns the model asked for.
-func check(body []byte) (string, error) {
+func check(body []byte, chosen string) (string, error) {
 	var q object
 	if err := json.Unmarshal(body, &q); err != nil {
 		return "", fmt.Errorf("unreadable request: %v", err)
@@ -119,6 +120,9 @@ func check(body []byte) (string, error) {
 		id := o.text("model")
 		if err := model.CheckModel(id); err != nil {
 			return err
+		}
+		if model.BelowOpus(id) && !model.BelowOpus(chosen) {
+			return fmt.Errorf("%s is a smaller model than this agent was given", id)
 		}
 		if _, ok := model.Cost(id, model.Usage{}); !ok {
 			return fmt.Errorf("no price is known for %q", id)

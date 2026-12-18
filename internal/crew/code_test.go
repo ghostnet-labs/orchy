@@ -206,9 +206,9 @@ func became(task string, st pb.TaskState) func(*pb.Event) bool {
 func TestATaskIsDoneReviewedAndDelivered(t *testing.T) {
 	rowan := model.NewFake(
 		model.Calls("1", "read_diff", map[string]any{"task": "T-1"}),
-		model.Calls("2", "verdict", map[string]any{"task": "T-1", "result": "pass", "check": "make test: ok"}),
+		model.Calls("2", "verdict", map[string]any{"task": "T-1", "result": "pass", "summary": "It works.", "check": "make test: ok"}),
 		model.Calls("3", noReply, map[string]any{"why": "-"}),
-		model.Calls("4", "verdict", map[string]any{"task": "T-2", "result": "pass", "check": "ok"}),
+		model.Calls("4", "verdict", map[string]any{"task": "T-2", "result": "pass", "summary": "It works.", "check": "ok"}),
 		model.Calls("5", noReply, map[string]any{"why": "-"}))
 	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}
 	s := workshop(t, b, model.NewFake(model.Says("T-1 is in."), model.Says("All in.")), rowan, 5, "kai: Write the parser", "kai: use it < T-1")
@@ -240,7 +240,7 @@ func TestATaskIsDoneReviewedAndDelivered(t *testing.T) {
 
 func TestASendBackReturnsWithItsEvidenceThenStopsForHelp(t *testing.T) {
 	back := func(id string) model.Step {
-		return model.Calls(id, "verdict", map[string]any{"task": "T-1", "result": "send_back", "check": "make test: FAIL", "notes": "TestX fails on empty input"})
+		return model.Calls(id, "verdict", map[string]any{"task": "T-1", "result": "send_back", "summary": "It breaks on empty input.", "check": "make test: FAIL", "notes": "TestX fails on empty input"})
 	}
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
 	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}

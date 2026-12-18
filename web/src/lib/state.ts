@@ -34,7 +34,9 @@ export type Run = {
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
-export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string };
+export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
+  lead?: string; about?: string; detail?: string; // "passed T-2", its title, and the evidence behind it
+  status?: Status };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
   at: number; actor: string; task: string; answer: ApprovalAnswer; answeredAt: number;
@@ -158,7 +160,7 @@ export function applyEvent(ev: Event) {
         // With a reason it is worth keeping in the room; without one, only as news.
         const verb = { [TaskState.DONE]: "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
         if (verb && (b.value.reason || (r.loaded && b.value.state === TaskState.DONE)))
-          row(r, ev, "EVENT", `${verb} ${t.id} ${t.title}${b.value.reason ? `: ${b.value.reason}` : ""}`);
+          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title, detail: b.value.detail || undefined });
         break;
       }
       case "taskBehind": {
@@ -175,7 +177,7 @@ export function applyEvent(ev: Event) {
         const s = b.value, eta = s.eta ? timestampMs(s.eta) : 0;
         r.status[ev.actorId] = { at, done: s.done, doing: s.doing, next: s.next, onTrack: s.onTrack, eta, why: s.behindWhy, task: ev.taskId };
         const parts = [s.done && `Done ${s.done}`, s.doing && `doing ${s.doing}`, s.next && `next ${s.next}`].filter(Boolean).join(" · ");
-        row(r, ev, "STATUS", `${parts}. ${s.onTrack ? "On track" : `Behind: ${s.behindWhy}`}${eta ? `, ETA ${hhmm(eta)}` : ""}.`);
+        row(r, ev, "STATUS", `${parts}. ${s.onTrack ? "On track" : `Behind: ${s.behindWhy}`}${eta ? `, ETA ${hhmm(eta)}` : ""}.`, { status: { ...r.status[ev.actorId] } });
         break;
       }
       case "heartbeatPosted": {

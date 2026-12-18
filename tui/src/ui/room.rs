@@ -415,6 +415,25 @@ fn said(head: Spans, who: Spans, text: &str, rgb: u32, w: usize) -> Vec<Line<'st
     out
 }
 
+/// The opening of a long text, as many whole sentences as fit, and whether
+/// there is more of it.
+pub fn brief(text: &str, max: usize) -> (String, bool) {
+    let text = text.trim();
+    if text.len() <= max && text.lines().count() <= 6 {
+        return (text.to_string(), false);
+    }
+    let line = text.lines().next().unwrap_or_default();
+    if line.len() <= max {
+        return (line.to_string(), true);
+    }
+    let start = &line[..line.floor_char_boundary(max)];
+    let end = [". ", "! ", "? "].iter().filter_map(|e| start.rfind(e)).max();
+    match end {
+        Some(i) => (start[..=i].to_string(), true),
+        None => (format!("{}…", start.rsplit_once(' ').map_or(start, |x| x.0)), true),
+    }
+}
+
 fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
     let Some(r) = app.room() else { return };
     let mut t = vec![s("4 ", LIME), b("room ", HI), s("·", DIM)];
@@ -447,10 +466,13 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
         if row.repeats > 1 {
             who.push(s(format!(" ×{} since {}", row.repeats, hhmm(row.since)), FAINT));
         }
+        let (head, cut) = brief(&row.text, if matches!(row.kind, Kind::Event) { 220 } else { 320 });
         let text = match row.replies.len() {
-            0 => row.text.clone(),
+            _ if app.threads && !row.detail.is_empty() => format!("{}\n{}", row.text, row.detail),
             _ if app.threads => row.text.clone(),
-            n => format!("{} ({n} {} ▸)", row.text, if n == 1 { "reply" } else { "replies" }),
+            0 if cut || !row.detail.is_empty() => format!("{head} (more ▸)"),
+            0 => row.text.clone(),
+            n => format!("{head} ({n} {} ▸)", if n == 1 { "reply" } else { "replies" }),
         };
         let muted = row.kind == Kind::Heartbeat;
         let mut block = said(vec![s(format!("{} ", hhmm(row.at)), DIM), s(fit(kind, 10), rgb)], who, &text, if muted { FAINT } else { FG }, w);

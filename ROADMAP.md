@@ -30,7 +30,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 **Agents and models**
 - [x] Anthropic adapter on the official Go SDK, with tool use, prompt caching, per-model prices and a fallback to Opus 4.8 when a request is declined
 - [ ] OpenAI adapter on the official Go SDK; streaming replies for both
-- [x] `orchyd` refuses any Claude model below Opus in the roster or settings
+- [x] Opus by default, with other Claude models to choose from in the Crew tab; `orchyd` refuses a model it has no price for
 - [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
 - [x] Three agents: Director, Engineer, Reviewer, plus you (the Reviewer moves to another model family with the OpenAI adapter)
 - [x] Agents as lasting identities: idle, thinking, working, waiting on you, paused
@@ -155,7 +155,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.4 Deep tools
 
-- [ ] Subagents: per-role fan-out threshold for independent tasks (no file overlap), caps, slice of parent budget, model and effort per role (Claude: Opus or above), parent accountable, merges one at a time rebased and retested; Engineer, Reviewer and Tech Lead fan out
+- [ ] Subagents: per-role fan-out threshold for independent tasks (no file overlap), caps, slice of parent budget, model and effort per role (Opus unless the person chooses another), parent accountable, merges one at a time rebased and retested; Engineer, Reviewer and Tech Lead fan out
 - [ ] Flight recorder: 15 min to 24 h windows, consult arcs, scrub and replay
 - [ ] Inspector, the context X-ray: context window as a stacked bar, every tool call, open worktree, replay run, fork from here (other model or a steer)
 - [ ] Fork onto another model from the live run panel (`f` in the TUI)

@@ -65,7 +65,7 @@ func requestPR(c *call) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	facts := []string{plural(ch.Commits, "commit"), plural(len(ch.Files), "file"), fmt.Sprintf("+%d −%d", ch.Added, ch.Removed), clip(t.reason, 300)}
+	facts := []string{plural(ch.Commits, "commit"), plural(len(ch.Files), "file"), fmt.Sprintf("+%d −%d", ch.Added, ch.Removed), clip(t.reason, 200)}
 	if c.in.Check != "" {
 		run := fmt.Sprintf("export PR_TITLE=%s PR_BODY=%s PR_BASE=%s PR_HEAD=HEAD\n%s", quote(title), quote(body), quote("origin/"+pr.Base), c.in.Check)
 		out, code, err := c.c.hands.Check(c.ctx, t.id, t.branch(), run, 5*time.Minute)

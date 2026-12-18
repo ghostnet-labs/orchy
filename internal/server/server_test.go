@@ -108,7 +108,7 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 	}
 }
 
-func TestRosterRefusesClaudeBelowOpus(t *testing.T) {
+func TestTheRosterTakesOnlyModelsItCanPrice(t *testing.T) {
 	_, url := start(t)
 	c := dial(t, url)
 	effort := pb.Effort_EFFORT_HIGH
@@ -118,8 +118,8 @@ func TestRosterRefusesClaudeBelowOpus(t *testing.T) {
 				Config: &pb.MemberConfig{Name: "Kai", Role: pb.Role_ROLE_ENGINEER, Model: model, Effort: effort}}}}}})
 		return c.next().GetResult()
 	}
-	if r := upsert("claude-sonnet-5-5"); r.GetOk() || !strings.Contains(r.Message, "below Opus") {
-		t.Fatalf("sonnet: %v", r)
+	if r := upsert("claude-opus-99"); r.GetOk() || !strings.Contains(r.Message, "no price") {
+		t.Fatalf("an unknown model: %v", r)
 	}
 	if r := upsert("claude-opus-5-5"); !r.GetOk() {
 		t.Fatalf("opus: %v", r)

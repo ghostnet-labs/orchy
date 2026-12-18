@@ -76,6 +76,7 @@ pub struct Row {
     pub text: String,
     thread: String,
     pub replies: Vec<(String, String)>, // who, what
+    pub detail: String,                 // the evidence behind it
     pub repeats: usize,
     pub since: i64,
 }
@@ -290,6 +291,9 @@ impl Room {
                 if !b.reason.is_empty() {
                     let text = format!("{verb} {} {}: {}", b.task_id, t.title, b.reason);
                     self.row(at, Kind::Event, actor, text);
+                    if let Some(r) = self.rows.last_mut() {
+                        r.detail = b.detail;
+                    }
                 } else if s == TaskState::Done {
                     let text = format!("{verb} {} {}", b.task_id, t.title);
                     self.news(at, actor, text);
@@ -458,7 +462,18 @@ impl Room {
     }
 
     fn row(&mut self, at: i64, kind: Kind, actor: String, text: String) {
-        self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0 });
+        self.rows.push(Row {
+            at,
+            kind,
+            actor,
+            text,
+            to: String::new(),
+            thread: String::new(),
+            replies: vec![],
+            detail: String::new(),
+            repeats: 1,
+            since: 0,
+        });
     }
 
     /// A row worth showing only when it happens live, not for the room's past.

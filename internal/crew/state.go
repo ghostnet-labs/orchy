@@ -53,12 +53,13 @@ type goal struct {
 }
 
 type task struct {
-	id, goal, title, owner, reason string
-	state                          pb.TaskState
-	contract                       *pb.Contract
-	deps                           []string
-	sent                           int // times a review or its pull request's checks sent it back
-	pr                             pull
+	id, goal, title, owner string
+	reason, detail         string // of its last move
+	state                  pb.TaskState
+	contract               *pb.Contract
+	deps                   []string
+	sent                   int // times a review or its pull request's checks sent it back
+	pr                     pull
 }
 
 // pull is a task's pull request, once there is one.
@@ -321,8 +322,8 @@ func (s *state) apply(ev *pb.Event) {
 			if (t.state == pb.TaskState_TASK_STATE_REVIEW || (t.state == pb.TaskState_TASK_STATE_DONE && t.pr.settled)) && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {
 				t.sent++
 			}
-			t.state, t.reason = b.TaskStateChanged.State, b.TaskStateChanged.Reason
-			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), t.reason)
+			t.state, t.reason, t.detail = b.TaskStateChanged.State, b.TaskStateChanged.Reason, b.TaskStateChanged.Detail
+			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), withDetail(b.TaskStateChanged))
 		}
 	case *pb.Event_MessagePosted:
 		kind := ""
@@ -412,6 +413,14 @@ func (s *state) apply(ev *pb.Event) {
 		delete(s.runGoal, ev.RunId)
 		s.spend = append(s.spend, spent{ev.ActorId, goal, at, b.RunFinished.GetCost().GetMicros()})
 	}
+}
+
+// withDetail is why a task moved, as the crew needs it.
+func withDetail(x *pb.TaskStateChanged) string {
+	if x.Detail == "" {
+		return x.Reason
+	}
+	return x.Reason + "\n  Details: " + x.Detail
 }
 
 func answerText(a *approval, x *pb.ApprovalAnswered) string {

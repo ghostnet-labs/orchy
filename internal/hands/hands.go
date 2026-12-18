@@ -98,6 +98,7 @@ type Hands struct {
 	conn    *websocket.Conn
 	ready   chan struct{} // closed once the runner has connected
 	run     string        // the coding run under way
+	model   string        // and its model
 	events  chan Event
 	ended   chan Event // the run's end, apart so that it always fits
 	execs   map[string]*command
@@ -239,6 +240,11 @@ func (h *Hands) gateway() http.Handler {
 	mux.HandleFunc("GET /runner", h.serveRunner)
 	mux.Handle("/v1/", &proxy{
 		upstream: h.cfg.Upstream, key: h.cfg.Key, client: h.cfg.Network,
+		model: func() string {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			return h.model
+		},
 		allow: func(r *http.Request) error {
 			run := h.current()
 			if run == "" {
@@ -536,7 +542,7 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 		h.mu.Unlock()
 		return end, errors.New("another run is using the VM")
 	}
-	h.run, h.events, h.ended = job.Run, events, ended
+	h.run, h.model, h.events, h.ended = job.Run, job.Model, events, ended
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()

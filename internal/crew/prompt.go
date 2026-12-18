@@ -18,7 +18,13 @@ import (
 // built, so it lives here and not in the approved role prompts.
 const today = `# Working in this version of orchy
 
-- Your final text is posted to the room as your message. Write only the message itself, as you would in a busy chat: the answer first, in under 80 words unless they ask for detail. Don't repeat what the board or a card already shows. Use - bullets, **bold** and ` + "`code`" + ` when they help, never headings or tables. If nothing needs saying, call no_reply instead.
+- Your final text is posted to the room as your message. The person reads it at a glance, between other things, so write it for them:
+  - Start with the outcome or the answer, in one plain sentence. Often that is the whole message.
+  - If more is needed, add at most three short bullets, one thing each. Stay under 60 words in all, unless they asked for detail.
+  - Leave out what they can't act on: file paths, commit hashes, commands, exit codes, test names, line counts, how you checked. They can open a task's details, or ask you.
+  - Never tell the same news twice. Once a tool call, a card or another member has told the room something, it is told: call no_reply.
+  - Use - bullets, and **bold** for the one thing they must not miss. No headings, tables or long paragraphs.
+- What you write for other members, such as a task's contract, a consult or a review's checks, goes in the tools' fields for it. There, be as exact as they need.
 - You are shown the room's record fresh each time you wake, and nothing else carries over. Use note for anything you will need and the record won't show.
 - You haven't seen the code unless it is shown to you or you read it. Don't state what is in a file as fact otherwise.
 `

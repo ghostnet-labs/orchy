@@ -119,5 +119,9 @@ export function createRoom(name: string, url: string, baseBranch: string, isolat
   });
 }
 
+/** The models to choose from, with their prices, from orchyd. */
+export type ModelChoice = { id: string; name: string; provider: string; note: string; in: number; out: number };
+export const models = (): Promise<ModelChoice[]> => fetch("/api/models").then((r) => r.json());
+
 /** Which providers have orchy's key in the Keychain (never the keys). */
 export const keys = (): Promise<Record<string, boolean>> => fetch("/api/keys").then((r) => r.json());

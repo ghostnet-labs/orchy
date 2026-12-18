@@ -2958,7 +2958,8 @@ type TaskStateChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	State         TaskState              `protobuf:"varint,2,opt,name=state,proto3,enum=orchy.v1.TaskState" json:"state,omitempty"`
-	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // for the person: what happened, in a sentence
+	Detail        string                 `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"` // the evidence, for the crew and anyone who opens it
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3010,6 +3011,13 @@ func (x *TaskStateChanged) GetState() TaskState {
 func (x *TaskStateChanged) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *TaskStateChanged) GetDetail() string {
+	if x != nil {
+		return x.Detail
 	}
 	return ""
 }
@@ -5676,11 +5684,12 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\bowner_id\x18\x02 \x01(\tR\aownerId\"Z\n" +
 	"\x0fTaskContractSet\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12.\n" +
-	"\bcontract\x18\x02 \x01(\v2\x12.orchy.v1.ContractR\bcontract\"n\n" +
+	"\bcontract\x18\x02 \x01(\v2\x12.orchy.v1.ContractR\bcontract\"\x86\x01\n" +
 	"\x10TaskStateChanged\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12)\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x13.orchy.v1.TaskStateR\x05state\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"W\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\"W\n" +
 	"\x10TaskFileApproved\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x16\n" +

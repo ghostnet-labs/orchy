@@ -15,7 +15,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - Add, remove and change team members live, from the web UI or a TUI, with no restart.
 - Agents fix what breaks themselves and ask peers before they ask you; you are the last resort (see below).
 - Pay per token with API keys (Anthropic and OpenAI) rather than driving subscriptions through CLIs.
-- **Claude models are Opus or above, never anything smaller** (no Sonnet, no Haiku), for every agent, subagent and background job such as summaries. `orchyd` refuses a roster entry or setting that names a smaller Claude model. To spend less, lower the effort setting rather than the model.
+- **Claude Opus is the default model, and the person can choose another** for any member in the Crew tab: Fable, Sonnet or Haiku (changed 2026-12-18; smaller models used to be refused). orchy never picks a smaller one by itself: background jobs such as summaries stay on Opus, and a VM can't use a smaller model than its agent was given. `orchyd` refuses only models it has no price for.
 
 ## This repository's workflow (decided 2026-12-17)
 
@@ -170,7 +170,7 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 - **Caps:** a maximum number of subagents at once per agent, and the total stays inside the parent's budget.
 - **The parent stays accountable:** it checks each subagent's result against the task's criteria, posts the status updates, and hands finished work to the Reviewer. Branches merge one at a time, each rebased and retested on the last, because tasks with separate files can still break each other.
 - **Who fans out:** the Engineer (tasks in parallel), the Reviewer (several reviews at once), the Tech Lead (subagents that read and research code). Not the Director: coordination stays in one head.
-- **Model per subagent:** each role can name a different model for its subagents (for Claude, Opus or above only), and a lower effort setting for simple tasks.
+- **Model per subagent:** each role can name a different model for its subagents (Opus unless the person chooses another), and a lower effort setting for simple tasks.
 
 
 
@@ -497,3 +497,5 @@ Note: this Mac's Xcode Command Line Tools (26.6) are older than macOS 27, which 
 - 2026-12-18: needs-you cards show as Mac notifications through a small app, with the reminder the settings already promised. Learned the hard way: macOS 27 refuses an app that calls itself background-only, or runs from a temporary folder, without asking, and remembers the refusal for that bundle identifier, so test copies need identifiers of their own.
 - 2026-12-18: Opus no longer runs at low effort anywhere: the Crew tab doesn't offer it, `orchyd` refuses it, and thread summaries will use medium (they were to use low, so they will cost more). Each card in the Crew tab says what the member is responsible for and never does, from the role charters.
 - 2026-12-18: the room follows the newest message until you scroll up. It took content arriving, or another room's, for you scrolling, and then stopped following for good.
+- 2026-12-18: the person can give any member another model from a list with prices; Opus stays the default. The cost: a smaller model writes and reviews less well, and nothing but the note in the list says so.
+- 2026-12-18: messages are written and shown for a person. A task's move carries one plain sentence, with the evidence apart from it (`detail`), which the crew reads and the room shows on request; the crew is told to lead with the outcome, stay short and not tell the same news twice; long messages open with their first sentences. On a replay of the `changes` review, four blocks of text became one sentence.

@@ -361,21 +361,21 @@ func (c *Crew) note(ev *pb.Event) {
 		switch x.State {
 		case pb.TaskState_TASK_STATE_REVIEW:
 			if rs := s.withRole(pb.Role_ROLE_REVIEWER); len(rs) > 0 {
-				wake(rs[0].id, "%s handed in %s for review: %s", from, x.TaskId, x.Reason)
+				wake(rs[0].id, "%s handed in %s for review: %s", from, x.TaskId, withDetail(x))
 			} else if d != nil {
-				wake(d.id, "%s handed in %s: %s\n  There is no Reviewer, so check it yourself: read_diff, run_check with the repository's own checks, then set it done, or back to todo with what is wrong.", from, x.TaskId, x.Reason)
+				wake(d.id, "%s handed in %s: %s\n  There is no Reviewer, so check it yourself: read_diff, run_check with the repository's own checks, then set it done, or back to todo with what is wrong.", from, x.TaskId, withDetail(x))
 			}
 		case pb.TaskState_TASK_STATE_BLOCKED:
 			if t := s.task(x.TaskId); d != nil && t != nil && t.pr.open {
-				wake(d.id, "%s is blocked, and its pull request is open: %s\n  What its checks printed, if anything:\n%s\n  Decide what happens: set it back to todo with what its owner should do, change the title or description with request_pr if those are what failed, or tell the person what only they can do.", x.TaskId, x.Reason, t.pr.log)
+				wake(d.id, "%s is blocked, and its pull request is open: %s\n  What its checks printed, if anything:\n%s\n  Decide what happens: set it back to todo with what its owner should do, change the title or description with request_pr if those are what failed, or tell the person what only they can do.", x.TaskId, withDetail(x), t.pr.log)
 			} else if d != nil {
-				wake(d.id, "%s is blocked: %s\n  Decide what happens: set it back to todo to try again, with what should be different in the reason, split it, or ask the person.", x.TaskId, x.Reason)
+				wake(d.id, "%s is blocked: %s\n  Decide what happens: set it back to todo to try again, with what should be different in the reason, split it, or ask the person.", x.TaskId, withDetail(x))
 			}
 		case pb.TaskState_TASK_STATE_DONE:
 			if t := s.task(x.TaskId); d != nil && ev.ActorId != daemon && t != nil && t.pr.open {
-				wake(d.id, "%s passed %s, a fix to its open pull request: %s\n  Propose it with request_pr, with the title and description it should have now.", from, x.TaskId, x.Reason)
+				wake(d.id, "%s passed %s, a fix to its open pull request: %s\n  Propose it with request_pr, with the title and description it should have now.", from, x.TaskId, withDetail(x))
 			} else if d != nil && ev.ActorId != daemon {
-				wake(d.id, "%s passed %s: %s", from, x.TaskId, x.Reason)
+				wake(d.id, "%s passed %s: %s", from, x.TaskId, withDetail(x))
 			}
 		}
 	case *pb.Event_RunStarted:
