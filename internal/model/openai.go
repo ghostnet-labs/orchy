@@ -61,7 +61,35 @@ func (o *OpenAI) Complete(ctx context.Context, req *Request) (*Response, error) 
 	}
 	p.Input.OfInputItemList = input
 
-	resp, err := o.client.Responses.New(ctx, p)
+	stream := o.client.Responses.NewStreaming(ctx, p)
+	defer stream.Close()
+	var resp *responses.Response
+	var failed error
+	for stream.Next() {
+		switch ev := stream.Current().AsAny().(type) {
+		case responses.ResponseTextDeltaEvent:
+			if req.OnText != nil {
+				req.OnText(ev.Delta)
+			}
+		case responses.ResponseCompletedEvent:
+			resp = &ev.Response
+		case responses.ResponseIncompleteEvent:
+			resp = &ev.Response
+		case responses.ResponseFailedEvent:
+			resp = &ev.Response
+		case responses.ResponseErrorEvent:
+			if declined(ev.Code) {
+				return &Response{Stop: Refusal}, nil
+			}
+			failed = fmt.Errorf("OpenAI stopped partway: %s", ev.Message)
+		}
+	}
+	err := stream.Err()
+	if err == nil && resp == nil {
+		if err = failed; err == nil {
+			err = errors.New("OpenAI's reply was cut off partway")
+		}
+	}
 	if err != nil {
 		var e *openai.Error
 		if errors.As(err, &e) && declined(e.Code) {

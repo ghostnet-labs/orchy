@@ -36,6 +36,8 @@ func TestAnthropicToolRoundTrip(t *testing.T) {
 			Schema: json.RawMessage(`{"type":"object","properties":{"state":{"type":"string","description":"Only tasks in this state"}},"required":["state"]}`)}},
 	}
 	ctx := context.Background()
+	said := ""
+	req.OnText = func(s string) { said += s }
 	first, err := a.Complete(ctx, req)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +52,7 @@ func TestAnthropicToolRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.Stop != EndTurn || second.Text == "" {
+	if second.Stop != EndTurn || second.Text == "" || said != first.Text+second.Text {
 		t.Fatalf("want an answer, got %+v", second)
 	}
 	for i, r := range []*Response{first, second} {

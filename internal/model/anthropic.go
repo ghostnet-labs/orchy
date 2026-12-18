@@ -82,11 +82,46 @@ func (a *Anthropic) Complete(ctx context.Context, req *Request) (*Response, erro
 		p.Messages = append(p.Messages, mp)
 	}
 
-	msg, err := a.client.Beta.Messages.New(ctx, p)
-	if err != nil {
-		return nil, readable(err)
+	var msg anthropic.BetaMessage
+	stream := a.client.Beta.Messages.NewStreaming(ctx, p)
+	defer stream.Close()
+	over := false
+	for stream.Next() {
+		ev := stream.Current()
+		if err := msg.Accumulate(ev); err != nil {
+			return spentOn(&msg), err
+		}
+		over = over || ev.Type == "message_stop"
+		if req.OnText != nil && ev.Type == "content_block_delta" && ev.Delta.Type == "text_delta" {
+			req.OnText(ev.Delta.Text)
+		}
 	}
-	return fromMessage(msg)
+	if err := stream.Err(); err != nil {
+		return spentOn(&msg), readable(err)
+	}
+	if !over {
+		return spentOn(&msg), errors.New("Anthropic's reply was cut off partway")
+	}
+	return fromMessage(&msg)
+}
+
+// metered prices a message. Its usage is complete only in the raw form, which
+// the SDK keeps up to date as the stream goes on.
+func metered(msg *anthropic.BetaMessage) (u Usage, micros int64, ok bool) {
+	var raw struct{ Usage json.RawMessage }
+	if json.Unmarshal([]byte(msg.RawJSON()), &raw) != nil {
+		return u, 0, false
+	}
+	return Meter(msg.Model, raw.Usage)
+}
+
+// spentOn is what is known of the cost of a reply that never finished.
+func spentOn(msg *anthropic.BetaMessage) *Response {
+	u, micros, ok := metered(msg)
+	if !ok {
+		return nil
+	}
+	return &Response{Usage: u, Micros: micros}
 }
 
 func toParam(m Message) (anthropic.BetaMessageParam, error) {
@@ -118,7 +153,7 @@ func fromMessage(msg *anthropic.BetaMessage) (*Response, error) {
 		}
 	}
 	var ok bool
-	if r.Usage, r.Micros, ok = Meter(msg.Model, json.RawMessage(msg.Usage.RawJSON())); !ok {
+	if r.Usage, r.Micros, ok = metered(msg); !ok {
 		return nil, fmt.Errorf("orchy can't price this call to %s", msg.Model)
 	}
 	return r, nil

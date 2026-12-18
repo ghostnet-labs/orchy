@@ -29,7 +29,19 @@ func (s *script) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.sent = append(s.sent, body)
 	reply := s.replies[0]
 	s.replies = s.replies[1:]
-	return &http.Response{StatusCode: s.status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(reply)), Request: r}, nil
+	kind := "application/json"
+	if s.status == 200 { // a reply comes as a stream, whole in its last event
+		var got struct{ Status string }
+		json.Unmarshal([]byte(reply), &got)
+		ev := "response." + got.Status
+		reply = `event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"Th","item_id":"msg_1","content_index":0,"output_index":0,"sequence_number":1,"logprobs":[]}
+
+event: ` + ev + `
+data: {"type":"` + ev + `","sequence_number":2,"response":` + strings.ReplaceAll(strings.ReplaceAll(reply, "\n", ""), "\t", "") + "}\n\n"
+		kind = "text/event-stream"
+	}
+	return &http.Response{StatusCode: s.status, Header: http.Header{"Content-Type": {kind}}, Body: io.NopCloser(strings.NewReader(reply)), Request: r}, nil
 }
 
 func reply(status, output, rest string) string {
@@ -81,7 +93,7 @@ func TestOpenAIToolRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	asked := `{"role":"developer","content":"You run a small crew."},{"role":"user","content":"How many tasks?"}`
-	sameJSON(t, "first request", s.sent[0], `{"model":"gpt-6.3-astra","max_output_tokens":2000,"reasoning":{"effort":"xhigh"},"store":false,"service_tier":"default",
+	sameJSON(t, "first request", s.sent[0], `{"model":"gpt-6.3-astra","max_output_tokens":2000,"reasoning":{"effort":"xhigh"},"store":false,"stream":true,"service_tier":"default",
 		"tools":[{"type":"function","name":"read_board","description":"The crew's tasks.","strict":false,"parameters":`+schema+`}],"input":[`+asked+`]}`)
 	if first.Stop != ToolUse || len(first.ToolCalls) != 2 || first.ToolCalls[0].ID != "c1" || first.ToolCalls[1].ID != "c2" ||
 		first.ToolCalls[1].Name != "read_board" || string(first.ToolCalls[1].Input) != `{"state":"done"}` {

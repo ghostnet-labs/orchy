@@ -34,6 +34,8 @@ type Request struct {
 	Messages  []Message
 	Tools     []Tool
 	MaxTokens int
+	// OnText, if set, gets the reply's text as it is written.
+	OnText func(string)
 }
 
 type Message struct {
@@ -77,6 +79,8 @@ type Response struct {
 	Raw       any   // for Message.Raw
 }
 
+// Provider makes calls. A call that fails partway may return both an error and
+// a Response, which then holds only what is known of its cost.
 type Provider interface {
 	Complete(ctx context.Context, req *Request) (*Response, error)
 }

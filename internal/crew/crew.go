@@ -825,16 +825,19 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 			return err
 		}
 		began := time.Now()
+		written := c.writing(ctx, run)
+		req.OnText = written.add
 		resp, err := c.complete(ctx, cfg.Provider, provider, req)
+		written.end()
+		if err != nil && resp != nil { // cut off partway, but not for free
+			c.Spent(run, resp.Usage, resp.Micros)
+		}
 		took += time.Since(began)
 		fin.LatencyMs = took.Milliseconds() / int64(n)
 		if err != nil {
 			return err
 		}
 		c.Spent(run, resp.Usage, resp.Micros)
-		if resp.Text != "" {
-			c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_NARRATION, []byte(resp.Text+"\n"))
-		}
 		switch resp.Stop {
 		case model.Refusal:
 			fin.Result = pb.RunResult_RUN_RESULT_REFUSED
@@ -898,6 +901,44 @@ func (c *Crew) complete(ctx context.Context, p pb.Provider, to model.Provider, r
 		}
 		c.Governor.hold(p, max(busy.After, time.Duration(try)*busyWait))
 	}
+}
+
+// writing passes an agent's words on to whoever is watching as they come, a few
+// times a second.
+type writing struct {
+	send func(string)
+	text strings.Builder
+	last time.Time
+	any  bool
+}
+
+func (c *Crew) writing(ctx context.Context, run string) *writing {
+	return &writing{last: time.Now(), send: func(s string) {
+		c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_NARRATION, []byte(s))
+	}}
+}
+
+func (w *writing) add(s string) {
+	w.text.WriteString(s)
+	w.any = true
+	if time.Since(w.last) > 120*time.Millisecond {
+		w.flush()
+	}
+}
+
+func (w *writing) flush() {
+	if w.text.Len() > 0 {
+		w.send(w.text.String())
+	}
+	w.text.Reset()
+	w.last = time.Now()
+}
+
+func (w *writing) end() {
+	if w.any {
+		w.text.WriteString("\n")
+	}
+	w.flush()
 }
 
 // begin, Spent, bill and end follow what a run costs while it is under way.

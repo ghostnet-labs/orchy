@@ -50,6 +50,9 @@ func (f *Fake) Complete(ctx context.Context, req *Request) (*Response, error) {
 	if s.Err != nil {
 		return nil, s.Err
 	}
+	if req.OnText != nil && s.Reply.Text != "" {
+		req.OnText(s.Reply.Text)
+	}
 	return s.Reply, nil
 }
 
