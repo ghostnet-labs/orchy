@@ -404,6 +404,18 @@ message ApprovalRequested {
   repeated string options = 5;
   int32 recommended_option = 6;
   Money cost = 7;
+  PullRequest pull_request = 8; // with GATE_OPEN_PR
+}
+
+// Exactly what orchyd opens if the person says so: nothing about it changes
+// between the card and the pull request.
+message PullRequest {
+  string repo = 1; // owner/name on GitHub
+  string base = 2;
+  string head = 3;
+  string commit = 4;
+  string title = 5;
+  string body = 6;
 }
 
 message ApprovalReminded {
@@ -425,11 +437,13 @@ message ApprovalAnswered {
   string note = 4;
 }
 
+// orchyd carried out what the person approved, or couldn't.
 message GateExecuted {
   string approval_id = 1;
   Gate gate = 2;
   string result = 3;
   string url = 4;
+  bool failed = 5;
 }
 
 // ---- Runs ----

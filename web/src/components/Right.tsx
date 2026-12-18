@@ -42,6 +42,13 @@ export function NeedsYou() {
           <span class="m" style={{ "font-size": "11px", color: "var(--fg-3)" }}>{nameOf(room, a()!.actor)} · waiting {dur(now() - a()!.at)}</span>
         </div>
         <h2>{a()!.summary}</h2>
+        <Show when={a()!.pr}>{(pr) => (
+          <div class="pr">
+            <div class="m route"><span>{pr().head}</span> → <span>{pr().base}</span> at {pr().commit.slice(0, 7)}</div>
+            {/* As written, not rendered: this is exactly what will be published. */}
+            <pre tabindex="0" aria-label="The pull request's description">{pr().body}</pre>
+          </div>
+        )}</Show>
         <div class="evidence m"><For each={a()!.evidence}>{(e) => <span>{e}</span>}</For></div>
         <Show when={others().length}>
           <div class="others">

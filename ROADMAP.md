@@ -72,7 +72,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Tasks with owner, state (todo, doing, review, blocked, done), acceptance criteria and a thread (the Director writes criteria until the Tech Lead arrives in v0.2)
 - [x] One checkout and branch per task, in the VM; its commits kept in `orchyd`'s own copy
 - [x] `orchyd`'s own bare copy of the repository per room, refreshed from your clone; the Director and Reviewer read code from it
-- [ ] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
+- [x] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
+- [ ] Follow a PR after it opens: see its checks and merge, fix a failure by pushing more commits (behind your approval), and bring the merge back into the base branch
 
 **The loop**
 - [ ] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
@@ -84,7 +85,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Daily caps for the room and for each agent, checked before every model call; overrun stops and says so
 - [x] A budget per goal; reaching it raises a card, and approving that raises it
 - [ ] A budget per task
-- [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting (decision cards work; the gates arrive with the work behind them)
+- [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting (opening a PR, with its push and auto-merge, and spending past a goal's budget work; the rest arrive with the work behind them)
 - [x] Kill switch: pause the room or one agent, stop a run (UIs; `orchy pause` comes with the CLI)
 
 **Talking to the room**

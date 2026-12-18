@@ -89,6 +89,7 @@ pub struct Approval {
     pub at: i64,
     pub actor: String,
     pub answered: bool,
+    pub pr: Option<pb::PullRequest>,
 }
 
 impl Approval {
@@ -370,6 +371,7 @@ impl Room {
                     at,
                     actor,
                     answered: false,
+                    pr: b.pull_request,
                 });
             }
             Body::ApprovalAnswered(b) => {
@@ -394,7 +396,7 @@ impl Room {
                 let gap = if what.starts_with('“') { " " } else { ": " };
                 self.row(at, Kind::Event, actor, format!("{verb}{gap}{what}"));
             }
-            Body::GateExecuted(b) => self.row(at, Kind::Event, actor, b.result),
+            Body::GateExecuted(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.result, b.url).trim_end().to_string()),
             Body::RunStarted(b) => self.runs.push(Run {
                 id: ev.run_id,
                 kind: b.kind(),

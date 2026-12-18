@@ -40,6 +40,19 @@ func join(parts ...[]*pb.Event) []*pb.Event {
 	return out
 }
 
+var demoPR = &pb.PullRequest{Repo: "ghostnet-labs/supernova", Base: "main", Head: "orchy/t-14-launchd-plist", Commit: "4be1c09a7d2f5e8836b1c0d4e9f7a2513c68d0be",
+	Title: "feat(install): run orchyd as a login agent",
+	Body: `## What changed
+` + "`orchy --install`" + ` now sets orchyd up as a per-user LaunchAgent, so it starts when you log in and restarts if it stops. The plist sets PATH, and ` + "`--help`" + ` covers the new option.
+
+## Why
+orchyd had to be started by hand after every restart. A login agent needs no sudo and runs only while you are logged in.
+
+## Checked
+- ` + "`./setup.sh --test`" + ` passes, 41 of 41
+- ` + "`test_agent_starts`" + ` failed before PATH was set in the plist, and passes now
+- Not checked: macOS 26, which the room has no VM for`}
+
 // supernova: a coding run with a failing test, a consult, the fix, a review
 // and a PR waiting on your approval; the next task falls behind.
 var supernova = Scenario{
@@ -102,8 +115,8 @@ var supernova = Scenario{
 			{ev: taskState(rowan, "T-14", pb.TaskState_TASK_STATE_DONE, "review passed")},
 			{ev: state(rowan, pb.MemberState_MEMBER_STATE_IDLE)},
 			{ev: &pb.Event{ActorId: morgan, TaskId: "T-14", Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
-				ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR, Summary: "T-14 passed review. Open a PR from feat/orchy-install?",
-				Evidence: []string{"review ✓ by Rowan", "41/41 tests", "+142 −18", "$0.86"}, Options: []string{"Open the PR", "Hold"}, RecommendedOption: 0, Cost: usd(0.86)}}}},
+				ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR, Summary: "Open the pull request “feat(install): run orchyd as a login agent” on ghostnet-labs/supernova?",
+				Evidence: []string{"review ✓ by Rowan", "41/41 tests", "+142 −18", "$0.86"}, Options: []string{"Open and auto-merge", "Open only"}, Cost: usd(0.86), PullRequest: demoPR}}}},
 			{ev: state(morgan, pb.MemberState_MEMBER_STATE_WAITING_ON_YOU)},
 			{after: s, ev: taskState(kai, "T-15", pb.TaskState_TASK_STATE_DOING, "")},
 			{ev: started("run-t15", "T-15", kai, pb.RunKind_RUN_KIND_CODING, pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5")},
@@ -135,8 +148,8 @@ var supernova = Scenario{
 				return []*pb.Event{state(morgan, pb.MemberState_MEMBER_STATE_IDLE), chat(morgan, "Holding T-14's PR. Say when.")}
 			}
 			return []*pb.Event{
-				{ActorId: morgan, Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR,
-					Result: "PR #212 opened with rebase auto-merge", Url: "https://github.com/ghostnet-labs/supernova/pull/212"}}},
+				{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR,
+					Result: "opened the pull request for T-14; it merges once its checks pass", Url: "https://github.com/ghostnet-labs/supernova/pull/212"}}},
 				state(morgan, pb.MemberState_MEMBER_STATE_IDLE),
 				chat(morgan, "PR #212 is open with rebase auto-merge. Kai stays on T-15."),
 			}

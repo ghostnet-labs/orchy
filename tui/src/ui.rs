@@ -46,6 +46,9 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if app.help {
         help(f);
     }
+    if app.reading.is_some() {
+        pull_request(f, app);
+    }
 }
 
 // ---- Shared pieces ----
@@ -485,10 +488,32 @@ fn state_of(r: &Room) -> (&'static str, u32) {
     }
 }
 
+/// The pull request on the card, exactly as it would be published.
+fn pull_request(f: &mut Frame, app: &mut App) {
+    let Some(pr) = app.card().and_then(|(_, a)| a.pr.clone()) else { return };
+    let (w, h) = (f.area().width.saturating_sub(4).min(100), f.area().height.saturating_sub(2));
+    let wide = w.saturating_sub(4) as usize;
+    let mut l: Vec<Line> = wrap(&pr.title, wide, wide).into_iter().map(|t| Line::from(b(t, HI))).collect();
+    l.push(Line::from(s(fit(&format!("{}: {} → {}", pr.repo, pr.head, pr.base), wide), BLUE)));
+    l.push(Line::default());
+    for text in pr.body.lines() {
+        let rows = wrap(text, wide, wide);
+        l.extend(rows.into_iter().map(|t| Line::from(if text.starts_with('#') { b(t, HI) } else { s(t, FG) })));
+    }
+    let height = (l.len() as u16 + 2).min(h);
+    let shown = height.saturating_sub(2) as usize;
+    let at = app.reading.unwrap_or(0).min(l.len().saturating_sub(shown));
+    app.reading = Some(at); // don't count keys pressed past the end
+    let more = if l.len() > shown { format!(" · {}–{} of {} · ↑↓", at + 1, at + shown, l.len()) } else { String::new() };
+    let inner = popup(f, w, height, vec![s("the pull request", HI), s(format!("{more} · any key closes"), DIM)]);
+    lines(f, inner, l.into_iter().skip(at).collect());
+}
+
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 21] = [
+    const KEYS: [(&str, &str); 22] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
+        ("v", "read the pull request a decision would open"),
         ("g", "jump to a room: g0 fleet, g1 to g9 rooms, or type a name"),
         ("esc", "back to the fleet"),
         ("1 to 5", "focus a pane"),
@@ -608,6 +633,12 @@ mod tests {
                 approval_id: "a".into(),
                 summary: "Open a PR from feat/orchy-install?".into(),
                 evidence: vec!["tests 41/41".into()],
+                pull_request: Some(pb::PullRequest {
+                    head: "orchy/t-1".into(),
+                    base: "main".into(),
+                    body: format!("## Why\n\n{}- the last line", "- a reason\n".repeat(60)),
+                    ..Default::default()
+                }),
                 ..Default::default()
             }),
         );
@@ -625,12 +656,27 @@ mod tests {
     #[test]
     fn every_screen_draws_at_every_size() {
         let mut a = busy();
-        for keys in ["", "g", "\x1b?", " g1", "2", "3", "5", "4\nhello @ro"] {
+        for keys in ["", "g", "\x1b?", " g1", "2", "3", "5", "4\nhello @ro", "\x1bv"] {
             press(&mut a, keys);
             for (w, h) in [(1, 1), (20, 5), (40, 12), (80, 24), (120, 40), (200, 50), (320, 90)] {
                 shot(&mut a, w, h);
             }
         }
+    }
+
+    #[test]
+    fn a_pull_request_can_be_read_to_its_end_before_answering() {
+        let mut a = busy();
+        a.open(0);
+        press(&mut a, "v");
+        assert!(shot(&mut a, 100, 30).contains("## Why"));
+        for _ in 0..10 {
+            press(&mut a, "          ");
+            shot(&mut a, 100, 30);
+        }
+        assert!(shot(&mut a, 100, 30).contains("the last line"));
+        press(&mut a, "x"); // closes it, and stops nothing
+        assert!(a.reading.is_none() && a.stopping.is_none());
     }
 
     #[test]

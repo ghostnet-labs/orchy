@@ -122,6 +122,11 @@ button { font: inherit; color: inherit; }
 .needs.calm { border-color: var(--line); background: var(--panel); }
 .needs h2 { font-size: 14px; font-weight: 500; margin: 10px 0 8px; line-height: 1.4; }
 .evidence { font-size: 11px; color: var(--fg-3); display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.pr { border: 1px solid #2C331A; border-radius: 8px; background: var(--bg-deep); margin-bottom: 10px; overflow: hidden; }
+.pr .route { font-size: 11px; color: var(--fg-3); padding: 7px 10px; border-bottom: 1px solid #2C331A; overflow-wrap: anywhere; }
+.pr .route span { color: var(--fg); }
+.pr pre { margin: 0; padding: 9px 10px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: var(--fg-2); }
+.srow .x a { color: var(--blue); font-size: 11px; text-underline-offset: 2px; }
 .answers { display: flex; gap: 6px; }
 .others { display: grid; gap: 6px; margin-bottom: 6px; }
 .others .chip { justify-content: flex-start; text-align: left; height: auto; padding: 7px 10px; white-space: normal; }

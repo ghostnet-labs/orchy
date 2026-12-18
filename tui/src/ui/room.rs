@@ -518,12 +518,22 @@ fn card_lines(app: &App, r: &Room, w: usize) -> Vec<Line<'static>> {
 /// A decision as a card: the question, its evidence, and the keys that answer it.
 pub fn decision(a: &crate::state::Approval, w: usize, active: Option<usize>) -> Vec<Line<'static>> {
     let mut l: Vec<Line> = wrap(&a.summary, w, w).into_iter().map(|t| Line::from(b(t, HI))).collect();
+    if let Some(pr) = &a.pr {
+        l.extend(
+            wrap(&format!("{} → {} at {}", pr.head, pr.base, pr.commit.get(..7).unwrap_or_default()), w, w)
+                .into_iter()
+                .map(|t| Line::from(s(t, BLUE))),
+        );
+    }
     l.extend(wrap(&a.evidence.join("  ·  "), w, w).into_iter().filter(|t| !t.is_empty()).map(|t| Line::from(s(t, DIM))));
     if let Some(steps) = active {
         let yes = a.options.get(a.option(steps) as usize).filter(|o| !o.is_empty()).map_or("approve".into(), |o| o.to_lowercase());
         let mut keys = vec![s("  h", LIME), s(" hold", FG), s("  w", LIME), s(" why?", FG)];
         if a.options.len() > 1 {
             keys.extend([s("  ]", LIME), s(format!(" {} more", a.options.len() - 1), FG)]);
+        }
+        if a.pr.is_some() {
+            keys.extend([s("  v", LIME), s(" read it", FG)]);
         }
         let used: usize = keys.iter().map(Span::width).sum();
         let mut row = vec![badge(format!("a {}", fit(&yes, yes.width().min(w.saturating_sub(used + 4)))), if steps == 0 { LIME } else { AMBER })];

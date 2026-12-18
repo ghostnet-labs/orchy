@@ -4001,6 +4001,7 @@ type ApprovalRequested struct {
 	Options           []string               `protobuf:"bytes,5,rep,name=options,proto3" json:"options,omitempty"`
 	RecommendedOption int32                  `protobuf:"varint,6,opt,name=recommended_option,json=recommendedOption,proto3" json:"recommended_option,omitempty"`
 	Cost              *Money                 `protobuf:"bytes,7,opt,name=cost,proto3" json:"cost,omitempty"`
+	PullRequest       *PullRequest           `protobuf:"bytes,8,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"` // with GATE_OPEN_PR
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -4084,6 +4085,99 @@ func (x *ApprovalRequested) GetCost() *Money {
 	return nil
 }
 
+func (x *ApprovalRequested) GetPullRequest() *PullRequest {
+	if x != nil {
+		return x.PullRequest
+	}
+	return nil
+}
+
+// Exactly what orchyd opens if the person says so: nothing about it changes
+// between the card and the pull request.
+type PullRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repo          string                 `protobuf:"bytes,1,opt,name=repo,proto3" json:"repo,omitempty"` // owner/name on GitHub
+	Base          string                 `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
+	Head          string                 `protobuf:"bytes,3,opt,name=head,proto3" json:"head,omitempty"`
+	Commit        string                 `protobuf:"bytes,4,opt,name=commit,proto3" json:"commit,omitempty"`
+	Title         string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	Body          string                 `protobuf:"bytes,6,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PullRequest) Reset() {
+	*x = PullRequest{}
+	mi := &file_orchy_v1_events_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PullRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PullRequest) ProtoMessage() {}
+
+func (x *PullRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchy_v1_events_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PullRequest.ProtoReflect.Descriptor instead.
+func (*PullRequest) Descriptor() ([]byte, []int) {
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *PullRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *PullRequest) GetBase() string {
+	if x != nil {
+		return x.Base
+	}
+	return ""
+}
+
+func (x *PullRequest) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
+}
+
+func (x *PullRequest) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+func (x *PullRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PullRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
 type ApprovalReminded struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ApprovalId    string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
@@ -4093,7 +4187,7 @@ type ApprovalReminded struct {
 
 func (x *ApprovalReminded) Reset() {
 	*x = ApprovalReminded{}
-	mi := &file_orchy_v1_events_proto_msgTypes[46]
+	mi := &file_orchy_v1_events_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4105,7 +4199,7 @@ func (x *ApprovalReminded) String() string {
 func (*ApprovalReminded) ProtoMessage() {}
 
 func (x *ApprovalReminded) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[46]
+	mi := &file_orchy_v1_events_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4118,7 +4212,7 @@ func (x *ApprovalReminded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalReminded.ProtoReflect.Descriptor instead.
 func (*ApprovalReminded) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{46}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ApprovalReminded) GetApprovalId() string {
@@ -4140,7 +4234,7 @@ type ApprovalAnswered struct {
 
 func (x *ApprovalAnswered) Reset() {
 	*x = ApprovalAnswered{}
-	mi := &file_orchy_v1_events_proto_msgTypes[47]
+	mi := &file_orchy_v1_events_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4152,7 +4246,7 @@ func (x *ApprovalAnswered) String() string {
 func (*ApprovalAnswered) ProtoMessage() {}
 
 func (x *ApprovalAnswered) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[47]
+	mi := &file_orchy_v1_events_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4165,7 +4259,7 @@ func (x *ApprovalAnswered) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalAnswered.ProtoReflect.Descriptor instead.
 func (*ApprovalAnswered) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{47}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ApprovalAnswered) GetApprovalId() string {
@@ -4196,19 +4290,21 @@ func (x *ApprovalAnswered) GetNote() string {
 	return ""
 }
 
+// orchyd carried out what the person approved, or couldn't.
 type GateExecuted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ApprovalId    string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
 	Gate          Gate                   `protobuf:"varint,2,opt,name=gate,proto3,enum=orchy.v1.Gate" json:"gate,omitempty"`
 	Result        string                 `protobuf:"bytes,3,opt,name=result,proto3" json:"result,omitempty"`
 	Url           string                 `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	Failed        bool                   `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GateExecuted) Reset() {
 	*x = GateExecuted{}
-	mi := &file_orchy_v1_events_proto_msgTypes[48]
+	mi := &file_orchy_v1_events_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4220,7 +4316,7 @@ func (x *GateExecuted) String() string {
 func (*GateExecuted) ProtoMessage() {}
 
 func (x *GateExecuted) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[48]
+	mi := &file_orchy_v1_events_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4233,7 +4329,7 @@ func (x *GateExecuted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GateExecuted.ProtoReflect.Descriptor instead.
 func (*GateExecuted) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{48}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GateExecuted) GetApprovalId() string {
@@ -4264,6 +4360,13 @@ func (x *GateExecuted) GetUrl() string {
 	return ""
 }
 
+func (x *GateExecuted) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
 type RunStarted struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Kind            RunKind                `protobuf:"varint,1,opt,name=kind,proto3,enum=orchy.v1.RunKind" json:"kind,omitempty"`
@@ -4279,7 +4382,7 @@ type RunStarted struct {
 
 func (x *RunStarted) Reset() {
 	*x = RunStarted{}
-	mi := &file_orchy_v1_events_proto_msgTypes[49]
+	mi := &file_orchy_v1_events_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4291,7 +4394,7 @@ func (x *RunStarted) String() string {
 func (*RunStarted) ProtoMessage() {}
 
 func (x *RunStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[49]
+	mi := &file_orchy_v1_events_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4304,7 +4407,7 @@ func (x *RunStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunStarted.ProtoReflect.Descriptor instead.
 func (*RunStarted) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{49}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RunStarted) GetKind() RunKind {
@@ -4370,7 +4473,7 @@ type RunStep struct {
 
 func (x *RunStep) Reset() {
 	*x = RunStep{}
-	mi := &file_orchy_v1_events_proto_msgTypes[50]
+	mi := &file_orchy_v1_events_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4382,7 +4485,7 @@ func (x *RunStep) String() string {
 func (*RunStep) ProtoMessage() {}
 
 func (x *RunStep) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[50]
+	mi := &file_orchy_v1_events_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4395,7 +4498,7 @@ func (x *RunStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunStep.ProtoReflect.Descriptor instead.
 func (*RunStep) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{50}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *RunStep) GetIndex() int32 {
@@ -4449,7 +4552,7 @@ type RunSteered struct {
 
 func (x *RunSteered) Reset() {
 	*x = RunSteered{}
-	mi := &file_orchy_v1_events_proto_msgTypes[51]
+	mi := &file_orchy_v1_events_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4461,7 +4564,7 @@ func (x *RunSteered) String() string {
 func (*RunSteered) ProtoMessage() {}
 
 func (x *RunSteered) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[51]
+	mi := &file_orchy_v1_events_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4474,7 +4577,7 @@ func (x *RunSteered) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSteered.ProtoReflect.Descriptor instead.
 func (*RunSteered) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{51}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *RunSteered) GetText() string {
@@ -4493,7 +4596,7 @@ type RunInterrupted struct {
 
 func (x *RunInterrupted) Reset() {
 	*x = RunInterrupted{}
-	mi := &file_orchy_v1_events_proto_msgTypes[52]
+	mi := &file_orchy_v1_events_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4505,7 +4608,7 @@ func (x *RunInterrupted) String() string {
 func (*RunInterrupted) ProtoMessage() {}
 
 func (x *RunInterrupted) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[52]
+	mi := &file_orchy_v1_events_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4518,7 +4621,7 @@ func (x *RunInterrupted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunInterrupted.ProtoReflect.Descriptor instead.
 func (*RunInterrupted) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{52}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RunInterrupted) GetReason() string {
@@ -4544,7 +4647,7 @@ type RunFinished struct {
 
 func (x *RunFinished) Reset() {
 	*x = RunFinished{}
-	mi := &file_orchy_v1_events_proto_msgTypes[53]
+	mi := &file_orchy_v1_events_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4556,7 +4659,7 @@ func (x *RunFinished) String() string {
 func (*RunFinished) ProtoMessage() {}
 
 func (x *RunFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[53]
+	mi := &file_orchy_v1_events_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4569,7 +4672,7 @@ func (x *RunFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunFinished.ProtoReflect.Descriptor instead.
 func (*RunFinished) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{53}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *RunFinished) GetResult() RunResult {
@@ -4639,7 +4742,7 @@ type RunForked struct {
 
 func (x *RunForked) Reset() {
 	*x = RunForked{}
-	mi := &file_orchy_v1_events_proto_msgTypes[54]
+	mi := &file_orchy_v1_events_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4651,7 +4754,7 @@ func (x *RunForked) String() string {
 func (*RunForked) ProtoMessage() {}
 
 func (x *RunForked) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[54]
+	mi := &file_orchy_v1_events_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4664,7 +4767,7 @@ func (x *RunForked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunForked.ProtoReflect.Descriptor instead.
 func (*RunForked) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{54}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RunForked) GetNewRunId() string {
@@ -4699,7 +4802,7 @@ type BudgetExceeded struct {
 
 func (x *BudgetExceeded) Reset() {
 	*x = BudgetExceeded{}
-	mi := &file_orchy_v1_events_proto_msgTypes[55]
+	mi := &file_orchy_v1_events_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4711,7 +4814,7 @@ func (x *BudgetExceeded) String() string {
 func (*BudgetExceeded) ProtoMessage() {}
 
 func (x *BudgetExceeded) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[55]
+	mi := &file_orchy_v1_events_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4724,7 +4827,7 @@ func (x *BudgetExceeded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BudgetExceeded.ProtoReflect.Descriptor instead.
 func (*BudgetExceeded) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{55}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *BudgetExceeded) GetScope() string {
@@ -4758,7 +4861,7 @@ type LimitHit struct {
 
 func (x *LimitHit) Reset() {
 	*x = LimitHit{}
-	mi := &file_orchy_v1_events_proto_msgTypes[56]
+	mi := &file_orchy_v1_events_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4770,7 +4873,7 @@ func (x *LimitHit) String() string {
 func (*LimitHit) ProtoMessage() {}
 
 func (x *LimitHit) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[56]
+	mi := &file_orchy_v1_events_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4783,7 +4886,7 @@ func (x *LimitHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LimitHit.ProtoReflect.Descriptor instead.
 func (*LimitHit) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{56}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *LimitHit) GetLimit() Limit {
@@ -4811,7 +4914,7 @@ type VmStarted struct {
 
 func (x *VmStarted) Reset() {
 	*x = VmStarted{}
-	mi := &file_orchy_v1_events_proto_msgTypes[57]
+	mi := &file_orchy_v1_events_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4823,7 +4926,7 @@ func (x *VmStarted) String() string {
 func (*VmStarted) ProtoMessage() {}
 
 func (x *VmStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[57]
+	mi := &file_orchy_v1_events_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4836,7 +4939,7 @@ func (x *VmStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmStarted.ProtoReflect.Descriptor instead.
 func (*VmStarted) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{57}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *VmStarted) GetVmId() string {
@@ -4869,7 +4972,7 @@ type VmReset struct {
 
 func (x *VmReset) Reset() {
 	*x = VmReset{}
-	mi := &file_orchy_v1_events_proto_msgTypes[58]
+	mi := &file_orchy_v1_events_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4881,7 +4984,7 @@ func (x *VmReset) String() string {
 func (*VmReset) ProtoMessage() {}
 
 func (x *VmReset) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[58]
+	mi := &file_orchy_v1_events_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4894,7 +4997,7 @@ func (x *VmReset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmReset.ProtoReflect.Descriptor instead.
 func (*VmReset) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{58}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *VmReset) GetVmId() string {
@@ -4913,7 +5016,7 @@ type VmRefused struct {
 
 func (x *VmRefused) Reset() {
 	*x = VmRefused{}
-	mi := &file_orchy_v1_events_proto_msgTypes[59]
+	mi := &file_orchy_v1_events_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4925,7 +5028,7 @@ func (x *VmRefused) String() string {
 func (*VmRefused) ProtoMessage() {}
 
 func (x *VmRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[59]
+	mi := &file_orchy_v1_events_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4938,7 +5041,7 @@ func (x *VmRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmRefused.ProtoReflect.Descriptor instead.
 func (*VmRefused) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{59}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *VmRefused) GetReason() string {
@@ -4957,7 +5060,7 @@ type VmStopped struct {
 
 func (x *VmStopped) Reset() {
 	*x = VmStopped{}
-	mi := &file_orchy_v1_events_proto_msgTypes[60]
+	mi := &file_orchy_v1_events_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4969,7 +5072,7 @@ func (x *VmStopped) String() string {
 func (*VmStopped) ProtoMessage() {}
 
 func (x *VmStopped) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[60]
+	mi := &file_orchy_v1_events_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4982,7 +5085,7 @@ func (x *VmStopped) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VmStopped.ProtoReflect.Descriptor instead.
 func (*VmStopped) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{60}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *VmStopped) GetVmId() string {
@@ -5003,7 +5106,7 @@ type SummaryWritten struct {
 
 func (x *SummaryWritten) Reset() {
 	*x = SummaryWritten{}
-	mi := &file_orchy_v1_events_proto_msgTypes[61]
+	mi := &file_orchy_v1_events_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5015,7 +5118,7 @@ func (x *SummaryWritten) String() string {
 func (*SummaryWritten) ProtoMessage() {}
 
 func (x *SummaryWritten) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[61]
+	mi := &file_orchy_v1_events_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5028,7 +5131,7 @@ func (x *SummaryWritten) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummaryWritten.ProtoReflect.Descriptor instead.
 func (*SummaryWritten) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{61}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SummaryWritten) GetSummaryId() string {
@@ -5062,7 +5165,7 @@ type NoteWritten struct {
 
 func (x *NoteWritten) Reset() {
 	*x = NoteWritten{}
-	mi := &file_orchy_v1_events_proto_msgTypes[62]
+	mi := &file_orchy_v1_events_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5074,7 +5177,7 @@ func (x *NoteWritten) String() string {
 func (*NoteWritten) ProtoMessage() {}
 
 func (x *NoteWritten) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[62]
+	mi := &file_orchy_v1_events_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5087,7 +5190,7 @@ func (x *NoteWritten) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteWritten.ProtoReflect.Descriptor instead.
 func (*NoteWritten) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{62}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *NoteWritten) GetMemberId() string {
@@ -5114,7 +5217,7 @@ type BrowserHandover struct {
 
 func (x *BrowserHandover) Reset() {
 	*x = BrowserHandover{}
-	mi := &file_orchy_v1_events_proto_msgTypes[63]
+	mi := &file_orchy_v1_events_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5126,7 +5229,7 @@ func (x *BrowserHandover) String() string {
 func (*BrowserHandover) ProtoMessage() {}
 
 func (x *BrowserHandover) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[63]
+	mi := &file_orchy_v1_events_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5139,7 +5242,7 @@ func (x *BrowserHandover) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserHandover.ProtoReflect.Descriptor instead.
 func (*BrowserHandover) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{63}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *BrowserHandover) GetReason() HandoverReason {
@@ -5165,7 +5268,7 @@ type BrowserHandback struct {
 
 func (x *BrowserHandback) Reset() {
 	*x = BrowserHandback{}
-	mi := &file_orchy_v1_events_proto_msgTypes[64]
+	mi := &file_orchy_v1_events_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5177,7 +5280,7 @@ func (x *BrowserHandback) String() string {
 func (*BrowserHandback) ProtoMessage() {}
 
 func (x *BrowserHandback) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_events_proto_msgTypes[64]
+	mi := &file_orchy_v1_events_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5190,7 +5293,7 @@ func (x *BrowserHandback) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserHandback.ProtoReflect.Descriptor instead.
 func (*BrowserHandback) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_events_proto_rawDescGZIP(), []int{64}
+	return file_orchy_v1_events_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *BrowserHandback) GetSite() string {
@@ -5483,7 +5586,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"decisionId\x12\x12\n" +
 	"\x04what\x18\x02 \x01(\tR\x04what\x12\x10\n" +
 	"\x03why\x18\x03 \x01(\tR\x03why\x12%\n" +
-	"\x0ewithout_person\x18\x04 \x01(\bR\rwithoutPerson\"\xfc\x01\n" +
+	"\x0ewithout_person\x18\x04 \x01(\bR\rwithoutPerson\"\xb6\x02\n" +
 	"\x11ApprovalRequested\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\"\n" +
@@ -5492,7 +5595,15 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\bevidence\x18\x04 \x03(\tR\bevidence\x12\x18\n" +
 	"\aoptions\x18\x05 \x03(\tR\aoptions\x12-\n" +
 	"\x12recommended_option\x18\x06 \x01(\x05R\x11recommendedOption\x12#\n" +
-	"\x04cost\x18\a \x01(\v2\x0f.orchy.v1.MoneyR\x04cost\"3\n" +
+	"\x04cost\x18\a \x01(\v2\x0f.orchy.v1.MoneyR\x04cost\x128\n" +
+	"\fpull_request\x18\b \x01(\v2\x15.orchy.v1.PullRequestR\vpullRequest\"\x8b\x01\n" +
+	"\vPullRequest\x12\x12\n" +
+	"\x04repo\x18\x01 \x01(\tR\x04repo\x12\x12\n" +
+	"\x04base\x18\x02 \x01(\tR\x04base\x12\x12\n" +
+	"\x04head\x18\x03 \x01(\tR\x04head\x12\x16\n" +
+	"\x06commit\x18\x04 \x01(\tR\x06commit\x12\x14\n" +
+	"\x05title\x18\x05 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\x06 \x01(\tR\x04body\"3\n" +
 	"\x10ApprovalReminded\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\"\x9e\x01\n" +
@@ -5501,13 +5612,14 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"approvalId\x120\n" +
 	"\x06answer\x18\x02 \x01(\x0e2\x18.orchy.v1.ApprovalAnswerR\x06answer\x12#\n" +
 	"\rchosen_option\x18\x03 \x01(\x05R\fchosenOption\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\"}\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"\x95\x01\n" +
 	"\fGateExecuted\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\"\n" +
 	"\x04gate\x18\x02 \x01(\x0e2\x0e.orchy.v1.GateR\x04gate\x12\x16\n" +
 	"\x06result\x18\x03 \x01(\tR\x06result\x12\x10\n" +
-	"\x03url\x18\x04 \x01(\tR\x03url\"\x8c\x02\n" +
+	"\x03url\x18\x04 \x01(\tR\x03url\x12\x16\n" +
+	"\x06failed\x18\x05 \x01(\bR\x06failed\"\x8c\x02\n" +
 	"\n" +
 	"RunStarted\x12%\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x11.orchy.v1.RunKindR\x04kind\x12\x1b\n" +
@@ -5617,7 +5729,7 @@ func file_orchy_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_orchy_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_orchy_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_orchy_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_orchy_v1_events_proto_goTypes = []any{
 	(GoalState)(0),                // 0: orchy.v1.GoalState
 	(ApprovalAnswer)(0),           // 1: orchy.v1.ApprovalAnswer
@@ -5669,42 +5781,43 @@ var file_orchy_v1_events_proto_goTypes = []any{
 	(*NoticeDismissed)(nil),       // 47: orchy.v1.NoticeDismissed
 	(*DecisionMade)(nil),          // 48: orchy.v1.DecisionMade
 	(*ApprovalRequested)(nil),     // 49: orchy.v1.ApprovalRequested
-	(*ApprovalReminded)(nil),      // 50: orchy.v1.ApprovalReminded
-	(*ApprovalAnswered)(nil),      // 51: orchy.v1.ApprovalAnswered
-	(*GateExecuted)(nil),          // 52: orchy.v1.GateExecuted
-	(*RunStarted)(nil),            // 53: orchy.v1.RunStarted
-	(*RunStep)(nil),               // 54: orchy.v1.RunStep
-	(*RunSteered)(nil),            // 55: orchy.v1.RunSteered
-	(*RunInterrupted)(nil),        // 56: orchy.v1.RunInterrupted
-	(*RunFinished)(nil),           // 57: orchy.v1.RunFinished
-	(*RunForked)(nil),             // 58: orchy.v1.RunForked
-	(*BudgetExceeded)(nil),        // 59: orchy.v1.BudgetExceeded
-	(*LimitHit)(nil),              // 60: orchy.v1.LimitHit
-	(*VmStarted)(nil),             // 61: orchy.v1.VmStarted
-	(*VmReset)(nil),               // 62: orchy.v1.VmReset
-	(*VmRefused)(nil),             // 63: orchy.v1.VmRefused
-	(*VmStopped)(nil),             // 64: orchy.v1.VmStopped
-	(*SummaryWritten)(nil),        // 65: orchy.v1.SummaryWritten
-	(*NoteWritten)(nil),           // 66: orchy.v1.NoteWritten
-	(*BrowserHandover)(nil),       // 67: orchy.v1.BrowserHandover
-	(*BrowserHandback)(nil),       // 68: orchy.v1.BrowserHandback
-	(*timestamppb.Timestamp)(nil), // 69: google.protobuf.Timestamp
-	(*Money)(nil),                 // 70: orchy.v1.Money
-	(Isolation)(0),                // 71: orchy.v1.Isolation
-	(Role)(0),                     // 72: orchy.v1.Role
-	(Provider)(0),                 // 73: orchy.v1.Provider
-	(Effort)(0),                   // 74: orchy.v1.Effort
-	(MemberState)(0),              // 75: orchy.v1.MemberState
-	(RunResult)(0),                // 76: orchy.v1.RunResult
-	(*Estimate)(nil),              // 77: orchy.v1.Estimate
-	(TaskState)(0),                // 78: orchy.v1.TaskState
-	(MessageKind)(0),              // 79: orchy.v1.MessageKind
-	(Gate)(0),                     // 80: orchy.v1.Gate
-	(RunKind)(0),                  // 81: orchy.v1.RunKind
-	(*TokenUsage)(nil),            // 82: orchy.v1.TokenUsage
+	(*PullRequest)(nil),           // 50: orchy.v1.PullRequest
+	(*ApprovalReminded)(nil),      // 51: orchy.v1.ApprovalReminded
+	(*ApprovalAnswered)(nil),      // 52: orchy.v1.ApprovalAnswered
+	(*GateExecuted)(nil),          // 53: orchy.v1.GateExecuted
+	(*RunStarted)(nil),            // 54: orchy.v1.RunStarted
+	(*RunStep)(nil),               // 55: orchy.v1.RunStep
+	(*RunSteered)(nil),            // 56: orchy.v1.RunSteered
+	(*RunInterrupted)(nil),        // 57: orchy.v1.RunInterrupted
+	(*RunFinished)(nil),           // 58: orchy.v1.RunFinished
+	(*RunForked)(nil),             // 59: orchy.v1.RunForked
+	(*BudgetExceeded)(nil),        // 60: orchy.v1.BudgetExceeded
+	(*LimitHit)(nil),              // 61: orchy.v1.LimitHit
+	(*VmStarted)(nil),             // 62: orchy.v1.VmStarted
+	(*VmReset)(nil),               // 63: orchy.v1.VmReset
+	(*VmRefused)(nil),             // 64: orchy.v1.VmRefused
+	(*VmStopped)(nil),             // 65: orchy.v1.VmStopped
+	(*SummaryWritten)(nil),        // 66: orchy.v1.SummaryWritten
+	(*NoteWritten)(nil),           // 67: orchy.v1.NoteWritten
+	(*BrowserHandover)(nil),       // 68: orchy.v1.BrowserHandover
+	(*BrowserHandback)(nil),       // 69: orchy.v1.BrowserHandback
+	(*timestamppb.Timestamp)(nil), // 70: google.protobuf.Timestamp
+	(*Money)(nil),                 // 71: orchy.v1.Money
+	(Isolation)(0),                // 72: orchy.v1.Isolation
+	(Role)(0),                     // 73: orchy.v1.Role
+	(Provider)(0),                 // 74: orchy.v1.Provider
+	(Effort)(0),                   // 75: orchy.v1.Effort
+	(MemberState)(0),              // 76: orchy.v1.MemberState
+	(RunResult)(0),                // 77: orchy.v1.RunResult
+	(*Estimate)(nil),              // 78: orchy.v1.Estimate
+	(TaskState)(0),                // 79: orchy.v1.TaskState
+	(MessageKind)(0),              // 80: orchy.v1.MessageKind
+	(Gate)(0),                     // 81: orchy.v1.Gate
+	(RunKind)(0),                  // 82: orchy.v1.RunKind
+	(*TokenUsage)(nil),            // 83: orchy.v1.TokenUsage
 }
 var file_orchy_v1_events_proto_depIdxs = []int32{
-	69,  // 0: orchy.v1.Event.at:type_name -> google.protobuf.Timestamp
+	70,  // 0: orchy.v1.Event.at:type_name -> google.protobuf.Timestamp
 	7,   // 1: orchy.v1.Event.room_created:type_name -> orchy.v1.RoomCreated
 	8,   // 2: orchy.v1.Event.room_settings_changed:type_name -> orchy.v1.RoomSettingsChanged
 	9,   // 3: orchy.v1.Event.room_paused:type_name -> orchy.v1.RoomPaused
@@ -5745,75 +5858,76 @@ var file_orchy_v1_events_proto_depIdxs = []int32{
 	47,  // 38: orchy.v1.Event.notice_dismissed:type_name -> orchy.v1.NoticeDismissed
 	48,  // 39: orchy.v1.Event.decision_made:type_name -> orchy.v1.DecisionMade
 	49,  // 40: orchy.v1.Event.approval_requested:type_name -> orchy.v1.ApprovalRequested
-	50,  // 41: orchy.v1.Event.approval_reminded:type_name -> orchy.v1.ApprovalReminded
-	51,  // 42: orchy.v1.Event.approval_answered:type_name -> orchy.v1.ApprovalAnswered
-	52,  // 43: orchy.v1.Event.gate_executed:type_name -> orchy.v1.GateExecuted
-	53,  // 44: orchy.v1.Event.run_started:type_name -> orchy.v1.RunStarted
-	54,  // 45: orchy.v1.Event.run_step:type_name -> orchy.v1.RunStep
-	55,  // 46: orchy.v1.Event.run_steered:type_name -> orchy.v1.RunSteered
-	56,  // 47: orchy.v1.Event.run_interrupted:type_name -> orchy.v1.RunInterrupted
-	57,  // 48: orchy.v1.Event.run_finished:type_name -> orchy.v1.RunFinished
-	58,  // 49: orchy.v1.Event.run_forked:type_name -> orchy.v1.RunForked
-	59,  // 50: orchy.v1.Event.budget_exceeded:type_name -> orchy.v1.BudgetExceeded
-	60,  // 51: orchy.v1.Event.limit_hit:type_name -> orchy.v1.LimitHit
-	61,  // 52: orchy.v1.Event.vm_started:type_name -> orchy.v1.VmStarted
-	62,  // 53: orchy.v1.Event.vm_reset:type_name -> orchy.v1.VmReset
-	63,  // 54: orchy.v1.Event.vm_refused:type_name -> orchy.v1.VmRefused
-	64,  // 55: orchy.v1.Event.vm_stopped:type_name -> orchy.v1.VmStopped
-	65,  // 56: orchy.v1.Event.summary_written:type_name -> orchy.v1.SummaryWritten
-	66,  // 57: orchy.v1.Event.note_written:type_name -> orchy.v1.NoteWritten
-	67,  // 58: orchy.v1.Event.browser_handover:type_name -> orchy.v1.BrowserHandover
-	68,  // 59: orchy.v1.Event.browser_handback:type_name -> orchy.v1.BrowserHandback
-	70,  // 60: orchy.v1.RoomSettings.daily_cap:type_name -> orchy.v1.Money
+	51,  // 41: orchy.v1.Event.approval_reminded:type_name -> orchy.v1.ApprovalReminded
+	52,  // 42: orchy.v1.Event.approval_answered:type_name -> orchy.v1.ApprovalAnswered
+	53,  // 43: orchy.v1.Event.gate_executed:type_name -> orchy.v1.GateExecuted
+	54,  // 44: orchy.v1.Event.run_started:type_name -> orchy.v1.RunStarted
+	55,  // 45: orchy.v1.Event.run_step:type_name -> orchy.v1.RunStep
+	56,  // 46: orchy.v1.Event.run_steered:type_name -> orchy.v1.RunSteered
+	57,  // 47: orchy.v1.Event.run_interrupted:type_name -> orchy.v1.RunInterrupted
+	58,  // 48: orchy.v1.Event.run_finished:type_name -> orchy.v1.RunFinished
+	59,  // 49: orchy.v1.Event.run_forked:type_name -> orchy.v1.RunForked
+	60,  // 50: orchy.v1.Event.budget_exceeded:type_name -> orchy.v1.BudgetExceeded
+	61,  // 51: orchy.v1.Event.limit_hit:type_name -> orchy.v1.LimitHit
+	62,  // 52: orchy.v1.Event.vm_started:type_name -> orchy.v1.VmStarted
+	63,  // 53: orchy.v1.Event.vm_reset:type_name -> orchy.v1.VmReset
+	64,  // 54: orchy.v1.Event.vm_refused:type_name -> orchy.v1.VmRefused
+	65,  // 55: orchy.v1.Event.vm_stopped:type_name -> orchy.v1.VmStopped
+	66,  // 56: orchy.v1.Event.summary_written:type_name -> orchy.v1.SummaryWritten
+	67,  // 57: orchy.v1.Event.note_written:type_name -> orchy.v1.NoteWritten
+	68,  // 58: orchy.v1.Event.browser_handover:type_name -> orchy.v1.BrowserHandover
+	69,  // 59: orchy.v1.Event.browser_handback:type_name -> orchy.v1.BrowserHandback
+	71,  // 60: orchy.v1.RoomSettings.daily_cap:type_name -> orchy.v1.Money
 	5,   // 61: orchy.v1.RoomCreated.repo:type_name -> orchy.v1.RepoBinding
-	71,  // 62: orchy.v1.RoomCreated.isolation:type_name -> orchy.v1.Isolation
+	72,  // 62: orchy.v1.RoomCreated.isolation:type_name -> orchy.v1.Isolation
 	6,   // 63: orchy.v1.RoomCreated.settings:type_name -> orchy.v1.RoomSettings
 	6,   // 64: orchy.v1.RoomSettingsChanged.settings:type_name -> orchy.v1.RoomSettings
-	72,  // 65: orchy.v1.MemberConfig.role:type_name -> orchy.v1.Role
-	73,  // 66: orchy.v1.MemberConfig.provider:type_name -> orchy.v1.Provider
-	74,  // 67: orchy.v1.MemberConfig.effort:type_name -> orchy.v1.Effort
-	70,  // 68: orchy.v1.MemberConfig.budget:type_name -> orchy.v1.Money
+	73,  // 65: orchy.v1.MemberConfig.role:type_name -> orchy.v1.Role
+	74,  // 66: orchy.v1.MemberConfig.provider:type_name -> orchy.v1.Provider
+	75,  // 67: orchy.v1.MemberConfig.effort:type_name -> orchy.v1.Effort
+	71,  // 68: orchy.v1.MemberConfig.budget:type_name -> orchy.v1.Money
 	12,  // 69: orchy.v1.MemberJoined.config:type_name -> orchy.v1.MemberConfig
 	12,  // 70: orchy.v1.MemberUpdated.config:type_name -> orchy.v1.MemberConfig
-	75,  // 71: orchy.v1.MemberStateChanged.state:type_name -> orchy.v1.MemberState
+	76,  // 71: orchy.v1.MemberStateChanged.state:type_name -> orchy.v1.MemberState
 	12,  // 72: orchy.v1.SubagentStarted.config:type_name -> orchy.v1.MemberConfig
-	76,  // 73: orchy.v1.SubagentFinished.result:type_name -> orchy.v1.RunResult
-	77,  // 74: orchy.v1.QueueItemAdded.estimate:type_name -> orchy.v1.Estimate
-	70,  // 75: orchy.v1.QueueItemAdded.cost_estimate:type_name -> orchy.v1.Money
-	70,  // 76: orchy.v1.GoalStarted.budget:type_name -> orchy.v1.Money
+	77,  // 73: orchy.v1.SubagentFinished.result:type_name -> orchy.v1.RunResult
+	78,  // 74: orchy.v1.QueueItemAdded.estimate:type_name -> orchy.v1.Estimate
+	71,  // 75: orchy.v1.QueueItemAdded.cost_estimate:type_name -> orchy.v1.Money
+	71,  // 76: orchy.v1.GoalStarted.budget:type_name -> orchy.v1.Money
 	0,   // 77: orchy.v1.GoalStateChanged.state:type_name -> orchy.v1.GoalState
-	70,  // 78: orchy.v1.GoalBudgetChanged.budget:type_name -> orchy.v1.Money
-	77,  // 79: orchy.v1.Contract.estimate:type_name -> orchy.v1.Estimate
+	71,  // 78: orchy.v1.GoalBudgetChanged.budget:type_name -> orchy.v1.Money
+	78,  // 79: orchy.v1.Contract.estimate:type_name -> orchy.v1.Estimate
 	27,  // 80: orchy.v1.TaskCreated.contract:type_name -> orchy.v1.Contract
 	27,  // 81: orchy.v1.TaskContractSet.contract:type_name -> orchy.v1.Contract
-	78,  // 82: orchy.v1.TaskStateChanged.state:type_name -> orchy.v1.TaskState
+	79,  // 82: orchy.v1.TaskStateChanged.state:type_name -> orchy.v1.TaskState
 	27,  // 83: orchy.v1.TaskRescoped.contract:type_name -> orchy.v1.Contract
-	77,  // 84: orchy.v1.TaskBehind.estimate:type_name -> orchy.v1.Estimate
-	77,  // 85: orchy.v1.TaskBehind.actual:type_name -> orchy.v1.Estimate
-	79,  // 86: orchy.v1.MessagePosted.kind:type_name -> orchy.v1.MessageKind
-	69,  // 87: orchy.v1.StatusPosted.eta:type_name -> google.protobuf.Timestamp
+	78,  // 84: orchy.v1.TaskBehind.estimate:type_name -> orchy.v1.Estimate
+	78,  // 85: orchy.v1.TaskBehind.actual:type_name -> orchy.v1.Estimate
+	80,  // 86: orchy.v1.MessagePosted.kind:type_name -> orchy.v1.MessageKind
+	70,  // 87: orchy.v1.StatusPosted.eta:type_name -> google.protobuf.Timestamp
 	41,  // 88: orchy.v1.EscalationRaised.brief:type_name -> orchy.v1.Brief
-	80,  // 89: orchy.v1.ApprovalRequested.gate:type_name -> orchy.v1.Gate
-	70,  // 90: orchy.v1.ApprovalRequested.cost:type_name -> orchy.v1.Money
-	1,   // 91: orchy.v1.ApprovalAnswered.answer:type_name -> orchy.v1.ApprovalAnswer
-	80,  // 92: orchy.v1.GateExecuted.gate:type_name -> orchy.v1.Gate
-	81,  // 93: orchy.v1.RunStarted.kind:type_name -> orchy.v1.RunKind
-	73,  // 94: orchy.v1.RunStarted.provider:type_name -> orchy.v1.Provider
-	74,  // 95: orchy.v1.RunStarted.effort:type_name -> orchy.v1.Effort
-	69,  // 96: orchy.v1.RunStep.started:type_name -> google.protobuf.Timestamp
-	76,  // 97: orchy.v1.RunFinished.result:type_name -> orchy.v1.RunResult
-	82,  // 98: orchy.v1.RunFinished.tokens:type_name -> orchy.v1.TokenUsage
-	70,  // 99: orchy.v1.RunFinished.cost:type_name -> orchy.v1.Money
-	70,  // 100: orchy.v1.BudgetExceeded.budget:type_name -> orchy.v1.Money
-	70,  // 101: orchy.v1.BudgetExceeded.spent:type_name -> orchy.v1.Money
-	2,   // 102: orchy.v1.LimitHit.limit:type_name -> orchy.v1.Limit
-	71,  // 103: orchy.v1.VmStarted.isolation:type_name -> orchy.v1.Isolation
-	3,   // 104: orchy.v1.BrowserHandover.reason:type_name -> orchy.v1.HandoverReason
-	105, // [105:105] is the sub-list for method output_type
-	105, // [105:105] is the sub-list for method input_type
-	105, // [105:105] is the sub-list for extension type_name
-	105, // [105:105] is the sub-list for extension extendee
-	0,   // [0:105] is the sub-list for field type_name
+	81,  // 89: orchy.v1.ApprovalRequested.gate:type_name -> orchy.v1.Gate
+	71,  // 90: orchy.v1.ApprovalRequested.cost:type_name -> orchy.v1.Money
+	50,  // 91: orchy.v1.ApprovalRequested.pull_request:type_name -> orchy.v1.PullRequest
+	1,   // 92: orchy.v1.ApprovalAnswered.answer:type_name -> orchy.v1.ApprovalAnswer
+	81,  // 93: orchy.v1.GateExecuted.gate:type_name -> orchy.v1.Gate
+	82,  // 94: orchy.v1.RunStarted.kind:type_name -> orchy.v1.RunKind
+	74,  // 95: orchy.v1.RunStarted.provider:type_name -> orchy.v1.Provider
+	75,  // 96: orchy.v1.RunStarted.effort:type_name -> orchy.v1.Effort
+	70,  // 97: orchy.v1.RunStep.started:type_name -> google.protobuf.Timestamp
+	77,  // 98: orchy.v1.RunFinished.result:type_name -> orchy.v1.RunResult
+	83,  // 99: orchy.v1.RunFinished.tokens:type_name -> orchy.v1.TokenUsage
+	71,  // 100: orchy.v1.RunFinished.cost:type_name -> orchy.v1.Money
+	71,  // 101: orchy.v1.BudgetExceeded.budget:type_name -> orchy.v1.Money
+	71,  // 102: orchy.v1.BudgetExceeded.spent:type_name -> orchy.v1.Money
+	2,   // 103: orchy.v1.LimitHit.limit:type_name -> orchy.v1.Limit
+	72,  // 104: orchy.v1.VmStarted.isolation:type_name -> orchy.v1.Isolation
+	3,   // 105: orchy.v1.BrowserHandover.reason:type_name -> orchy.v1.HandoverReason
+	106, // [106:106] is the sub-list for method output_type
+	106, // [106:106] is the sub-list for method input_type
+	106, // [106:106] is the sub-list for extension type_name
+	106, // [106:106] is the sub-list for extension extendee
+	0,   // [0:106] is the sub-list for field type_name
 }
 
 func init() { file_orchy_v1_events_proto_init() }
@@ -5889,7 +6003,7 @@ func file_orchy_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchy_v1_events_proto_rawDesc), len(file_orchy_v1_events_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   65,
+			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

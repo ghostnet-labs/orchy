@@ -67,6 +67,7 @@ export function Stream() {
               <Show when={r.repeats}><span class="m" style={{ color: "var(--faint)", "font-size": "11px" }}> ×{r.repeats} since {clock(r.since!)}</span></Show>
               <Show when={r.to}> → <Who id={r.to!} /></Show>{" "}
               <Said text={r.text} />
+              <Show when={r.link}>{" "}<a class="m" href={r.link} target="_blank" rel="noreferrer">{r.link!.replace("https://", "")} ↗</a></Show>
               <Show when={r.replies?.length}>
                 <button class="expand" aria-expanded={!!open()[r.thread!]} onClick={() => setOpen({ ...open(), [r.thread!]: !open()[r.thread!] })}>
                   {open()[r.thread!] ? "hide" : `${r.replies!.length} ${r.replies!.length === 1 ? "reply" : "replies"} ▸`}

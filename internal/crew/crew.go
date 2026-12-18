@@ -62,6 +62,7 @@ type Crew struct {
 	unanswered bool                   // the person wrote and there was no Director
 	answered   []*pb.ApprovalAnswered // cards to act on, if orchyd raised them
 	done       chan string            // agents whose wake has ended
+	opening    sync.WaitGroup         // pull requests being opened
 }
 
 // live is a run under way.
@@ -104,6 +105,7 @@ func (c *Crew) Run(ctx context.Context) error {
 		for len(c.busy) > 0 { // each ends by itself, at once if ctx did
 			delete(c.busy, <-c.done)
 		}
+		c.opening.Wait()
 		if c.hands != nil {
 			c.hands.Stop()
 		}
@@ -240,11 +242,20 @@ func (c *Crew) note(ev *pb.Event) {
 		}
 	case *pb.Event_ApprovalAnswered:
 		for _, a := range s.approvals {
-			if a.id == b.ApprovalAnswered.ApprovalId {
+			if a.id == b.ApprovalAnswered.ApprovalId && !(a.pr != nil && opens(a, b.ApprovalAnswered)) { // orchyd opens it first
 				wake(a.by, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)
 			}
 		}
 		c.answered = append(c.answered, b.ApprovalAnswered)
+	case *pb.Event_GateExecuted:
+		x := b.GateExecuted
+		for _, a := range s.approvals {
+			if a.id == x.ApprovalId && x.Failed {
+				wake(a.by, "The person approved it, but orchyd %s\n  Put it right and propose it again, or tell the person what they need to do.", x.Result)
+			} else if a.id == x.ApprovalId {
+				wake(a.by, "The person approved it, and orchyd %s: %s They can see this; say something only if something follows from it.", x.Result, x.Url)
+			}
+		}
 	case *pb.Event_ConsultOpened:
 		x := b.ConsultOpened
 		c.hops[ev.ThreadId]++
@@ -320,9 +331,12 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			return c.say(ctx, daemon, "", "Nobody can answer that: this room has no Director. Add one in Crew.")
 		}
 	}
-	if err := c.budgetAnswers(ctx); err != nil {
+	answers := c.answered
+	c.answered = nil
+	if err := c.budgetAnswers(ctx, answers); err != nil {
 		return err
 	}
+	c.openApproved(ctx, answers)
 	if s.paused {
 		return nil // kept until the person resumes
 	}

@@ -36,6 +36,9 @@ type Hands interface {
 	StopIdle(d time.Duration)
 	Stop()
 	Repo() string
+	GitHub(ctx context.Context) string
+	Propose(ctx context.Context, branch string) (*pb.PullRequest, error)
+	Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link, note string, err error)
 }
 
 func isEngineer(m *member) bool { return m.cfg.GetRole() == pb.Role_ROLE_ENGINEER }
@@ -350,9 +353,7 @@ func (c *Crew) askForBudget(ctx context.Context, s *state, limit, spent int64) e
 }
 
 // budgetAnswers carries out the person's answers to those cards.
-func (c *Crew) budgetAnswers(ctx context.Context) error {
-	answers := c.answered
-	c.answered = nil
+func (c *Crew) budgetAnswers(ctx context.Context, answers []*pb.ApprovalAnswered) error {
 	for _, x := range answers {
 		var goal string
 		var micros int64
@@ -376,9 +377,10 @@ func (c *Crew) budgetAnswers(ctx context.Context) error {
 	return nil
 }
 
-// delivered says where a finished task's work is.
+// delivered says where a finished task's work is, if it won't come as a pull
+// request.
 func (c *Crew) delivered(ctx context.Context, t *task) {
-	if c.hands == nil {
+	if c.hands == nil || c.hands.GitHub(ctx) != "" {
 		return
 	}
 	if err := c.say(ctx, daemon, "", fmt.Sprintf("%s is done. Its commits are on `%s` in orchyd's copy of the repository. To get them into your clone, run this there: `git fetch '%s' %s:%s`",

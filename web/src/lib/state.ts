@@ -33,10 +33,11 @@ export type Run = {
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
-export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number };
+export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
   at: number; actor: string; task: string; answer: ApprovalAnswer; answeredAt: number;
+  pr?: { repo: string; base: string; head: string; commit: string; title: string; body: string };
 };
 export type Status = { at: number; done: string; doing: string; next: string; onTrack: boolean; eta: number; why: string; task: string };
 
@@ -202,6 +203,7 @@ export function applyEvent(ev: Event) {
         r.approvals.push({
           id: a.approvalId, gate: a.gate, summary: a.summary, evidence: a.evidence, options: a.options,
           recommended: a.recommendedOption, at, actor: ev.actorId, task: ev.taskId, answer: ApprovalAnswer.UNSPECIFIED, answeredAt: 0,
+          pr: a.pullRequest && { repo: a.pullRequest.repo, base: a.pullRequest.base, head: a.pullRequest.head, commit: a.pullRequest.commit, title: a.pullRequest.title, body: a.pullRequest.body },
         });
         row(r, ev, "NEEDS YOU", a.summary);
         break;
@@ -216,7 +218,7 @@ export function applyEvent(ev: Event) {
         row(r, ev, "EVENT", `${verb}${option}: ${a?.summary ?? b.value.approvalId}`);
         break;
       }
-      case "gateExecuted": row(r, ev, "EVENT", b.value.result); break;
+      case "gateExecuted": row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
       case "runStarted": {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, kind: b.value.kind, model: b.value.model, effort: b.value.effort,

@@ -59,6 +59,7 @@ type Config struct {
 	Start    func(ctx context.Context, logs io.Writer) (Machine, error)
 	Reset    func(ctx context.Context) error
 	Upstream string            // the model API; "" for Anthropic's
+	GitHub   string            // "" for https://github.com
 	Network  http.RoundTripper // nil for the real one
 }
 
@@ -106,6 +107,9 @@ type Hands struct {
 func New(c Config, office Office) *Hands {
 	if c.Upstream == "" {
 		c.Upstream = "https://api.anthropic.com"
+	}
+	if c.GitHub == "" {
+		c.GitHub = "https://github.com"
 	}
 	return &Hands{cfg: c, office: office, execs: map[string]*command{},
 		repo: repo{dir: filepath.Join(c.Dir, "repo.git"), from: c.From, base: c.Base}}
@@ -479,7 +483,7 @@ type Job struct {
 	Model         string
 	Effort        pb.Effort
 	Role, Prompt  string
-	Author        string
+	Author        string // the agent, if the person's clone names nobody
 }
 
 // where is a task's checkout inside the VM, relative to its home folder.
@@ -506,19 +510,20 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 	}
 	// A task keeps its checkout between runs; a new one, or one lost to a
 	// reset, is cloned and picks up any commits already collected.
+	name, email := h.repo.author(ctx, job.Author)
 	home, err := h.must(ctx, "getting the code", where+`
 		if [ ! -d "$dir/.git" ]; then
 			mkdir -p "$HOME/work"; rm -rf "$dir"
 			curl -sf "$ORCHYD/code.bundle" -o "/tmp/$1.bundle"
 			git clone -q -b "$2" "/tmp/$1.bundle" "$dir"; rm "/tmp/$1.bundle"
 			cd "$dir"
-			git config user.name "$5"; git config user.email "$(echo "$5" | tr 'A-Z ' 'a-z-')@orchy.invalid"
+			git config user.name "$5"; git config user.email "$6"
 			if git rev-parse -q --verify "refs/remotes/origin/$3" >/dev/null; then git checkout -q -B "$3" "origin/$3"
 			else git checkout -q -B "$3" "origin/$4"; fi
 			git branch -q --unset-upstream 2>/dev/null || true
 			if [ -d .githooks ]; then git config core.hooksPath .githooks; fi # the repository's own checks on commits
 		fi
-		cd "$dir"; pwd`, job.Task, h.repo.base, job.Branch, job.Start, job.Author)
+		cd "$dir"; pwd`, job.Task, h.repo.base, job.Branch, job.Start, name, email)
 	if err != nil {
 		return end, err
 	}
@@ -607,9 +612,10 @@ func (h *Hands) Collect(ctx context.Context, task, base, branch string, rescue b
 }
 
 // Check runs a command on a fresh checkout of a task's collected commits, so
-// its result can't come from files that were never committed.
+// its result can't come from files that were never committed. The base branch
+// is there too, as origin's.
 func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout time.Duration) (string, int, error) {
-	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), branch); err != nil {
+	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), h.repo.base, branch); err != nil {
 		return "", -1, err
 	}
 	if err := h.up(ctx); err != nil {

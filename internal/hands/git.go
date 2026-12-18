@@ -19,16 +19,37 @@ type repo struct {
 	dir, from, base string
 }
 
+func gitEnv() []string {
+	return append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=C")
+}
+
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	c := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=C")
+	c.Env = gitEnv()
 	out, err := c.Output()
 	var e *exec.ExitError
 	if errors.As(err, &e) {
-		msg := strings.TrimSpace(string(e.Stderr))
-		return string(out), fmt.Errorf("git %s: %s", args[0], msg)
+		for len(args) > 2 && args[0] == "-c" {
+			args = args[2:]
+		}
+		return string(out), fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(string(e.Stderr)))
 	}
 	return string(out), err
+}
+
+// author is who commits are made as: the person, as the clone has them, since
+// the commits are published as their work. Without one, it is the agent.
+func (r *repo) author(ctx context.Context, agent string) (name, email string) {
+	dir := r.dir
+	if filepath.IsAbs(r.from) {
+		dir = r.from
+	}
+	n, _ := git(ctx, dir, "config", "user.name")
+	e, _ := git(ctx, dir, "config", "user.email")
+	if name, email = strings.TrimSpace(n), strings.TrimSpace(e); name != "" && email != "" {
+		return name, email
+	}
+	return agent, strings.ReplaceAll(strings.ToLower(agent), " ", "-") + "@orchy.invalid"
 }
 
 // refresh brings the base branch up to date.

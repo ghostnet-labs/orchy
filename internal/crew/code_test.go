@@ -25,6 +25,21 @@ type bench struct {
 	resets int
 	saved  int
 	runs   []func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error)
+	github string
+	checks []string
+	opened []string
+	open   func() (string, string, error)
+}
+
+func (b *bench) GitHub(context.Context) string { return b.github }
+func (b *bench) Propose(_ context.Context, branch string) (*pb.PullRequest, error) {
+	return &pb.PullRequest{Repo: b.github, Base: "main", Head: branch, Commit: "abc"}, nil
+}
+func (b *bench) Open(_ context.Context, pr *pb.PullRequest, merge bool) (string, string, error) {
+	b.mu.Lock()
+	b.opened = append(b.opened, fmt.Sprintf("%s %s %s merge=%v", pr.Head, pr.Commit, pr.Title, merge))
+	b.mu.Unlock()
+	return b.open()
 }
 
 func (b *bench) Code(ctx context.Context, j hands.Job, on func(hands.Event)) (hands.Event, error) {
@@ -52,7 +67,11 @@ func (b *bench) Collect(_ context.Context, _, _, _ string, rescue bool) (hands.C
 	}
 	return hands.Change{Commits: 2, Added: 10, Removed: 1, Files: []string{"a.go"}}, nil
 }
-func (b *bench) Check(context.Context, string, string, string, time.Duration) (string, int, error) {
+func (b *bench) Check(_ context.Context, _, _, command string, _ time.Duration) (string, int, error) {
+	b.checks = append(b.checks, command)
+	if strings.Contains(command, "feat: ") {
+		return "fine", 0, nil
+	}
 	return "FAIL: TestX", 1, nil
 }
 func (b *bench) Diff(_ context.Context, base, branch string, _ int) (string, error) {

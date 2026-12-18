@@ -97,6 +97,7 @@ pub struct App {
     pub input: Input,
     pub jump: Option<Jump>,
     pub help: bool,
+    pub reading: Option<usize>,             // the pull request on the card, from this line
     pub stopping: Option<(String, String)>, // room and run, awaiting y
     pub sel: usize,                         // fleet: selected room
     pub inbox: usize,                       // fleet: selected decision
@@ -131,6 +132,7 @@ impl App {
             input: Input::default(),
             jump: None,
             help: false,
+            reading: None,
             stopping: None,
             sel: 0,
             inbox: 0,
@@ -276,6 +278,7 @@ impl App {
         if self.card.as_ref().map(|c| &c.0) != id.as_ref() {
             self.card = id.map(|id| (id, Instant::now()));
             self.other = 0;
+            self.reading = None;
         }
     }
 
@@ -286,6 +289,14 @@ impl App {
             self.quit = true;
         } else if self.help {
             self.help = false;
+        } else if let Some(at) = self.reading {
+            match k.code {
+                KeyCode::Down | KeyCode::Char('j') => self.reading = Some(at + 1),
+                KeyCode::Up | KeyCode::Char('k') => self.reading = Some(at.saturating_sub(1)),
+                KeyCode::PageDown | KeyCode::Char(' ') => self.reading = Some(at + 10),
+                KeyCode::PageUp => self.reading = Some(at.saturating_sub(10)),
+                _ => self.reading = None,
+            }
         } else if let Some((room, run)) = self.stopping.take() {
             if k.code == KeyCode::Char('y')
                 && let Some(i) = self.rooms.iter().position(|r| r.id == room)
@@ -304,6 +315,7 @@ impl App {
                 (KeyCode::Char('a'), _) => self.answer(pb::ApprovalAnswer::Approve),
                 (KeyCode::Char('h'), _) => self.answer(pb::ApprovalAnswer::Hold),
                 (KeyCode::Char('w'), _) => self.answer(pb::ApprovalAnswer::AskWhy),
+                (KeyCode::Char('v'), _) => self.reading = self.card().and_then(|(_, a)| a.pr.as_ref()).map(|_| 0),
                 (KeyCode::Char(']'), _) => self.other += 1,
                 (KeyCode::Char('['), _) => self.other = self.other.saturating_sub(1),
                 (_, Some(i)) => self.room_key(k, i),

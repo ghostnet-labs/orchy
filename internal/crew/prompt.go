@@ -24,7 +24,8 @@ const today = `# Working in this version of orchy
 `
 
 const withCode = `- An Engineer starts by itself on its next task whose dependencies are done, one at a time, in a VM with no internet. Nothing needs to tell it to begin; messages to it while it works reach it at its next step. So create tasks only when you mean them to start, in the order they should run, and put what it must know in the contract.
-- A finished task's commits stay in orchyd's copy of the repository, on the task's branch. Nobody can push or open a pull request in this version; the person fetches the branch. So finished work is usually not in the base branch: a task that needs it must name that task in depends_on, or it starts without it. Say so only when it matters.`
+- A finished task's commits stay on its branch in orchyd's copy of the repository. No agent can push. For a repository on GitHub, work lands by pull request: once a goal's work is done and reviewed, the Director proposes one with request_pr, after reading the repository's rules on pull requests and its template (read_file). The person's card shows it in full, so don't ask for it in chat as well. Merged or not, this version can't see what happens to a pull request after it opens, or push more commits to it; don't guess at either.
+- Finished work is usually not in the base branch yet: a task that needs it must name that task in depends_on, or it starts without it. Say so only when it matters.`
 
 const withoutCode = `- This room has no repository, so no Engineer can work in it and no task can be carried out. You can plan: queue work, start a goal, write tasks with contracts, ask for decisions. Say plainly that it can't run; never suggest it is under way.`
 
@@ -152,6 +153,9 @@ func board(s *state) []string {
 		if c := t.contract; c != nil {
 			l += fmt.Sprintf("; estimate %d min, %d tokens; files: %s; done when: %s",
 				c.GetEstimate().GetMinutes(), c.GetEstimate().GetTokens(), strings.Join(c.Files, ", "), strings.Join(c.Criteria, " | "))
+		}
+		if t.pr != "" {
+			l += "; pull request: " + t.pr
 		}
 		if t.reason != "" && t.reason != "started" {
 			l += "; last word: " + clip(t.reason, 300)

@@ -77,7 +77,7 @@ func setup(t *testing.T, upstream string) (*Hands, *office, string) {
 		t.Skip("the runner needs node")
 	}
 	src, dir, home := t.TempDir(), t.TempDir(), t.TempDir()
-	sh(t, src, `git init -q -b main; echo one > a.txt; git add .; git commit -qm "feat: start"`)
+	sh(t, src, `git init -q -b main; git config user.name Pat; git config user.email pat@example.com; echo one > a.txt; git add .; git commit -qm "feat: start"`)
 	sdk, _ := filepath.Abs("testdata/fake-sdk.mjs")
 	o := &office{}
 	h := New(Config{Dir: dir, From: src, Base: "main", Upstream: upstream, Key: func() (string, error) { return "the-real-key", nil },
@@ -146,15 +146,15 @@ RUN echo loose > b.txt`), on)
 	if got := sh(t, src, "git branch --format='%(refname:short)'"); got != "main" {
 		t.Errorf("the person's clone gained %q", got)
 	}
-	if got := sh(t, h.Repo(), "git log -1 --format='%an <%ae>' orchy/t-1"); got != "Kai <kai@orchy.invalid>" {
+	if got := sh(t, h.Repo(), "git log -1 --format='%an <%ae>' orchy/t-1"); got != "Pat <pat@example.com>" {
 		t.Errorf("author %q", got)
 	}
 	if d, err := h.Diff(ctx, "main", "orchy/t-1", 10_000); err != nil || !strings.Contains(d, "+two") {
 		t.Errorf("diff %q %v", d, err)
 	}
 	// A check sees only what was committed, and can't disturb the task's checkout.
-	out, code, err := h.Check(ctx, "T-1", "orchy/t-1", "cat a.txt; echo mess > a.txt; exit 3", time.Minute)
-	if err != nil || code != 3 || out != "one\ntwo\n" {
+	out, code, err := h.Check(ctx, "T-1", "orchy/t-1", "cat a.txt; git log --format=%s origin/main; echo mess > a.txt; exit 3", time.Minute)
+	if err != nil || code != 3 || out != "one\ntwo\nfeat: start\n" {
 		t.Errorf("check: %q %d %v", out, code, err)
 	}
 

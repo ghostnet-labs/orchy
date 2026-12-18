@@ -53,7 +53,8 @@ type task struct {
 	state                          pb.TaskState
 	contract                       *pb.Contract
 	deps                           []string
-	sent                           int // times a review sent it back
+	sent                           int    // times a review sent it back
+	pr                             string // its pull request, once opened
 }
 
 var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
@@ -131,6 +132,9 @@ type approval struct {
 	options         []string
 	recommended     int32
 	open            bool
+	task            string
+	pr              *pb.PullRequest // what it asks to open, if it does
+	done            bool            // orchyd carried out the answer, or tried to
 }
 
 type consult struct{ id, from, to, question string }
@@ -328,7 +332,8 @@ func (s *state) apply(ev *pb.Event) {
 		say(false, " decided: %s", d)
 	case *pb.Event_ApprovalRequested:
 		x := b.ApprovalRequested
-		s.approvals = append(s.approvals, &approval{x.ApprovalId, ev.ActorId, x.Summary, x.Options, x.RecommendedOption, true})
+		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
+			open: true, task: ev.TaskId, pr: x.PullRequest})
 		say(false, " asked the person to decide: %s", x.Summary)
 	case *pb.Event_ApprovalAnswered:
 		x := b.ApprovalAnswered
@@ -338,6 +343,17 @@ func (s *state) apply(ev *pb.Event) {
 				say(false, " %s: %s", answerText(a, x), a.summary)
 			}
 		}
+	case *pb.Event_GateExecuted:
+		x := b.GateExecuted
+		for _, a := range s.approvals {
+			if a.id == x.ApprovalId {
+				a.done = true
+				if t := s.task(a.task); t != nil && x.Gate == pb.Gate_GATE_OPEN_PR && !x.Failed {
+					t.pr = x.Url
+				}
+			}
+		}
+		say(false, " %s %s", x.Result, x.Url)
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunFinished:
