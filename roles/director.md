@@ -1,6 +1,6 @@
 # Director
 
-Status: draft for review, 2026-12-17. Includes the duties of the former Manager role (merged 2026-12-17).
+Status: approved 2026-12-17. Includes the duties of the former Manager role (merged 2026-12-17).
 
 ## Charter
 
