@@ -1,0 +1,185 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"sync"
+
+	"github.com/coder/websocket"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/room"
+)
+
+// conn is one client: frames from it are handled in order, and frames to it
+// from every subscription go through one writer.
+type conn struct {
+	s    *Server
+	ws   *websocket.Conn
+	json bool
+
+	wmu  sync.Mutex
+	mu   sync.Mutex
+	subs map[string]context.CancelFunc // room id → its forwarding goroutine
+}
+
+func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
+	// websocket.Accept refuses cross-origin pages by default.
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	ws.SetReadLimit(1 << 20)
+	c := &conn{s: s, ws: ws, json: r.URL.Query().Get("json") == "1", subs: map[string]context.CancelFunc{}}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer func() {
+		cancel()
+		ws.CloseNow()
+	}()
+	for {
+		typ, data, err := ws.Read(ctx)
+		if err != nil {
+			return
+		}
+		f := &pb.ClientFrame{}
+		if typ == websocket.MessageText {
+			err = protojson.Unmarshal(data, f)
+		} else {
+			err = proto.Unmarshal(data, f)
+		}
+		if err != nil {
+			c.send(ctx, errFrame("", "bad_frame", err.Error()))
+			continue
+		}
+		c.handle(ctx, f)
+	}
+}
+
+func (c *conn) send(ctx context.Context, f *pb.ServerFrame) error {
+	var (
+		data []byte
+		err  error
+		typ  = websocket.MessageBinary
+	)
+	if c.json {
+		data, err = protojson.Marshal(f)
+		typ = websocket.MessageText
+	} else {
+		data, err = proto.Marshal(f)
+	}
+	if err != nil {
+		return err
+	}
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	return c.ws.Write(ctx, typ, data)
+}
+
+func errFrame(reqID, code, msg string) *pb.ServerFrame {
+	return &pb.ServerFrame{Frame: &pb.ServerFrame_Error{Error: &pb.Error{RequestId: reqID, Code: code, Message: msg}}}
+}
+
+func (c *conn) handle(ctx context.Context, f *pb.ClientFrame) {
+	switch x := f.Frame.(type) {
+	case *pb.ClientFrame_Subscribe:
+		if err := c.subscribe(ctx, x.Subscribe); err != nil {
+			c.send(ctx, errFrame(f.RequestId, "subscribe", err.Error()))
+		}
+	case *pb.ClientFrame_Unsubscribe:
+		c.mu.Lock()
+		if stop, ok := c.subs[x.Unsubscribe.RoomId]; ok {
+			stop()
+			delete(c.subs, x.Unsubscribe.RoomId)
+		}
+		c.mu.Unlock()
+	case *pb.ClientFrame_Command:
+		res := c.s.command(ctx, x.Command)
+		res.RequestId = f.RequestId
+		c.send(ctx, &pb.ServerFrame{Frame: &pb.ServerFrame_Result{Result: res}})
+	default:
+		c.send(ctx, errFrame(f.RequestId, "unsupported", "this frame isn't handled yet"))
+	}
+}
+
+// subscribe replays the room after the client's last seq, then forwards it live.
+// A subscriber that falls behind is dropped by the room; the client then gets an
+// error frame and subscribes again from the last seq it saw.
+func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
+	r, err := c.s.Room(sub.RoomId)
+	if err != nil {
+		return err
+	}
+	past, live, err := r.Subscribe(ctx, sub.AfterSeq, sub.IncludeLiveOutput)
+	if err != nil {
+		return err
+	}
+	sctx, stop := context.WithCancel(ctx)
+	c.mu.Lock()
+	if old, ok := c.subs[sub.RoomId]; ok {
+		old()
+	}
+	c.subs[sub.RoomId] = stop
+	c.mu.Unlock()
+
+	go func() {
+		defer r.Unsubscribe(live)
+		for _, ev := range past {
+			if c.send(sctx, &pb.ServerFrame{Frame: &pb.ServerFrame_Event{Event: ev}}) != nil {
+				return
+			}
+		}
+		if sub.IncludeLiveOutput {
+			c.sendRecentOutput(sctx, r, past)
+		}
+		for {
+			select {
+			case <-sctx.Done():
+				return
+			case f, ok := <-live.C:
+				if !ok {
+					c.send(sctx, errFrame("", "behind", "fell too far behind; subscribe again from the last seq"))
+					return
+				}
+				if c.send(sctx, f) != nil {
+					return
+				}
+			}
+		}
+	}()
+	return nil
+}
+
+// sendRecentOutput sends the tail of each run still going, so a client that
+// joins mid-run sees its recent output.
+func (c *conn) sendRecentOutput(ctx context.Context, r *room.Room, past []*pb.Event) {
+	running := map[string]bool{}
+	var order []string
+	for _, ev := range past {
+		switch ev.Body.(type) {
+		case *pb.Event_RunStarted:
+			if !running[ev.RunId] {
+				order = append(order, ev.RunId)
+			}
+			running[ev.RunId] = true
+		case *pb.Event_RunFinished, *pb.Event_RunInterrupted:
+			running[ev.RunId] = false
+		}
+	}
+	for _, id := range order {
+		if !running[id] {
+			continue
+		}
+		chunks, err := r.Output(ctx, id, 200)
+		if err != nil && !errors.Is(err, context.Canceled) {
+			return
+		}
+		for _, ch := range chunks {
+			if c.send(ctx, &pb.ServerFrame{Frame: &pb.ServerFrame_Output{Output: ch}}) != nil {
+				return
+			}
+		}
+	}
+}

@@ -1,0 +1,148 @@
+// Package server is orchyd's API: one WebSocket per client on 127.0.0.1,
+// carrying orchy.v1 ClientFrame and ServerFrame messages (binary protobuf, or
+// protojson text frames with ?json=1 for debugging), and the web UI's files.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/ghostnet-labs/orchy/internal/room"
+)
+
+type Server struct {
+	dataDir string
+	ui      fs.FS
+
+	mu    sync.Mutex
+	rooms map[string]*room.Room
+}
+
+// New serves the rooms under dataDir/rooms and the web UI's built files in ui
+// (nil to serve no UI).
+func New(dataDir string, ui fs.FS) (*Server, error) {
+	if err := os.MkdirAll(filepath.Join(dataDir, "rooms"), 0o700); err != nil {
+		return nil, err
+	}
+	return &Server{dataDir: dataDir, ui: ui, rooms: map[string]*room.Room{}}, nil
+}
+
+var roomID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+// Room opens a room's database, creating it if needed.
+func (s *Server) Room(id string) (*room.Room, error) {
+	if !roomID.MatchString(id) {
+		return nil, fmt.Errorf("room id %q: use lowercase letters, numbers and hyphens", id)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r, ok := s.rooms[id]; ok {
+		return r, nil
+	}
+	r, err := room.Open(filepath.Join(s.dataDir, "rooms", id+".sqlite"), id)
+	if err != nil {
+		return nil, err
+	}
+	s.rooms[id] = r
+	return r, nil
+}
+
+// RoomIDs lists the rooms on disk.
+func (s *Server) RoomIDs() ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(s.dataDir, "rooms", "*.sqlite"))
+	if err != nil {
+		return nil, err
+	}
+	ids := []string{}
+	for _, f := range files {
+		ids = append(ids, strings.TrimSuffix(filepath.Base(f), ".sqlite"))
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
+func (s *Server) Close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, r := range s.rooms {
+		r.Close()
+		delete(s.rooms, id)
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ws", s.serveWS)
+	mux.HandleFunc("GET /api/rooms", func(w http.ResponseWriter, r *http.Request) {
+		ids, err := s.RoomIDs()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(ids)
+	})
+	if s.ui != nil {
+		mux.Handle("GET /", spa(s.ui))
+	}
+	return loopbackOnly(mux)
+}
+
+// loopbackOnly refuses requests whose Host isn't this machine, so a web page
+// can't reach orchyd through DNS rebinding.
+func loopbackOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = r.Host
+		}
+		ip := net.ParseIP(strings.Trim(host, "[]"))
+		if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			http.Error(w, "orchyd answers only on this machine", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// spa serves the UI's files, falling back to index.html for client routes.
+func spa(ui fs.FS) http.Handler {
+	files := http.FileServerFS(ui)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if name != "" {
+			if _, err := fs.Stat(ui, name); err != nil {
+				r = r.Clone(r.Context())
+				r.URL.Path = "/"
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// Serve listens on addr until ctx ends.
+func (s *Server) Serve(ctx context.Context, addr string) error {
+	srv := &http.Server{Addr: addr, Handler: s.Handler()}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	go func() {
+		<-ctx.Done()
+		srv.Close()
+	}()
+	if err := srv.Serve(ln); err != http.ErrServerClosed {
+		return err
+	}
+	return nil
+}

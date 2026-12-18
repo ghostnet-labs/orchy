@@ -100,3 +100,10 @@ func applyMessages(ctx context.Context, tx *sql.Tx, ev *pb.Event) error {
 		b.MessagePosted.Kind, b.MessagePosted.Text)
 	return err
 }
+
+// HasMember reports whether id has joined the room and not left.
+func (r *Room) HasMember(ctx context.Context, id string) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM members WHERE member_id = ? AND left_seq IS NULL`, id).Scan(&n)
+	return n > 0, err
+}

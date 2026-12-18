@@ -1,0 +1,132 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"google.golang.org/protobuf/proto"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+)
+
+func start(t *testing.T) (*Server, string) {
+	t.Helper()
+	s, err := New(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(func() { ts.Close(); s.Close() })
+	return s, ts.URL
+}
+
+type client struct {
+	t  *testing.T
+	ws *websocket.Conn
+}
+
+func dial(t *testing.T, url string) *client {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(url, "http")+"/ws", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.CloseNow() })
+	return &client{t, ws}
+}
+
+func (c *client) send(f *pb.ClientFrame) {
+	c.t.Helper()
+	data, _ := proto.Marshal(f)
+	if err := c.ws.Write(context.Background(), websocket.MessageBinary, data); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *client) next() *pb.ServerFrame {
+	c.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, data, err := c.ws.Read(ctx)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	f := &pb.ServerFrame{}
+	if err := proto.Unmarshal(data, f); err != nil {
+		c.t.Fatal(err)
+	}
+	return f
+}
+
+func say(text string) *pb.ClientFrame {
+	return &pb.ClientFrame{RequestId: "r-" + text, Frame: &pb.ClientFrame_Command{Command: &pb.Command{RoomId: "demo",
+		Action: &pb.Command_SendMessage{SendMessage: &pb.SendMessage{Text: text}}}}}
+}
+
+func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
+	_, url := start(t)
+	a := dial(t, url)
+	a.send(say("first, @Kai"))
+	if r := a.next().GetResult(); !r.GetOk() || r.RequestId != "r-first, @Kai" || r.EventSeq != 1 {
+		t.Fatalf("result: %v", r)
+	}
+
+	b := dial(t, url)
+	b.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "demo"}}})
+	ev := b.next().GetEvent()
+	if ev.GetSeq() != 1 || ev.ActorId != Person || ev.GetMessagePosted().GetMentions()[0] != "kai" {
+		t.Fatalf("replayed: %v", ev)
+	}
+	a.send(say("second"))
+	if ev := b.next().GetEvent(); ev.GetSeq() != 2 || ev.GetMessagePosted().GetText() != "second" {
+		t.Fatalf("live: %v", ev)
+	}
+}
+
+func TestRosterRefusesClaudeBelowOpus(t *testing.T) {
+	_, url := start(t)
+	c := dial(t, url)
+	upsert := func(model string) *pb.CommandResult {
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Command{Command: &pb.Command{RoomId: "demo",
+			Action: &pb.Command_UpsertMember{UpsertMember: &pb.UpsertMember{MemberId: "kai",
+				Config: &pb.MemberConfig{Name: "Kai", Role: pb.Role_ROLE_ENGINEER, Model: model}}}}}})
+		return c.next().GetResult()
+	}
+	if r := upsert("claude-sonnet-5-5"); r.GetOk() || !strings.Contains(r.Message, "below Opus") {
+		t.Fatalf("sonnet: %v", r)
+	}
+	if r := upsert("claude-opus-5-5"); !r.GetOk() {
+		t.Fatalf("opus: %v", r)
+	}
+	if r := upsert("claude-opus-5-5"); !r.GetOk() || r.EventSeq != 2 {
+		t.Fatalf("update: %v", r)
+	}
+}
+
+func TestOnlyLoopbackHostsAreServed(t *testing.T) {
+	_, url := start(t)
+	req, _ := http.NewRequest("GET", url+"/api/rooms", nil)
+	req.Host = "evil.example:80"
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+}
+
+func TestBadRoomIDIsRefused(t *testing.T) {
+	s, _ := start(t)
+	if _, err := s.Room("../etc"); err == nil {
+		t.Fatal("opened a room outside the data folder")
+	}
+}

@@ -1,0 +1,84 @@
+package server
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	"github.com/oklog/ulid/v2"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/model"
+)
+
+// Person is the actor id of the human member; agents never send commands.
+const Person = "you"
+
+var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
+
+// command turns one of the person's commands into an event in the room.
+func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult {
+	r, err := s.Room(cmd.RoomId)
+	if err != nil {
+		return &pb.CommandResult{Message: err.Error()}
+	}
+	ev := &pb.Event{ActorId: Person}
+	switch a := cmd.Action.(type) {
+	case *pb.Command_SendMessage:
+		text := strings.TrimSpace(a.SendMessage.Text)
+		if text == "" {
+			return &pb.CommandResult{Message: "the message is empty"}
+		}
+		kind := a.SendMessage.Kind
+		if kind == pb.MessageKind_MESSAGE_KIND_UNSPECIFIED {
+			kind = pb.MessageKind_MESSAGE_KIND_CHAT
+		}
+		var mentions []string
+		for _, m := range mention.FindAllStringSubmatch(text, -1) {
+			mentions = append(mentions, strings.ToLower(m[1]))
+		}
+		ev.ThreadId = a.SendMessage.ThreadId
+		ev.Body = &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
+			MessageId: ulid.Make().String(), Kind: kind, Text: text, Mentions: mentions}}
+	case *pb.Command_AnswerApproval:
+		x := a.AnswerApproval
+		ev.Body = &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
+			ApprovalId: x.ApprovalId, Answer: x.Answer, ChosenOption: x.ChosenOption, Note: x.Note}}
+	case *pb.Command_QueueAdd:
+		ev.Body = &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{
+			ItemId: ulid.Make().String(), Text: a.QueueAdd.Text, Position: a.QueueAdd.Position}}
+	case *pb.Command_PauseRoom:
+		ev.Body = &pb.Event_RoomPaused{RoomPaused: &pb.RoomPaused{Reason: a.PauseRoom.Reason}}
+	case *pb.Command_ResumeRoom:
+		ev.Body = &pb.Event_RoomResumed{RoomResumed: &pb.RoomResumed{}}
+	case *pb.Command_PauseMember:
+		ev.Body = &pb.Event_MemberStateChanged{MemberStateChanged: &pb.MemberStateChanged{
+			MemberId: a.PauseMember.MemberId, State: pb.MemberState_MEMBER_STATE_PAUSED}}
+	case *pb.Command_ResumeMember:
+		ev.Body = &pb.Event_MemberStateChanged{MemberStateChanged: &pb.MemberStateChanged{
+			MemberId: a.ResumeMember.MemberId, State: pb.MemberState_MEMBER_STATE_IDLE}}
+	case *pb.Command_UpsertMember:
+		x := a.UpsertMember
+		if err := model.CheckModel(x.GetConfig().GetModel()); err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		exists, err := r.HasMember(ctx, x.MemberId)
+		if err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		if exists {
+			ev.Body = &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: x.MemberId, Config: x.Config}}
+		} else {
+			ev.Body = &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: x.MemberId, Config: x.Config}}
+		}
+	case *pb.Command_RemoveMember:
+		ev.Body = &pb.Event_MemberLeft{MemberLeft: &pb.MemberLeft{MemberId: a.RemoveMember.MemberId}}
+	default:
+		return &pb.CommandResult{Message: "this command isn't built yet"}
+	}
+	got, err := r.Append(ctx, ev)
+	if err != nil {
+		return &pb.CommandResult{Message: err.Error()}
+	}
+	return &pb.CommandResult{Ok: true, EventSeq: got.Seq}
+}
