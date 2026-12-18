@@ -84,4 +84,6 @@ An agent's final text is its message, posted to the room as it ends its wake, so
 
 ## Built so far (2026-12-18)
 
-`no_reply`, `search_history`, `note`, `notice`, `ask_peer` and `answer_consult` for everyone; `add_to_queue`, `start_goal`, `finish_goal`, `create_task`, `assign_task`, `set_task_state`, `record_decision`, `pause_agent` and `request_approval` (decisions only) for the Director. They run inside `orchyd` (`internal/crew/tools.go`); serving them over MCP comes with the Engineer's VM. The rest arrive with the features that need them.
+Everyone: `no_reply`, `search_history`, `note`, `notice`, `ask_peer`, `answer_consult`. The Director: `add_to_queue`, `start_goal`, `finish_goal`, `create_task`, `assign_task`, `set_task_state`, `record_decision`, `pause_agent`, `request_approval` (decisions only), and `read_diff`, `read_file` and `run_check` so it can check work when there is no Reviewer. The Engineer: the Agent SDK's `Bash`, `Read`, `Edit`, `Write`, `Glob` and `Grep`, plus `post_status`, `record_fix` and `finish_task`; it commits with git itself, so there is no `commit` tool. The Reviewer: `read_diff`, `read_file` (for both `read_code` and `grep_code`), `run_check` and `verdict`.
+
+They are in `internal/crew/tools.go`, and reach a coding run over MCP. The rest arrive with the features that need them.

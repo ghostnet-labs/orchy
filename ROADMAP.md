@@ -32,16 +32,17 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] OpenAI adapter on the official Go SDK; streaming replies for both
 - [x] `orchyd` refuses any Claude model below Opus in the roster or settings
 - [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
-- [ ] Three agents: Director (done: Morgan answers, plans and asks), Engineer, Reviewer (its loop runs; its tools need the VM), plus you
+- [x] Three agents: Director, Engineer, Reviewer, plus you (the Reviewer moves to another model family with the OpenAI adapter)
 - [x] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [x] Event-driven wakes: @mention, assignment, change to an owned task; no polling
 - [x] Context per wake, built fresh: charter, role prompt and tools (cached); the repo's `AGENTS.md`; roster, decisions, board, Queue, notes, spend; recent messages within the role's cap; the wake reason. `search_history` for older detail
 - [ ] Running thread summaries by Opus 5.5 at low effort past a size threshold, stored in the record
 - [x] Prompt caching on the stable prefix for Anthropic, with cache hits logged
 - [ ] The same for OpenAI
-- [ ] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, `canUseTool` enforcing the role allowlist, Steer via `streamInput`, Stop via `interrupt`, session id kept on the task to resume
-- [ ] Other roles on orchy's own Go agent loop (both providers); their reads and test runs execute in the VM via the runner
-- [ ] Runner treats the stream error after Stop as a normal end; `PreToolUse` hook logs every tool call for the Inspector; golden images carry Node and the Agent SDK preinstalled
+- [x] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, writes kept to the task's checkout, Steer via `streamInput`, Stop via `interrupt`
+- [ ] Resume a cut-off run by session id (it now starts afresh from its checkout)
+- [x] Other roles on orchy's own Go agent loop; the Reviewer's checks run in the VM via the runner (OpenAI still to come)
+- [x] Runner treats the stream error after Stop as a normal end; every tool call is recorded as a step; golden images carry Node and the Agent SDK preinstalled
 - [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
 - [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 
@@ -53,33 +54,36 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] On-demand paid evals with a spending cap
 
 **Isolation (VMs from day one)**
-- [ ] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
-- [ ] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM
-- [ ] Room tools served by `orchyd` over MCP (streamable HTTP, official MCP Go SDK) on its tunnel address
-- [ ] Tart for VMs: golden image per room type, `tart clone` per room or task, reset by delete and re-clone
-- [ ] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack (WireGuard Go library plus gVisor netstack), UDP bound to loopback; `orchyd` closes its socket copies after handing them to Softnet and Tart
-- [ ] Golden images mount the worktree at boot and set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` for the harness
+- [x] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
+- [x] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM
+- [x] Room tools served by `orchyd` over MCP (streamable HTTP, official MCP Go SDK) on its tunnel address
+- [x] Tart for VMs: golden image per room type (`images/build.sh`), cloned per room, reset by delete and re-clone
+- [ ] A VM per task for Linux rooms
+- [x] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack (WireGuard Go library plus gVisor netstack), UDP bound to loopback; `orchyd` closes its socket copies after handing them to Softnet and Tart
+- [x] Golden images start the runner at boot; code goes in and commits come out as git bundles, with no folder shared
 - [ ] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
-- [ ] macOS VM per room, reset between goals (supernova); detect a refused start (two-VM limit) and retry or tell you
-- [ ] Base image for supernova: Homebrew, the Command Line Tools with the 26.5 SDK, Python 3.14; rebuilt on demand, shut down from inside before cloning and checked before use (recipe in `design/spikes/04-supernova-image/`)
-- [ ] Test a macOS VM under Softnet's lockdown with the Agent SDK running in it
-- [ ] Only the task worktree shared in (virtiofs)
+- [x] macOS VM per room, reset between goals; a refused start (two-VM limit) is reported and blocks the task
+- [x] Base image for supernova: Homebrew, the Command Line Tools with the 26.5 SDK, Python 3.14, the runner's boot service; shut down from inside before cloning (provisioned by `design/spikes/04-supernova-image/`, then `images/build.sh macos`)
+- [x] Test a macOS VM under Softnet's lockdown with the Agent SDK running in it
+- [x] Nothing on the Mac shared into the VM
 - [ ] Linux VM per task from a snapshot (for portable repos)
 
 **Work and git**
-- [ ] Tasks with owner, state (todo, doing, review, blocked, done), acceptance criteria and a thread (the Director writes criteria until the Tech Lead arrives in v0.2)
-- [ ] One worktree per task (task = branch = worktree = PR); removed after merge or drop
-- [ ] Read-only reference checkout of the base branch per room, refreshed on merge
+- [x] Tasks with owner, state (todo, doing, review, blocked, done), acceptance criteria and a thread (the Director writes criteria until the Tech Lead arrives in v0.2)
+- [x] One checkout and branch per task, in the VM; its commits kept in `orchyd`'s own copy
+- [x] `orchyd`'s own bare copy of the repository per room, refreshed from your clone; the Director and Reviewer read code from it
 - [ ] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
 
 **The loop**
 - [ ] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
-- [ ] Limits per problem: fix attempts, peer consults, token budget each
+- [x] Limits per problem: fix attempts (a task sent back that often goes to the Director)
+- [ ] Limits per problem: peer consults and a token budget each
 - [ ] Straight-to-you cases: gates, missing access, product decisions
-- [ ] Cause-and-fix events written to the ledger
+- [x] Cause-and-fix events written to the ledger
 - [x] Loop guards: hop limit per thread, a limit of 12 model calls a turn, "no reply needed" as a valid action
 - [x] Daily caps for the room and for each agent, checked before every model call; overrun stops and says so
-- [ ] Budgets per task and per goal
+- [x] A budget per goal; reaching it raises a card, and approving that raises it
+- [ ] A budget per task
 - [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting (decision cards work; the gates arrive with the work behind them)
 - [x] Kill switch: pause the room or one agent, stop a run (UIs; `orchy pause` comes with the CLI)
 
@@ -91,8 +95,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Status**
 - [ ] Milestone updates and a heartbeat (15 min default) in one fixed shape: done, doing, next, on track or behind, ETA
-- [ ] "No change" heartbeats written by `orchyd` from events, no model call
-- [ ] Behind measured against an estimate, not self-reported (estimates by the Director until v0.2)
+- [x] "No change" heartbeats written by `orchyd` from events, no model call
+- [x] Behind measured against an estimate, not self-reported (estimates by the Director until v0.2)
 - [ ] Updates land in full in the task's thread and as one compact row in the room stream; heartbeat rows are muted and hidden by the Status filter; heartbeat interval set per room
 - [ ] Status by goal (goal progress, tasks, ETA) and by agent (crew progress)
 

@@ -31,6 +31,9 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 - `--demo` plays scripted crews in three rooms through the real event log; use it to check UI changes, with screenshots at desktop and narrow widths.
 
 - Agents run in `internal/crew` (the loop, context and room tools) with prompts from `roles/`, which are approved text: change them only with the person's OK, and put what is true only for now in `crew/prompt.go`. Test crew behaviour with `model.Fake`. Provider calls are replayed from `internal/model/testdata/`; after changing the adapter, re-record with `ORCHY_RECORD=1 go test ./internal/model -run ToolRoundTrip` (about a cent, on orchy's own key).
+- Code is worked on in `internal/hands` (one VM per room, the runner inside it, the model proxy, git bundles) on top of `internal/vm` (Tart and Softnet). `runner.mjs` runs inside the VM and is served by `orchyd`, so a change to it needs no new image; tests run it as a local process with a scripted SDK (`testdata/fake-sdk.mjs`). After changing either package, also boot a real VM: `ORCHY_VM=linux go test ./internal/hands -run RealVM -v`, and `macos` (about 30 and 90 seconds, no model spend).
+- Treat everything from a VM as untrusted: never run git, or anything else, in a folder a VM can write to, and keep `check` in `proxy.go` refusing whatever doesn't need to pass.
+- Golden images come from `images/build.sh linux|macos`.
 - `orchyd` without `--demo` runs real agents that spend money in every room not named `demo-…`. For trying things, use a scratch `--data-dir` and a low daily cap.
 
 ## Secrets
