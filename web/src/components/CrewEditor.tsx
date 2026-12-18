@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
-import { hue, roleName, stateName } from "../lib/look";
+import { duty, hue, roleName, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
 
 const models: Record<number, string[]> = {
@@ -9,6 +9,8 @@ const models: Record<number, string[]> = {
   [Provider.OPENAI]: ["gpt-6.3-astra"],
 };
 const efforts: [Effort, string][] = [[Effort.LOW, "low"], [Effort.MEDIUM, "medium"], [Effort.HIGH, "high"], [Effort.XHIGH, "xhigh"], [Effort.MAX, "max"]];
+// Opus doesn't run at low effort; orchyd refuses it too.
+const effortsFor = (model: string) => (model.startsWith("claude-opus-") ? efforts.filter(([e]) => e !== Effort.LOW) : efforts);
 const roles: Role[] = [Role.DIRECTOR, Role.TECH_LEAD, Role.ENGINEER, Role.REVIEWER];
 
 // Defaults per role, from PLAN's Default numbers. The Tech Lead and Reviewer
@@ -48,7 +50,7 @@ export default function CrewEditor() {
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
           <span class="hintline">Add</span>
-          <For each={roles}>{(r) => <button class="chip" onClick={() => startAdd(r)}>+ {roleName[r]}</button>}</For>
+          <For each={roles}>{(r) => <button class="chip" title={duty[r].does} onClick={() => startAdd(r)}>+ {roleName[r]}</button>}</For>
         </div>
       </header>
       <div class="cards">
@@ -67,7 +69,12 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
   const [d, setD] = createSignal<Draft>({ ...p.draft });
   const [msg, setMsg] = createSignal<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = createSignal(false);
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setD({ ...d(), [k]: v }); setMsg(null); };
+  const change = (v: Partial<Draft>) => {
+    const x = { ...d(), ...v };
+    if (!effortsFor(x.model).some(([e]) => e === x.effort)) x.effort = Effort.MEDIUM;
+    setD(x); setMsg(null);
+  };
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => change({ [k]: v });
   const dirty = () => p.fresh || JSON.stringify(d()) !== JSON.stringify(draftOf(p.member!));
   const colour = () => hue[d().role] ?? "#9BA1AB";
   const belowOpus = () => d().model.startsWith("claude-") && !/^claude-(opus|fable|mythos)-/.test(d().model);
@@ -99,6 +106,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
           </div>
         </div>
       </div>
+      <p class="duty">{duty[d().role]?.does} <span>Never {duty[d().role]?.never}.</span></p>
       <div class="fields">
         <label>Role
           <select value={d().role} onChange={(e) => set("role", Number(e.currentTarget.value) as Role)}>
@@ -108,7 +116,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         <label>Provider
           <select value={d().provider} onChange={(e) => {
             const pv = Number(e.currentTarget.value) as Provider;
-            setD({ ...d(), provider: pv, model: models[pv][0] }); setMsg(null);
+            change({ provider: pv, model: models[pv][0] });
           }}>
             <option value={Provider.ANTHROPIC}>Anthropic</option>
             <option value={Provider.OPENAI}>OpenAI</option>
@@ -121,7 +129,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         </label>
         <label class="wide">Effort
           <div class="effort" role="radiogroup" aria-label="Effort">
-            <For each={efforts}>{([e, label]) => (
+            <For each={effortsFor(d().model)}>{([e, label]) => (
               <button type="button" role="radio" aria-checked={d().effort === e} onClick={() => set("effort", e)}>{label}</button>
             )}</For>
           </div>

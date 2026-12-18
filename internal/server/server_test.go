@@ -111,10 +111,11 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 func TestRosterRefusesClaudeBelowOpus(t *testing.T) {
 	_, url := start(t)
 	c := dial(t, url)
+	effort := pb.Effort_EFFORT_HIGH
 	upsert := func(model string) *pb.CommandResult {
 		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Command{Command: &pb.Command{RoomId: "demo",
 			Action: &pb.Command_UpsertMember{UpsertMember: &pb.UpsertMember{MemberId: "kai",
-				Config: &pb.MemberConfig{Name: "Kai", Role: pb.Role_ROLE_ENGINEER, Model: model}}}}}})
+				Config: &pb.MemberConfig{Name: "Kai", Role: pb.Role_ROLE_ENGINEER, Model: model, Effort: effort}}}}}})
 		return c.next().GetResult()
 	}
 	if r := upsert("claude-sonnet-5-5"); r.GetOk() || !strings.Contains(r.Message, "below Opus") {
@@ -125,6 +126,10 @@ func TestRosterRefusesClaudeBelowOpus(t *testing.T) {
 	}
 	if r := upsert("claude-opus-5-5"); !r.GetOk() || r.EventSeq != 2 {
 		t.Fatalf("update: %v", r)
+	}
+	effort = pb.Effort_EFFORT_LOW
+	if r := upsert("claude-opus-5-5"); r.GetOk() || !strings.Contains(r.Message, "medium effort or above") {
+		t.Fatalf("opus at low effort: %v", r)
 	}
 }
 

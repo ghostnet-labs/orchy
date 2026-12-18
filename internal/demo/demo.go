@@ -236,7 +236,7 @@ func member(id, name string, role pb.Role, prov pb.Provider, model string, effor
 
 func subagent(id, name, parent, model string) *pb.Event {
 	return &pb.Event{ActorId: parent, Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
-		Name: name, Role: pb.Role_ROLE_SUBAGENT, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: model, Effort: pb.Effort_EFFORT_LOW, ParentId: parent}}}}
+		Name: name, Role: pb.Role_ROLE_SUBAGENT, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: model, Effort: pb.Effort_EFFORT_MEDIUM, ParentId: parent}}}}
 }
 
 func person() *pb.Event { return member(you, "You", pb.Role_ROLE_PERSON, 0, "", 0, 0, 0) }

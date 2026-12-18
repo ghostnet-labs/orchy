@@ -78,7 +78,7 @@ The crew decides how to do the work; you decide what they work on, what it may c
 - **Tasks are the truth, chat is discussion.** Each task has an owner, a state (todo, doing, review, blocked, done), acceptance criteria and its own thread.
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
 - **Context per agent (decided 2026-12-17):** every wake builds the agent's context fresh from the room's record instead of carrying one growing conversation. In order, most stable first so prompt caching covers it: (1) the team charter, the role prompt and the tool list; (2) the room's decisions and a summary of the repository's `AGENTS.md`; (3) the board; (4) the agent's own notes, capped and kept tidy by the agent; (5) a running summary of each thread it is in, plus the most recent messages in full; (6) the reason it woke. Each role has a context cap per wake, smaller for the Director so it stays quick. Anything older comes from `search_history`.
-- **Running summaries** are written by Claude Opus 5.5 at low effort when a thread passes a size threshold, and stored in the room's record so they can be rebuilt. Summaries can drop detail; `search_history` is the backstop.
+- **Running summaries** are written by Claude Opus 5.5 at medium effort when a thread passes a size threshold, and stored in the room's record so they can be rebuilt. Summaries can drop detail; `search_history` is the backstop.
 - **The Engineer's coding run is the exception:** one Agent SDK session per task that compacts its own context and resumes by session id.
 - **Per-agent notes** for what one agent wants to remember.
 
@@ -189,7 +189,7 @@ Starting values, all editable per room in Settings. First guesses, to be tuned f
 | Heartbeat while working | every 15 minutes |
 | Active goals | 1 at a time |
 | Subagents (v0.4) | start at 3 or more independent ready tasks; at most 2 at once per agent |
-| Effort | Director medium, Tech Lead high, Engineer high, Reviewer high, summaries low |
+| Effort | Director medium, Tech Lead high, Engineer high, Reviewer high, summaries medium; Opus never runs at low |
 | Context cap per wake | Director 40k tokens, Tech Lead 120k, Reviewer 200k; the Engineer's SDK session manages its own |
 | Agent notes | 2k tokens each |
 | Summarize a thread | past 30 messages or 20k tokens |
@@ -495,3 +495,5 @@ Note: this Mac's Xcode Command Line Tools (26.6) are older than macOS 27, which 
 - 2026-12-18: `orchy --install` builds orchy from its checkout into `~/.local/bin` and runs `orchyd` as a login agent (`com.ghostnet.orchyd`); run again to update, `--status` and `--uninstall` beside it. An update refuses to cut off agents at work unless told `--now`. Always running needed two guards. A crash loop would wake an agent again at each start, at a cost no cap sees because a cut-off run records none, so one cut off three times in a row is paused. And one `orchyd` locks its data folder, since two on the same rooms would run every agent twice.
 - 2026-12-18: installed on this Mac as a login agent. From there it read the key, started a macOS VM and answered, 30 seconds after being asked.
 - 2026-12-18: needs-you cards show as Mac notifications through a small app, with the reminder the settings already promised. Learned the hard way: macOS 27 refuses an app that calls itself background-only, or runs from a temporary folder, without asking, and remembers the refusal for that bundle identifier, so test copies need identifiers of their own.
+- 2026-12-18: Opus no longer runs at low effort anywhere: the Crew tab doesn't offer it, `orchyd` refuses it, and thread summaries will use medium (they were to use low, so they will cost more). Each card in the Crew tab says what the member is responsible for and never does, from the role charters.
+- 2026-12-18: the room follows the newest message until you scroll up. It took content arriving, or another room's, for you scrolling, and then stopped following for good.

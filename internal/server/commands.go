@@ -70,6 +70,9 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if err := model.CheckModel(x.GetConfig().GetModel()); err != nil {
 			return &pb.CommandResult{Message: err.Error()}
 		}
+		if c := x.GetConfig(); c.GetEffort() == pb.Effort_EFFORT_LOW && strings.HasPrefix(c.GetModel(), "claude-opus-") {
+			return &pb.CommandResult{Message: "Opus runs at medium effort or above here"}
+		}
 		exists, err := r.HasMember(ctx, x.MemberId)
 		if err != nil {
 			return &pb.CommandResult{Message: err.Error()}

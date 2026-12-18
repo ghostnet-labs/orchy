@@ -75,7 +75,6 @@ export function LiveRun() {
   const r = followed;
   // The output stays on its newest line unless the person scrolls up.
   const pin = pinBottom();
-  createEffect(on(() => r()?.out.length, pin.follow));
   createEffect(on(() => r()?.id, pin.reset));
   const task = () => (r() ? room.tasks[r()!.task] : undefined);
   const member = () => (r() ? room.members[r()!.member] : undefined);
@@ -129,9 +128,9 @@ export function LiveRun() {
             );
           }}</For>
         </div>
-        <div class="term m" role="log" aria-label="Live output" ref={pin.ref} onScroll={pin.onScroll}>
+        <div class="term m" role="log" aria-label="Live output" ref={pin.box} onScroll={pin.onScroll}>
           <div class="term-head"><span>live output · step {r()!.steps.length}</span><span>stdout + stderr</span></div>
-          <div>
+          <div ref={pin.content}>
             <For each={r()!.out}>{(l, i) => (
               <div class={i() === r()!.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "#C9CED6" }}>
                 {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}

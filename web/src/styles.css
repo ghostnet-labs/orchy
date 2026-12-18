@@ -87,7 +87,9 @@ button { font: inherit; color: inherit; }
 
 /* Room stream */
 .roomp { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.streambox { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .stream { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px; }
+.newest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: var(--lime); color: var(--bg); border: 0; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgb(0 0 0 / .5); }
 .filters { display: flex; gap: 4px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .filters button { background: none; border: 0; padding: 2px 8px; border-radius: 5px; color: var(--muted); font-family: var(--mono); font-size: 11px; cursor: pointer; }
 .filters button[aria-pressed="true"] { background: var(--line); color: var(--fg); }
@@ -183,6 +185,8 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .name-input { background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--fg); font: inherit; font-size: 16px; font-weight: 600; padding: 2px 6px; margin-left: -7px; width: 100%; }
 .name-input:hover, .name-input:focus { border-color: var(--line-strong); outline: none; }
 .sub { font-size: 11px; color: var(--muted); }
+.duty { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--fg-2); }
+.duty span { color: var(--muted); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .fields label, .setting { display: grid; gap: 5px; font-size: 11.5px; color: var(--fg-3); }
 .fields label.wide { grid-column: 1 / -1; }
@@ -222,7 +226,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
   /* The page scrolls here; the stream and live output keep fixed heights and scroll inside. */
   .app { height: auto; min-height: 100vh; }
   .col { overflow: visible; }
-  .roomp, .liverun { flex: none; }
+  .roomp, .liverun, .streambox { flex: none; }
   .stream { flex: none; height: 60vh; }
   .term { flex: none; height: 340px; }
   .cols { grid-template-columns: 300px minmax(0, 1fr); }

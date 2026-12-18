@@ -36,7 +36,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [x] Event-driven wakes: @mention, assignment, change to an owned task; no polling
 - [x] Context per wake, built fresh: charter, role prompt and tools (cached); the repo's `AGENTS.md`; roster, decisions, board, Queue, notes, spend; recent messages within the role's cap; the wake reason. `search_history` for older detail
-- [ ] Running thread summaries by Opus 5.5 at low effort past a size threshold, stored in the record
+- [ ] Running thread summaries by Opus 5.5 at medium effort past a size threshold, stored in the record
 - [x] Prompt caching on the stable prefix for Anthropic, with cache hits logged
 - [ ] The same for OpenAI
 - [x] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, writes kept to the task's checkout, Steer via `streamInput`, Stop via `interrupt`

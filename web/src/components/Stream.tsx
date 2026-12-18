@@ -46,8 +46,9 @@ export function Stream() {
   const rows = createMemo(() => room.rows.filter(filters[filter()][1]));
   const thinking = createMemo(() => agents().filter((m) => m.state === MemberState.THINKING));
 
+  // Another room or filter, and anything you say yourself, starts at the newest.
   const pin = pinBottom();
-  createEffect(on(() => rows().length, pin.follow));
+  createEffect(on([() => room.id, filter, () => room.rows.filter((r) => r.actor === "you").length], pin.reset));
 
   return (
     <section class="pnl roomp" aria-label="Room">
@@ -57,7 +58,9 @@ export function Stream() {
           <button aria-pressed={filter() === i()} onClick={() => setFilter(i())}>{label}</button>
         )}</For>
       </div>
-      <div class="stream" ref={pin.ref} onScroll={pin.onScroll} aria-live="polite">
+      <div class="streambox">
+      <div class="stream" ref={pin.box} onScroll={pin.onScroll} aria-live="polite">
+      <div ref={pin.content}>
         <For each={rows()}>{(r) => (
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
@@ -88,6 +91,9 @@ export function Stream() {
               <span class="pulse" style={{ display: "inline-block", width: "6px", height: "6px", "border-radius": "50%", background: hueOf(m), "margin-left": "6px" }} /></span>
           </div>
         )}</For>
+      </div>
+      </div>
+      <Show when={pin.away()}><button class="newest" onClick={pin.reset}>↓ Newest</button></Show>
       </div>
       <Composer />
     </section>
