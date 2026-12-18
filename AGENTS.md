@@ -18,6 +18,10 @@ orchy: standing crews of AI agents that coordinate work in rooms. Nothing is bui
 - Add a short body explaining why when it is not obvious.
 - `.githooks/commit-msg` checks this; never skip hooks with `--no-verify`.
 
+## Schema
+
+- The wire format lives in `proto/orchy/v1/`. After changing it, run `buf build && buf lint` (install with `brew install buf`); both must pass. Once clients exist, also run `buf breaking --against '.git#branch=main'` so old clients keep working.
+
 ## Secrets
 
 - `.githooks/pre-commit` runs `gitleaks` on staged changes and blocks any secret. It needs `gitleaks` installed.
