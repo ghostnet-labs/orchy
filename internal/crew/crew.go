@@ -538,7 +538,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if err != nil {
 		return err
 	}
-	sys, err := system(cfg.Role, c.hands != nil)
+	sys, err := system(cfg.Role, c.hands != nil, rules(ctx, s.repo, s.branch))
 	if err != nil {
 		return err
 	}
@@ -547,7 +547,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 		effort = "medium"
 	}
 	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput,
-		Messages: []model.Message{{Role: model.User, Text: brief(s, me, why, rules(ctx, s.repo, s.branch), time.Now())}}}
+		Messages: []model.Message{{Role: model.User, Text: brief(s, me, why, time.Now())}}}
 
 	var took time.Duration
 	var step int32

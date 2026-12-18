@@ -41,7 +41,7 @@ function useOrchydsDNS() {
 
 // ---- Commands ----
 
-const env = { ...process.env, ORCHYD, CI: "1", NO_COLOR: "1", GIT_TERMINAL_PROMPT: "0" };
+const env = { ...process.env, ORCHYD, NO_COLOR: "1", GIT_TERMINAL_PROMPT: "0" };
 const kill = (child) => { try { child && process.kill(-child.pid, "SIGKILL"); } catch {} };
 
 function exec({ execId, argv, worktree, timeoutSeconds }) {
@@ -125,6 +125,8 @@ async function harness(job) {
           ANTHROPIC_BASE_URL: ORCHYD,
           ANTHROPIC_API_KEY: "orchyd-holds-the-real-key",
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          // Test suites can take longer than the harness's two-minute default.
+          BASH_DEFAULT_TIMEOUT_MS: "900000", BASH_MAX_TIMEOUT_MS: "1800000", MCP_TOOL_TIMEOUT: "600000",
           // Its housekeeping calls would use smaller models; orchyd refuses those.
           ANTHROPIC_SMALL_FAST_MODEL: model, ANTHROPIC_DEFAULT_HAIKU_MODEL: model, ANTHROPIC_DEFAULT_SONNET_MODEL: model, ANTHROPIC_DEFAULT_OPUS_MODEL: model,
         },

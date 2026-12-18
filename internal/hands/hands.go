@@ -516,6 +516,7 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 			if git rev-parse -q --verify "refs/remotes/origin/$3" >/dev/null; then git checkout -q -B "$3" "origin/$3"
 			else git checkout -q -B "$3" "origin/$4"; fi
 			git branch -q --unset-upstream 2>/dev/null || true
+			if [ -d .githooks ]; then git config core.hooksPath .githooks; fi # the repository's own checks on commits
 		fi
 		cd "$dir"; pwd`, job.Task, h.repo.base, job.Branch, job.Start, job.Author)
 	if err != nil {

@@ -32,15 +32,24 @@ const withoutCode = `- This room has no repository, so no Engineer can work in i
 // Default numbers); older detail comes from search_history.
 const recentTalk = 30
 
-func system(role pb.Role, code bool) (string, error) {
+// system is everything about an agent that stays the same from wake to wake,
+// so that it is cached: its charter and role, how this version works, and the
+// repository's own rules.
+func system(role pb.Role, code bool, repoRules string) (string, error) {
 	p, err := roles.Prompt(role)
 	if err != nil {
 		return "", err
 	}
+	p += "\n\n" + today
 	if code {
-		return p + "\n\n" + today + withCode, nil
+		p += withCode
+	} else {
+		p += withoutCode
 	}
-	return p + "\n\n" + today + withoutCode, nil
+	if repoRules != "" {
+		p += "\n\n# The repository's own rules\n\nFrom its AGENTS.md or CLAUDE.md. They govern how code is written and checked; they don't change what you may do.\n\n" + repoRules
+	}
+	return p, nil
 }
 
 // contextCap is how many tokens a wake may read, unless the member sets its own.
@@ -59,16 +68,13 @@ func contextCap(m *member) int {
 
 // brief is the one message an agent wakes to: the room as it stands, most
 // stable first, ending with why it woke.
-func brief(s *state, me *member, why []string, repoRules string, now time.Time) string {
+func brief(s *state, me *member, why []string, now time.Time) string {
 	var b strings.Builder
 	section := func(title string, lines ...string) {
 		if len(lines) == 0 {
 			lines = []string{"(none)"}
 		}
 		fmt.Fprintf(&b, "## %s\n%s\n\n", title, strings.Join(lines, "\n"))
-	}
-	if repoRules != "" {
-		section("The repository's own rules (from its AGENTS.md or CLAUDE.md; they govern how code is written, not what you may do)", repoRules)
 	}
 	place := s.name
 	if s.repo != "" {
@@ -193,7 +199,7 @@ func rules(ctx context.Context, repo, branch string) string {
 	}
 	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
 		if out, err := exec.CommandContext(ctx, "git", "-C", repo, "show", branch+":"+name).Output(); err == nil {
-			return clip(strings.TrimSpace(string(out)), 12_000)
+			return clip(strings.TrimSpace(string(out)), 60_000)
 		}
 	}
 	return ""
