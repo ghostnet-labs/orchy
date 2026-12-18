@@ -3,7 +3,8 @@ import { TaskState } from "../gen/orchy/v1/common_pb";
 import { command, online } from "../lib/conn";
 import { goalTasks, now, spentToday, tokensPerMin } from "../lib/derive";
 import { clock, money, tokens } from "../lib/look";
-import { room } from "../lib/state";
+import { looking, room } from "../lib/state";
+import { missed, openBrief } from "./Brief";
 import { openPalette } from "./Palette";
 
 const segColour: Record<number, string> = {
@@ -33,7 +34,7 @@ export default function Header() {
       </div></Show>
       <div class={`live m ${online() ? "" : "off"}`} role="status">
         <span class={`dot ${online() && !room.paused ? "pulse" : ""}`} />
-        {!online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
+        {looking() ? "THEN" : !online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
       </div>
       <Show when={room.goal}>
         <div class="goal" aria-label={`Goal ${room.goal!.title}, ${pct()}% done`}>
@@ -58,6 +59,7 @@ export default function Header() {
           <b>{money(spentToday())}/{money(cap())}</b>
         </span>
       </div>
+      <Show when={room.id}><button class="chip" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button></Show>
       <button class="chip find" onClick={openPalette}>Find<kbd>⌘K</kbd></button>
       <Show when={room.id}><button class={`chip ${room.paused ? "" : "danger"}`} onClick={() =>
         command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } })}>

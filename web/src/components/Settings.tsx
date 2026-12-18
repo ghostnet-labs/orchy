@@ -10,7 +10,7 @@ import { setView } from "./Tabs";
 const defaults: Settings = {
   dailyCap: 20, heartbeatMinutes: 15, activeGoalLimit: 1, hopLimit: 8, fixAttempts: 3, peerConsults: 2,
   consultTokens: 50_000, taskBudgetFactor: 1.5, needsYouReminderMinutes: 30, summaryAfterMessages: 30, summaryAfterTokens: 20_000,
-  registries: [], digestHour: 0,
+  registries: [], digestHour: 0, helpers: 2,
 };
 
 type Field = { key: Exclude<keyof Settings, "registries">; label: string; unit: string; step: number; min: number; max: number; help: string };
@@ -22,6 +22,7 @@ const groups: { title: string; fields: Field[] }[] = [
   { title: "Limits", fields: [
     { key: "hopLimit", label: "Hop limit", unit: "replies", step: 1, min: 1, max: 50, help: "Agent-to-agent replies in a thread with no task progress before the Director steps in." },
     { key: "fixAttempts", label: "Fix attempts", unit: "per problem", step: 1, min: 1, max: 10, help: "Tries at a fix before asking a peer." },
+    { key: "helpers", label: "Helpers", unit: "at once", step: 1, min: 0, max: 4, help: "With three or more separate tasks, the Engineer and Reviewer work beside this many helpers, on their own budget. Work goes faster and money with it. Linux rooms only." },
     { key: "peerConsults", label: "Peer consults", unit: "per problem", step: 1, min: 0, max: 10, help: "Second opinions before escalating." },
     { key: "consultTokens", label: "Consult size", unit: "tokens", step: 5000, min: 0, max: 1_000_000, help: "Most a single consult may use." },
   ] },
@@ -64,7 +65,7 @@ export default function SettingsPage() {
       hopLimit: f.hopLimit, fixAttempts: f.fixAttempts, peerConsults: f.peerConsults, consultTokens: BigInt(f.consultTokens),
       taskBudgetFactor: f.taskBudgetFactor, needsYouReminderMinutes: f.needsYouReminderMinutes,
       summaryAfterMessages: f.summaryAfterMessages, summaryAfterTokens: BigInt(f.summaryAfterTokens),
-      registries: f.registries, digestHour: f.digestHour,
+      registries: f.registries, digestHour: f.digestHour, helpers: f.helpers,
     } } });
     setMsg({ ok: res.ok, text: res.ok ? "Saved. The crew works to these from now on." : res.message });
   }

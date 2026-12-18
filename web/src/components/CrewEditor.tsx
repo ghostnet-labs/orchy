@@ -31,6 +31,12 @@ const preset: Record<number, { name: string; provider: Provider; model: string; 
 type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number; instructions: string; tools: string[] };
 const draftOf = (m: Member): Draft => ({ id: m.id, name: m.name, role: m.role, provider: m.provider, model: m.model, effort: m.effort, budget: m.budget, ctxCap: m.ctxCap, instructions: m.instructions, tools: m.tools });
 
+/** A member as orchyd takes it. */
+export const configOf = (m: Member) => ({
+  name: m.name, role: m.role, provider: m.provider, model: m.model, effort: effortsFor(m.model).some(([e]) => e === m.effort) ? m.effort : Effort.MEDIUM,
+  budget: { micros: BigInt(Math.round(m.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(m.ctxCap)), parentId: "", instructions: m.instructions, tools: m.tools,
+});
+
 // The crew editor: change anyone's name, role, model, effort, budget and
 // context cap, add someone, or remove them. Every change lands as an event,
 // and the agent's next call uses it, with no restart.

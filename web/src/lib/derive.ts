@@ -2,11 +2,13 @@
 import { createMemo, createSignal } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { MemberState, Role, RunKind, TaskState } from "../gen/orchy/v1/common_pb";
-import { room, type Run } from "./state";
+import { looking, room, type Run } from "./state";
 
 // One clock for the whole page, so every timer ticks together.
-export const [now, setNow] = createSignal(Date.now());
+const [clockNow, setNow] = createSignal(Date.now());
 setInterval(() => setNow(Date.now()), 1000);
+// While looking back, it is then.
+export const now = () => looking() || clockNow();
 
 export const agents = createMemo(() =>
   room.order.map((id) => room.members[id]).filter((m) => m && !m.left && m.role !== Role.PERSON));

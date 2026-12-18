@@ -1,6 +1,7 @@
 // The room as the UI sees it: every panel reads this store, and the store is
 // built only by folding the room's events (and live output) in order, the same
 // way orchyd builds its views.
+import { batch, createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Event } from "../gen/orchy/v1/events_pb";
@@ -18,11 +19,11 @@ export type Member = {
 export type Settings = {
   dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
   peerConsults: number; consultTokens: number; taskBudgetFactor: number; needsYouReminderMinutes: number;
-  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number;
+  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number; helpers: number;
 };
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
-  estMin: number; estTokens: number; files: string[]; criteria: string[]; behindMin: number; createdAt: number; moves: number[];
+  estMin: number; estTokens: number; files: string[]; criteria: string[]; behindMin: number; createdAt: number; moves: number[]; deps: string[];
   pr?: { url: string; state: "open" | "failing" | "merged" | "closed" };
 };
 export type Step = { index: number; tool: string; summary: string; at: number; ms: number; failed: boolean };
@@ -30,7 +31,7 @@ export type Line = { seq: bigint; stream: OutputStream; text: string };
 export type Run = {
   id: string; member: string; task: string; kind: RunKind; model: string; effort: Effort;
   start: number; end: number; result: RunResult; steps: Step[];
-  tokensIn: number; tokensOut: number; cacheRead: number; cost: number; summary: string; check: string;
+  tokensIn: number; tokensOut: number; cacheRead: number; cost: number; latency: number; summary: string; check: string; forkedFrom: string;
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
   partial: boolean; // the last line isn't finished
   writing: string; // what the agent has written since its last step
@@ -59,17 +60,41 @@ export type Room = {
   rows: Row[]; approvals: Approval[]; status: Record<string, Status>;
   queue: { id: string; text: string; urgent: boolean }[];
   notices: { id: string; what: string; where: string }[];
+  decisions: { seq: number; at: number; actor: string; what: string; why: string }[];
   lastSeq: bigint; loaded: boolean; loadedSeq: number; // rows after loadedSeq arrived live
 };
 
 const empty = (id: string): Room => ({
   id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, goals: {}, isolation: 0, settings: null,
-  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], notices: [],
+  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], notices: [], decisions: [],
   lastSeq: 0n, loaded: false, loadedSeq: 0,
 });
 
 export const [room, setRoom] = createStore<Room>(empty(""));
-export const resetRoom = (id: string) => setRoom(empty(id));
+
+// Everything the room has sent, so that it can be shown as it was at any time.
+let history: Event[] = [], outputs: OutputChunk[] = [];
+const [past, setPast] = createSignal(0);
+/** The time the person is looking back at, or 0 for now. */
+export const looking = past;
+export const oldest = () => (history[0]?.at ? timestampMs(history[0].at) : Date.now());
+/** The newest event there is, whatever time is on screen. */
+export const newest = () => history.at(-1)?.seq ?? 0n;
+const when = (ev: Event) => (ev.at ? timestampMs(ev.at) : 0);
+
+/** Shows the room as it was at a time, or with 0 as it is. */
+export function travel(to: number) {
+  const back = !past() || (to !== 0 && to < past()); // forward only adds
+  batch(() => {
+    const from = back || !to ? 0n : room.lastSeq;
+    if (from === 0n) setRoom({ ...empty(room.id), loaded: true, loadedSeq: Number(newest()) });
+    setPast(to);
+    setRoom(produce((r) => { for (const ev of history) if (ev.seq > from && (!to || when(ev) <= to)) fold(r, ev); }));
+    if (!to) for (const c of outputs) showOutput(c);
+  });
+}
+
+export const resetRoom = (id: string) => { history = []; outputs = []; setPast(0); setRoom(empty(id)); };
 
 const num = (b: bigint | undefined) => Number(b ?? 0n);
 const usd = (m?: { micros: bigint }) => num(m?.micros) / 1e6;
@@ -81,7 +106,7 @@ function setSettings(r: Room, s: RoomSettings) {
     dailyCap: usd(s.dailyCap), heartbeatMinutes: s.heartbeatMinutes, activeGoalLimit: s.activeGoalLimit, hopLimit: s.hopLimit,
     fixAttempts: s.fixAttempts, peerConsults: s.peerConsults, consultTokens: num(s.consultTokens), taskBudgetFactor: s.taskBudgetFactor,
     needsYouReminderMinutes: s.needsYouReminderMinutes, summaryAfterMessages: s.summaryAfterMessages, summaryAfterTokens: num(s.summaryAfterTokens),
-    registries: [...s.registries], digestHour: s.digestHour,
+    registries: [...s.registries], digestHour: s.digestHour, helpers: s.helpers,
   };
 }
 
@@ -97,8 +122,13 @@ function row(r: Room, ev: Event, kind: Kind, text: string, extra: Partial<Row> =
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
 export function applyEvent(ev: Event) {
-  if (ev.seq <= room.lastSeq) return; // replays after a reconnect may overlap
-  setRoom(produce((r) => {
+  if (ev.seq <= newest()) return; // replays after a reconnect may overlap
+  history.push(ev);
+  if (!past()) setRoom(produce((r) => fold(r, ev)));
+}
+
+function fold(r: Room, ev: Event) {
+  {
     r.lastSeq = ev.seq;
     const at = ev.at ? timestampMs(ev.at) : Date.now();
     const b = ev.body;
@@ -132,6 +162,21 @@ export function applyEvent(ev: Event) {
         const m = r.members[b.value.memberId], c = b.value.config!;
         if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools] });
         if (m && r.loaded) row(r, ev, "EVENT", `changed ${c.name}: ${c.model}, effort ${["", "low", "medium", "high", "xhigh", "max"][c.effort] ?? ""}.`);
+        break;
+      }
+      case "subagentStarted": {
+        const c = b.value.config!, id = b.value.subagentId;
+        r.members[id] = {
+          id, name: c.name, role: Role.SUBAGENT, model: c.model, provider: c.provider, effort: c.effort,
+          state: MemberState.WORKING, left: false, parent: b.value.parentId, budget: 0, ctxCap: 0, instructions: "", tools: [],
+        };
+        if (!r.order.includes(id)) r.order.splice(r.order.indexOf(b.value.parentId) + 1, 0, id); // beside its lead
+        break;
+      }
+      case "subagentFinished": { const m = r.members[b.value.subagentId]; if (m) m.left = true; break; }
+      case "runForked": {
+        const run = r.runs[ev.runId];
+        if (run?.kind === RunKind.CODING) row(r, ev, "EVENT", `had ${run.task} carry on with ${b.value.model.replace(/^claude-/, "")}${b.value.steer ? `: ${b.value.steer}` : ""}.`);
         break;
       }
       case "memberLeft": {
@@ -195,7 +240,7 @@ export function applyEvent(ev: Event) {
         const est = b.value.contract?.estimate;
         r.tasks[b.value.taskId] = {
           id: b.value.taskId, title: b.value.title, owner: b.value.ownerId, goal: b.value.goalId, state: TaskState.TODO,
-          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [],
+          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [], deps: [...b.value.dependsOn],
         };
         r.taskOrder.push(b.value.taskId);
         break;
@@ -256,7 +301,9 @@ export function applyEvent(ev: Event) {
         break;
       }
       case "fixRecorded": row(r, ev, "FIXED", `${b.value.cause}\n- Fixed: ${b.value.fix}`); break;
-      case "decisionMade": row(r, ev, "DECIDED", `${b.value.what} (${b.value.why}).`); break;
+      case "decisionMade":
+        r.decisions.push({ seq: num(ev.seq), at, actor: ev.actorId, what: b.value.what, why: b.value.why });
+        row(r, ev, "DECIDED", `${b.value.what} (${b.value.why}).`); break;
       case "approvalRequested": {
         const a = b.value;
         r.approvals.push({
@@ -301,7 +348,7 @@ export function applyEvent(ev: Event) {
       case "runStarted": {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, kind: b.value.kind, model: b.value.model, effort: b.value.effort,
-          start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0,
+          start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, latency: 0, forkedFrom: b.value.forkedFromRunId,
           summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "",
         };
         r.runOrder.push(ev.runId);
@@ -328,15 +375,21 @@ export function applyEvent(ev: Event) {
         if (!run) break;
         Object.assign(run, {
           end: at, result: f.result, tokensIn: num(f.tokens?.input) + num(f.tokens?.cacheWrite), tokensOut: num(f.tokens?.output), cacheRead: num(f.tokens?.cacheRead),
-          cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved,
+          latency: num(f.latencyMs), cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved,
         });
         break;
       }
     }
-  }));
+  }
 }
 
 export function applyOutput(c: OutputChunk) {
+  outputs.push(c);
+  if (outputs.length > 4000) outputs.splice(0, 1000);
+  if (!past()) showOutput(c);
+}
+
+function showOutput(c: OutputChunk) {
   setRoom(produce((r) => {
     const run = r.runs[c.runId];
     if (!run || c.seq <= run.lastOut) return; // the tail sent on subscribe can overlap live output

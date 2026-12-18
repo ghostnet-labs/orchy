@@ -55,6 +55,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if app.crew.is_some() {
         crew(f, app);
     }
+    if app.fork.is_some() {
+        fork(f, app);
+    }
+    if app.find.is_some() {
+        find(f, app);
+    }
 }
 
 // ---- Shared pieces ----
@@ -539,6 +545,12 @@ fn inspector(f: &mut Frame, app: &mut App) {
         ]),
         Line::default(),
     ];
+    for text in r.summary.lines() {
+        l.extend(wrap(text, wide, wide).into_iter().map(|t| Line::from(s(t, HI))));
+    }
+    if !r.summary.is_empty() {
+        l.push(Line::default());
+    }
     for x in &r.steps {
         let ms = if x.ms >= 1000 { dur(x.ms) } else { format!("{}ms", x.ms) };
         l.push(Line::from(vec![
@@ -558,6 +570,51 @@ fn inspector(f: &mut Frame, app: &mut App) {
     app.inspecting = Some(at);
     let inner = popup(f, w, height, vec![s("the run", HI), s(format!("{more} · any key closes"), DIM)]);
     lines(f, inner, l.into_iter().skip(at).collect());
+}
+
+/// The models the followed run could go on with, or be asked again on.
+fn fork(f: &mut Frame, app: &App) {
+    let Some(at) = app.fork else { return };
+    let mut l: Vec<Line> = app
+        .models
+        .iter()
+        .enumerate()
+        .map(|(n, m)| Line::from(vec![b(if n == at { "› " } else { "  " }, LIME), s(short_model(&m.id).to_string(), if n == at { HI } else { FG })]))
+        .collect();
+    l.push(Line::default());
+    l.push(Line::from(s("A coding run carries on from where it is. A turn is asked again and only", DIM)));
+    l.push(Line::from(s("says what it would do; i shows it. ↵ go · esc close", DIM)));
+    let inner = popup(f, 78, l.len() as u16 + 2, vec![s("the run on another model", HI)]);
+    lines(f, inner, l);
+}
+
+/// What was said in any room.
+fn find(f: &mut Frame, app: &App) {
+    let Some(j) = &app.find else { return };
+    let hits = app.found();
+    let h = f.area().height.saturating_sub(4).min(hits.len() as u16 + 5).max(6);
+    let w = f.area().width.saturating_sub(4).min(110);
+    let inner = popup(f, w, h, vec![s("find", HI), s(" · what was said and done, in every room", DIM)]);
+    let mut l = vec![Line::from(vec![s("› ", LIME), s(j.query.text.clone(), HI)]), Line::from(s("─".repeat(inner.width as usize), LINE))];
+    let shown = (h as usize).saturating_sub(4).max(1);
+    let from = (j.sel + 1).saturating_sub(shown);
+    for (n, (i, x)) in hits.iter().enumerate().skip(from).take(shown) {
+        let r = &app.rooms[*i];
+        let on = n == j.sel;
+        l.push(Line::from(vec![
+            b(if on { "› " } else { "  " }, LIME),
+            s(format!("{} ", hhmm(x.at)), DIM),
+            s(format!("{} ", fit(&r.name, 12)), r.colour),
+            s(
+                fit(&format!("{} {}", r.name_of(&x.actor), x.text.replace('\n', " ")), (inner.width as usize).saturating_sub(22)),
+                if on { HI } else { FG },
+            ),
+        ]));
+    }
+    if hits.is_empty() && !j.query.text.trim().is_empty() {
+        l.push(Line::from(s("  nothing matches", DIM)));
+    }
+    lines(f, inner, l);
 }
 
 /// The room's crew, changed as you press.
@@ -586,7 +643,7 @@ fn crew(f: &mut Frame, app: &App) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 24] = [
+    const KEYS: [(&str, &str); 27] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -600,6 +657,9 @@ fn help(f: &mut Frame) {
         ("tab", "follow the next running run"),
         ("x", "stop the followed run (asks first)"),
         ("i", "what the followed or marked run cost and did"),
+        ("f", "carry the followed run on with another model, or ask a turn again"),
+        ("b", "be caught up on what happened since you last left the room"),
+        ("/", "find anything said, in any room"),
         ("C", "the crew: change models and effort, pause, add, remove"),
         ("J  K", "in the fleet: put the selected room lower or higher"),
         ("P", "pause or resume the room"),
@@ -742,7 +802,7 @@ mod tests {
     #[test]
     fn every_screen_draws_at_every_size() {
         let mut a = busy();
-        for keys in ["", "g", "\x1b?", " g1", "2", "3", "5", "\x1bi", "\x1bC", "D", "\x1b\x1b4\nhello @ro", "\x1bv"] {
+        for keys in ["", "g", "\x1b?", " g1", "2", "3", "5", "\x1bi", "\x1b/a", "\x1b\x1bf", "\x1b\x1bC", "D", "\x1b\x1b4\nhello @ro", "\x1bv"] {
             press(&mut a, keys);
             for (w, h) in [(1, 1), (20, 5), (40, 12), (80, 24), (120, 40), (200, 50), (320, 90)] {
                 shot(&mut a, w, h);

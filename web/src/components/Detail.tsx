@@ -1,10 +1,10 @@
 import { For, Show, createEffect, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
-import { diff } from "../lib/conn";
+import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
 import { clock, dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
-import { Entry, focusComposer } from "./Stream";
+import { Entry, Said, focusComposer } from "./Stream";
 
 // What the side panel shows: a task's own thread, or what one run did.
 type Open = { task: string } | { run: string } | null;
@@ -108,11 +108,74 @@ function RunDetail(p: { r: Run }) {
           )}</For>
         </ol>
       </section>
+      <Seen run={p.r.id} done={p.r.end} />
+      <Fork r={p.r} />
       <footer>
         <button class="chip" onClick={() => { setPicked(p.r.id); setOpen(null); }}>Show its output</button>
         <Show when={t()}><button class="chip" onClick={() => setOpen({ task: p.r.task })}>Open {p.r.task}</button></Show>
       </footer>
     </>
+  );
+}
+
+const kinds: Record<Part["kind"], [string, string]> = {
+  system: ["Role and rules", "var(--violet)"], tools: ["Tools", "var(--blue)"], brief: ["The room and its task", "var(--lime)"], said: ["What it said and did", "var(--green)"], result: ["What tools answered", "var(--amber)"],
+};
+
+// What the run's last model call was shown: a bar of where its context went,
+// and each piece as the model got it.
+function Seen(p: { run: string; done: number }) {
+  const [parts] = createResource(() => `${p.run} ${p.done}`, () => context(p.run), { initialValue: [] });
+  const [at, setAt] = createSignal<number>(-1);
+  const size = (x: Part) => Math.max(1, Math.round(x.text.length / 4)); // about four characters a token
+  const all = () => parts().reduce((n, x) => n + size(x), 0);
+  const groups = () => (Object.keys(kinds) as Part["kind"][]).map((k) => ({ k, n: parts().reduce((n, x) => (x.kind === k ? n + size(x) : n), 0) })).filter((g) => g.n);
+  createEffect(() => { p.run; setAt(-1); });
+  return (
+    <Show when={parts().length}>
+      <section><span class="lbl">What it was shown · about {tokens(all())} tokens</span>
+        <div class="xray" role="group" aria-label="Its context, piece by piece">
+          <For each={parts()}>{(x, i) => <button style={{ flex: size(x), background: kinds[x.kind][1] }} aria-pressed={at() === i()} title={`${x.name} · about ${tokens(size(x))}`} aria-label={`${x.name}, about ${tokens(size(x))} tokens`} onClick={() => setAt(at() === i() ? -1 : i())} />}</For>
+        </div>
+        <div class="legend m"><For each={groups()}>{(g) => <span><i style={{ background: kinds[g.k][1] }} />{kinds[g.k][0]} {Math.round((100 * g.n) / all())}%</span>}</For></div>
+        <Show when={parts()[at()]} fallback={<p class="hintline">Pick a piece of the bar to read it.</p>}>{(x) => <><p class="m piece"><button aria-label="The piece before" disabled={at() === 0} onClick={() => setAt(at() - 1)}>←</button>{x().name}<button aria-label="The next piece" disabled={at() === parts().length - 1} onClick={() => setAt(at() + 1)}>→</button></p><pre class="block tall" tabindex="0">{x().text}</pre></>}</Show>
+      </section>
+    </Show>
+  );
+}
+
+// The same run another way: a coding run carries on with another model or a
+// steer; a turn is asked again and says what it would have done.
+function Fork(p: { r: Run }) {
+  const [offered] = createResource(models, { initialValue: [] });
+  const [model, setModel] = createSignal("");
+  const [steer, setSteer] = createSignal("");
+  const [msg, setMsg] = createSignal("");
+  const coding = () => p.r.kind === RunKind.CODING;
+  const task = () => room.tasks[p.r.task];
+  const may = () => p.r.kind === RunKind.MODEL_CALL ? p.r.end > 0 : coding() && !!task() && ![TaskState.DONE, TaskState.REVIEW, TaskState.DROPPED].includes(task()!.state);
+  const tries = () => room.runOrder.map((id) => room.runs[id]).filter((r) => r.forkedFrom === p.r.id);
+  async function go() {
+    const r = await command({ case: "forkRun", value: { runId: p.r.id, fromStep: 0, model: model() || p.r.model, steer: steer() } });
+    setMsg(r.ok ? (coding() ? "It stops at its next step and carries on this way." : "") : r.message);
+    if (r.ok) setSteer("");
+  }
+  return (
+    <Show when={may() || tries().length}>
+      <section><span class="lbl">{coding() ? "Carry on another way" : "Ask again another way"}</span>
+        <Show when={may()}>
+          <div class="forkbox">
+            <select aria-label="Model" onChange={(e) => setModel(e.currentTarget.value)}><For each={offered().filter((o) => !coding() || o.provider === "anthropic")}>{(o) => <option value={o.id} selected={o.id === (model() || p.r.model)}>{o.name}</option>}</For></select>
+            <input aria-label="A steer, if any" placeholder="a steer, if any" value={steer()} onInput={(e) => setSteer(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
+            <button class="chip" onClick={go}>{coding() ? "Carry on" : "Ask"}</button>
+          </div>
+          <p class="hintline">{msg() || (coding() ? "From where it is now, with everything it remembers." : "From exactly what it was shown. It only says what it would do, and nothing in the room changes.")}</p>
+        </Show>
+        <For each={tries()}>{(r) => (
+          <div class="tried"><p class="m">{shortModel(r.model)} · {r.end ? `${money(r.cost)} · ${dur(r.end - r.start)}` : "thinking…"}</p><Said text={r.summary || r.writing} /></div>
+        )}</For>
+      </section>
+    </Show>
   );
 }
 

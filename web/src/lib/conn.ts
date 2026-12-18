@@ -8,7 +8,7 @@ import {
 } from "../gen/orchy/v1/client_pb";
 import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
-import { applyEvent, applyOutput, markLoaded, resetRoom, room } from "./state";
+import { applyEvent, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
 
 type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
@@ -67,7 +67,7 @@ export function switchRoom(id: string) {
   subscribe();
 }
 
-const subscribe = () => roomId !== "" && send({ case: "subscribe", value: { roomId, afterSeq: room.lastSeq, includeLiveOutput: true } });
+const subscribe = () => roomId !== "" && send({ case: "subscribe", value: { roomId, afterSeq: newest(), includeLiveOutput: true } });
 
 function open(attempt: number) {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
@@ -140,6 +140,10 @@ export const models = (): Promise<ModelChoice[]> => fetch("/api/models").then((r
 /** What each provider's key has cost this month, in dollars. */
 export type KeyUsage = { provider: string; installed: boolean; spent: number; limit: number; resets: string };
 export const usage = (): Promise<KeyUsage[]> => fetch("/api/usage").then((r) => r.json());
+
+/** What a run's last model call was shown, in order. */
+export type Part = { kind: "system" | "tools" | "brief" | "said" | "result"; name: string; text: string };
+export const context = (run: string): Promise<Part[]> => fetch(`/api/context?room=${encodeURIComponent(roomId)}&run=${encodeURIComponent(run)}`).then((r) => r.json()).catch(() => []);
 
 /** What every room together may spend in a day (0 for no cap), and has today. */
 export const cap = (): Promise<{ limit: number; spent: number }> => fetch("/api/cap").then((r) => r.json());

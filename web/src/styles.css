@@ -375,6 +375,106 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 }
 @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 
+/* Looking back */
+.looking .roomp .composer, .looking .right .needs, .looking .queue, .looking .qadd { opacity: .35; pointer-events: none; }
+.recbar { display: flex; align-items: center; gap: 10px; }
+.recbar button { background: none; border: 0; padding: 2px 6px; border-radius: 5px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.recbar button:hover { color: var(--fg); }
+.recbar .back { color: var(--bg); background: var(--blue); }
+.recbar .back:hover { color: var(--bg); filter: brightness(1.1); }
+.spans button[aria-checked="true"] { background: var(--line); color: var(--fg); }
+.recorder canvas { touch-action: none; border-radius: 3px; }
+
+/* Layouts */
+.layouts { display: flex; margin-left: auto; margin-bottom: 7px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.layouts button { background: none; border: 0; color: var(--muted); font-size: 10.5px; padding: 3px 9px; cursor: pointer; }
+.layouts button[aria-checked="true"] { background: var(--line); color: var(--fg); }
+.layouts + .views { margin-left: 0; }
+.count { margin-left: 7px; font-size: 10px; background: var(--line-strong); border-radius: 999px; padding: 1px 6px; }
+
+/* Work */
+.graphbox { overflow-x: auto; }
+.graphbox svg { display: block; }
+.node { width: 100%; height: 100%; background: var(--chip); border: 1px solid var(--line-strong); border-left: 3px solid; border-radius: 7px; padding: 6px 10px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.node:hover { background: var(--line); }
+.node .m { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--fg-3); }
+.node .m i { font-style: normal; }
+.node .title { font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.worktable { margin-top: 12px; padding: 6px 16px 14px; overflow-x: auto; }
+.worktable table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.worktable th { text-align: left; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 10px 14px 8px 0; white-space: nowrap; }
+.worktable td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line-soft); vertical-align: baseline; }
+.worktable td.m { font-size: 11.5px; }
+.worktable .r { text-align: right; padding-right: 0; padding-left: 14px; }
+.worktable .files { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; max-width: 340px; }
+.worktable .past td { border-top: 0; color: var(--muted); padding-top: 2px; }
+.worktable select, .pick select, .forkbox select, .forkbox input { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; color: var(--fg); font-size: 12px; height: 29px; padding: 0 8px; min-width: 0; }
+.pick { font-size: 12px; color: var(--fg-3); }
+.pick select { margin-left: 6px; max-width: 420px; }
+
+/* Spend and models */
+.costgrid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(220px, .7fr); gap: 12px; align-items: start; }
+.days { position: relative; display: flex; gap: 6px; align-items: flex-end; height: 190px; }
+.day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.day i { width: 100%; background: var(--fg-3); border-radius: 3px 3px 0 0; min-height: 1px; }
+.day:last-child i { background: var(--lime); }
+.day .m { font-size: 10px; color: var(--muted); line-height: 14px; }
+.capline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--amber); }
+.capline span { position: absolute; left: 0; top: 2px; font-size: 10px; color: var(--amber); }
+.goalcost { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.goalcost > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.goalcost b { font-weight: 500; }
+.goalcost .m { font-size: 11px; white-space: nowrap; }
+
+/* What a run was shown, and trying it another way */
+.xray { display: flex; gap: 1px; height: 26px; border-radius: 5px; overflow: hidden; }
+.xray button { border: 0; padding: 0; min-width: 2px; cursor: pointer; opacity: .62; }
+.xray button:hover, .xray button[aria-pressed="true"] { opacity: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 10.5px; color: var(--fg-3); }
+.legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+.piece { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.piece button { background: none; border: 0; color: var(--fg-3); cursor: pointer; }
+.block.tall { max-height: 46vh; overflow: auto; }
+.forkbox { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; }
+.tried { margin-top: 10px; padding: 10px 12px; background: var(--bg-deep); border: 1px solid var(--line); border-radius: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.tried > .m { margin: 0 0 6px; font-size: 11px; color: var(--fg-3); }
+.decided { border-top: 1px solid var(--line-soft); padding: 10px 0; }
+.decided p { margin: 0 0 8px; }
+.decided div { display: flex; gap: 6px; }
+
+/* Focus */
+.focus { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / 280px minmax(0, 1fr); gap: 12px; padding: 12px; }
+.focus .recorder { grid-column: 1 / -1; }
+.focus .term { font-size: 13px; line-height: 1.7; }
+.goaltree { padding: 14px 16px; overflow-y: auto; }
+.goaltree h2 { font-size: 15px; font-weight: 600; margin: 4px 0 12px; line-height: 1.35; }
+.branch { position: relative; padding: 7px 0 7px 22px; font-size: 12.5px; line-height: 1.4; }
+.branch::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; border-left: 1px solid var(--line-strong); }
+.branch:last-child::before { bottom: calc(100% - 14px); }
+.branch::after { content: ""; position: absolute; left: 4px; top: 14px; width: 9px; border-top: 1px solid var(--line-strong); }
+.branch i { position: absolute; left: 12px; top: 11px; width: 7px; height: 7px; border-radius: 50%; }
+.branch .m { color: var(--muted); font-size: 10.5px; }
+
+/* Cockpit */
+.cockpit { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.cockpit .needs { flex: none; }
+.gauges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.gauge { padding: 10px 10px 14px; text-align: center; }
+.gauge svg { display: block; margin: 0 auto; width: min(100%, 190px); }
+.gauge text { text-anchor: middle; fill: var(--fg); font-size: 16px; }
+.gauge text.of { font-size: 9px; fill: var(--muted); }
+.gauge circle { transition: stroke-dasharray .5s; }
+.crewcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.crewcard { border-top: 2px solid; padding: 14px; display: grid; gap: 12px; align-content: start; }
+.crewcard header { display: flex; gap: 10px; align-items: center; }
+.crewcard header div { display: grid; flex: 1; min-width: 0; }
+.crewcard header .m { font-size: 10.5px; color: var(--muted); }
+.crewcard p { margin: 0; font-size: 13px; line-height: 1.45; min-height: 38px; }
+.crewcard footer { display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-3); min-height: 16px; }
+
+@media (max-width: 1180px) { .costgrid { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .focus { display: flex; flex-direction: column; } .gauges { grid-template-columns: 1fr 1fr; } .layouts { margin-left: 0; } }
+
 /* Narrower: what needs you goes first, full width; the live run goes last. */
 @media (max-width: 1280px) {
   /* The page scrolls here; the stream and live output keep fixed heights and scroll inside. */

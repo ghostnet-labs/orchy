@@ -48,6 +48,7 @@ pub struct Run {
     pub tokens: i64,
     pub cost: f64,
     pub latency: i64,
+    pub summary: String, // how it ended, or what a fork answered
     pub out: Vec<(OutputStream, String)>,
     last_out: i64,
     partial: bool, // the last line isn't finished
@@ -144,6 +145,7 @@ pub struct Room {
     pub queue: Vec<Queued>,
     goals: HashMap<String, Goal>, // every one, so that one set aside can come back
     pub last_seq: i64,
+    pub seen: i64,      // the newest event when the person last left the room
     pub loaded: bool,   // the replay is over; later events are news
     pub picked: String, // the run picked to follow, if any
 }
@@ -241,6 +243,25 @@ impl Room {
                 let state = m.state;
                 *m = Member { state, ..member(&c) };
                 self.news(at, actor, format!("changed {}: {}, effort {}.", c.name, c.model, effort(c.effort())));
+            }
+            Body::SubagentStarted(b) => {
+                let Some(c) = b.config else { return };
+                let at = self.order.iter().position(|id| *id == b.parent_id).map_or(self.order.len(), |i| i + 1);
+                if !self.order.contains(&b.subagent_id) {
+                    self.order.insert(at, b.subagent_id.clone());
+                }
+                self.members.insert(b.subagent_id, Member { state: MemberState::Working, parent: b.parent_id, ..member(&c) });
+            }
+            Body::SubagentFinished(b) => {
+                if let Some(m) = self.members.get_mut(&b.subagent_id) {
+                    m.left = true;
+                }
+            }
+            Body::RunForked(b) => {
+                if let Some(r) = self.runs.iter().find(|r| r.id == ev.run_id && r.kind == RunKind::Coding) {
+                    let text = format!("had {} carry on with {}.", r.task, b.model);
+                    self.row(at, Kind::Event, actor, text);
+                }
             }
             Body::MemberLeft(b) => {
                 let Some(m) = self.members.get_mut(&b.member_id) else { return };
@@ -477,6 +498,7 @@ impl Room {
                 latency: 0,
                 out: vec![],
                 last_out: 0,
+                summary: String::new(),
                 partial: false,
             }),
             Body::RunStep(b) => {
@@ -502,6 +524,7 @@ impl Room {
                 if let Some(r) = self.run_mut(&ev.run_id) {
                     (r.end, r.result, r.cost, r.latency) = (at, result, usd(&b.cost), b.latency_ms);
                     r.tokens = b.tokens.map_or(0, |t| t.input + t.output);
+                    r.summary = b.summary;
                 }
             }
             _ => {}

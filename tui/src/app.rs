@@ -103,6 +103,8 @@ pub struct App {
     pub reading: Option<usize>,    // the pull request on the card, from this line
     pub inspecting: Option<usize>, // the followed or marked run, from this line
     pub crew: Option<usize>,       // the crew editor, on this member
+    pub fork: Option<usize>,       // the followed run on another model: which
+    pub find: Option<Jump>,        // what was said, in any room
     pub removing: bool,            // them, awaiting y
     pub usage: Vec<crate::net::KeyUsage>,
     pub models: Vec<crate::net::Model>,
@@ -142,6 +144,8 @@ impl App {
             reading: None,
             inspecting: None,
             crew: None,
+            fork: None,
+            find: None,
             removing: false,
             usage: vec![],
             models: vec![],
@@ -398,6 +402,9 @@ impl App {
         // The replay is over when events stop arriving for a moment.
         if self.last_event.elapsed() > Duration::from_millis(250) {
             for r in self.rooms.iter_mut().filter(|r| r.last_seq > 0) {
+                if !r.loaded {
+                    r.seen = r.last_seq;
+                }
                 r.loaded = true;
             }
         }
@@ -434,6 +441,23 @@ impl App {
             }
         } else if let Some(at) = self.crew {
             self.crew_key(k, at);
+        } else if let Some(at) = self.fork {
+            let last = self.models.len().saturating_sub(1);
+            match k.code {
+                KeyCode::Down | KeyCode::Char('j') => self.fork = Some((at + 1).min(last)),
+                KeyCode::Up | KeyCode::Char('k') => self.fork = Some(at.saturating_sub(1)),
+                KeyCode::Enter => {
+                    self.fork = None;
+                    let Some((i, run)) = self.cur.and_then(|i| self.rooms[i].followed().map(|r| (i, r.id.clone()))) else { return };
+                    let Some(model) = self.models.get(at).map(|m| m.id.clone()) else { return };
+                    if self.command(i, Action::ForkRun(pb::ForkRun { run_id: run, model, ..Default::default() })) {
+                        self.say("a coding run carries on that way; a turn is asked again, to read with i".into(), true);
+                    }
+                }
+                _ => self.fork = None,
+            }
+        } else if self.find.is_some() {
+            self.find_key(k);
         } else if let Some((room, run)) = self.stopping.take() {
             if k.code == KeyCode::Char('y')
                 && let Some(i) = self.rooms.iter().position(|r| r.id == room)
@@ -448,6 +472,7 @@ impl App {
             match (k.code, self.cur) {
                 (KeyCode::Char('q'), _) => self.quit = true,
                 (KeyCode::Char('?'), _) => self.help = true,
+                (KeyCode::Char('/'), _) => self.find = Some(Jump { query: Input::default(), sel: 0 }),
                 (KeyCode::Char('g'), _) => self.jump = Some(Jump { query: Input::default(), sel: 0 }),
                 (KeyCode::Char('a'), _) => self.answer(pb::ApprovalAnswer::Approve),
                 (KeyCode::Char('h'), _) => self.answer(pb::ApprovalAnswer::Hold),
@@ -476,9 +501,54 @@ impl App {
     }
 
     pub fn open(&mut self, i: usize) {
+        self.leave();
         self.cur = Some(i);
         (self.scroll, self.out_scroll, self.scrub) = (0, 0, None);
         self.input.set("");
+    }
+
+    /// Remembers how far the person has read the room on screen.
+    fn leave(&mut self) {
+        if let Some(r) = self.cur.and_then(|i| self.rooms.get_mut(i)) {
+            r.seen = r.last_seq;
+        }
+    }
+
+    /// Rows with every word typed, newest first: room, row.
+    pub fn found(&self) -> Vec<(usize, &crate::state::Row)> {
+        let Some(f) = &self.find else { return vec![] };
+        let words: Vec<String> = f.query.text.to_lowercase().split_whitespace().map(String::from).collect();
+        if words.is_empty() {
+            return vec![];
+        }
+        let has = |r: &crate::state::Row| {
+            let text = r.text.to_lowercase();
+            words.iter().all(|w| text.contains(w))
+        };
+        let mut all: Vec<_> = self.rooms.iter().enumerate().flat_map(|(i, r)| r.rows.iter().filter(|x| has(x)).map(move |x| (i, x))).collect();
+        all.sort_by_key(|(_, x)| std::cmp::Reverse(x.at));
+        all.truncate(40);
+        all
+    }
+
+    fn find_key(&mut self, k: KeyEvent) {
+        let hits: Vec<usize> = self.found().iter().map(|f| f.0).collect();
+        let Some(f) = &mut self.find else { return };
+        match k.code {
+            KeyCode::Esc => self.find = None,
+            KeyCode::Down => f.sel = (f.sel + 1).min(hits.len().saturating_sub(1)),
+            KeyCode::Up => f.sel = f.sel.saturating_sub(1),
+            KeyCode::Enter => {
+                if let Some(i) = hits.get(f.sel) {
+                    self.find = None;
+                    self.open(*i);
+                }
+            }
+            _ => {
+                f.query.key(&k);
+                f.sel = 0;
+            }
+        }
     }
 
     fn toggle_pause(&mut self, i: usize) {
@@ -510,11 +580,19 @@ impl App {
         match k.code {
             KeyCode::Char(c @ '1'..='5') => self.focus = c as u8 - b'0',
             KeyCode::Esc => {
+                self.leave();
                 (self.cur, self.sel) = (None, i);
             }
             KeyCode::Char('P') => self.toggle_pause(i),
             KeyCode::Char('i') if followed.is_some() => self.inspecting = Some(0),
             KeyCode::Char('C') => self.crew = Some(0),
+            KeyCode::Char('f') if followed.is_some() && !self.models.is_empty() => self.fork = Some(0),
+            KeyCode::Char('b') => {
+                let since_seq = self.rooms[i].seen;
+                if self.command(i, Action::BriefMe(pb::BriefMe { since_seq })) {
+                    self.say("you'll be caught up here in the room".into(), true);
+                }
+            }
             KeyCode::Char('s') => self.compose(2, ""),
             KeyCode::Char('p') => self.compose(0, "@"),
             KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),
@@ -779,6 +857,25 @@ pub mod tests {
         assert!(got.len() == 3, "removed without a yes: {got:?}");
         press(&mut a, "Dy");
         assert!(matches!(&sent(&mut rx)[..], [Action::RemoveMember(x)] if x.member_id == "rowan"));
+    }
+
+    #[test]
+    fn what_was_said_is_found_and_runs_forked() {
+        let (mut a, mut rx) = app();
+        let say = |text: &str| Body::MessagePosted(pb::MessagePosted { text: text.into(), kind: pb::MessageKind::Chat as i32, ..Default::default() });
+        a.rooms[0].apply(ev(2, "rowan", say("use a Blue button")));
+        a.rooms[1].apply(ev(1, "rowan", say("blue is fine")));
+        press(&mut a, "/blue but");
+        assert_eq!(a.found().len(), 1);
+        press(&mut a, "\n");
+        assert_eq!((a.cur, a.find.is_none()), (Some(0), true));
+        a.models = vec![crate::net::Model { id: "claude-fable-5-2".into(), provider: "anthropic".into() }];
+        a.rooms[0].apply(pb::Event { run_id: "x".into(), ..ev(3, "rowan", Body::RunStarted(pb::RunStarted::default())) });
+        press(&mut a, "f\n\x1b");
+        assert!(matches!(&sent(&mut rx)[..], [Action::ForkRun(x)] if x.run_id == "x" && x.model == "claude-fable-5-2"));
+        a.open(0);
+        press(&mut a, "b");
+        assert!(matches!(&sent(&mut rx)[..], [Action::BriefMe(x)] if x.since_seq == 3));
     }
 
     #[test]
