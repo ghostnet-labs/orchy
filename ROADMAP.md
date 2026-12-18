@@ -148,8 +148,9 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Customize panel (web) and the same in the TUI palette: theme, text size (90 to 125 percent), density, side column, show, hide and reorder cards, drag to move and resize
 - [ ] Themes: Graphite, Paper, Phosphor, Blueprint, Swiss, and your own from the token file
 - [ ] Saved layouts per room and per device; reset to default
-- [ ] Notifications for needs-you on the phone (PLAN open question 11)
-- [ ] Web UI reachable away from home over the tailnet
+- [ ] Tailscale serves the web UI over HTTPS to your own devices only (Tailscale installed with your OK)
+- [ ] Web UI installable to the iPhone Home Screen; Web Push for needs-you cards, opening straight to the card
+- [ ] Approvals from the phone need Face ID through a passkey
 - [ ] Menu bar app in Swift showing team status
 - [ ] supernova install hook in `setup/dependencies.sh`
 

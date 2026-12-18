@@ -331,7 +331,7 @@ Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStag
 
 - Add, remove and edit members live; both use the same API, so anything one can do the other can.
 - Narrow web screens stack the columns.
-- Notifications for needs-you cards; later, the web UI on the phone over the tailnet.
+- **Notifications (decided 2026-12-17):** in v0.1, needs-you cards raise macOS notifications through the web UI (browser notifications) while its tab is open; clicking one opens the card. In v0.5: Tailscale serves the web UI over HTTPS to your own devices only; on the iPhone you add it to the Home Screen, which lets iOS deliver Web Push, so needs-you cards arrive as real notifications that open the card. Approving from the phone needs Face ID through a passkey. Until then nothing reaches you with the tab closed; the v0.5 menu bar app covers the Mac. Tailscale is not yet installed on this Mac.
 - Later: a menu bar app like the other supernova apps, showing team status.
 
 ## Observability
@@ -380,7 +380,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 8. ~~**Context and memory.**~~ Decided 2026-12-17: fresh context per wake from the record, cached stable prefix, running summaries on Opus at low effort (see How they talk).
 9. ~~**Default numbers.**~~ Decided 2026-12-17: see Default numbers.
 10. ~~**Data model and wire schema.**~~ Decided 2026-12-17: `design/data-model.md` and `proto/orchy/v1/`, compiled and linted with buf.
-11. **Notifications and remote access.** How needs-you reaches the phone, and reaching the web UI away from home (tailnet).
+11. ~~**Notifications and remote access.**~~ Decided 2026-12-17: browser notifications in v0.1; Tailscale, a Home Screen web app with Web Push and passkey approvals in v0.5 (see UI, Both).
 12. **Testing agents cheaply.** Recorded model responses and a fake provider, so tests don't spend tokens.
 13. **Small confirmations.** The exact OpenAI model id; keys in the Keychain versus a Console sign-in for the daemon.
 
@@ -426,3 +426,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: drafted the data model (one append-only event log per room, views built from it) and the protobuf schema for events, client frames and the runner connection.
 - 2026-12-17: installed buf 1.76.0 (Homebrew core; Buf's own tap needs a source build, which the outdated Command Line Tools block); the schema builds and lints clean.
 - 2026-12-17: data model and schema approved as drafted.
+- 2026-12-17: notifications: browser notifications in v0.1; phone via Tailscale, a Home Screen web app, Web Push and Face ID approvals in v0.5.
