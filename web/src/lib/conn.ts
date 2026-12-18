@@ -2,7 +2,7 @@
 // seq, fold what arrives into the store, reconnect from where it left off,
 // switch rooms, and send commands.
 import { create, fromBinary, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
-import { createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import {
   ClientFrameSchema, ServerFrameSchema, type CommandResult, type CommandSchema,
 } from "../gen/orchy/v1/client_pb";
@@ -14,10 +14,13 @@ type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
 
 /** What the room tabs show about each room (from /api/rooms). */
-export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string };
+export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string; archived: boolean };
 
 export const [online, setOnline] = createSignal(false);
-export const [rooms, setRooms] = createSignal<RoomSummary[]>([]);
+const [every, setEvery] = createSignal<RoomSummary[]>([]);
+/** The rooms in use, and the ones put away. */
+export const rooms = createMemo(() => every().filter((r) => !r.archived));
+export const archived = createMemo(() => every().filter((r) => r.archived));
 let ws: WebSocket | undefined;
 let roomId = "";
 let nextId = 1;
@@ -25,9 +28,10 @@ let quiet: number | undefined;
 const pending = new Map<string, (r: CommandResult) => void>();
 
 async function refreshRooms() {
-  const list: RoomSummary[] = await fetch("/api/rooms").then((r) => r.json()).catch(() => rooms());
-  setRooms(list);
-  return list;
+  setEvery(await fetch("/api/rooms").then((r) => r.json()).catch(() => every()));
+  // The room on screen may have just been archived, here or elsewhere.
+  if (roomId && rooms().length && !rooms().some((r) => r.id === roomId)) switchRoom(rooms()[0].id);
+  return rooms();
 }
 
 export async function connect() {
@@ -96,25 +100,25 @@ function send(frame: Frame, requestId = "") {
   return true;
 }
 
-/** Sends one of the person's commands to the room on screen. */
-export function command(action: Action): Promise<CommandResult> {
+/** Sends one of the person's commands, to the room on screen unless told another. */
+export function command(action: Action, to = roomId): Promise<CommandResult> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
-    pending.set(requestId, (r) => { resolve(r); refreshRooms(); });
-    const sent = send({ case: "command", value: { roomId, action } }, requestId);
+    pending.set(requestId, async (r) => { await refreshRooms(); resolve(r); });
+    const sent = send({ case: "command", value: { roomId: to, action } }, requestId);
     if (!sent) { pending.delete(requestId); resolve({ ok: false, message: "orchyd is offline" } as CommandResult); }
   });
 }
 
-/** Makes a room with you and a Director in it, and shows it. Returns what went wrong, or "". */
-export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation): Promise<string> {
+/** Makes a room, with the usual crew or another room's, and shows it. Returns what went wrong, or "". */
+export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation, templateId: string): Promise<string> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
     pending.set(requestId, async (r) => {
       if (r.ok) { await refreshRooms(); switchRoom(r.message); }
       resolve(r.ok ? "" : r.message);
     });
-    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation } } } }, requestId);
+    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation, templateId } } } }, requestId);
     if (!sent) { pending.delete(requestId); resolve("orchyd is offline"); }
   });
 }
@@ -126,6 +130,9 @@ export const models = (): Promise<ModelChoice[]> => fetch("/api/models").then((r
 /** What each provider's key has cost this month, in dollars. */
 export type KeyUsage = { provider: string; installed: boolean; spent: number; limit: number; resets: string };
 export const usage = (): Promise<KeyUsage[]> => fetch("/api/usage").then((r) => r.json());
+
+/** What every room together may spend in a day (0 for no cap), and has today. */
+export const cap = (): Promise<{ limit: number; spent: number }> => fetch("/api/cap").then((r) => r.json());
 
 /** Which providers have orchy's key in the Keychain (never the keys). */
 export const keys = (): Promise<Record<string, boolean>> => fetch("/api/keys").then((r) => r.json());

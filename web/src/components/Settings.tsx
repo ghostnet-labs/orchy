@@ -1,17 +1,19 @@
 import { For, Show, createEffect, createResource, createSignal, on } from "solid-js";
 import { Isolation, Provider } from "../gen/orchy/v1/common_pb";
-import { command, keys } from "../lib/conn";
+import { cap, command, keys } from "../lib/conn";
 import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
+import { PutAway } from "./Archive";
 import { setView } from "./Tabs";
 
 // PLAN's Default numbers.
 const defaults: Settings = {
   dailyCap: 20, heartbeatMinutes: 15, activeGoalLimit: 1, hopLimit: 8, fixAttempts: 3, peerConsults: 2,
   consultTokens: 50_000, taskBudgetFactor: 1.5, needsYouReminderMinutes: 30, summaryAfterMessages: 30, summaryAfterTokens: 20_000,
+  registries: [], digestHour: 0,
 };
 
-type Field = { key: keyof Settings; label: string; unit: string; step: number; min: number; max: number; help: string };
+type Field = { key: Exclude<keyof Settings, "registries">; label: string; unit: string; step: number; min: number; max: number; help: string };
 const groups: { title: string; fields: Field[] }[] = [
   { title: "Spending", fields: [
     { key: "dailyCap", label: "Daily cap", unit: "$", step: 1, min: 0, max: 1000, help: "The room stops and asks you when today's spend reaches this." },
@@ -25,13 +27,22 @@ const groups: { title: string; fields: Field[] }[] = [
   ] },
   { title: "Rhythm", fields: [
     { key: "heartbeatMinutes", label: "Heartbeat", unit: "minutes", step: 1, min: 1, max: 1440, help: "How often a working agent reports when nothing changed." },
-    { key: "activeGoalLimit", label: "Active goals", unit: "at once", step: 1, min: 1, max: 10, help: "Work in progress; the Queue waits behind it." },
     { key: "needsYouReminderMinutes", label: "Needs-you reminder", unit: "minutes", step: 5, min: 1, max: 1440, help: "A reminder for an unanswered decision. Nothing is ever approved for you." },
+    { key: "digestHour", label: "Daily digest", unit: "o'clock, 1–24", step: 1, min: 0, max: 24, help: "When the Director sums up the day, if anything happened. 0 for none." },
   ] },
   { title: "Memory", fields: [
-    { key: "summaryAfterMessages", label: "Summarize a thread after", unit: "messages", step: 5, min: 5, max: 500, help: "Running summaries by Opus at medium effort." },
+    { key: "summaryAfterMessages", label: "Sum up older talk after", unit: "messages", step: 5, min: 5, max: 500, help: "Agents see the last 30 messages in full and a summary of the rest, written by Opus at medium effort." },
     { key: "summaryAfterTokens", label: "…or after", unit: "tokens", step: 1000, min: 1000, max: 500_000, help: "Whichever comes first." },
   ] },
+];
+
+// What each kind of package comes from. The VM reaches these hosts and no others.
+const registries: [string, string[]][] = [
+  ["npm", ["registry.npmjs.org"]],
+  ["Go", ["proxy.golang.org", "sum.golang.org"]],
+  ["PyPI", ["pypi.org", "files.pythonhosted.org"]],
+  ["crates.io", ["index.crates.io", "static.crates.io"]],
+  ["RubyGems", ["rubygems.org", "index.rubygems.org"]],
 ];
 
 // Room settings, seeded with PLAN's defaults. Effort and context caps are per
@@ -44,7 +55,7 @@ export default function SettingsPage() {
   createEffect(on(() => room.settings, () => { if (room.settings) setForm({ ...room.settings }); }));
   createEffect(on(() => room.id, () => setMsg(null)));
   const dirty = () => JSON.stringify(form()) !== JSON.stringify(room.settings);
-  const changed = (k: keyof Settings) => room.settings && form()[k] !== room.settings[k];
+  const changed = (k: Field["key"]) => room.settings && form()[k] !== room.settings[k];
 
   async function save() {
     const f = form();
@@ -53,8 +64,24 @@ export default function SettingsPage() {
       hopLimit: f.hopLimit, fixAttempts: f.fixAttempts, peerConsults: f.peerConsults, consultTokens: BigInt(f.consultTokens),
       taskBudgetFactor: f.taskBudgetFactor, needsYouReminderMinutes: f.needsYouReminderMinutes,
       summaryAfterMessages: f.summaryAfterMessages, summaryAfterTokens: BigInt(f.summaryAfterTokens),
+      registries: f.registries, digestHour: f.digestHour,
     } } });
     setMsg({ ok: res.ok, text: res.ok ? "Saved. The crew works to these from now on." : res.message });
+  }
+
+  const allow = (hosts: string[], on: boolean) => {
+    const rest = form().registries.filter((h) => !hosts.includes(h));
+    setForm({ ...form(), registries: on ? [...rest, ...hosts] : rest });
+    setMsg(null);
+  };
+  const others = () => form().registries.filter((h) => !registries.some(([, hosts]) => hosts.includes(h)));
+
+  const [all, { refetch }] = createResource(cap);
+  const [capMsg, setCapMsg] = createSignal("");
+  async function saveCap(dollars: number) {
+    const res = await command({ case: "setDailyCap", value: { limit: { micros: BigInt(Math.round((dollars || 0) * 1e6)) } } });
+    setCapMsg(res.ok ? "Saved." : res.message);
+    refetch();
   }
 
   const [limitMsg, setLimitMsg] = createSignal("");
@@ -98,6 +125,36 @@ export default function SettingsPage() {
             )}</For>
           </section>
         )}</For>
+        <section class="pnl card" aria-label="Package registries">
+          <span class="lbl" style={{ color: "var(--fg)" }}>Package registries</span>
+          <p class="hintline" style={{ margin: 0 }}>Where this room's VM may download packages from. Off, it has only what is already installed. On, code in the VM can also send data there, so allow only what the repository needs.</p>
+          <div class="toggles">
+            <For each={registries}>{([name, hosts]) => {
+              const on = () => hosts.every((h) => form().registries.includes(h));
+              return <button type="button" class="chip" aria-pressed={on()} title={hosts.join(", ")} onClick={() => allow(hosts, !on())}>{name}</button>;
+            }}</For>
+          </div>
+          <label class="setting">
+            <span class="setting-top"><span>Others</span></span>
+            <input class="m" placeholder="npm.example.com" value={others().join(", ")} autocomplete="off"
+              onChange={(e) => { const named = form().registries.filter((h) => !others().includes(h)); setForm({ ...form(), registries: [...named, ...e.currentTarget.value.toLowerCase().split(/[\s,]+/).filter(Boolean)] }); setMsg(null); }} />
+            <span class="hintline">Host names, with commas between them.</span>
+          </label>
+        </section>
+        <section class="pnl card" aria-label="All rooms">
+          <span class="lbl" style={{ color: "var(--fg)" }}>All rooms together</span>
+          <label class="setting">
+            <span class="setting-top">
+              <span>Daily cap</span>
+              <span class="num">
+                <input type="number" min="0" step="5" value={all()?.limit ?? 0} onChange={(e) => saveCap(Number(e.currentTarget.value))} />
+                <span class="m unit">$ a day</span>
+              </span>
+            </span>
+            <span class="hintline">Every room stops when they have spent this much between them today. 0 leaves it to each room's own cap. Saved as you leave the field. Spent today: ${(all()?.spent ?? 0).toFixed(2)}.</span>
+            <Show when={capMsg()}><span class={capMsg() === "Saved." ? "okmsg" : "fielderr"}>{capMsg()}</span></Show>
+          </label>
+        </section>
         <section class="pnl card" aria-label="Provider keys">
           <span class="lbl" style={{ color: "var(--fg)" }}>Provider keys</span>
           <p class="hintline" style={{ margin: "6px 0 10px" }}>orchy's own keys live in your Keychain; this only checks they exist. No key ever enters a VM.</p>
@@ -132,6 +189,7 @@ export default function SettingsPage() {
             )}</For>
           </Show>
         </section>
+        <PutAway />
       </div>
     </div>
   );

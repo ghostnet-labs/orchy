@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
-import { rooms, switchRoom } from "../lib/conn";
+import { command, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
 
 export type View = "mission" | "crew" | "settings" | "new";
@@ -40,6 +40,11 @@ export default function Tabs() {
       </div>
       <Show when={elsewhere()}>
         <span class="m elsewhere">{elsewhere()} waiting in other rooms</span>
+      </Show>
+      <Show when={rooms().length > 1}>
+        <button class="m pauseall" onClick={() => command(rooms().every((r) => r.paused) ? { case: "resumeAll", value: {} } : { case: "pauseAll", value: {} })}>
+          {rooms().every((r) => r.paused) ? "Resume all" : "Pause all"}
+        </button>
       </Show>
       <div class="views" role="tablist" aria-label="Views">
         <For each={views}>{([v, label]) => (

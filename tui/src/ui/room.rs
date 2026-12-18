@@ -133,7 +133,11 @@ fn graph(f: &mut Frame, app: &App, area: Rect) {
     let mut g = Grid { w, cells: vec![vec![(' ', FG, false); w]; inner.height as usize] };
     let you = w / 2;
     g.put(you as isize - 1, 0, "(Y)", HI, true);
-    let queued = if r.queue.is_empty() { " you".into() } else { format!(" you · {} queued", r.queue.len()) };
+    let queued = if r.queue.is_empty() {
+        " you".into()
+    } else {
+        format!(" you · {} queued{}", r.queue.len(), if r.queue[0].urgent { ", one urgent" } else { "" })
+    };
     g.put(you as isize + 3, 0, &queued, DIM, false);
 
     let x_of = |i: usize, n: usize| w * (2 * i + 1) / (2 * n);

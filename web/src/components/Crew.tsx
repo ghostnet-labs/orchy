@@ -83,22 +83,6 @@ export function Board() {
   );
 }
 
-// The Queue: your objectives after the active goal, in order.
-export function Queue() {
-  return (
-    <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Queue">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>{room.queue.length} waiting</span></div>
-      <Show when={room.queue.length} fallback={<p style={{ margin: 0, "font-size": "12px", color: "var(--fg-3)" }}>Empty. Pick Queue in the composer to add work after the active goal.</p>}>
-        <ol style={{ margin: 0, padding: 0, "list-style": "none", display: "grid", gap: "4px" }}>
-          <For each={room.queue}>{(q, i) => (
-            <li class="task"><span class="m">#{i() + 2}</span><span>{q.text}</span></li>
-          )}</For>
-        </ol>
-      </Show>
-    </section>
-  );
-}
-
 // Spend: today against the room's cap, the burn rate, and who spent it.
 export function Spend() {
   const byAgent = () => {

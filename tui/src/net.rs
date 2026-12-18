@@ -26,6 +26,8 @@ pub struct RoomInfo {
     pub id: String,
     pub name: String,
     pub colour: String,
+    #[serde(default)]
+    pub archived: bool,
 }
 
 /// Keeps a WebSocket to orchyd open, passing frames both ways.

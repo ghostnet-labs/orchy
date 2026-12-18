@@ -106,10 +106,17 @@ pub struct Consult {
     pub open: bool,
 }
 
+#[derive(Clone)]
 pub struct Goal {
     pub id: String,
     pub title: String,
     pub budget: f64,
+}
+
+pub struct Queued {
+    id: String,
+    pub text: String,
+    pub urgent: bool,
 }
 
 #[derive(Default)]
@@ -131,8 +138,8 @@ pub struct Room {
     pub approvals: Vec<Approval>,
     pub consults: Vec<Consult>,
     pub eta: HashMap<String, i64>, // member → ETA from their last status
-    pub queue: Vec<String>,
-    queue_ids: Vec<String>,
+    pub queue: Vec<Queued>,
+    goals: HashMap<String, Goal>, // every one, so that one set aside can come back
     pub last_seq: i64,
     pub loaded: bool,   // the replay is over; later events are news
     pub picked: String, // the run picked to follow, if any
@@ -243,20 +250,64 @@ impl Room {
                 }
             }
             Body::QueueItemAdded(b) => {
-                self.queue_ids.push(b.item_id);
-                self.queue.push(b.text);
+                let i = usize::try_from(b.position - 1).map_or(self.queue.len(), |i| i.min(self.queue.len()));
+                self.row(at, Kind::Event, actor, format!("added to the Queue: {}", b.text));
+                self.queue.insert(i, Queued { id: b.item_id, text: b.text, urgent: false });
             }
-            Body::GoalStarted(b) => {
-                if let Some(i) = self.queue_ids.iter().position(|q| *q == b.queue_item_id) {
-                    self.queue_ids.remove(i);
-                    self.queue.remove(i);
+            Body::QueueReordered(b) => {
+                self.queue.sort_by_key(|q| b.item_ids.iter().position(|id| *id == q.id).unwrap_or(usize::MAX));
+            }
+            Body::QueueItemEdited(b) => {
+                if let Some(q) = self.queue.iter_mut().find(|q| q.id == b.item_id) {
+                    q.text = b.text;
                 }
+            }
+            Body::QueueItemCancelled(b) => {
+                if let Some(i) = self.queue.iter().position(|q| q.id == b.item_id) {
+                    let q = self.queue.remove(i);
+                    self.row(at, Kind::Event, actor, format!("took off the Queue: {}", q.text));
+                }
+            }
+            Body::QueueItemMarkedUrgent(b) => {
+                if let Some(i) = self.queue.iter().position(|q| q.id == b.item_id) {
+                    let q = Queued { urgent: true, ..self.queue.remove(i) };
+                    self.row(at, Kind::Event, actor, format!("marked as urgent: {}", q.text));
+                    self.queue.insert(0, q);
+                }
+            }
+            Body::EscalationRaised(b) => {
+                let x = b.brief.unwrap_or_default();
+                self.row(at, Kind::Consult, actor, format!("{} Cause: {} Recommends: {}", x.failed, x.root_cause, x.recommendation));
+            }
+            Body::RoomRestored(_) => self.row(at, Kind::Event, actor, "restored the room.".into()),
+            Body::GoalStarted(b) => {
+                self.queue.retain(|q| q.id != b.queue_item_id);
                 self.row(at, Kind::Event, actor, format!("started the goal “{}”.", b.title));
-                self.goal = Some(Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget) });
+                let goal = Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget) };
+                self.goals.insert(goal.id.clone(), goal.clone());
+                self.goal = Some(goal);
+            }
+            Body::GoalStateChanged(b) => {
+                let s = b.state();
+                let Some(g) = self.goals.get(&b.goal_id).cloned() else { return };
+                match s {
+                    pb::GoalState::Paused => self.row(at, Kind::Event, actor, format!("set the goal “{}” aside.", g.title)),
+                    pb::GoalState::Active if self.goal.as_ref().is_none_or(|now| now.id != g.id) => {
+                        self.row(at, Kind::Event, actor, format!("took the goal “{}” up again.", g.title));
+                        self.goal = Some(g);
+                    }
+                    _ => {}
+                }
+            }
+            Body::TaskContractSet(b) => {
+                let est = b.contract.and_then(|c| c.estimate).map_or(0, |e| e.minutes);
+                if let Some(t) = self.tasks.get_mut(&b.task_id) {
+                    t.est_min = est;
+                }
             }
             Body::GoalBudgetChanged(b) => {
                 let to = usd(&b.budget);
-                if let Some(g) = self.goal.as_mut().filter(|g| g.id == b.goal_id) {
+                for g in self.goal.iter_mut().chain(self.goals.get_mut(&b.goal_id)).filter(|g| g.id == b.goal_id) {
                     g.budget = to;
                 }
                 self.row(at, Kind::Event, actor, format!("raised the goal's budget to ${to:.2}."));
@@ -394,6 +445,14 @@ impl Room {
                 }
                 let gap = if what.starts_with('“') { " " } else { ": " };
                 self.row(at, Kind::Event, actor, format!("{verb}{gap}{what}"));
+            }
+            Body::PullRequestCommented(b) => {
+                self.row(
+                    at,
+                    Kind::Event,
+                    actor,
+                    format!("passed on what {} wrote on the pull request for {}: {}", b.author, ev.task_id, plain(&b.text)),
+                );
             }
             Body::PullRequestChanged(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.text, b.url)),
             Body::GateExecuted(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.result, b.url).trim_end().to_string()),
@@ -595,6 +654,26 @@ pub mod tests {
         assert_eq!(r.waiting().count(), 1);
         r.apply(ev(3, "you", answer("a1", pb::ApprovalAnswer::Approve)));
         assert_eq!(r.waiting().count(), 0);
+    }
+
+    #[test]
+    fn urgent_work_goes_first_and_the_goal_comes_back() {
+        let mut r = Room::new("r", "r", 0);
+        let goal = |id: &str, item: &str| {
+            Body::GoalStarted(pb::GoalStarted { goal_id: id.into(), title: id.into(), queue_item_id: item.into(), ..Default::default() })
+        };
+        let moved =
+            |id: &str, s: pb::GoalState| Body::GoalStateChanged(pb::GoalStateChanged { goal_id: id.into(), state: s as i32, ..Default::default() });
+        r.apply(ev(1, "morgan", goal("slow", "")));
+        for (seq, id) in [(2, "a"), (3, "b")] {
+            r.apply(ev(seq, "you", Body::QueueItemAdded(pb::QueueItemAdded { item_id: id.into(), text: id.into(), ..Default::default() })));
+        }
+        r.apply(ev(4, "you", Body::QueueItemMarkedUrgent(pb::QueueItemMarkedUrgent { item_id: "b".into() })));
+        assert_eq!((r.queue[0].text.as_str(), r.queue[0].urgent), ("b", true));
+        r.apply(ev(5, "morgan", goal("fire", "b")));
+        r.apply(ev(6, "morgan", moved("slow", pb::GoalState::Paused)));
+        r.apply(ev(7, "orchyd", moved("slow", pb::GoalState::Active)));
+        assert_eq!((r.goal.as_ref().unwrap().title.as_str(), r.queue.len()), ("slow", 1));
     }
 
     #[test]

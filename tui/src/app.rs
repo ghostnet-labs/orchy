@@ -188,7 +188,12 @@ impl App {
             }
             Net::Offline => self.online = false,
             Net::Rooms(list) => {
-                for info in list {
+                // Rooms archived or deleted since leave the fleet.
+                let here = self.cur.map(|i| self.rooms[i].id.clone());
+                self.rooms.retain(|r| list.iter().any(|x| x.id == r.id && !x.archived));
+                self.cur = here.and_then(|id| self.rooms.iter().position(|r| r.id == id));
+                self.sel = self.sel.min(self.rooms.len().saturating_sub(1));
+                for info in list.into_iter().filter(|x| !x.archived) {
                     if self.rooms.iter().any(|r| r.id == info.id) {
                         continue;
                     }

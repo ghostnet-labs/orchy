@@ -18,7 +18,7 @@ export type Member = {
 export type Settings = {
   dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
   peerConsults: number; consultTokens: number; taskBudgetFactor: number; needsYouReminderMinutes: number;
-  summaryAfterMessages: number; summaryAfterTokens: number;
+  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number;
 };
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
@@ -44,21 +44,24 @@ export type Approval = {
 };
 export type Status = { at: number; done: string; doing: string; next: string; onTrack: boolean; eta: number; why: string; task: string };
 
+export type Goal = { id: string; title: string; budget: number; state: GoalState };
+
 export type Room = {
   id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; paused: boolean;
   isolation: number; settings: Settings | null;
-  goal: { id: string; title: string; budget: number; state: GoalState } | null;
+  goal: Goal | null; goals: Record<string, Goal>;
   members: Record<string, Member>; order: string[];
   tasks: Record<string, Task>; taskOrder: string[];
   runs: Record<string, Run>; runOrder: string[];
   rows: Row[]; approvals: Approval[]; status: Record<string, Status>;
-  queue: { id: string; text: string }[];
+  queue: { id: string; text: string; urgent: boolean }[];
+  notices: { id: string; what: string; where: string }[];
   lastSeq: bigint; loaded: boolean; loadedSeq: number; // rows after loadedSeq arrived live
 };
 
 const empty = (id: string): Room => ({
-  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, isolation: 0, settings: null,
-  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [],
+  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, goals: {}, isolation: 0, settings: null,
+  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], notices: [],
   lastSeq: 0n, loaded: false, loadedSeq: 0,
 });
 
@@ -75,6 +78,7 @@ function setSettings(r: Room, s: RoomSettings) {
     dailyCap: usd(s.dailyCap), heartbeatMinutes: s.heartbeatMinutes, activeGoalLimit: s.activeGoalLimit, hopLimit: s.hopLimit,
     fixAttempts: s.fixAttempts, peerConsults: s.peerConsults, consultTokens: num(s.consultTokens), taskBudgetFactor: s.taskBudgetFactor,
     needsYouReminderMinutes: s.needsYouReminderMinutes, summaryAfterMessages: s.summaryAfterMessages, summaryAfterTokens: num(s.summaryAfterTokens),
+    registries: [...s.registries], digestHour: s.digestHour,
   };
 }
 
@@ -107,6 +111,8 @@ export function applyEvent(ev: Event) {
         if (b.value.settings) setSettings(r, b.value.settings);
         if (r.loaded) row(r, ev, "EVENT", "changed the room's settings.");
         break;
+      case "roomArchived": row(r, ev, "EVENT", "archived the room."); break;
+      case "roomRestored": row(r, ev, "EVENT", "restored the room."); break;
       case "roomPaused": r.paused = true; row(r, ev, "EVENT", `paused the room${b.value.reason ? `: ${b.value.reason}` : ""}.`); break;
       case "roomResumed": r.paused = false; row(r, ev, "EVENT", "resumed the room."); break;
       case "memberJoined": {
@@ -131,17 +137,57 @@ export function applyEvent(ev: Event) {
         break;
       }
       case "memberStateChanged": { const m = r.members[b.value.memberId]; if (m) m.state = b.value.state; break; }
-      case "queueItemAdded": r.queue.push({ id: b.value.itemId, text: b.value.text }); break;
+      case "queueItemAdded": {
+        const at = b.value.position > 0 ? b.value.position - 1 : r.queue.length;
+        r.queue.splice(at, 0, { id: b.value.itemId, text: b.value.text, urgent: false });
+        row(r, ev, "EVENT", `added to the Queue: ${b.value.text}`);
+        break;
+      }
+      case "queueReordered": {
+        const place = (id: string) => { const i = b.value.itemIds.indexOf(id); return i < 0 ? Infinity : i; };
+        r.queue.sort((x, y) => { const a = place(x.id), c = place(y.id); return a === c ? 0 : a - c; });
+        break;
+      }
+      case "queueItemEdited": { const q = r.queue.find((x) => x.id === b.value.itemId); if (q) q.text = b.value.text; break; }
+      case "queueItemCancelled": {
+        const q = r.queue.find((x) => x.id === b.value.itemId);
+        if (q) row(r, ev, "EVENT", `took off the Queue: ${q.text}`);
+        r.queue = r.queue.filter((x) => x !== q);
+        break;
+      }
+      case "queueItemMarkedUrgent": {
+        const q = r.queue.find((x) => x.id === b.value.itemId);
+        if (!q) break;
+        q.urgent = true;
+        r.queue = [q, ...r.queue.filter((x) => x !== q)];
+        row(r, ev, "EVENT", `marked as urgent: ${q.text}`);
+        break;
+      }
+      case "noticeAdded": r.notices.push({ id: b.value.noticeId, what: b.value.what, where: b.value.where }); break;
+      case "noticePromoted": case "noticeDismissed": r.notices = r.notices.filter((n) => n.id !== b.value.noticeId); break;
+      case "escalationRaised": {
+        const x = b.value.brief;
+        row(r, ev, "CONSULT", [x?.failed, x?.rootCause && `- Cause: ${x.rootCause}`, x?.recommendation && `- Recommends: ${x.recommendation}`].filter(Boolean).join("\n"), { to: b.value.toId });
+        break;
+      }
       case "goalStarted":
-        r.goal = { id: b.value.goalId, title: b.value.title, budget: usd(b.value.budget), state: GoalState.ACTIVE };
+        r.goals[b.value.goalId] = { id: b.value.goalId, title: b.value.title, budget: usd(b.value.budget), state: GoalState.ACTIVE };
+        r.goal = r.goals[b.value.goalId];
         r.queue = r.queue.filter((q) => q.id !== b.value.queueItemId);
         row(r, ev, "EVENT", `started the goal “${b.value.title}”.`);
         break;
       case "goalBudgetChanged":
-        if (r.goal?.id === b.value.goalId) r.goal.budget = usd(b.value.budget);
+        if (r.goals[b.value.goalId]) r.goals[b.value.goalId].budget = usd(b.value.budget);
         row(r, ev, "EVENT", `raised the goal's budget to $${usd(b.value.budget).toFixed(2)}.`);
         break;
-      case "goalStateChanged": if (r.goal?.id === b.value.goalId) r.goal.state = b.value.state; break;
+      case "goalStateChanged": {
+        const g = r.goals[b.value.goalId];
+        if (!g) break;
+        g.state = b.value.state;
+        if (g.state === GoalState.PAUSED) row(r, ev, "EVENT", `set the goal “${g.title}” aside${b.value.reason ? `: ${b.value.reason.replace(/^set aside for /, "")}` : ""}.`);
+        if (g.state === GoalState.ACTIVE && r.goal !== g) { r.goal = g; row(r, ev, "EVENT", `took the goal “${g.title}” up again.`); }
+        break;
+      }
       case "taskCreated": {
         const est = b.value.contract?.estimate;
         r.tasks[b.value.taskId] = {
@@ -151,6 +197,12 @@ export function applyEvent(ev: Event) {
         r.taskOrder.push(b.value.taskId);
         break;
       }
+      case "taskContractSet": {
+        const t = r.tasks[b.value.taskId], c = b.value.contract;
+        if (t) Object.assign(t, { estMin: c?.estimate?.minutes ?? 0, estTokens: num(c?.estimate?.tokens), files: c?.files ?? [] });
+        break;
+      }
+      case "taskFileApproved": { const t = r.tasks[b.value.taskId]; if (t) t.files.push(b.value.path); break; }
       case "taskAssigned": { const t = r.tasks[b.value.taskId]; if (t) t.owner = b.value.ownerId; break; }
       case "taskStateChanged": {
         const t = r.tasks[b.value.taskId];
@@ -235,6 +287,9 @@ export function applyEvent(ev: Event) {
         row(r, ev, "EVENT", b.value.text, b.value.url.startsWith("https://") ? { link: b.value.url } : {});
         break;
       }
+      case "pullRequestCommented":
+        row(r, ev, "EVENT", `passed on what ${b.value.author} wrote on the pull request for ${ev.taskId}: ${b.value.text}`, b.value.url.startsWith("https://") ? { link: b.value.url } : {});
+        break;
       case "gateExecuted":
         if (r.tasks[ev.taskId] && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: "open" };
         row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
