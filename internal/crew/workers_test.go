@@ -58,6 +58,7 @@ func TestTasksThatDontTouchEachOtherAreDoneTogether(t *testing.T) {
 	s.until("all five handed in", 5, func(ev *pb.Event) bool {
 		return ev.GetTaskStateChanged().GetState() == pb.TaskState_TASK_STATE_REVIEW
 	})
+	s.until("every run ending", 5, func(ev *pb.Event) bool { return ev.TaskId != "" && finished(ev) })
 	s.until("both helpers leaving", 2, func(ev *pb.Event) bool { return ev.GetSubagentFinished() != nil })
 	st := fold(s.events())
 	who := map[string]int{}

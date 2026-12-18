@@ -36,6 +36,8 @@ var runnerJS []byte
 // Office is what the crew answers for a coding run: whether it may spend, and
 // its room tools. Every request from a VM goes through it.
 type Office interface {
+	// Saw gets each model request a run made, as it was passed on.
+	Saw(run string, body []byte)
 	Allow(ctx context.Context, run string) error // blocks while paused; an error ends the call
 	Spent(run string, u model.Usage, micros int64)
 	Tools(run string) []model.Tool
@@ -366,6 +368,7 @@ func (h *Hands) gateway() http.Handler {
 			}
 			return h.office.Allow(r.Context(), run)
 		},
+		saw:   func(body []byte) { h.office.Saw(h.current(), body) },
 		spent: func(u model.Usage, micros int64) { h.office.Spent(h.current(), u, micros) },
 	})
 	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return h.roomTools() }, nil))

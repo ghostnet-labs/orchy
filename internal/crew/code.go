@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/oklog/ulid/v2"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
@@ -67,6 +68,11 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 		return
 	}
 	me, t := s.members[id], s.task(taskID)
+	if t.model != "" {
+		cfg := proto.CloneOf(me.cfg)
+		cfg.Model = t.model
+		me.cfg = cfg
+	}
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{
 		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort}}})
 	if t.state != pb.TaskState_TASK_STATE_DOING {
@@ -87,6 +93,8 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	switch {
 	case l.finished:
 		fin.Check, fin.LinesAdded, fin.LinesRemoved = l.check, int32(l.change.Added), int32(l.change.Removed)
+	case l.forked != "":
+		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_INTERRUPTED, "carries on another way, as you asked"
 	case l.setAside: // for something urgent; it carries on afterwards
 		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_INTERRUPTED, "set aside for something urgent"
 	case l.capped != "": // the task waits on the board until the cap is raised
@@ -115,7 +123,14 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	}
 	c.bill(run, fin)
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunFinished{RunFinished: fin}})
-	if l.setAside {
+	if parts := requested(l.saw); parts != nil {
+		if err := c.room.SaveContext(life, run, parts); err != nil {
+			c.oops(err)
+		}
+	}
+	if l.forked != "" {
+		add(startAgain(again{t.id, l.forked}))
+	} else if l.setAside {
 		add(&pb.Event{ActorId: daemon, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_TODO,
 			Reason: "Set aside for something urgent.", Detail: "What was done is on the branch; a \"wip\" commit on top holds what wasn't committed. Carry on from there, and fold it in."}}})
 	} else if strings.HasPrefix(l.capped, taskBudget) {

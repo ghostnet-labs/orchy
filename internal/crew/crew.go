@@ -80,6 +80,9 @@ type Crew struct {
 	hops        map[string]int         // agent-to-agent turns per thread since the last progress
 	told        map[string]bool        // things orchyd has already said
 	unanswered  bool                   // the person wrote and there was no Director
+	forks       []*pb.Event            // turns to ask again another way
+	refuse      []string               // things to tell the person
+	again       []again                // tasks to start again
 	answered    []*pb.ApprovalAnswered // cards to act on, if orchyd raised them
 	on          map[string]string      // who is coding → the task
 	done        chan string            // agents whose wake has ended
@@ -96,8 +99,10 @@ type Crew struct {
 type live struct {
 	who, task string
 	micros    int64
-	setAside  bool  // its goal gave way to something urgent
-	recorded  int64 // how much of it is in the record already, in case it never finishes
+	forked    string // how it carries on instead, as the person asked
+	saw       []byte // its latest model request
+	setAside  bool   // its goal gave way to something urgent
+	recorded  int64  // how much of it is in the record already, in case it never finishes
 	usage     model.Usage
 	capped    string // the cap that ended it
 	finished  bool   // its task was handed in
@@ -503,6 +508,16 @@ func (c *Crew) note(ev *pb.Event) {
 				c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf("- The goal is closed, and next on the Queue is [%s] %s\n  Start it now with start_goal, and plan it.", s.queue[0].ID, s.queue[0].Text))
 			}
 		}
+	case *pb.Event_BriefRequested:
+		if d := s.director(); d != nil {
+			c.pending[d.id] = append(c.pending[d.id], caughtUp(s, b.BriefRequested.SinceSeq))
+		} else {
+			c.unanswered = true
+		}
+	case *pb.Event_RunForked:
+		if c.caughtUp && fromPerson {
+			c.fork(ev)
+		}
 	case *pb.Event_RunStarted:
 		c.runs[ev.RunId] = b.RunStarted.MemberId
 	case *pb.Event_RunInterrupted:
@@ -549,6 +564,27 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			return c.say(ctx, daemon, "", "Nobody can answer that: this room has no Director. Add one in Crew.")
 		}
 	}
+	for len(c.refuse) > 0 {
+		text := c.refuse[0]
+		c.refuse = c.refuse[1:]
+		if err := c.say(ctx, daemon, "", text); err != nil {
+			return err
+		}
+	}
+	for len(c.again) > 0 {
+		x := c.again[0]
+		c.again = c.again[1:]
+		if _, err := c.room.Append(ctx, startAgain(x)); err != nil {
+			return err
+		}
+	}
+	for _, ev := range c.forks {
+		who := s.root(s.ran[ev.RunId].who)
+		if m := s.members[who]; m != nil && c.busy[ev.GetRunForked().NewRunId] == nil { // it runs beside whatever they are doing
+			c.start(ctx, ev.GetRunForked().NewRunId, func(wctx context.Context) { c.askAgain(wctx, ctx, ev, who) })
+		}
+	}
+	c.forks = nil
 	answers := c.answered
 	c.answered = nil
 	if err := c.budgetAnswers(ctx, answers); err != nil {
@@ -851,6 +887,11 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if cfg.Provider == pb.Provider_PROVIDER_OPENAI {
 		req.MaxTokens = maxOutputOpenAI
 	}
+	defer func() { // whatever it was shown by the end
+		if err := c.room.SaveContext(context.WithoutCancel(ctx), run, shown(req)); err != nil {
+			c.oops(err)
+		}
+	}()
 	var took time.Duration
 	var step int32
 	for n := 1; ; n++ {
@@ -887,7 +928,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 		if len(resp.ToolCalls) == 0 {
 			if text := strings.TrimSpace(resp.Text); text != "" {
 				kind := pb.MessageKind_MESSAGE_KIND_CHAT
-				if len(why) > 0 && strings.HasPrefix(why[0], digestDue) {
+				if len(why) > 0 && (strings.HasPrefix(why[0], digestDue) || strings.HasPrefix(why[0], briefDue)) {
 					kind = pb.MessageKind_MESSAGE_KIND_DIGEST
 				}
 				return c.post(ctx, id, run, kind, text)

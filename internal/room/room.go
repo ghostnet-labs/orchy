@@ -49,6 +49,12 @@ CREATE TABLE IF NOT EXISTS run_output (
 	at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000000 AS INTEGER))
 );
 CREATE INDEX IF NOT EXISTS run_output_run ON run_output(run_id, seq);
+
+-- What each run's last model call was shown, as JSON.
+CREATE TABLE IF NOT EXISTS run_context (
+	run_id TEXT PRIMARY KEY,
+	parts  BLOB NOT NULL
+);
 `
 
 // Room is one room's database. Appends are serialised; reads run alongside them (WAL).

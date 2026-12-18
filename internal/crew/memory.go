@@ -138,6 +138,33 @@ func (c *Crew) sumUp(ctx context.Context, run string) (text string, to int64, er
 
 const digestDue = "- It is time for the person's daily digest."
 
+// happened lists the talk that fits, short, for a catch-up.
+func happened(s *state, fits func(line) bool) (out []string) {
+	for _, l := range s.talk {
+		if fits(l) {
+			out = append(out, fmt.Sprintf("    [%s] %s", l.at.Format("2 Jan 15:04"), clip(strings.ReplaceAll(l.text, "\n", " "), 240)))
+		}
+	}
+	if n := len(out) - 80; n > 0 {
+		out = append([]string{fmt.Sprintf("    (%d earlier entries left out; use search_history)", n)}, out[n:]...)
+	}
+	return out
+}
+
+// briefDue starts the reason for a catch-up the person asked for.
+const briefDue = "- The person is back and wants to be caught up."
+
+// caughtUp is that reason, with what happened since they last looked.
+func caughtUp(s *state, since int64) string {
+	list := happened(s, func(l line) bool { return l.seq > since })
+	if len(list) == 0 {
+		return briefDue + " Nothing has happened since they last looked: say so in a line, and what you are waiting on, if anything."
+	}
+	return fmt.Sprintf(`%s Write it as your message: what they now have, what went wrong and how it was settled, what is under way, and last what waits on them. Say which decisions were made without them. It is a catch-up, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it.
+  What happened since they last looked:
+%s`, briefDue, strings.Join(list, "\n"))
+}
+
 // digest asks the Director for the day's digest once its hour has come, if
 // anything happened since the last.
 func (c *Crew) digest(now time.Time) {
@@ -151,18 +178,10 @@ func (c *Crew) digest(now time.Time) {
 	if s.digested.After(from) {
 		from = s.digested
 	}
-	var since []string
-	for _, l := range s.talk {
-		if l.at.After(from) {
-			since = append(since, fmt.Sprintf("    [%s] %s", l.at.Format("15:04"), clip(strings.ReplaceAll(l.text, "\n", " "), 240)))
-		}
-	}
+	since := happened(s, func(l line) bool { return l.at.After(from) })
 	c.digestAsked = now
 	if len(since) == 0 {
 		return
-	}
-	if n := len(since) - 80; n > 0 {
-		since = append([]string{fmt.Sprintf("    (%d earlier entries left out)", n)}, since[n:]...)
 	}
 	c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf(`%s Write it as your message: what got done, what is under way, what comes next, and last what waits on them or is worth their knowing from the Noticed list. It is a catch-up for someone who saw none of it, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it. %s was spent since the last one.
   What happened since:

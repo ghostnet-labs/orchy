@@ -171,6 +171,18 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		ev.Body = &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: a.QueueMarkUrgent.ItemId}}
 	case *pb.Command_PromoteNotice:
 		ev.Body = &pb.Event_NoticePromoted{NoticePromoted: &pb.NoticePromoted{NoticeId: a.PromoteNotice.NoticeId}}
+	case *pb.Command_BriefMe:
+		ev.Body = &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: a.BriefMe.SinceSeq}}
+	case *pb.Command_ForkRun:
+		x := a.ForkRun
+		if err := model.CheckModel(x.Model); err != nil {
+			return done(err)
+		}
+		if x.FromStep != 0 {
+			return &pb.CommandResult{Message: "a run carries on from where it is, or is asked again from its start; not from a step between"}
+		}
+		ev.RunId = x.RunId
+		ev.Body = &pb.Event_RunForked{RunForked: &pb.RunForked{NewRunId: ulid.Make().String(), Model: x.Model, Steer: strings.TrimSpace(x.Steer)}}
 	case *pb.Command_SetRoomPriority:
 		if a.SetRoomPriority.Priority < 0 {
 			return &pb.CommandResult{Message: "a room's place is 1 or more, or 0 for none"}

@@ -73,6 +73,7 @@ message Command {
     DismissNotice dismiss_notice = 36;
     PauseAll pause_all = 37; // for every room; room_id is empty
     ResumeAll resume_all = 38; // for every room; room_id is empty
+    BriefMe brief_me = 39;
   }
 }
 
@@ -183,6 +184,11 @@ message DeleteRoom {
 message DismissNotice {
   string notice_id = 1;
   string reason = 2;
+}
+
+// Asks the Director for a catch-up on everything after an event.
+message BriefMe {
+  int64 since_seq = 1;
 }
 
 message PauseAll {}

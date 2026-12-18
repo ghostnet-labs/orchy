@@ -104,3 +104,17 @@ func TestAReviewCommentReachesTheDirectorOnce(t *testing.T) {
 		t.Errorf("%d times, Morgan was told:\n%s", n, got)
 	}
 }
+
+func TestThePersonIsCaughtUpOnWhatTheyMissed(t *testing.T) {
+	s := play(t, 20, model.Says("The typo is fixed."))
+	s.add("kai", &pb.Event{Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: "seen before", Fix: "x", Check: "ok"}}})
+	seen := s.events()[len(s.events())-1].Seq
+	s.add("kai", &pb.Event{Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: "a typo", Fix: "x", Check: "ok"}}})
+	s.add(person, &pb.Event{Body: &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: seen}}})
+	ev := s.until("Morgan", 1, said("morgan", "The typo is fixed."))
+	got := s.fake.Calls()[0].Messages[0].Text
+	got = got[strings.Index(got, briefDue):]
+	if !strings.Contains(got, "a typo") || strings.Contains(got, "seen before") || ev.GetMessagePosted().Kind != pb.MessageKind_MESSAGE_KIND_DIGEST {
+		t.Errorf("posted as %v, from:\n%s", ev.GetMessagePosted().Kind, got)
+	}
+}

@@ -23,6 +23,7 @@ type proxy struct {
 	key      func() (string, error)
 	allow    func(r *http.Request) error       // may this run make a call now?
 	model    func() string                     // the one the person gave its agent
+	saw      func(body []byte)                 // a call that is passed on
 	spent    func(u model.Usage, micros int64) // what a call cost
 	client   http.RoundTripper                 // nil for the network
 }
@@ -46,6 +47,9 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := p.allow(r); err != nil {
 		refuse(w, http.StatusForbidden, "permission_error", "orchy: "+err.Error())
 		return
+	}
+	if p.saw != nil && strings.HasSuffix(r.URL.Path, "/messages") {
+		p.saw(body)
 	}
 	key, err := p.key()
 	if err != nil {

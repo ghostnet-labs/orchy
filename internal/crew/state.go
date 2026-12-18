@@ -43,8 +43,14 @@ type state struct {
 	heard              map[string]bool // comments on pull requests already in the record
 	spend              []spent
 	running            map[string]*spent // runs that haven't ended, with what they are known to have cost
+	ran                map[string]ran    // every run there has been
 	asked              map[string]int    // second opinions each member has had since their work last moved
 	vmGoal             string            // the goal the room's VM was last made clean for
+}
+
+type ran struct {
+	who, task string
+	kind      pb.RunKind
 }
 
 type member struct {
@@ -70,6 +76,7 @@ type task struct {
 	files                  []string // ones allowed since it was planned
 	sent                   int      // times a review or its pull request's checks sent it back
 	pr                     pull
+	model                  string    // another than its owner's, if the person moved it onto one
 	planned                time.Time // when its contract was last set
 }
 
@@ -212,7 +219,7 @@ type spent struct {
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, ran: map[string]ran{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -558,11 +565,18 @@ func (s *state) apply(ev *pb.Event) {
 		x := b.PullRequestCommented
 		s.heard[x.CommentId] = true
 		say(false, " passed on a comment %s made on the pull request for %s: %s", x.Author, ev.TaskId, x.Text)
+	case *pb.Event_RunForked:
+		x := b.RunForked
+		if t := s.task(s.ran[ev.RunId].task); t != nil && s.ran[ev.RunId].kind == pb.RunKind_RUN_KIND_CODING {
+			t.model = x.Model
+			say(false, " had %s carry on with %s", t.id, x.Model)
+		}
 	case *pb.Event_SummaryWritten:
 		s.summary, s.summed = b.SummaryWritten.Text, b.SummaryWritten.CoversToSeq
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunStarted:
+		s.ran[ev.RunId] = ran{b.RunStarted.MemberId, ev.TaskId, b.RunStarted.Kind}
 		r := &spent{who: b.RunStarted.MemberId, task: ev.TaskId, goal: s.goalNow()}
 		if t := s.task(ev.TaskId); t != nil {
 			r.goal = t.goal

@@ -130,6 +130,22 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, out)
 	})
+	mux.HandleFunc("GET /api/context", func(w http.ResponseWriter, r *http.Request) {
+		rm, err := s.Room(r.URL.Query().Get("room"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		parts, err := rm.Context(r.Context(), r.URL.Query().Get("run"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if parts == nil {
+			parts = []room.Part{}
+		}
+		writeJSON(w, parts)
+	})
 	mux.HandleFunc("GET /api/diff", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

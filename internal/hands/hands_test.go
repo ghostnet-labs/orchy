@@ -47,6 +47,7 @@ func (o *office) Spent(_ string, _ model.Usage, m int64) {
 	defer o.mu.Unlock()
 	o.cost += m
 }
+func (o *office) Saw(string, []byte) {}
 func (o *office) Tools(string) []model.Tool {
 	return []model.Tool{{Name: "notice", Description: "x", Schema: []byte(`{"type":"object","properties":{"what":{"type":"string"}}}`)}}
 }
