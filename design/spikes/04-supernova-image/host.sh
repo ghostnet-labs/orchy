@@ -43,6 +43,20 @@ boot() { # boot VM [--dir=...], wait until SSH answers, print seconds
 
 stop() { tart list --quiet --source local | grep -qx "$1" && tart stop "$1" 2>/dev/null || true; }
 
+mount_work() { ssh_vm "$ROOM" 'mount_virtiofs work ~/work && ls ~/work >/dev/null'; }
+
+halt() { # shut the guest down from inside, so its last writes reach the disk
+  # `tart stop` cut the golden VM off seconds after provisioning; the clone lost files.
+  [[ $(tart get "$1" --format json | jq -r .Running) == true ]] || return 0
+  ssh_vm "$1" 'sync; sudo shutdown -h now' || true
+  local i
+  for ((i = 0; i < 120; i++)); do
+    [[ $(tart get "$1" --format json | jq -r .Running) == true ]] || return 0
+    sleep 1
+  done
+  echo "$1: still running 120 s after shutdown" >&2; return 1
+}
+
 case "${1:-}" in
   up)
     tart list --quiet --source local | grep -qx "$GOLDEN" || tart clone "$IMAGE" "$GOLDEN"
@@ -57,15 +71,18 @@ case "${1:-}" in
     ;;
   provision)
     t=$(now)
-    ssh_vm "$GOLDEN" 'bash -s' <"$HERE/provision.sh" 2>&1 | tee "$STATE/provision.log"
+    # Run it from a file: piped into `bash -s`, brew reads the rest of the script as stdin.
+    ssh_vm "$GOLDEN" 'cat >/tmp/provision.sh && bash /tmp/provision.sh </dev/null' \
+      <"$HERE/provision.sh" 2>&1 | tee "$STATE/provision.log"
     log "provision: $(since "$t") s"
     ;;
   room)
-    stop "$GOLDEN"   # graceful: tart stop asks the guest to shut down first
+    halt "$GOLDEN"
     tart delete "$ROOM" 2>/dev/null || true
     t=$(now); tart clone "$GOLDEN" "$ROOM"; log "room clone: $(since "$t") s"
     mkdir -p "$WORK"
-    log "room boot: $(boot "$ROOM" "--dir=work:$WORK") s"
+    log "room boot: $(boot "$ROOM" "--dir=$WORK:tag=work") s"
+    mount_work
     ;;
   test)
     rm -rf "$WORK/supernova"
@@ -83,7 +100,8 @@ case "${1:-}" in
     t=$(now)
     stop "$ROOM"; tart delete "$ROOM"; tart clone "$GOLDEN" "$ROOM"
     log "room reset (stop, delete, clone): $(since "$t") s"
-    log "room boot after reset: $(boot "$ROOM" "--dir=work:$WORK") s"
+    log "room boot after reset: $(boot "$ROOM" "--dir=$WORK:tag=work") s"
+    mount_work
     ssh_vm "$ROOM" 'test -e ~/work/supernova/setup.sh' && log "worktree mounted after reset"
     ;;
   down) stop "$ROOM"; stop "$GOLDEN" ;;

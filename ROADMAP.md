@@ -59,7 +59,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Golden images mount the worktree at boot and set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` for the harness
 - [ ] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
 - [ ] macOS VM per room, reset between goals (supernova); detect a refused start (two-VM limit) and retry or tell you
-- [ ] Base image for supernova: Homebrew and Xcode tooling; rebuilt on demand
+- [ ] Base image for supernova: Homebrew, the Command Line Tools with the 26.5 SDK, Python 3.14; rebuilt on demand, shut down from inside before cloning and checked before use (recipe in `design/spikes/04-supernova-image/`)
+- [ ] Test a macOS VM under Softnet's lockdown with the Agent SDK running in it
 - [ ] Only the task worktree shared in (virtiofs)
 - [ ] Linux VM per task from a snapshot (for portable repos)
 

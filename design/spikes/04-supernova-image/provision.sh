@@ -1,5 +1,5 @@
 #!/bin/bash
-# Spike 4: runs inside the macOS guest as admin (piped in by host.sh provision).
+# Spike 4: runs inside the macOS guest as admin (copied in by host.sh provision).
 # Turns Cirrus's vanilla macOS image into orchy's supernova golden image:
 # Command Line Tools, Homebrew, supernova's test tools, Node and the Agent SDK.
 set -euo pipefail
@@ -18,7 +18,16 @@ if ! xcode-select -p >/dev/null 2>&1; then
   sudo softwareupdate -i "$label"
   sudo rm -f "$flag"
 fi
-xcode-select -p; swift --version | head -1
+# The macOS 27 SDK makes SwiftUI's @State a macro whose compiler plugin ships only
+# with Xcode, so SwiftUI code doesn't build with the Command Line Tools alone.
+# Default to the 26.5 SDK they also install, the one supernova's Mac builds with.
+sdks=/Library/Developer/CommandLineTools/SDKs
+[[ -d $sdks/MacOSX26.5.sdk ]] || { echo "no 26.5 SDK in $(ls $sdks)" >&2; exit 1; }
+sudo ln -sfn MacOSX26.5.sdk "$sdks/MacOSX.sdk"
+# xcrun picks the highest version in that folder whatever the link says.
+sudo mkdir -p "$sdks-unused"
+for sdk in "$sdks"/MacOSX27*.sdk; do [[ ! -e $sdk && ! -L $sdk ]] || sudo mv "$sdk" "$sdks-unused/"; done
+xcode-select -p; swift --version | head -1; xcrun --sdk macosx --show-sdk-version
 
 step "Homebrew"
 [[ -x /opt/homebrew/bin/brew ]] || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -27,8 +36,9 @@ grep -q 'brew shellenv' ~/.zprofile 2>/dev/null || echo 'eval "$(/opt/homebrew/b
 
 step "supernova test tools"
 # The same set supernova's macOS CI installs (.github/workflows/ci.yml, test-macos).
-brew install git node yq fzf atuin gitleaks tmux
-python3 -m venv ~/.venv/supernova-tests
+# Python too: the Command Line Tools bring 3.9, and supernova's tests need 3.11+.
+brew install git node yq fzf atuin gitleaks tmux python@3.14
+python3.14 -m venv --clear ~/.venv/supernova-tests
 ~/.venv/supernova-tests/bin/pip install --quiet rich==14.3.3 textual==8.0.1
 
 step "Agent SDK"
@@ -40,8 +50,9 @@ npm install --no-fund --no-audit @anthropic-ai/claude-agent-sdk@0.3.352
 step "Settings"
 grep -q CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC ~/.zprofile ||
   echo 'export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1' >>~/.zprofile
-# macOS guests mount Tart's shares by themselves; give the worktree a fixed path.
-ln -sfn "/Volumes/My Shared Files/work" ~/work
+# host.sh mounts the worktree here. A real mount, not a link to /Volumes/My Shared
+# Files: a link gives every file two paths, and supernova's tests compare paths.
+rm -f ~/work 2>/dev/null || true; mkdir -p ~/work
 
 step "Versions"
 sw_vers -productVersion; git --version; node --version
