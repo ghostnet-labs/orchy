@@ -88,7 +88,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
   };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => change({ [k]: v });
   const dirty = () => p.fresh || JSON.stringify(d()) !== JSON.stringify(draftOf(p.member!));
-  const colour = () => hue[d().role] ?? "#9BA1AB";
+  const colour = () => hue(d().role);
 
   async function save() {
     const x = d();

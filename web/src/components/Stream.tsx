@@ -9,9 +9,9 @@ import { MemberState } from "../gen/orchy/v1/common_pb";
 import { nameOf, room, type Kind, type Row } from "../lib/state";
 
 const kindColour: Record<Kind, string> = {
-  CHAT: "#838A95", ASK: "#E6E8EB", QUEUE: "#5CC8FF", STEER: "#FF8A4C", DIGEST: "#838A95", STATUS: "#5CC8FF",
-  HEARTBEAT: "#5E6570", EVENT: "#838A95", CONSULT: "#E6E8EB", FIXED: "#4CE0B3", BEHIND: "#FFB224",
-  "NEEDS YOU": "#D4FF3F", DECIDED: "#B79CFF",
+  CHAT: "var(--muted)", ASK: "var(--fg)", QUEUE: "var(--blue)", STEER: "var(--orange)", DIGEST: "var(--muted)", STATUS: "var(--blue)",
+  HEARTBEAT: "var(--faint)", EVENT: "var(--muted)", CONSULT: "var(--fg)", FIXED: "var(--green)", BEHIND: "var(--amber)",
+  "NEEDS YOU": "var(--lime)", DECIDED: "var(--violet)",
 };
 const filters: [string, (r: Row) => boolean][] = [
   ["All", () => true],
@@ -84,7 +84,7 @@ export function Entry(p: { r: Row }) {
 }
 
 function Who(p: { id: string }) {
-  return <b style={{ color: p.id === "you" ? "#E6E8EB" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)}</b>;
+  return <b style={{ color: p.id === "you" ? "var(--fg)" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)}</b>;
 }
 
 // The room stream: every message kind in its own colour, filters, consult rows

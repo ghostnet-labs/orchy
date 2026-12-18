@@ -1,8 +1,9 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { Role } from "../gen/orchy/v1/common_pb";
 import { agents, now, setPicked, followed } from "../lib/derive";
 import { clock, hueOf } from "../lib/look";
 import { looking, oldest, room, travel, type Run } from "../lib/state";
-import theme from "../../../design/theme.json";
+import { colours } from "../lib/theme";
 
 const MIN = 60_000;
 const windows: [string, number, number][] = [["15m", 15 * MIN, 2 * MIN], ["1h", 60 * MIN, 10 * MIN], ["6h", 360 * MIN, 60 * MIN], ["24h", 1440 * MIN, 240 * MIN]];
@@ -39,8 +40,11 @@ export default function Recorder() {
   });
 
   createEffect(() => {
-    const lanes = agents();
+    const theme = colours();
     const { t0, t1 } = bounds();
+    // Helpers keep their lane for as long as something they did is in view.
+    const seen = new Set(room.runOrder.map((id) => room.runs[id]).filter((r) => !r.end || r.end > t0).map((r) => r.member));
+    const lanes = room.order.map((id) => room.members[id]).filter((m) => m && m.role !== Role.PERSON && (!m.left || (m.parent && seen.has(m.id))));
     const w = width(), h = TICKS + lanes.length * LANE + 2;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = `${h}px`;

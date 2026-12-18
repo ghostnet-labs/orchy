@@ -1,6 +1,7 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { command, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
+import { openCustomize } from "./Customize";
 
 export type View = "fleet" | "mission" | "focus" | "cockpit" | "work" | "costs" | "crew" | "settings" | "new";
 export const [view, setView] = createSignal<View>("mission");
@@ -59,6 +60,7 @@ export default function Tabs() {
         <For each={views}>{([v, label]) => (
           <button role="tab" aria-selected={view() === v || (v === "mission" && (view() === "focus" || view() === "cockpit"))} onClick={() => setView(v)}>{label}</button>
         )}</For>
+        <button class="tune" aria-label="Customize" title="Theme, text size and cards" onClick={openCustomize}>◐</button>
       </div>
     </nav>
   );

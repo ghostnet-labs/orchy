@@ -4,7 +4,9 @@ import { archived, command, rooms, search, switchRoom, type Found } from "../lib
 import { agents, followed, running } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { room, travel } from "../lib/state";
+import { all as themes, change } from "../lib/theme";
 import { openBrief } from "./Brief";
+import { openCustomize } from "./Customize";
 import { setOpen } from "./Detail";
 import { focusComposer } from "./Stream";
 import { setView } from "./Tabs";
@@ -42,6 +44,8 @@ export default function Palette() {
       { group: "Go to", label: "Settings", run: () => setView("settings") },
       { group: "Go to", label: "New room", run: () => setView("new") },
       { group: "Do", label: room.paused ? `Resume ${room.name}` : `Pause ${room.name}`, run: () => command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }) },
+      { group: "Do", label: "Customize", note: "theme, text size, cards", run: openCustomize },
+      ...Object.keys(themes()).map((t) => ({ group: "Do", label: `Theme: ${t}`, run: () => change({ theme: t }) })),
       { group: "Do", label: "Brief me", note: "since you last looked", run: openBrief },
       ...room.queue.map((q) => ({ group: "Queue", label: q.text, note: "do it now", run: () => command({ case: "queueMarkUrgent", value: { itemId: q.id } }) })),
       { group: "Do", label: "Pause every room", run: () => command({ case: "pauseAll", value: {} }) },

@@ -472,6 +472,10 @@ impl App {
             match (k.code, self.cur) {
                 (KeyCode::Char('q'), _) => self.quit = true,
                 (KeyCode::Char('?'), _) => self.help = true,
+                (KeyCode::Char('c'), _) => {
+                    let name = theme::next();
+                    self.say(format!("theme: {name}"), true);
+                }
                 (KeyCode::Char('/'), _) => self.find = Some(Jump { query: Input::default(), sel: 0 }),
                 (KeyCode::Char('g'), _) => self.jump = Some(Jump { query: Input::default(), sel: 0 }),
                 (KeyCode::Char('a'), _) => self.answer(pb::ApprovalAnswer::Approve),

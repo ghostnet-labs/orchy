@@ -57,6 +57,7 @@ async fn main() -> Result<()> {
     tokio::spawn(net::socket(addr.clone(), net_tx.clone(), out_rx));
     tokio::spawn(net::rooms(addr.clone(), net_tx));
 
+    theme::load();
     let mut app = app::App::new(out_tx, addr, room, motion);
     let mut term = ratatui::try_init()?; // restores the terminal on panic too
     let mut keys = EventStream::new();

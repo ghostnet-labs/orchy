@@ -26,7 +26,7 @@ export function CrewProgress() {
           : task()?.behindMin ? { t: `+${task()!.behindMin}m`, c: "var(--amber)" }
           : st()?.eta && run() ? { t: clock(st()!.eta), c: "var(--fg-3)" }
           : { t: "—", c: "var(--faint)" };
-        const colour = () => (prog().over ? "#FFB224" : hueOf(m));
+        const colour = () => (prog().over ? "var(--amber)" : hueOf(m));
         return (
           <div class="crew-row" title={`${m.name} · ${roleName[m.role]} · ${shortModel(m.model)}`}>
             <span class={`tile ${m.state === MemberState.WORKING ? "breathe" : ""}`} style={{ background: hueOf(m) }}>{m.name[0]}</span>
@@ -89,9 +89,9 @@ export function Board() {
 // Spend: today against the room's cap, the burn rate, and who spent it.
 export function Spend() {
   const byAgent = () => {
-    const out: Record<string, number> = {};
-    for (const id of room.runOrder) { const r = room.runs[id]; out[r.member] = (out[r.member] ?? 0) + r.cost; }
-    return agents().map((m) => ({ m, usd: out[m.id] ?? 0 }));
+    const out: Record<string, number> = {}, midnight = new Date(now()).setHours(0, 0, 0, 0);
+    for (const id of room.runOrder) { const r = room.runs[id], who = room.members[r.member]?.parent || r.member; if (r.end >= midnight) out[who] = (out[who] ?? 0) + r.cost; }
+    return agents().filter((m) => !m.parent).map((m) => ({ m, usd: out[m.id] ?? 0 }));
   };
   const cap = () => room.capMicros / 1e6;
   // Burn rate over the last hour, in dollars per hour.

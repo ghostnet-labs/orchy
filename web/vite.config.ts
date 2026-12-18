@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
-import theme from "../design/theme.json";
+import themes from "../design/themes.json";
 
-const colours = `:root { ${Object.entries(theme).map(([k, v]) => `--${k}: ${v};`).join(" ")} }\n`;
+const colours = `:root { ${Object.entries(themes.graphite).map(([k, v]) => `--${k}: ${v};`).join(" ")} }\n`;
 
 // In development, orchyd (go run ./cmd/orchyd --demo) serves the API; Vite
 // proxies to it so the page and the WebSocket share an origin.

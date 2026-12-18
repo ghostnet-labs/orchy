@@ -49,6 +49,8 @@ func New(dataDir string, ui fs.FS) (*Server, error) {
 	return &Server{dataDir: dataDir, ui: ui, rooms: map[string]*room.Room{}}, nil
 }
 
+var colour = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
 var roomID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // Room opens an existing room's database.
@@ -162,6 +164,18 @@ func (s *Server) Handler() http.Handler {
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
+		}
+		writeJSON(w, out)
+	})
+	mux.HandleFunc("GET /api/theme", func(w http.ResponseWriter, r *http.Request) {
+		// The person's own colours, if they made any; only what looks like one.
+		out, own := map[string]string{}, map[string]string{}
+		if b, err := os.ReadFile(filepath.Join(s.dataDir, "theme.json")); err == nil && json.Unmarshal(b, &own) == nil {
+			for k, v := range own {
+				if colour.MatchString(v) {
+					out[k] = v
+				}
+			}
 		}
 		writeJSON(w, out)
 	})

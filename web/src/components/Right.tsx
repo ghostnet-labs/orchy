@@ -67,8 +67,8 @@ export function NeedsYou() {
 }
 
 const icon = (tool: string, failed: boolean) =>
-  failed ? ["✗", "#FF8A80"] : tool === "Edit" || tool === "Write" ? ["✎", "#B7BEC9"] : tool === "ask_peer" ? ["⇄", "#5CC8FF"] : tool === "Bash" ? ["✓", "#4CE0B3"] : ["·", "#8E96A3"];
-const lineColour: Record<number, string> = { [OutputStream.STDERR]: "#FF8A80", [OutputStream.NARRATION]: "#4CE0B3", [OutputStream.STDOUT]: "#C9CED6" };
+  failed ? ["✗", "var(--red)"] : tool === "Edit" || tool === "Write" ? ["✎", "var(--fg-2)"] : tool === "ask_peer" ? ["⇄", "var(--blue)"] : tool === "Bash" ? ["✓", "var(--green)"] : ["·", "var(--muted)"];
+const lineColour: Record<number, string> = { [OutputStream.STDERR]: "var(--red)", [OutputStream.NARRATION]: "var(--green)", [OutputStream.STDOUT]: "var(--fg-2)" };
 
 // The live run panel: the followed run's steps against its estimate and now,
 // its elapsed time, tokens and cost, and its output as it streams.
@@ -87,8 +87,8 @@ export function LiveRun() {
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - r()!.start) / span()) * 100))}%`;
   const badge = () => {
     if (!r()) return { t: "", c: "" };
-    if (running(r()!)) return task()?.behindMin ? { t: `RUNNING · +${task()!.behindMin} MIN`, c: "#FFB224" } : { t: "RUNNING", c: "#4CE0B3" };
-    return r()!.result === RunResult.OK ? { t: "FINISHED", c: "#9BA1AB" } : { t: RunResult[r()!.result], c: "#FF8A80" };
+    if (running(r()!)) return task()?.behindMin ? { t: `RUNNING · +${task()!.behindMin} MIN`, c: "var(--amber)" } : { t: "RUNNING", c: "var(--green)" };
+    return r()!.result === RunResult.OK ? { t: "FINISHED", c: "var(--fg-3)" } : { t: RunResult[r()!.result], c: "var(--red)" };
   };
   return (
     <section class="pnl liverun" aria-label="Live run">
@@ -113,10 +113,10 @@ export function LiveRun() {
         </div>
         <div class="trace">
           <Show when={task()?.estMin}>
-            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${(task()!.estMin * 60_000) / span()})`, top: 0, bottom: 0, "border-left": "1px dashed #FFB224", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />
+            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${(task()!.estMin * 60_000) / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />
           </Show>
           <Show when={running(r()!)}>
-            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "#D4FF3F", "box-shadow": "0 0 8px #D4FF3F", "z-index": 1 }} />
+            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "var(--lime)", "box-shadow": "0 0 8px var(--lime)", "z-index": 1 }} />
           </Show>
           <For each={r()!.steps}>{(s) => {
             const [i, c] = icon(s.tool, s.failed);
@@ -133,11 +133,11 @@ export function LiveRun() {
           <div class="term-head"><span>live output · step {r()!.steps.length}</span><span>stdout + stderr</span></div>
           <div ref={pin.content}>
             <For each={r()!.out}>{(l, i) => (
-              <div class={i() === r()!.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "#C9CED6" }}>
+              <div class={i() === r()!.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "var(--fg-2)" }}>
                 {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
               </div>
             )}</For>
-            <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "#4CE0B3", "vertical-align": "-2px" }} />
+            <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "var(--green)", "vertical-align": "-2px" }} />
               <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step</span></Show>
             </div></Show>
           </div>

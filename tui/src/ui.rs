@@ -643,7 +643,7 @@ fn crew(f: &mut Frame, app: &App) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 27] = [
+    const KEYS: [(&str, &str); 28] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -660,6 +660,7 @@ fn help(f: &mut Frame) {
         ("f", "carry the followed run on with another model, or ask a turn again"),
         ("b", "be caught up on what happened since you last left the room"),
         ("/", "find anything said, in any room"),
+        ("c", "the next theme"),
         ("C", "the crew: change models and effort, pause, add, remove"),
         ("J  K", "in the fleet: put the selected room lower or higher"),
         ("P", "pause or resume the room"),

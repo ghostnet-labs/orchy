@@ -1,11 +1,15 @@
-//! Graphite and lime, the same as the web page's.
-use std::sync::OnceLock;
+//! The same themes as the web page's. Everything is drawn in Graphite's colours,
+//! and `c` puts the chosen theme's in their place.
+use std::sync::{
+    OnceLock,
+    atomic::{AtomicUsize, Ordering::Relaxed},
+};
 
 use ratatui::style::Color;
 
 use crate::pb::{MemberState, MessageKind, OutputStream, Role};
 
-// One constant for each colour in design/theme.json, which the web page reads too.
+// One constant for each colour in design/themes.json, which the web page reads too.
 mod token {
     include!(concat!(env!("OUT_DIR"), "/theme.rs"));
 }
@@ -23,7 +27,35 @@ fn truecolor() -> bool {
     })
 }
 
+static THEME: AtomicUsize = AtomicUsize::new(0);
+
+fn saved() -> Option<std::path::PathBuf> {
+    let base =
+        std::env::var_os("XDG_CONFIG_HOME").map(Into::into).or_else(|| Some(std::path::Path::new(&std::env::var_os("HOME")?).join(".config")))?;
+    Some(base.join("orchy").join("tui-theme"))
+}
+
+/// Takes up the theme chosen last time.
+pub fn load() {
+    let name = saved().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    if let Some(i) = token::THEMES.iter().position(|t| t.0 == name.trim()) {
+        THEME.store(i, Relaxed);
+    }
+}
+
+/// Goes on to the next theme, and returns its name.
+pub fn next() -> &'static str {
+    let i = (THEME.load(Relaxed) + 1) % token::THEMES.len();
+    THEME.store(i, Relaxed);
+    if let Some(p) = saved() {
+        let _ = p.parent().map(std::fs::create_dir_all); // it only isn't remembered
+        let _ = std::fs::write(p, token::THEMES[i].0);
+    }
+    token::THEMES[i].0
+}
+
 pub fn c(rgb: u32) -> Color {
+    let rgb = token::THEMES[0].1.iter().position(|x| *x == rgb).map_or(rgb, |i| token::THEMES[THEME.load(Relaxed)].1[i]);
     let (r, g, b) = ((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
     if truecolor() { Color::Rgb(r, g, b) } else { Color::Indexed(to_256(r, g, b)) }
 }

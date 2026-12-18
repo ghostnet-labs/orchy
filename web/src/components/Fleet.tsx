@@ -61,7 +61,7 @@ export default function Fleet() {
               </div>
               <div class="spark" role="img" aria-label="Activity in the last hour"><For each={r.activity}>{(n) => <i style={{ height: `${n ? Math.min(100, 18 + n * 14) : 6}%`, background: n ? r.colour : undefined }} />}</For></div>
               <div class="fcrew"><For each={r.crew}>{(a) => (
-                <span class="tile" title={`${a.name}: ${stateName[a.state]}`} style={{ background: hue[a.role], opacity: [MemberState.WORKING, MemberState.THINKING, MemberState.WAITING_ON_YOU].includes(a.state) ? 1 : 0.35 }}>{a.name[0]}</span>
+                <span class="tile" title={`${a.name}: ${stateName[a.state]}`} style={{ background: hue(a.role), opacity: [MemberState.WORKING, MemberState.THINKING, MemberState.WAITING_ON_YOU].includes(a.state) ? 1 : 0.35 }}>{a.name[0]}</span>
               )}</For></div>
               <span class="m fspend">{money(r.spent)}<span class="dim">/{money(r.cap)}</span></span>
               <span class="m fstate" style={{ color: r.needs ? "var(--lime)" : r.behind ? "var(--amber)" : "var(--muted)" }}>{r.paused ? "paused" : r.needs ? `${r.needs} for you` : r.behind ? "behind" : r.busy ? "working" : "idle"}</span>

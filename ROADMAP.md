@@ -160,18 +160,20 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.4 Deep tools
 
-- [ ] Subagents: per-role fan-out threshold for independent tasks (no file overlap), caps, slice of parent budget, model and effort per role (Opus unless the person chooses another), parent accountable, merges one at a time rebased and retested; Engineer, Reviewer and Tech Lead fan out
-- [ ] Flight recorder: 15 min to 24 h windows, consult arcs, scrub and replay
-- [ ] Inspector, the context X-ray: context window as a stacked bar, every tool call, open worktree, replay run, fork from here (other model or a steer)
-- [ ] Fork onto another model from the live run panel (`f` in the TUI)
-- [ ] Focus mode: the live run panel full screen, with goal tree and minimap (design C)
-- [ ] Cockpit mode: gauges and crew cards for overview (design B)
-- [ ] Task graph per goal: dependencies, state, overruns, overlapping file lists linked
-- [ ] Rail gains Task graph, Worktrees and diffs (every task's worktree, branch, diff and checks), Spend and Models
-- [ ] Burn and forecast: cost per goal against budget, cap-hit time
-- [ ] Models panel: per agent p50 latency, tokens, cost, cache hit, refusals and fallbacks; swap live and compare before and after
-- [ ] Brief me: catch-up since you last looked, linked into the recorder, including decisions made without you with Undo and Discuss (from the Briefing concept)
-- [ ] ⌘K full: every action and object, full-text search over room history
+- [x] Subagents, called helpers: from three tasks that touch different files, up to two (set per room) work beside the Engineer, each in its own VM, on the lead's model, effort and budget; a Reviewer with reviews waiting gets them too. Linux rooms only. Each branch goes to the Reviewer, then to its own pull request
+- [ ] Helpers with a model of their own; the Tech Lead's for reading code
+- [x] Flight recorder: 15 min to 24 h windows, consult arcs, scrub and replay
+- [x] Inspector, the context X-ray: what the run was shown, piece by piece, every tool call, cost and cache; a coding run carries on with another model or a steer, a turn is asked again without acting
+- [ ] Fork a coding run from an earlier step (the files at that step aren't kept)
+- [x] Fork onto another model from the live run panel (`f` in the TUI)
+- [x] Focus mode: the live run panel full screen, with goal tree and minimap (design C)
+- [x] Cockpit mode: gauges and crew cards for overview (design B)
+- [x] Task graph per goal: dependencies, state, overruns, overlapping file lists linked
+- [x] Work (graph, and each task's pull request, files and cost; its diff and checks in its thread) and Spend and models, as tabs
+- [x] Burn and forecast: cost per goal against budget, cap-hit time
+- [x] Models panel: per agent p50 latency, tokens, cost, cache hit, refusals and fallbacks; swap live and compare before and after
+- [x] Brief me: catch-up since you last looked, linked into the recorder, including decisions made without you with Undo and Discuss (from the Briefing concept)
+- [x] ⌘K full: every action and object, full-text search over room history
 
 ## v0.5 Make it yours, take it with you
 

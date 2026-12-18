@@ -1,17 +1,14 @@
 // The Graphite look's shared pieces: agent hues and letter tiles, and formats.
 import { MemberState, Role } from "../gen/orchy/v1/common_pb";
 import type { Member } from "./state";
-import theme from "../../../design/theme.json";
+import { colours } from "./theme";
 
-export const hue: Record<number, string> = {
-  [Role.DIRECTOR]: theme.violet,
-  [Role.TECH_LEAD]: theme.orange,
-  [Role.ENGINEER]: theme.green,
-  [Role.REVIEWER]: theme.pink,
-  [Role.SUBAGENT]: theme.mint,
-  [Role.PERSON]: theme.fg,
+const roleColour: Record<number, string> = {
+  [Role.DIRECTOR]: "violet", [Role.TECH_LEAD]: "orange", [Role.ENGINEER]: "green", [Role.REVIEWER]: "pink", [Role.SUBAGENT]: "mint", [Role.PERSON]: "fg",
 };
-export const hueOf = (m?: Member) => (m ? hue[m.role] ?? "#9BA1AB" : "#838A95");
+/** An agent's colour in the theme on screen, by role. */
+export const hue = (role: Role) => colours()[roleColour[role]] ?? colours()["fg-3"];
+export const hueOf = (m?: Member) => (m ? hue(m.role) : colours().muted);
 export const roleName: Record<number, string> = {
   [Role.DIRECTOR]: "Director", [Role.TECH_LEAD]: "Tech Lead", [Role.ENGINEER]: "Engineer",
   [Role.REVIEWER]: "Reviewer", [Role.SUBAGENT]: "Subagent", [Role.PERSON]: "You",

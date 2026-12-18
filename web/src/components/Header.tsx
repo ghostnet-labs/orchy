@@ -8,8 +8,8 @@ import { missed, openBrief } from "./Brief";
 import { openPalette } from "./Palette";
 
 const segColour: Record<number, string> = {
-  [TaskState.DONE]: "#4CE0B3", [TaskState.REVIEW]: "#B79CFF", [TaskState.DOING]: "#FFB224",
-  [TaskState.BLOCKED]: "#FF8A80", [TaskState.TODO]: "transparent",
+  [TaskState.DONE]: "var(--green)", [TaskState.REVIEW]: "var(--violet)", [TaskState.DOING]: "var(--amber)",
+  [TaskState.BLOCKED]: "var(--red)", [TaskState.TODO]: "transparent",
 };
 
 export default function Header() {
@@ -23,7 +23,7 @@ export default function Header() {
     <header class="top">
       <div class="brand">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <circle cx="10" cy="10" r="2.5" fill="#D4FF3F" /><circle cx="10" cy="10" r="8" stroke="#E6E8EB" stroke-width="1.2" /><circle cx="18" cy="10" r="1.6" fill="#E6E8EB" />
+          <circle cx="10" cy="10" r="2.5" fill="var(--lime)" /><circle cx="10" cy="10" r="8" stroke="var(--fg)" stroke-width="1.2" /><circle cx="18" cy="10" r="1.6" fill="var(--fg)" />
         </svg>
         orchy
       </div>
@@ -41,7 +41,7 @@ export default function Header() {
           <span style={{ "font-weight": 600 }}>{room.goal!.title}</span>
           <div class="segs">
             <For each={goalTasks()}>{(t) => (
-              <span class="seg" title={`${t.id} ${t.title}`} style={{ background: t.state === TaskState.DOING && t.behindMin > 0 ? "#3A2E14" : undefined }}>
+              <span class="seg" title={`${t.id} ${t.title}`} style={{ background: t.state === TaskState.DOING && t.behindMin > 0 ? "color-mix(in srgb, var(--amber) 20%, transparent)" : undefined }}>
                 <span class={t.state === TaskState.DOING ? "run" : "grow"} style={{
                   width: t.state === TaskState.TODO ? "0%" : t.state === TaskState.DOING ? "60%" : "100%",
                   "background-color": segColour[t.state] ?? "transparent",
