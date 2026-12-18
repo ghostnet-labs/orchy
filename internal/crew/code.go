@@ -330,6 +330,24 @@ func assignment(s *state, me *member, t *task, why []string) string {
 	return b.String()
 }
 
+// Diff is what a task has changed so far, as it was last collected.
+func (c *Crew) Diff(ctx context.Context, id string) (string, error) {
+	select {
+	case <-c.ready:
+	default:
+		return "", errors.New("the room is still starting")
+	}
+	s, err := c.state(ctx)
+	if err != nil {
+		return "", err
+	}
+	t := s.task(id)
+	if t == nil || c.hands == nil {
+		return "", fmt.Errorf("there is no change for %s", id)
+	}
+	return c.hands.Diff(ctx, s.start(t), t.branch(), 200_000)
+}
+
 // Registries are the package registries the room's VM may reach.
 func (c *Crew) Registries() []string {
 	s, err := c.state(context.Background())

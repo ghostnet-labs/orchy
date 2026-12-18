@@ -14,6 +14,7 @@ pub struct Member {
     pub state: MemberState,
     pub left: bool,
     pub parent: String,
+    pub config: pb::MemberConfig,
 }
 
 pub struct Task {
@@ -49,6 +50,7 @@ pub struct Run {
     pub latency: i64,
     pub out: Vec<(OutputStream, String)>,
     last_out: i64,
+    partial: bool, // the last line isn't finished
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -128,6 +130,7 @@ pub struct Room {
     pub branch: String,
     pub cap: f64,
     pub paused: bool,
+    pub priority: i32, // 1 goes first, 0 is unset
     pub goal: Option<Goal>,
     pub members: HashMap<String, Member>,
     pub order: Vec<String>,
@@ -177,6 +180,7 @@ fn member(c: &pb::MemberConfig) -> Member {
         state: MemberState::Idle,
         left: false,
         parent: c.parent_id.clone(),
+        config: c.clone(),
     }
 }
 
@@ -212,6 +216,7 @@ impl Room {
                 }
                 self.news(at, actor, "changed the room's settings.".into());
             }
+            Body::RoomPrioritySet(b) => self.priority = b.priority,
             Body::RoomPaused(b) => {
                 self.paused = true;
                 let why = if b.reason.is_empty() { String::new() } else { format!(": {}", b.reason) };
@@ -472,6 +477,7 @@ impl Room {
                 latency: 0,
                 out: vec![],
                 last_out: 0,
+                partial: false,
             }),
             Body::RunStep(b) => {
                 if let Some(r) = self.run_mut(&ev.run_id) {
@@ -510,7 +516,13 @@ impl Room {
         }
         r.last_out = c.seq;
         let text = String::from_utf8_lossy(&c.data);
-        r.out.extend(text.trim_end_matches('\n').split('\n').map(|l| (stream, plain(l))));
+        let mut lines = text.trim_end_matches('\n').split('\n').map(|l| (stream, plain(l)));
+        // An agent's words come a few at a time, and go on where the last ones stopped.
+        if let Some(last) = r.out.last_mut().filter(|l| r.partial && l.0 == stream) {
+            last.1 += &lines.next().unwrap_or_default().1;
+        }
+        r.out.extend(lines);
+        r.partial = !text.ends_with('\n');
         let extra = r.out.len().saturating_sub(400);
         r.out.drain(..extra);
     }
@@ -691,6 +703,16 @@ pub mod tests {
             r.apply(ev(seq, "orchyd", Body::HeartbeatPosted(pb::HeartbeatPosted { text: "no change".into(), ..Default::default() })));
         }
         assert_eq!((r.rows.len(), r.rows[0].repeats), (1, 3));
+    }
+
+    #[test]
+    fn words_written_a_few_at_a_time_join_up() {
+        let mut r = Room::new("r", "r", 0);
+        r.apply(pb::Event { run_id: "x".into(), ..ev(1, "kai", Body::RunStarted(pb::RunStarted::default())) });
+        for (seq, text) in [(1, "One li"), (2, "ne.\nAnd ano"), (3, "ther\n"), (4, "third\n")] {
+            r.output(pb::OutputChunk { run_id: "x".into(), seq, data: text.as_bytes().to_vec(), ..Default::default() });
+        }
+        assert_eq!(r.runs[0].out.iter().map(|l| l.1.as_str()).collect::<Vec<_>>(), ["One line.", "And another", "third"]);
     }
 
     #[test]

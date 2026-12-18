@@ -22,7 +22,7 @@ export type Settings = {
 };
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
-  estMin: number; estTokens: number; files: string[]; behindMin: number; createdAt: number;
+  estMin: number; estTokens: number; files: string[]; criteria: string[]; behindMin: number; createdAt: number; moves: number[];
   pr?: { url: string; state: "open" | "failing" | "merged" | "closed" };
 };
 export type Step = { index: number; tool: string; summary: string; at: number; ms: number; failed: boolean };
@@ -32,10 +32,13 @@ export type Run = {
   start: number; end: number; result: RunResult; steps: Step[];
   tokensIn: number; tokensOut: number; cacheRead: number; cost: number; summary: string; check: string;
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
+  partial: boolean; // the last line isn't finished
+  writing: string; // what the agent has written since its last step
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
 export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
   lead?: string; about?: string; // "passed T-2", and its title
+  task?: string; detail?: string; // the task it happened on, and the evidence behind it
   status?: Status };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
@@ -88,7 +91,7 @@ const kindName: Record<number, Kind> = {
 };
 
 function row(r: Room, ev: Event, kind: Kind, text: string, extra: Partial<Row> = {}) {
-  r.rows.push({ seq: num(ev.seq), at: ev.at ? timestampMs(ev.at) : Date.now(), kind, actor: ev.actorId, text, ...extra });
+  r.rows.push({ seq: num(ev.seq), at: ev.at ? timestampMs(ev.at) : Date.now(), kind, actor: ev.actorId, text, task: ev.taskId || undefined, ...extra });
 }
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -192,14 +195,14 @@ export function applyEvent(ev: Event) {
         const est = b.value.contract?.estimate;
         r.tasks[b.value.taskId] = {
           id: b.value.taskId, title: b.value.title, owner: b.value.ownerId, goal: b.value.goalId, state: TaskState.TODO,
-          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], behindMin: 0, createdAt: at,
+          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [],
         };
         r.taskOrder.push(b.value.taskId);
         break;
       }
       case "taskContractSet": {
         const t = r.tasks[b.value.taskId], c = b.value.contract;
-        if (t) Object.assign(t, { estMin: c?.estimate?.minutes ?? 0, estTokens: num(c?.estimate?.tokens), files: c?.files ?? [] });
+        if (t) Object.assign(t, { estMin: c?.estimate?.minutes ?? 0, estTokens: num(c?.estimate?.tokens), files: c?.files ?? [], criteria: c?.criteria ?? [] });
         break;
       }
       case "taskFileApproved": { const t = r.tasks[b.value.taskId]; if (t) t.files.push(b.value.path); break; }
@@ -208,10 +211,11 @@ export function applyEvent(ev: Event) {
         const t = r.tasks[b.value.taskId];
         if (!t) break;
         t.state = b.value.state;
+        t.moves.push(at);
         // With a reason it is worth keeping in the room; without one, only as news.
         const verb = { [TaskState.DONE]: "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
         if (verb && (b.value.reason || (r.loaded && b.value.state === TaskState.DONE)))
-          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title });
+          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title, task: t.id, detail: b.value.detail || undefined });
         break;
       }
       case "taskBehind": {
@@ -222,6 +226,7 @@ export function applyEvent(ev: Event) {
         break;
       }
       case "messagePosted":
+        if (r.runs[ev.runId]) r.runs[ev.runId].writing = "";
         row(r, ev, kindName[b.value.kind] ?? "CHAT", b.value.text, { thread: ev.threadId || undefined });
         break;
       case "statusPosted": {
@@ -297,13 +302,14 @@ export function applyEvent(ev: Event) {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, kind: b.value.kind, model: b.value.model, effort: b.value.effort,
           start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0,
-          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [],
+          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "",
         };
         r.runOrder.push(ev.runId);
         break;
       }
       case "runStep": {
         const run = r.runs[ev.runId];
+        if (run) run.writing = "";
         if (run) run.steps.push({
           index: b.value.index, tool: b.value.tool, summary: b.value.summary,
           at: b.value.started ? timestampMs(b.value.started) : at, ms: num(b.value.durationMs), failed: b.value.failed,
@@ -335,8 +341,13 @@ export function applyOutput(c: OutputChunk) {
     const run = r.runs[c.runId];
     if (!run || c.seq <= run.lastOut) return; // the tail sent on subscribe can overlap live output
     run.lastOut = c.seq;
-    for (const text of new TextDecoder().decode(c.data).replace(/\n$/, "").split("\n"))
-      run.out.push({ seq: c.seq, stream: c.stream, text });
+    const said = new TextDecoder().decode(c.data);
+    if (c.stream === OutputStream.NARRATION && !run.end) run.writing += said;
+    const lines = said.replace(/\n$/, "").split("\n"), last = run.out[run.out.length - 1];
+    // An agent's words come a few at a time, and go on where the last ones stopped.
+    if (run.partial && last?.stream === c.stream) last.text += lines.shift();
+    run.partial = !said.endsWith("\n");
+    for (const text of lines) run.out.push({ seq: c.seq, stream: c.stream, text });
     if (run.out.length > 400) run.out.splice(0, run.out.length - 400);
   }));
 }

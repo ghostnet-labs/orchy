@@ -14,12 +14,22 @@ type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
 
 /** What the room tabs show about each room (from /api/rooms). */
-export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string; archived: boolean };
+export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string; archived: boolean;
+  priority: number; busy: number; done: number; total: number; cap: number; spent: number; hour: number; activity: number[];
+  crew: { name: string; role: number; state: number }[];
+  waiting: { id: string; by: string; summary: string; options: string[] | null; recommended: number; pr: boolean; at: string }[] };
+
+/** A message found in any room. */
+export type Found = { room: string; name: string; seq: number; at: string; actor: string; text: string };
+export const search = (q: string): Promise<Found[]> => fetch(`/api/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => []);
+
+/** What a task of the room on screen has changed, as a diff. */
+export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(roomId)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
 
 export const [online, setOnline] = createSignal(false);
 const [every, setEvery] = createSignal<RoomSummary[]>([]);
-/** The rooms in use, and the ones put away. */
-export const rooms = createMemo(() => every().filter((r) => !r.archived));
+/** The rooms in use, the ones you put in order first, and the ones put away. */
+export const rooms = createMemo(() => every().filter((r) => !r.archived).sort((a, b) => (a.priority || Infinity) - (b.priority || Infinity) || a.name.localeCompare(b.name)));
 export const archived = createMemo(() => every().filter((r) => r.archived));
 let ws: WebSocket | undefined;
 let roomId = "";

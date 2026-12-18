@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -32,6 +33,8 @@ type Server struct {
 	// agents have stopped. OnDelete removes what a room has outside its record.
 	OnGone   func(id string)
 	OnDelete func(ctx context.Context, id string) error
+	// Diff, if set, is what a room's task has changed.
+	Diff func(ctx context.Context, room, task string) (string, error)
 
 	mu    sync.Mutex
 	rooms map[string]*room.Room
@@ -126,6 +129,17 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, out)
+	})
+	mux.HandleFunc("GET /api/diff", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if s.Diff == nil {
+			return
+		}
+		// A task that has handed nothing in yet has no change, which isn't an error.
+		if out, err := s.Diff(r.Context(), r.URL.Query().Get("room"), r.URL.Query().Get("task")); err == nil {
+			io.WriteString(w, out)
+		}
 	})
 	mux.HandleFunc("GET /api/crew", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.crewFile(r.Context(), r.URL.Query().Get("room"))

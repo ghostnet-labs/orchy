@@ -17,6 +17,8 @@ pub enum Net {
     Online,
     Offline,
     Rooms(Vec<RoomInfo>),
+    Usage(Vec<KeyUsage>),
+    Models(Vec<Model>),
     Frame(Box<pb::ServerFrame>),
 }
 
@@ -28,6 +30,23 @@ pub struct RoomInfo {
     pub colour: String,
     #[serde(default)]
     pub archived: bool,
+}
+
+/// What a provider's key has cost this month.
+#[derive(Deserialize, Clone)]
+pub struct KeyUsage {
+    pub provider: String,
+    pub installed: bool,
+    pub spent: f64,
+    pub limit: f64,
+    pub resets: String,
+}
+
+/// A model an agent can be given.
+#[derive(Deserialize, Clone)]
+pub struct Model {
+    pub id: String,
+    pub provider: String,
 }
 
 /// Keeps a WebSocket to orchyd open, passing frames both ways.
@@ -67,20 +86,28 @@ pub async fn socket(addr: String, tx: UnboundedSender<Net>, mut rx: UnboundedRec
 
 /// Polls the room list, so a room created elsewhere shows up by itself.
 pub async fn rooms(addr: String, tx: UnboundedSender<Net>) {
-    loop {
-        if let Ok(list) = get_rooms(&addr).await
+    for n in 0u32.. {
+        if let Ok(list) = get(&addr, "rooms").await
             && tx.send(Net::Rooms(list)).is_err()
         {
             return;
+        }
+        if n.is_multiple_of(10) {
+            if let Ok(list) = get(&addr, "usage").await {
+                let _ = tx.send(Net::Usage(list));
+            }
+            if let Ok(list) = get(&addr, "models").await {
+                let _ = tx.send(Net::Models(list));
+            }
         }
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
 }
 
 // One plain GET to this machine, so HTTP/1.0 by hand instead of an HTTP client.
-async fn get_rooms(addr: &str) -> Result<Vec<RoomInfo>> {
+async fn get<T: serde::de::DeserializeOwned>(addr: &str, what: &str) -> Result<T> {
     let mut s = TcpStream::connect(addr).await?;
-    s.write_all(format!("GET /api/rooms HTTP/1.0\r\nHost: {addr}\r\n\r\n").as_bytes()).await?;
+    s.write_all(format!("GET /api/{what} HTTP/1.0\r\nHost: {addr}\r\n\r\n").as_bytes()).await?;
     let mut buf = String::new();
     s.read_to_string(&mut buf).await?;
     let (head, body) = buf.split_once("\r\n\r\n").context("no HTTP body")?;

@@ -2,7 +2,8 @@ import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js"
 import { MessageKind } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { pinBottom } from "../lib/pin";
-import { agents } from "../lib/derive";
+import { agents, runOf } from "../lib/derive";
+import { setOpen } from "./Detail";
 import { clock, hueOf } from "../lib/look";
 import { MemberState } from "../gen/orchy/v1/common_pb";
 import { nameOf, room, type Kind, type Row } from "../lib/state";
@@ -24,7 +25,7 @@ const filters: [string, (r: Row) => boolean][] = [
 // The little markdown agents write: paragraphs, - bullets with indented ones
 // under them, **bold** and `code`. Built as text nodes, so nothing an agent
 // writes can become markup.
-function Said(p: { text: string }) {
+export function Said(p: { text: string }) {
   const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x) =>
     x.startsWith("**") && x.length > 4 ? <b>{x.slice(2, -2)}</b> : x.startsWith("`") && x.length > 2 ? <code class="m">{x.slice(1, -1)}</code> : x);
   // A fenced block becomes one piece of code; everything else goes by line.
@@ -53,14 +54,14 @@ const talk: Kind[] = ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT"];
 
 // One row of the room, all of it in view. The evidence behind a task's move is
 // the crew's: it stays in the record, and anyone can be asked for it.
-function Entry(p: { r: Row }) {
+export function Entry(p: { r: Row }) {
   const said = () => talk.includes(p.r.kind);
   return (
     <div class="x" classList={{ saying: said(), oneline: !said() && !p.r.lead && !p.r.status }}>
       <div class="by">
         <Who id={p.r.actor} />
         <Show when={p.r.to}><span class="dim">→</span><Who id={p.r.to!} /></Show>
-        <Show when={p.r.lead}><span>{p.r.lead}</span><span class="dim">{p.r.about}</span></Show>
+        <Show when={p.r.lead}><button class="opens" onClick={() => setOpen({ task: p.r.task! })}>{p.r.lead}</button><span class="dim">{p.r.about}</span></Show>
         <Show when={p.r.status}>{(s) => <>
           <span class="m track" classList={{ late: !s().onTrack }}>{s().onTrack ? "on track" : "behind"}</span>
           <Show when={s().eta}><span class="m dim">ready about {clock(s().eta)}</span></Show>
@@ -117,9 +118,11 @@ export function Stream() {
         )}</For>
         <For each={thinking()}>{(m) => (
           <div class="srow">
-            <span class="t m">now</span><span class="k m" style={{ color: hueOf(m) }}>TYPING</span>
-            <span class="x" style={{ color: "var(--fg-3)" }}><b style={{ color: hueOf(m) }}>{m.name}</b> is thinking
-              <span class="pulse" style={{ display: "inline-block", width: "6px", height: "6px", "border-radius": "50%", background: hueOf(m), "margin-left": "6px" }} /></span>
+            <span class="t m">now</span><span class="k m" style={{ color: hueOf(m) }}>{runOf(m.id)?.writing ? "WRITING" : "TYPING"}</span>
+            <Show when={runOf(m.id)?.writing} fallback={<span class="x" style={{ color: "var(--fg-3)" }}><b style={{ color: hueOf(m) }}>{m.name}</b> is thinking
+              <span class="pulse" style={{ display: "inline-block", width: "6px", height: "6px", "border-radius": "50%", background: hueOf(m), "margin-left": "6px" }} /></span>}>
+              <div class="x saying"><div class="by"><b style={{ color: hueOf(m) }}>{m.name}</b></div><div class="msg"><Said text={runOf(m.id)!.writing} /></div></div>
+            </Show>
           </div>
         )}</For>
       </div>

@@ -52,7 +52,8 @@ type Crew struct {
 
 	// Hands, if set, makes the place this room's code is worked on.
 	Hands func(Office, *pb.RepoBinding, pb.Isolation) Hands
-	hands Hands // nil without a repository
+	hands Hands // nil without a repository; set once, before ready closes
+	ready chan struct{}
 
 	// Governor is shared with every other room.
 	Governor *Governor
@@ -103,7 +104,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, ready: make(chan struct{}), done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -146,6 +147,7 @@ func (c *Crew) Run(ctx context.Context) error {
 			if s := c.now; s.repo != "" && c.Hands != nil {
 				c.hands = c.Hands(c, &pb.RepoBinding{Url: s.repo, BaseBranch: s.branch}, s.isolation)
 			}
+			close(c.ready)
 		} else {
 			for _, ev := range past {
 				c.note(ev)

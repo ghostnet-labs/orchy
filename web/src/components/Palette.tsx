@@ -1,0 +1,86 @@
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { TaskState } from "../gen/orchy/v1/common_pb";
+import { archived, command, rooms, search, switchRoom, type Found } from "../lib/conn";
+import { agents, followed, running } from "../lib/derive";
+import { clock } from "../lib/look";
+import { room } from "../lib/state";
+import { setOpen } from "./Detail";
+import { focusComposer } from "./Stream";
+import { setView } from "./Tabs";
+
+type Item = { group: string; label: string; note?: string; run: () => void };
+const [shown, setShown] = createSignal(false);
+export const openPalette = () => setShown(true);
+
+// ⌘K: every room, view, action, agent and task, and whatever was said in any
+// room, archived ones included.
+export default function Palette() {
+  const [q, setQ] = createSignal("");
+  const [at, setAt] = createSignal(0);
+  const [found, setFound] = createSignal<Found[]>([]);
+  let was: Element | null = null, timer: number | undefined;
+  const close = () => { setShown(false); setQ(""); setFound([]); setAt(0); (was as HTMLElement)?.focus?.(); };
+  onMount(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (shown()) close(); else { was = document.activeElement; setShown(true); } }
+    };
+    addEventListener("keydown", key);
+    onCleanup(() => { removeEventListener("keydown", key); clearTimeout(timer); });
+  });
+  const go = (id: string) => { switchRoom(id); setView("mission"); };
+  const items = createMemo<Item[]>(() => {
+    const all: Item[] = [
+      ...rooms().filter((r) => r.id !== room.id).map((r) => ({ group: "Rooms", label: r.name, note: r.needs ? `${r.needs} waiting on you` : r.goal, run: () => go(r.id) })),
+      { group: "Go to", label: "All rooms", run: () => setView("fleet") },
+      { group: "Go to", label: "Mission control", run: () => setView("mission") },
+      { group: "Go to", label: "Crew", run: () => setView("crew") },
+      { group: "Go to", label: "Settings", run: () => setView("settings") },
+      { group: "Go to", label: "New room", run: () => setView("new") },
+      { group: "Do", label: room.paused ? `Resume ${room.name}` : `Pause ${room.name}`, run: () => command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }) },
+      { group: "Do", label: "Pause every room", run: () => command({ case: "pauseAll", value: {} }) },
+      { group: "Do", label: "Resume every room", run: () => command({ case: "resumeAll", value: {} }) },
+      ...(followed() && running(followed()!) ? [{ group: "Do", label: "Steer the run under way", run: () => focusComposer("", 2) }] : []),
+      ...agents().map((m) => ({ group: "Ask", label: m.name, note: "write to them", run: () => { setView("mission"); queueMicrotask(() => focusComposer(`@${m.name.toLowerCase()} `, 0)); } })),
+      ...[...room.taskOrder].reverse().map((id) => room.tasks[id]).map((t) => ({ group: "Tasks", label: `${t.id} ${t.title}`, note: TaskState[t.state].toLowerCase(), run: () => { setView("mission"); setOpen({ task: t.id }); } })),
+    ];
+    const words = q().toLowerCase().split(/\s+/).filter(Boolean);
+    const fits = all.filter((x) => words.every((w) => `${x.group} ${x.label}`.toLowerCase().includes(w)));
+    return [...(words.length ? fits : fits.filter((x) => x.group !== "Tasks")), ...found().map((f) => ({
+      group: "Said", label: f.text.replace(/\s+/g, " ").slice(0, 110), note: `${f.actor} in ${f.name}, ${new Date(f.at).toLocaleDateString([], { day: "numeric", month: "short" })} ${clock(Date.parse(f.at))}`,
+      run: () => (archived().some((r) => r.id === f.room) ? setView("new") : go(f.room)),
+    }))];
+  });
+  const type = (s: string) => {
+    setQ(s); setAt(0); clearTimeout(timer);
+    if (s.trim().length < 2) { setFound([]); return; }
+    timer = window.setTimeout(async () => { const got = await search(s); if (q() === s) setFound(got.slice(0, 12)); }, 150);
+  };
+  const choose = (i: number) => { const x = items()[i]; if (x) { close(); x.run(); } };
+  const keys = (e: KeyboardEvent) => {
+    const n = items().length;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowDown") setAt((at() + 1) % Math.max(1, n));
+    else if (e.key === "ArrowUp") setAt((at() - 1 + n) % Math.max(1, n));
+    else if (e.key === "Enter") choose(at());
+    else return;
+    e.preventDefault(); e.stopPropagation();
+    document.getElementById(`p-${at()}`)?.scrollIntoView({ block: "nearest" });
+  };
+  return (
+    <Show when={shown()}>
+      <div class="scrim" onClick={close} />
+      <div class="palette" role="dialog" aria-modal="true" aria-label="Find anything">
+        <input ref={(el) => queueMicrotask(() => el.focus())} placeholder="Find a room, task or action, or anything said" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={`p-${at()}`}
+          value={q()} onInput={(e) => type(e.currentTarget.value)} onKeyDown={keys} />
+        <div id="palette-list" role="listbox">
+          <For each={items()} fallback={<p class="dim">Nothing matches.</p>}>{(x, i) => (
+            <>
+              <Show when={i() === 0 || items()[i() - 1].group !== x.group}><span class="lbl">{x.group}</span></Show>
+              <button id={`p-${i()}`} role="option" aria-selected={at() === i()} tabindex="-1" onMouseMove={() => setAt(i())} onClick={() => choose(i())}><span>{x.label}</span><Show when={x.note}><span class="m">{x.note}</span></Show></button>
+            </>
+          )}</For>
+        </div>
+      </div>
+    </Show>
+  );
+}

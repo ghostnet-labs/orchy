@@ -5,6 +5,9 @@ import { Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 import { Board, CrewProgress, Spend } from "./components/Crew";
 import { Noticed, Queue } from "./components/Queue";
+import { Detail } from "./components/Detail";
+import Fleet from "./components/Fleet";
+import Palette from "./components/Palette";
 import KeyUsage from "./components/KeyUsage";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
@@ -25,6 +28,7 @@ function App() {
       <Tabs />
       <Switch>
         <Match when={view() === "new" || (online() && !rooms().length)}><NewRoom /></Match>
+        <Match when={view() === "fleet"}><Fleet /></Match>
         <Match when={view() === "crew"}><CrewEditor /></Match>
         <Match when={view() === "settings"}><SettingsPage /></Match>
         <Match when={view() === "mission"}>
@@ -35,6 +39,8 @@ function App() {
           </main>
         </Match>
       </Switch>
+      <Detail />
+      <Palette />
       <Show when={room.paused}><div class="sr" role="status">The room is paused.</div></Show>
     </div>
   );

@@ -6,6 +6,7 @@ import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room } from "../lib/state";
+import { setOpen } from "./Detail";
 import { focusComposer } from "./Stream";
 
 const typing = () => {
@@ -142,6 +143,7 @@ export function LiveRun() {
           </div>
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
+          <button class="chip" onClick={() => setOpen({ run: r()!.id })}>Inspect</button>
           <button class="chip" disabled={!running(r()!)} onClick={() => focusComposer("", 2)}>Steer</button>
           <button class="chip" onClick={() => focusComposer("@rowan ", 0)}>Ask a peer</button>
           <button class="chip danger" disabled={!running(r()!)} onClick={() => command({ case: "stopRun", value: { runId: r()!.id } })}>Stop</button>

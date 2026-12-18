@@ -115,6 +115,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 	shared := crew.NewGovernor(spent, s.DailyCap)
 	// A room's crew runs until orchyd stops or the room is archived.
 	type running struct {
+		crew *crew.Crew
 		stop context.CancelFunc
 		over chan struct{}
 	}
@@ -124,12 +125,12 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 	start := func(r *room.Room) {
 		ctx, stop := context.WithCancel(orchyd)
 		over := make(chan struct{})
+		c := crew.New(r, provider)
 		mu.Lock()
-		crews[r.ID] = running{stop, over}
+		crews[r.ID] = running{c, stop, over}
 		mu.Unlock()
 		wg.Go(func() {
 			defer close(over)
-			c := crew.New(r, provider)
 			c.Governor = shared
 			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation) crew.Hands {
 				return hands.New(hands.InVM(hands.Config{
@@ -164,6 +165,15 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 			c.stop()
 			<-c.over
 		}
+	}
+	s.Diff = func(ctx context.Context, id, task string) (string, error) {
+		mu.Lock()
+		c, ok := crews[id]
+		mu.Unlock()
+		if !ok {
+			return "", errors.New("the room isn't being worked")
+		}
+		return c.crew.Diff(ctx, task)
 	}
 	s.OnDelete = func(ctx context.Context, id string) error {
 		if err := hands.DeleteVM(ctx, id); err != nil {

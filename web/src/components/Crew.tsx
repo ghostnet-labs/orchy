@@ -1,8 +1,9 @@
 import { For, Show } from "solid-js";
 import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
+import { agents, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
 import { clock, hueOf, money, roleName, shortModel, stateName } from "../lib/look";
 import { room } from "../lib/state";
+import { setOpen } from "./Detail";
 
 // Crew progress: bar, state and ETA per agent.
 export function CrewProgress() {
@@ -53,7 +54,7 @@ export function Board() {
   };
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Tasks">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>{room.goal?.title ?? "no active goal"}</span></div>
+      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>{room.goal ? `${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal"}</span></div>
       <div class="board">
         <For each={columns}>{([state, label]) => {
           const tasks = () => shown().filter((t) => t.state === state);
@@ -65,7 +66,7 @@ export function Board() {
                   <For each={tasks()}>{(t) => (
                     <div class="task" title={t.files.join(", ")}>
                       <span class="m">{t.id}</span>
-                      <span style={{ color: state === TaskState.DONE ? "var(--muted)" : undefined }}>{t.title}</span>
+                      <button class="opens" style={{ color: state === TaskState.DONE ? "var(--muted)" : undefined }} onClick={() => setOpen({ task: t.id })}>{t.title}</button>
                       <Show when={t.behindMin > 0}><span class="m" style={{ color: "var(--amber)" }}>+{t.behindMin}m</span></Show>
                       <Show when={t.pr}>{(pr) => (
                         <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer" title={`Pull request ${pr().state}`}>#{pr().url.split("/").pop()} {pr().state}</a>

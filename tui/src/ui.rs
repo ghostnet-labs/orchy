@@ -49,6 +49,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if app.reading.is_some() {
         pull_request(f, app);
     }
+    if app.inspecting.is_some() {
+        inspector(f, app);
+    }
+    if app.crew.is_some() {
+        crew(f, app);
+    }
 }
 
 // ---- Shared pieces ----
@@ -508,8 +514,79 @@ fn pull_request(f: &mut Frame, app: &mut App) {
     lines(f, inner, l.into_iter().skip(at).collect());
 }
 
+/// What the followed run, or the one marked in the recorder, cost and did.
+fn inspector(f: &mut Frame, app: &mut App) {
+    let Some(room) = app.room() else { return };
+    let marked = app.scrub.as_ref().and_then(|id| room.runs.iter().find(|r| r.id == *id));
+    let Some(r) = marked.or(room.followed()) else { return };
+    let (w, h) = (f.area().width.saturating_sub(4).min(100), f.area().height.saturating_sub(2));
+    let wide = w.saturating_sub(4) as usize;
+    let task = room.tasks.get(&r.task).map_or(String::new(), |t| format!(" · {} {}", r.task, t.title));
+    let ended = if r.end == 0 { "running".into() } else { format!("{:?}", r.result).to_lowercase() };
+    let took = dur(if r.end == 0 { app.now() } else { r.end } - r.start);
+    let mut l = vec![
+        Line::from(vec![b(room.name_of(&r.member), room.hue_of(&r.member)), b(fit(&task, wide.saturating_sub(12)), HI)]),
+        Line::from(s(format!("{} · {} · effort {} · {ended}", hhmm(r.start), short_model(&r.model), r.effort), DIM)),
+        Line::from(vec![
+            s("took ", DIM),
+            s(took, HI),
+            s("   cost ", DIM),
+            s(money(r.cost), HI),
+            s("   tokens ", DIM),
+            s(count(r.tokens as f64), HI),
+            s("   steps ", DIM),
+            s(r.steps.len().to_string(), HI),
+        ]),
+        Line::default(),
+    ];
+    for x in &r.steps {
+        let ms = if x.ms >= 1000 { dur(x.ms) } else { format!("{}ms", x.ms) };
+        l.push(Line::from(vec![
+            s(format!("{} ", hhmm(x.at)), DIM),
+            s(format!("{} ", fit(&x.tool, 14)), if x.failed { RED } else { GREEN }),
+            s(format!("{} ", fit(&x.summary, wide.saturating_sub(32))), FG),
+            s(ms, DIM),
+        ]));
+    }
+    if r.steps.is_empty() {
+        l.push(Line::from(s("It answered without using a tool.", DIM)));
+    }
+    let height = (l.len() as u16 + 2).min(h);
+    let shown = height.saturating_sub(2) as usize;
+    let at = app.inspecting.unwrap_or(0).min(l.len().saturating_sub(shown));
+    let more = if l.len() > shown { format!(" · {}–{} of {} · ↑↓", at + 1, at + shown, l.len()) } else { String::new() };
+    app.inspecting = Some(at);
+    let inner = popup(f, w, height, vec![s("the run", HI), s(format!("{more} · any key closes"), DIM)]);
+    lines(f, inner, l.into_iter().skip(at).collect());
+}
+
+/// The room's crew, changed as you press.
+fn crew(f: &mut Frame, app: &App) {
+    let (Some(room), Some(at)) = (app.room(), app.crew) else { return };
+    let mut l = vec![];
+    for (n, (_, m)) in room.agents().enumerate() {
+        let on = n == at;
+        l.push(Line::from(vec![
+            b(if on { "› " } else { "  " }, LIME),
+            b(fit(&m.name, 10), hue(m.role)),
+            s(fit(&format!("{:?}", m.role).to_lowercase(), 11), DIM),
+            s(fit(short_model(&m.model), 16), if on { HI } else { FG }),
+            s(fit(crate::state::effort(m.config.effort()), 9), FG),
+            s(if m.state == crate::pb::MemberState::Paused { "paused" } else { "" }, AMBER),
+        ]));
+    }
+    l.push(Line::default());
+    l.push(Line::from(if app.removing {
+        s("Remove them? Their messages stay, and their work goes back to the Director. y yes · any key no", AMBER)
+    } else {
+        s("m model · e effort · z pause · + add the next role · D remove · esc close", DIM)
+    }));
+    let inner = popup(f, 96, l.len() as u16 + 2, vec![s("crew", HI), s(" · changes take effect at once", DIM)]);
+    lines(f, inner, l);
+}
+
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 21] = [
+    const KEYS: [(&str, &str); 24] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -522,6 +599,9 @@ fn help(f: &mut Frame) {
         ("p", "ask a peer"),
         ("tab", "follow the next running run"),
         ("x", "stop the followed run (asks first)"),
+        ("i", "what the followed or marked run cost and did"),
+        ("C", "the crew: change models and effort, pause, add, remove"),
+        ("J  K", "in the fleet: put the selected room lower or higher"),
         ("P", "pause or resume the room"),
         ("← →", "filter the room; in the recorder, pick a run"),
         ("↑ ↓ PgUp PgDn", "scroll the room, or the output when pane 5 is focused"),
@@ -662,7 +742,7 @@ mod tests {
     #[test]
     fn every_screen_draws_at_every_size() {
         let mut a = busy();
-        for keys in ["", "g", "\x1b?", " g1", "2", "3", "5", "4\nhello @ro", "\x1bv"] {
+        for keys in ["", "g", "\x1b?", " g1", "2", "3", "5", "\x1bi", "\x1bC", "D", "\x1b\x1b4\nhello @ro", "\x1bv"] {
             press(&mut a, keys);
             for (w, h) in [(1, 1), (20, 5), (40, 12), (80, 24), (120, 40), (200, 50), (320, 90)] {
                 shot(&mut a, w, h);

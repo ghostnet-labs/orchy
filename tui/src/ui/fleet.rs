@@ -8,7 +8,12 @@ pub fn draw(f: &mut Frame, app: &App, area: Rect) {
     let n = app.decisions().len();
     if area.width >= 150 {
         let [l, r] = Layout::horizontal([Constraint::Min(0), Constraint::Length(60)]).spacing(1).areas(area);
-        let [a, b, d] = Layout::vertical([Constraint::Length(rooms_h), Constraint::Length(4), Constraint::Min(0)]).areas(l);
+        let [a, b, d] = Layout::vertical([
+            Constraint::Length(rooms_h),
+            Constraint::Length(4 + app.usage.iter().filter(|u| u.installed).count() as u16),
+            Constraint::Min(0),
+        ])
+        .areas(l);
         rooms(f, app, a);
         tokens(f, app, b);
         feed(f, app, d);
@@ -145,7 +150,16 @@ fn tokens(f: &mut Frame, app: &App, area: Rect) {
         l.push(s(format!("  {} tok/min", count(total as f64 / 15.0)), DIM));
         Line::from(l)
     });
-    lines(f, inner, rows.to_vec());
+    let mut l = rows.to_vec();
+    for u in app.usage.iter().filter(|u| u.installed) {
+        let of = if u.limit > 0.0 { format!(" of {}", money(u.limit)) } else { String::new() };
+        let until = u
+            .resets
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .map_or(String::new(), |t| format!(" · resets in {} days", (t - chrono::Utc::now()).num_days()));
+        l.push(Line::from(vec![s(fit(&u.provider, 11), FG), s(format!("{}{of} this month{until}", money(u.spent)), DIM)]));
+    }
+    lines(f, inner, l);
 }
 
 fn feed(f: &mut Frame, app: &App, area: Rect) {

@@ -1,0 +1,97 @@
+import { For, Show, createResource, createSignal, onCleanup } from "solid-js";
+import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
+import { MemberState } from "../gen/orchy/v1/common_pb";
+import { cap, command, rooms, switchRoom, type RoomSummary } from "../lib/conn";
+import { now } from "../lib/derive";
+import { dur, hue, money, stateName } from "../lib/look";
+import KeyUsage from "./KeyUsage";
+import { setView } from "./Tabs";
+
+// Every room at once (⌘0): how each is doing, what it costs, and every decision
+// waiting on you, answerable here.
+export default function Fleet() {
+  const [all, { refetch }] = createResource(cap);
+  const timer = setInterval(refetch, 10_000);
+  onCleanup(() => clearInterval(timer));
+  const [dragging, setDragging] = createSignal("");
+  const enter = (id: string) => { switchRoom(id); setView("mission"); };
+  const sum = (f: (r: RoomSummary) => number) => rooms().reduce((n, r) => n + f(r), 0);
+  const limit = () => all()?.limit ?? 0;
+  const hour = () => sum((r) => r.hour);
+  // When the cap is reached if the last hour goes on; only worth saying for today.
+  const capAt = () => {
+    const left = limit() - (all()?.spent ?? 0), h = hour();
+    if (!limit() || h <= 0) return "";
+    if (left <= 0) return "reached";
+    const t = now() + (left / h) * 3_600_000;
+    return t < new Date(now()).setHours(24, 0, 0, 0) ? `reached about ${new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}` : "";
+  };
+  const tiles = () => [
+    { k: "Rooms live", v: String(rooms().filter((r) => !r.paused).length), n: `of ${rooms().length}` },
+    { k: "Agents at work", v: String(sum((r) => r.busy)), n: `of ${sum((r) => r.crew.length)}` },
+    { k: "Needs you", v: String(sum((r) => r.needs)), n: "", hot: sum((r) => r.needs) > 0 },
+    { k: "Behind", v: String(rooms().filter((r) => r.behind).length), n: rooms().some((r) => r.behind) ? "past an estimate" : "all on track" },
+    { k: "Spent today", v: money(all()?.spent ?? 0), n: limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour` },
+  ];
+  async function place(id: string, to: number) {
+    const ids = rooms().map((r) => r.id);
+    ids.splice(to, 0, ...ids.splice(ids.indexOf(id), 1));
+    for (const [i, x] of ids.entries()) if (rooms().find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
+  }
+  const inbox = () => rooms().flatMap((r) => r.waiting.map((c) => ({ ...c, room: r }))).sort((a, b) => a.at.localeCompare(b.at));
+  const answer = (c: ReturnType<typeof inbox>[number], a: ApprovalAnswer, chosenOption = c.recommended) => command({ case: "answerApproval", value: { approvalId: c.id, answer: a, chosenOption } }, c.room.id);
+  return (
+    <main class="fleet">
+      <div class="tiles"><For each={tiles()}>{(t) => (
+        <div class="pnl tile2" classList={{ hot: t.hot }}><span class="lbl">{t.k}</span><span class="m big">{t.v}</span><span class="m note">{t.n}</span></div>
+      )}</For></div>
+      <div class="fleetcols">
+        <section class="pnl" aria-label="Rooms">
+          <div class="pnl-head"><span class="lbl">Rooms</span><span class="m hintline">drag to put first what matters most; it keeps 30% of the cap across rooms</span></div>
+          <For each={rooms()}>{(r, i) => (
+            <div class="froom" classList={{ over: dragging() !== "" && dragging() !== r.id, paused: r.paused }} draggable={rooms().length > 1}
+              onDragStart={() => setDragging(r.id)} onDragEnd={() => setDragging("")} onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); const id = dragging(); setDragging(""); if (id && id !== r.id) place(id, i()); }}>
+              <span class="m rank">{r.priority || "–"}</span>
+              <button class="fname" onClick={() => enter(r.id)}><span class="swatch" style={{ background: r.colour }} /><b>{r.name}</b>
+                <span class="dim">{r.goal || "no goal"}</span></button>
+              <div class="fgoal" title={`${r.done} of ${r.total} tasks done`}>
+                <div class="segs"><For each={Array.from({ length: r.total })}>{(_, n) => <span class="seg"><span style={{ width: n() < r.done ? "100%" : "0%", background: "var(--green)" }} /></span>}</For></div>
+                <span class="m">{r.total ? `${r.done}/${r.total}` : ""}</span>
+              </div>
+              <div class="spark" role="img" aria-label="Activity in the last hour"><For each={r.activity}>{(n) => <i style={{ height: `${n ? Math.min(100, 18 + n * 14) : 6}%`, background: n ? r.colour : undefined }} />}</For></div>
+              <div class="fcrew"><For each={r.crew}>{(a) => (
+                <span class="tile" title={`${a.name}: ${stateName[a.state]}`} style={{ background: hue[a.role], opacity: [MemberState.WORKING, MemberState.THINKING, MemberState.WAITING_ON_YOU].includes(a.state) ? 1 : 0.35 }}>{a.name[0]}</span>
+              )}</For></div>
+              <span class="m fspend">{money(r.spent)}<span class="dim">/{money(r.cap)}</span></span>
+              <span class="m fstate" style={{ color: r.needs ? "var(--lime)" : r.behind ? "var(--amber)" : "var(--muted)" }}>{r.paused ? "paused" : r.needs ? `${r.needs} for you` : r.behind ? "behind" : r.busy ? "working" : "idle"}</span>
+              <span class="fmove">
+                <button aria-label={`Move ${r.name} up`} disabled={i() === 0} onClick={() => place(r.id, i() - 1)}>↑</button>
+                <button aria-label={`Move ${r.name} down`} disabled={i() === rooms().length - 1} onClick={() => place(r.id, i() + 1)}>↓</button>
+              </span>
+            </div>
+          )}</For>
+        </section>
+        <div class="fside">
+          <section class="pnl needs" classList={{ calm: !inbox().length }} aria-label="Needs you, every room">
+            <div class="pnl-head"><span class="lbl">Needs you · {inbox().length}</span></div>
+            <For each={inbox()} fallback={<p class="dim" style={{ margin: "10px 0 0" }}>Nothing is waiting on you in any room.</p>}>{(c) => (
+              <article class="fcard">
+                <div class="m"><span class="swatch" style={{ background: c.room.colour }} /> {c.room.name} · {c.by} · {dur(now() - Date.parse(c.at))}</div>
+                <p>{c.summary}</p>
+                <div class="answers">
+                  <Show when={!c.pr} fallback={<button class="approve small" onClick={() => enter(c.room.id)}>Read it first</button>}>
+                    <button class="approve small" onClick={() => answer(c, ApprovalAnswer.APPROVE)}>{c.options?.[c.recommended] || "Approve"}</button>
+                    <For each={(c.options ?? []).map((text, i) => ({ text, i })).filter((o) => o.i !== c.recommended)}>{(o) => <button class="chip" onClick={() => answer(c, ApprovalAnswer.CHOOSE_OPTION, o.i)}>{o.text}</button>}</For>
+                  </Show>
+                  <button class="chip" onClick={() => answer(c, ApprovalAnswer.HOLD)}>Hold</button>
+                </div>
+              </article>
+            )}</For>
+          </section>
+          <KeyUsage />
+        </div>
+      </div>
+    </main>
+  );
+}

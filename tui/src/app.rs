@@ -73,6 +73,10 @@ impl Input {
     }
 }
 
+fn no_low(model: &str) -> bool {
+    model.starts_with("claude-opus-")
+}
+
 pub struct Jump {
     pub query: Input,
     pub sel: usize,
@@ -96,7 +100,12 @@ pub struct App {
     pub input: Input,
     pub jump: Option<Jump>,
     pub help: bool,
-    pub reading: Option<usize>,             // the pull request on the card, from this line
+    pub reading: Option<usize>,    // the pull request on the card, from this line
+    pub inspecting: Option<usize>, // the followed or marked run, from this line
+    pub crew: Option<usize>,       // the crew editor, on this member
+    pub removing: bool,            // them, awaiting y
+    pub usage: Vec<crate::net::KeyUsage>,
+    pub models: Vec<crate::net::Model>,
     pub stopping: Option<(String, String)>, // room and run, awaiting y
     pub sel: usize,                         // fleet: selected room
     pub inbox: usize,                       // fleet: selected decision
@@ -131,6 +140,11 @@ impl App {
             jump: None,
             help: false,
             reading: None,
+            inspecting: None,
+            crew: None,
+            removing: false,
+            usage: vec![],
+            models: vec![],
             stopping: None,
             sel: 0,
             inbox: 0,
@@ -187,12 +201,14 @@ impl App {
                 self.subscribe_all();
             }
             Net::Offline => self.online = false,
+            Net::Usage(list) => self.usage = list,
+            Net::Models(list) => self.models = list,
             Net::Rooms(list) => {
                 // Rooms archived or deleted since leave the fleet.
                 let here = self.cur.map(|i| self.rooms[i].id.clone());
                 self.rooms.retain(|r| list.iter().any(|x| x.id == r.id && !x.archived));
                 self.cur = here.and_then(|id| self.rooms.iter().position(|r| r.id == id));
-                self.sel = self.sel.min(self.rooms.len().saturating_sub(1));
+                self.sort_rooms();
                 for info in list.into_iter().filter(|x| !x.archived) {
                     if self.rooms.iter().any(|r| r.id == info.id) {
                         continue;
@@ -227,6 +243,114 @@ impl App {
                 Some(Got::Error(e)) => self.say(e.message, false),
                 _ => {}
             },
+        }
+    }
+
+    /// Rooms the person put in order come first; what is selected stays so.
+    fn sort_rooms(&mut self) {
+        let id = |r: Option<&Room>| r.map(|r| r.id.clone());
+        let (cur, sel) = (id(self.cur.and_then(|i| self.rooms.get(i))), id(self.rooms.get(self.sel)));
+        self.rooms.sort_by_key(|r| if r.priority == 0 { i32::MAX } else { r.priority });
+        let find = |id: Option<String>| id.and_then(|id| self.rooms.iter().position(|r| r.id == id));
+        (self.cur, self.sel) = (find(cur), find(sel).unwrap_or(0));
+    }
+
+    /// Moves the selected room up or down among the others.
+    fn move_room(&mut self, step: isize) {
+        let to = self.sel.saturating_add_signed(step).min(self.rooms.len().saturating_sub(1));
+        if to == self.sel || !self.online {
+            return;
+        }
+        self.rooms.swap(self.sel, to);
+        self.sel = to;
+        for i in 0..self.rooms.len() {
+            let priority = i as i32 + 1;
+            if self.rooms[i].priority != priority {
+                self.rooms[i].priority = priority;
+                self.command(i, Action::SetRoomPriority(pb::SetRoomPriority { priority }));
+            }
+        }
+    }
+
+    // ---- The crew editor ----
+
+    fn crew_key(&mut self, k: KeyEvent, at: usize) {
+        let Some(i) = self.cur else {
+            self.crew = None;
+            return;
+        };
+        let all: Vec<(String, pb::MemberConfig, pb::MemberState)> =
+            self.rooms[i].agents().map(|(id, m)| (id.clone(), m.config.clone(), m.state)).collect();
+        let at = at.min(all.len().saturating_sub(1));
+        self.crew = Some(at);
+        if std::mem::take(&mut self.removing) {
+            if k.code == KeyCode::Char('y')
+                && let Some((id, ..)) = all.get(at)
+            {
+                self.command(i, Action::RemoveMember(pb::RemoveMember { member_id: id.clone() }));
+            }
+            return;
+        }
+        match (k.code, all.get(at)) {
+            (KeyCode::Down | KeyCode::Char('j'), _) => self.crew = Some((at + 1).min(all.len().saturating_sub(1))),
+            (KeyCode::Up | KeyCode::Char('k'), _) => self.crew = Some(at.saturating_sub(1)),
+            (KeyCode::Char('m'), Some((id, c, _))) => {
+                // An Engineer's coding tool is Anthropic's, so it stays on Claude.
+                let may = |m: &&crate::net::Model| c.role() != pb::Role::Engineer || m.provider == "anthropic";
+                let models: Vec<_> = self.models.iter().filter(may).collect();
+                let now = models.iter().position(|m| m.id == c.model).map_or(0, |n| n + 1);
+                let Some(to) = models.get(now % models.len().max(1)) else { return };
+                let provider = if to.provider == "openai" { pb::Provider::Openai } else { pb::Provider::Anthropic };
+                let mut c = pb::MemberConfig { model: to.id.clone(), provider: provider as i32, ..c.clone() };
+                if no_low(&c.model) && c.effort() == pb::Effort::Low {
+                    c.set_effort(pb::Effort::Medium);
+                }
+                self.command(i, Action::UpsertMember(pb::UpsertMember { member_id: id.clone(), config: Some(c) }));
+            }
+            (KeyCode::Char('e'), Some((id, c, _))) => {
+                use pb::Effort::*;
+                let levels: &[pb::Effort] = if no_low(&c.model) { &[Medium, High, Xhigh, Max] } else { &[Low, Medium, High, Xhigh, Max] };
+                let now = levels.iter().position(|e| *e == c.effort()).map_or(0, |n| n + 1);
+                let mut c = c.clone();
+                c.set_effort(levels[now % levels.len()]);
+                self.command(i, Action::UpsertMember(pb::UpsertMember { member_id: id.clone(), config: Some(c) }));
+            }
+            (KeyCode::Char('z'), Some((id, _, state))) => {
+                let member_id = id.clone();
+                let action = if *state == pb::MemberState::Paused {
+                    Action::ResumeMember(pb::ResumeMember { member_id })
+                } else {
+                    Action::PauseMember(pb::PauseMember { member_id, ..Default::default() })
+                };
+                self.command(i, action);
+            }
+            (KeyCode::Char('+'), _) => {
+                // The first role nobody has, as PLAN's defaults have it.
+                use pb::{Effort, Role};
+                let usual = [
+                    ("morgan", "Morgan", Role::Director, Effort::Medium, 3, 40_000),
+                    ("quinn", "Quinn", Role::TechLead, Effort::High, 5, 120_000),
+                    ("kai", "Kai", Role::Engineer, Effort::High, 12, 0),
+                    ("rowan", "Rowan", Role::Reviewer, Effort::High, 5, 200_000),
+                ];
+                let Some((id, name, role, effort, usd, cap)) = usual.into_iter().find(|u| all.iter().all(|a| a.1.role() != u.2)) else {
+                    self.say("every role has someone; add more on the Crew page".into(), false);
+                    return;
+                };
+                let config = pb::MemberConfig {
+                    name: name.into(),
+                    role: role as i32,
+                    provider: pb::Provider::Anthropic as i32,
+                    model: "claude-opus-5-5".into(),
+                    effort: effort as i32,
+                    budget: Some(pb::Money { micros: usd * 1_000_000 }),
+                    context_cap_tokens: cap,
+                    ..Default::default()
+                };
+                self.command(i, Action::UpsertMember(pb::UpsertMember { member_id: id.into(), config: Some(config) }));
+            }
+            (KeyCode::Char('D'), Some(_)) => self.removing = true,
+            _ => self.crew = None,
         }
     }
 
@@ -300,6 +424,16 @@ impl App {
                 KeyCode::PageUp => self.reading = Some(at.saturating_sub(10)),
                 _ => self.reading = None,
             }
+        } else if let Some(at) = self.inspecting {
+            match k.code {
+                KeyCode::Down | KeyCode::Char('j') => self.inspecting = Some(at + 1),
+                KeyCode::Up | KeyCode::Char('k') => self.inspecting = Some(at.saturating_sub(1)),
+                KeyCode::PageDown | KeyCode::Char(' ') => self.inspecting = Some(at + 10),
+                KeyCode::PageUp => self.inspecting = Some(at.saturating_sub(10)),
+                _ => self.inspecting = None,
+            }
+        } else if let Some(at) = self.crew {
+            self.crew_key(k, at);
         } else if let Some((room, run)) = self.stopping.take() {
             if k.code == KeyCode::Char('y')
                 && let Some(i) = self.rooms.iter().position(|r| r.id == room)
@@ -357,6 +491,8 @@ impl App {
         match k.code {
             KeyCode::Down | KeyCode::Char('j') => self.sel = (self.sel + 1).min(last),
             KeyCode::Up | KeyCode::Char('k') => self.sel = self.sel.saturating_sub(1),
+            KeyCode::Char('J') => self.move_room(1),
+            KeyCode::Char('K') => self.move_room(-1),
             KeyCode::Enter if !self.rooms.is_empty() => self.open(self.sel),
             KeyCode::Tab => self.inbox = (self.inbox + 1) % self.decisions().len().max(1),
             KeyCode::Char('o') => {
@@ -377,6 +513,8 @@ impl App {
                 (self.cur, self.sel) = (None, i);
             }
             KeyCode::Char('P') => self.toggle_pause(i),
+            KeyCode::Char('i') if followed.is_some() => self.inspecting = Some(0),
+            KeyCode::Char('C') => self.crew = Some(0),
             KeyCode::Char('s') => self.compose(2, ""),
             KeyCode::Char('p') => self.compose(0, "@"),
             KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),
@@ -623,6 +761,24 @@ pub mod tests {
         press(&mut a, "aa"); // the second press finds no card it has shown
         let got = sent(&mut rx);
         assert!(matches!(&got[..], [Action::AnswerApproval(x)] if x.approval_id == "a1"), "{got:?}");
+    }
+
+    #[test]
+    fn rooms_are_put_in_order_and_the_crew_edited() {
+        let (mut a, mut rx) = app();
+        press(&mut a, "J");
+        let got = sent(&mut rx);
+        assert!(got.len() == 2 && a.rooms[1].id == "r" && a.sel == 1 && a.rooms[1].priority == 2, "{got:?}");
+        a.open(1);
+        a.models = ["claude-opus-5-5", "claude-fable-5-2"].map(|id| crate::net::Model { id: id.into(), provider: "anthropic".into() }).to_vec();
+        press(&mut a, "C+meDn");
+        let got = sent(&mut rx);
+        let Action::UpsertMember(new) = &got[0] else { panic!("{got:?}") };
+        assert_eq!(new.member_id, "morgan");
+        assert!(matches!(&got[1], Action::UpsertMember(x) if x.config.as_ref().unwrap().model == "claude-opus-5-5"), "{got:?}");
+        assert!(got.len() == 3, "removed without a yes: {got:?}");
+        press(&mut a, "Dy");
+        assert!(matches!(&sent(&mut rx)[..], [Action::RemoveMember(x)] if x.member_id == "rowan"));
     }
 
     #[test]
