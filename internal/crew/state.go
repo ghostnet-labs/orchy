@@ -1,0 +1,299 @@
+package crew
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+)
+
+const (
+	person = "you"    // the person's member id
+	daemon = "orchyd" // who orchyd's own messages are from
+)
+
+// state is the room as an agent needs to see it, folded from its events.
+type state struct {
+	name, repo, branch string
+	settings           *pb.RoomSettings
+	paused             bool
+	members            map[string]*member
+	order              []string
+	goal               *goal
+	tasks              []*task
+	queue              []*queueItem
+	decisions          []string
+	notices            []string
+	approvals          []*approval
+	consults           map[string]*consult
+	notes              map[string][]string
+	talk               []line // what people and agents said and did, oldest first
+	spend              []spent
+}
+
+type member struct {
+	id   string
+	cfg  *pb.MemberConfig
+	stat pb.MemberState
+	left bool
+}
+
+type goal struct {
+	id, title string
+	budget    int64
+	state     pb.GoalState
+}
+
+type task struct {
+	id, goal, title, owner, reason string
+	state                          pb.TaskState
+	contract                       *pb.Contract
+	deps                           []string
+}
+
+type queueItem struct {
+	id, text string
+	minutes  int32
+	micros   int64
+}
+
+type approval struct {
+	id, by, summary string
+	options         []string
+	recommended     int32
+	open            bool
+}
+
+type consult struct{ id, from, to, question string }
+
+type line struct {
+	seq  int64
+	at   time.Time
+	text string
+	said bool // a message, rather than something that happened
+}
+
+type spent struct {
+	who    string
+	at     time.Time
+	micros int64
+}
+
+func fold(evs []*pb.Event) *state {
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, settings: &pb.RoomSettings{}}
+	for _, ev := range evs {
+		s.apply(ev)
+	}
+	return s
+}
+
+func (s *state) nameOf(id string) string {
+	switch m := s.members[id]; {
+	case id == person:
+		return "the person"
+	case m != nil:
+		return m.cfg.GetName()
+	}
+	return id
+}
+
+// find resolves a name, role or id, with or without its @, to an active agent.
+func (s *state) find(who string) *member {
+	who = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(who), "@"))
+	for _, id := range s.order {
+		m := s.members[id]
+		if !m.left && m.cfg.GetRole() != pb.Role_ROLE_PERSON && (who == id || who == strings.ToLower(m.cfg.GetName())) {
+			return m
+		}
+	}
+	for _, id := range s.order {
+		m := s.members[id]
+		role := strings.ToLower(strings.TrimPrefix(m.cfg.GetRole().String(), "ROLE_"))
+		if !m.left && m.cfg.GetRole() != pb.Role_ROLE_PERSON && strings.NewReplacer("-", "_", " ", "_").Replace(who) == role {
+			return m
+		}
+	}
+	return nil
+}
+
+func (s *state) director() *member { return s.find("director") }
+
+func (s *state) task(id string) *task {
+	for _, t := range s.tasks {
+		if strings.EqualFold(t.id, id) {
+			return t
+		}
+	}
+	return nil
+}
+
+// spentSince adds up what one agent spent, or everyone with who "".
+func (s *state) spentSince(t time.Time, who string) (micros int64) {
+	for _, x := range s.spend {
+		if !x.at.Before(t) && (who == "" || who == x.who) {
+			micros += x.micros
+		}
+	}
+	return micros
+}
+
+func (s *state) apply(ev *pb.Event) {
+	at := ev.At.AsTime().Local()
+	say := func(said bool, format string, args ...any) {
+		s.talk = append(s.talk, line{ev.Seq, at, s.nameOf(ev.ActorId) + fmt.Sprintf(format, args...), said})
+	}
+	switch b := ev.Body.(type) {
+	case *pb.Event_RoomCreated:
+		x := b.RoomCreated
+		s.name, s.repo, s.branch = x.Name, x.GetRepo().GetUrl(), x.GetRepo().GetBaseBranch()
+		if x.Settings != nil {
+			s.settings = x.Settings
+		}
+	case *pb.Event_RoomSettingsChanged:
+		s.settings = b.RoomSettingsChanged.GetSettings()
+	case *pb.Event_RoomPaused:
+		s.paused = true
+	case *pb.Event_RoomResumed:
+		s.paused = false
+	case *pb.Event_MemberJoined:
+		x := b.MemberJoined
+		if s.members[x.MemberId] == nil {
+			s.order = append(s.order, x.MemberId)
+		}
+		s.members[x.MemberId] = &member{id: x.MemberId, cfg: x.Config, stat: pb.MemberState_MEMBER_STATE_IDLE}
+	case *pb.Event_MemberUpdated:
+		if m := s.members[b.MemberUpdated.MemberId]; m != nil {
+			m.cfg = b.MemberUpdated.Config
+		}
+	case *pb.Event_MemberLeft:
+		if m := s.members[b.MemberLeft.MemberId]; m != nil {
+			say(false, " removed %s from the crew", m.cfg.GetName())
+			m.left = true
+		}
+	case *pb.Event_MemberStateChanged:
+		if m := s.members[b.MemberStateChanged.MemberId]; m != nil {
+			m.stat = b.MemberStateChanged.State
+		}
+	case *pb.Event_QueueItemAdded:
+		x := b.QueueItemAdded
+		s.queue = append(s.queue, &queueItem{x.ItemId, x.Text, x.GetEstimate().GetMinutes(), x.GetCostEstimate().GetMicros()})
+		say(false, " added to the Queue: %s", x.Text)
+	case *pb.Event_GoalStarted:
+		x := b.GoalStarted
+		for i, q := range s.queue {
+			if q.id == x.QueueItemId {
+				s.queue = append(s.queue[:i], s.queue[i+1:]...)
+				break
+			}
+		}
+		s.goal = &goal{x.GoalId, x.Title, x.GetBudget().GetMicros(), pb.GoalState_GOAL_STATE_ACTIVE}
+		say(false, " started the goal: %s", x.Title)
+	case *pb.Event_GoalStateChanged:
+		x := b.GoalStateChanged
+		if s.goal != nil && s.goal.id == x.GoalId {
+			s.goal.state = x.State
+			say(false, " marked the goal %s: %s", short(x.State.String()), x.Reason)
+		}
+	case *pb.Event_TaskCreated:
+		x := b.TaskCreated
+		s.tasks = append(s.tasks, &task{id: x.TaskId, goal: x.GoalId, title: x.Title, owner: x.OwnerId, state: pb.TaskState_TASK_STATE_TODO, contract: x.Contract, deps: x.DependsOn})
+		say(false, " created %s for %s: %s", x.TaskId, s.nameOf(x.OwnerId), x.Title)
+	case *pb.Event_TaskAssigned:
+		if t := s.task(b.TaskAssigned.TaskId); t != nil {
+			t.owner = b.TaskAssigned.OwnerId
+			say(false, " assigned %s to %s", t.id, s.nameOf(t.owner))
+		}
+	case *pb.Event_TaskContractSet:
+		if t := s.task(b.TaskContractSet.TaskId); t != nil {
+			t.contract = b.TaskContractSet.Contract
+		}
+	case *pb.Event_TaskStateChanged:
+		if t := s.task(b.TaskStateChanged.TaskId); t != nil {
+			t.state, t.reason = b.TaskStateChanged.State, b.TaskStateChanged.Reason
+			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), t.reason)
+		}
+	case *pb.Event_MessagePosted:
+		kind := ""
+		if k := b.MessagePosted.Kind; ev.ActorId == person && k != pb.MessageKind_MESSAGE_KIND_CHAT {
+			kind = " (" + short(k.String()) + ")"
+		}
+		say(true, "%s: %s", kind, b.MessagePosted.Text)
+	case *pb.Event_StatusPosted:
+		x := b.StatusPosted
+		track := "on track"
+		if !x.OnTrack {
+			track = "behind: " + x.BehindWhy
+		}
+		say(false, " reported on %s: done %s; doing %s; next %s; %s", ev.TaskId, x.Done, x.Doing, x.Next, track)
+	case *pb.Event_ConsultOpened:
+		x := b.ConsultOpened
+		s.consults[x.ConsultId] = &consult{x.ConsultId, ev.ActorId, x.PeerId, x.Question}
+		say(true, " asked %s (consult %s): %s Evidence: %s", s.nameOf(x.PeerId), x.ConsultId, x.Question, x.Evidence)
+	case *pb.Event_ConsultReplied:
+		x := b.ConsultReplied
+		say(true, " answered consult %s (confidence %s): %s", x.ConsultId, x.Confidence, x.Diagnosis)
+	case *pb.Event_FixRecorded:
+		x := b.FixRecorded
+		say(false, " fixed: %s; fix: %s; check: %s", x.Cause, x.Fix, x.Check)
+	case *pb.Event_NoticeAdded:
+		x := b.NoticeAdded
+		s.notices = append(s.notices, fmt.Sprintf("%s (%s)", x.What, x.Where))
+		say(false, " noticed: %s (%s)", x.What, x.Where)
+	case *pb.Event_DecisionMade:
+		d := fmt.Sprintf("%s (why: %s)", b.DecisionMade.What, b.DecisionMade.Why)
+		s.decisions = append(s.decisions, d)
+		say(false, " decided: %s", d)
+	case *pb.Event_ApprovalRequested:
+		x := b.ApprovalRequested
+		s.approvals = append(s.approvals, &approval{x.ApprovalId, ev.ActorId, x.Summary, x.Options, x.RecommendedOption, true})
+		say(false, " asked the person to decide: %s", x.Summary)
+	case *pb.Event_ApprovalAnswered:
+		x := b.ApprovalAnswered
+		for _, a := range s.approvals {
+			if a.id == x.ApprovalId {
+				a.open = a.open && x.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY
+				say(false, " %s: %s", answerText(a, x), a.summary)
+			}
+		}
+	case *pb.Event_NoteWritten:
+		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
+	case *pb.Event_RunFinished:
+		s.spend = append(s.spend, spent{ev.ActorId, at, b.RunFinished.GetCost().GetMicros()})
+	}
+}
+
+func answerText(a *approval, x *pb.ApprovalAnswered) string {
+	out := map[pb.ApprovalAnswer]string{
+		pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE:       "approved",
+		pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD:          "put on hold",
+		pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY:       "asked why about (it still waits on them)",
+		pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION: "chose",
+	}[x.Answer]
+	if out == "" {
+		out = "answered"
+	}
+	// Approving means the recommended option, whatever else the client sent.
+	pick := int32(-1)
+	switch x.Answer {
+	case pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE:
+		pick = a.recommended
+	case pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION:
+		pick = x.ChosenOption
+	}
+	if pick >= 0 && int(pick) < len(a.options) {
+		out += fmt.Sprintf(" %q for", a.options[pick])
+	}
+	if x.Note != "" {
+		out += fmt.Sprintf(" (note: %s)", x.Note)
+	}
+	return out
+}
+
+// short turns an enum's name, such as TASK_STATE_DOING, into its last word.
+func short(enum string) string {
+	for _, p := range []string{"TASK_STATE_", "GOAL_STATE_", "MESSAGE_KIND_", "ROLE_", "EFFORT_"} {
+		enum = strings.TrimPrefix(enum, p)
+	}
+	return strings.ToLower(enum)
+}

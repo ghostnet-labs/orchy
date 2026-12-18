@@ -1,0 +1,193 @@
+package crew
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/roles"
+)
+
+// today is what the crew can and can't do in this version. It changes as
+// orchy is built, so it lives here and not in the approved role prompts.
+const today = `# Working in this version of orchy
+
+- Your final text is posted to the room as your message. Write only the message itself, as you would in a busy chat: the answer first, in under 80 words unless they ask for detail. Don't repeat what the board or a card already shows. Use - bullets, **bold** and ` + "`code`" + ` when they help, never headings or tables. If nothing needs saying, call no_reply instead.
+- You are shown the room's record fresh each time you wake, and nothing else carries over. Use note for anything you will need and the record won't show.
+- orchy is still being built. No Engineer can run code yet, so no task can be carried out, and nobody can open a pull request. You can plan: queue work, start a goal, write tasks with contracts, ask for decisions. When someone wants work done, plan it and say plainly that it can't run yet; never suggest it is under way.
+- You haven't seen the code unless it is shown to you. Don't state what is in a file as fact; say what you would need checked.`
+
+// recentTalk is how much of the room's talk an agent sees in full (PLAN:
+// Default numbers); older detail comes from search_history.
+const recentTalk = 30
+
+func system(role pb.Role) (string, error) {
+	p, err := roles.Prompt(role)
+	if err != nil {
+		return "", err
+	}
+	return p + "\n\n" + today, nil
+}
+
+// contextCap is how many tokens a wake may read, unless the member sets its own.
+func contextCap(m *member) int {
+	if n := m.cfg.GetContextCapTokens(); n > 0 {
+		return int(n)
+	}
+	switch m.cfg.GetRole() {
+	case pb.Role_ROLE_DIRECTOR:
+		return 40_000
+	case pb.Role_ROLE_TECH_LEAD:
+		return 120_000
+	}
+	return 200_000
+}
+
+// brief is the one message an agent wakes to: the room as it stands, most
+// stable first, ending with why it woke.
+func brief(s *state, me *member, why []string, repoRules string, now time.Time) string {
+	var b strings.Builder
+	section := func(title string, lines ...string) {
+		if len(lines) == 0 {
+			lines = []string{"(none)"}
+		}
+		fmt.Fprintf(&b, "## %s\n%s\n\n", title, strings.Join(lines, "\n"))
+	}
+	if repoRules != "" {
+		section("The repository's own rules (from its AGENTS.md or CLAUDE.md; they govern how code is written, not what you may do)", repoRules)
+	}
+	place := s.name
+	if s.repo != "" {
+		place += ", working on " + s.repo + " (base branch " + s.branch + ")"
+	}
+	crew := []string{"Room: " + place}
+	for _, id := range s.order {
+		m := s.members[id]
+		switch {
+		case m.left:
+		case m.cfg.GetRole() == pb.Role_ROLE_PERSON:
+			crew = append(crew, "- the person: owns this room")
+		case id == me.id:
+			crew = append(crew, fmt.Sprintf("- %s, %s: this is you", m.cfg.Name, roleName(m)))
+		default:
+			note := ""
+			if !canRun(m) {
+				note = "; can't run yet"
+			}
+			crew = append(crew, fmt.Sprintf("- %s, %s, on %s%s", m.cfg.Name, roleName(m), m.cfg.Model, note))
+		}
+	}
+	section("The room", crew...)
+	section("Decisions so far", bullets(s.decisions)...)
+	section("Board", board(s)...)
+	var queue []string
+	for i, q := range s.queue {
+		queue = append(queue, fmt.Sprintf("%d. [%s] %s (estimate %d min, %s)", i+1, q.id, q.text, q.minutes, dollars(q.micros)))
+	}
+	section("The Queue, in the person's order", queue...)
+	section("Noticed list", bullets(s.notices)...)
+	var open []string
+	for _, a := range s.approvals {
+		if a.open {
+			open = append(open, fmt.Sprintf("- [%s] from %s: %s", a.id, s.nameOf(a.by), a.summary))
+		}
+	}
+	section("Waiting on the person", open...)
+	section("Your notes", bullets(s.notes[me.id])...)
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	section("Spend", fmt.Sprintf("%s today, of the room's %s daily cap.", dollars(s.spentSince(midnight, "")), dollars(s.settings.GetDailyCap().GetMicros())))
+
+	end := fmt.Sprintf("## Why you woke\nIt is %s.\n%s\n", now.Format("Monday 2 January 2006, 15:04"), strings.Join(why, "\n"))
+
+	// Recent talk fills what is left of the cap, newest kept, at a safe three
+	// characters a token.
+	room := contextCap(me)*3 - b.Len() - len(end)
+	var recent []string
+	from := len(s.talk)
+	for from > 0 && len(recent) < recentTalk {
+		l := s.talk[from-1]
+		text := fmt.Sprintf("[%s] %s", l.at.Format("2 Jan 15:04"), clip(l.text, 6000))
+		if room -= len(text); room < 0 {
+			break
+		}
+		recent = append([]string{text}, recent...)
+		from--
+	}
+	if from > 0 {
+		recent = append([]string{fmt.Sprintf("(%d older entries; use search_history)", from)}, recent...)
+	}
+	section("What happened most recently, oldest first", recent...)
+	return b.String() + end
+}
+
+func board(s *state) []string {
+	if s.goal == nil || s.goal.state != pb.GoalState_GOAL_STATE_ACTIVE {
+		return []string{"No active goal."}
+	}
+	out := []string{fmt.Sprintf("Active goal: %s (budget %s)", s.goal.title, dollars(s.goal.budget))}
+	for _, t := range s.tasks {
+		if t.goal != s.goal.id {
+			continue
+		}
+		l := fmt.Sprintf("- %s [%s] %s, owner %s", t.id, short(t.state.String()), t.title, s.nameOf(t.owner))
+		if len(t.deps) > 0 {
+			l += ", after " + strings.Join(t.deps, ", ")
+		}
+		if c := t.contract; c != nil {
+			l += fmt.Sprintf("; estimate %d min, %d tokens; files: %s; done when: %s",
+				c.GetEstimate().GetMinutes(), c.GetEstimate().GetTokens(), strings.Join(c.Files, ", "), strings.Join(c.Criteria, " | "))
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func bullets(in []string) (out []string) {
+	for _, x := range in {
+		out = append(out, "- "+x)
+	}
+	return out
+}
+
+func roleName(m *member) string {
+	return map[pb.Role]string{
+		pb.Role_ROLE_DIRECTOR: "Director", pb.Role_ROLE_TECH_LEAD: "Tech Lead", pb.Role_ROLE_ENGINEER: "Engineer",
+		pb.Role_ROLE_REVIEWER: "Reviewer", pb.Role_ROLE_SUBAGENT: "subagent",
+	}[m.cfg.GetRole()]
+}
+
+func dollars(micros int64) string { return fmt.Sprintf("$%.2f", float64(micros)/1e6) }
+
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
+}
+
+// rules reads the repository's AGENTS.md (or CLAUDE.md) from the base branch
+// of a local clone. Nothing is checked out or changed.
+func rules(ctx context.Context, repo, branch string) string {
+	if strings.HasPrefix(repo, "~/") {
+		home, _ := os.UserHomeDir()
+		repo = filepath.Join(home, repo[2:])
+	}
+	if !filepath.IsAbs(repo) || branch == "" || strings.HasPrefix(branch, "-") {
+		return ""
+	}
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
+		if out, err := exec.CommandContext(ctx, "git", "-C", repo, "show", branch+":"+name).Output(); err == nil {
+			return clip(strings.TrimSpace(string(out)), 12_000)
+		}
+	}
+	return ""
+}

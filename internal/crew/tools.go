@@ -1,0 +1,321 @@
+package crew
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/oklog/ulid/v2"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/model"
+)
+
+// args is every tool's input; each tool reads the fields its schema names.
+type args struct {
+	Peer, Question, Evidence, Theory string
+	Consult, Diagnosis, Confidence   string
+	What, Where, Why, Text, Query    string
+	Title, Owner, Approach, Item     string
+	Task, Agent, State, Reason       string
+	BudgetUSD                        float64  `json:"budget_usd"`
+	CostUSD                          float64  `json:"cost_usd"`
+	DependsOn                        []string `json:"depends_on"`
+	Facts, Options, Criteria, Files  []string
+	Minutes, Recommended             int32
+	Tokens                           int64
+}
+
+// call is one tool call: who made it, the room at that moment, and its input.
+type call struct {
+	me  *member
+	s   *state
+	in  args
+	add func(*pb.Event) error // appends as the agent
+}
+
+type tool struct {
+	name, desc string
+	props      string // JSON schema properties
+	required   []string
+	director   bool // only the Director has it
+	do         func(c *call) (string, error)
+}
+
+// noReply ends a wake without a message.
+const noReply = "no_reply"
+
+const str = `{"type":"string","description":%q}`
+
+func p(name, desc string) string { return fmt.Sprintf(`%q:`+str, name, desc) }
+func num(name, desc string) string {
+	return fmt.Sprintf(`%q:{"type":"number","description":%q}`, name, desc)
+}
+func whole(name, desc string) string {
+	return fmt.Sprintf(`%q:{"type":"integer","description":%q}`, name, desc)
+}
+func list(name, desc string) string {
+	return fmt.Sprintf(`%q:{"type":"array","items":{"type":"string"},"description":%q}`, name, desc)
+}
+func one(name, desc string, of ...string) string {
+	enum, _ := json.Marshal(of)
+	return fmt.Sprintf(`%q:{"type":"string","enum":%s,"description":%q}`, name, enum, desc)
+}
+
+var taskStates = map[string]pb.TaskState{
+	"todo": pb.TaskState_TASK_STATE_TODO, "doing": pb.TaskState_TASK_STATE_DOING, "review": pb.TaskState_TASK_STATE_REVIEW,
+	"blocked": pb.TaskState_TASK_STATE_BLOCKED, "done": pb.TaskState_TASK_STATE_DONE, "dropped": pb.TaskState_TASK_STATE_DROPPED,
+}
+
+// tools are the room tools (roles/tools.md). Each changes the room only by
+// appending events, and refuses what the caller has no right to do.
+var tools = []tool{
+	{name: noReply, desc: "End this wake without posting anything. Use it when nothing you would say moves the work forward.",
+		props: p("why", "One short reason, for the log"), required: []string{"why"}},
+	{name: "search_history", desc: "Search the room's whole record for entries containing every word of the query. Returns the 20 newest matches.",
+		props: p("query", "Words to look for"), required: []string{"query"},
+		do: func(c *call) (string, error) {
+			words := strings.Fields(strings.ToLower(c.in.Query))
+			if len(words) == 0 {
+				return "", errors.New("the query is empty")
+			}
+			var hits []string
+			for i := len(c.s.talk) - 1; i >= 0 && len(hits) < 20; i-- {
+				l, ok := c.s.talk[i], true
+				for _, w := range words {
+					ok = ok && strings.Contains(strings.ToLower(l.text), w)
+				}
+				if ok {
+					hits = append([]string{fmt.Sprintf("[%s] %s", l.at.Format("2 Jan 15:04"), clip(l.text, 1500))}, hits...)
+				}
+			}
+			if len(hits) == 0 {
+				return "Nothing in the record matches.", nil
+			}
+			return strings.Join(hits, "\n"), nil
+		}},
+	{name: "note", desc: "Keep something in your own notes; you see them every time you wake. For what you will need later and the record won't show.",
+		props: p("text", "The note, short"), required: []string{"text"},
+		do: func(c *call) (string, error) {
+			// PLAN: agent notes are capped at 2k tokens each.
+			used := len(strings.Join(c.s.notes[c.me.id], ""))
+			if used+len(c.in.Text) > 8000 {
+				return "", errors.New("your notes are full; rely on the record and search_history")
+			}
+			return "Noted.", c.add(&pb.Event{Body: &pb.Event_NoteWritten{NoteWritten: &pb.NoteWritten{MemberId: c.me.id, Text: c.in.Text}}})
+		}},
+	{name: "notice", desc: "Put something you found, that isn't part of the current work, on the Noticed list.",
+		props: p("what", "What you saw") + "," + p("where", "File, command or place"), required: []string{"what", "where"},
+		do: func(c *call) (string, error) {
+			return "Added to the Noticed list.", c.add(&pb.Event{Body: &pb.Event_NoticeAdded{NoticeAdded: &pb.NoticeAdded{
+				NoticeId: ulid.Make().String(), What: c.in.What, Where: c.in.Where}}})
+		}},
+	{name: "ask_peer", desc: "Ask another agent for a second opinion. They wake, look, and answer; you wake again with their answer. Give symptoms and evidence, and keep your own theory separate so they look with fresh eyes.",
+		props: p("peer", "Their name") + "," + p("question", "What you want to know") + "," + p("evidence", "What you saw: output, facts, quotes") + "," + p("theory", "Your own theory, if any"), required: []string{"peer", "question", "evidence"},
+		do: func(c *call) (string, error) {
+			m := c.s.find(c.in.Peer)
+			switch {
+			case m == nil:
+				return "", fmt.Errorf("there is no %q in this room", c.in.Peer)
+			case m.id == c.me.id:
+				return "", errors.New("that is you; ask someone else")
+			case !canRun(m):
+				return "", fmt.Errorf("%s can't run yet in this version of orchy", m.cfg.Name)
+			}
+			id := fmt.Sprintf("C-%d", len(c.s.consults)+1)
+			return id + " opened; you'll wake with the answer.", c.add(&pb.Event{ThreadId: id, Body: &pb.Event_ConsultOpened{ConsultOpened: &pb.ConsultOpened{
+				ConsultId: id, PeerId: m.id, Question: c.in.Question, Evidence: c.in.Evidence, Theory: c.in.Theory}}})
+		}},
+	{name: "answer_consult", desc: "Answer a consult a peer opened with you.",
+		props: p("consult", "Its id, such as C-1") + "," + p("diagnosis", "What you think and why") + "," + one("confidence", "How sure you are", "low", "medium", "high"), required: []string{"consult", "diagnosis", "confidence"},
+		do: func(c *call) (string, error) {
+			x := c.s.consults[strings.ToUpper(c.in.Consult)]
+			if x == nil || x.to != c.me.id {
+				return "", fmt.Errorf("no consult %q is waiting on you", c.in.Consult)
+			}
+			return "Sent.", c.add(&pb.Event{ThreadId: x.id, Body: &pb.Event_ConsultReplied{ConsultReplied: &pb.ConsultReplied{
+				ConsultId: x.id, Diagnosis: c.in.Diagnosis, Confidence: c.in.Confidence}}})
+		}},
+
+	{name: "add_to_queue", director: true, desc: "Put new work the person asked for at the end of their Queue, with a rough estimate. Then tell them its place in line.",
+		props: p("text", "The work, in the person's terms") + "," + whole("minutes", "Rough time") + "," + num("cost_usd", "Rough cost in dollars"), required: []string{"text", "minutes", "cost_usd"},
+		do: func(c *call) (string, error) {
+			n := len(c.s.queue) + 1
+			return fmt.Sprintf("Queued as number %d in line.", n), c.add(&pb.Event{Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{
+				ItemId: fmt.Sprintf("Q-%s", ulid.Make().String()[20:]), Text: c.in.Text, Position: int32(n),
+				Estimate: &pb.Estimate{Minutes: c.in.Minutes}, CostEstimate: micros(c.in.CostUSD)}}})
+		}},
+	{name: "start_goal", director: true, desc: "Make a piece of work the active goal: the next Queue item, or what the person just asked to start now. Only the person's own asks become goals.",
+		props: p("title", "The goal in a few words") + "," + p("item", "The Queue item's id, if it came from the Queue") + "," + num("budget_usd", "What it may cost in dollars"), required: []string{"title", "budget_usd"},
+		do: func(c *call) (string, error) {
+			if g := c.s.goal; g != nil && g.state == pb.GoalState_GOAL_STATE_ACTIVE {
+				return "", fmt.Errorf("%q is still active; finish or drop it first", g.title)
+			}
+			if c.in.Item != "" {
+				found := false
+				for _, q := range c.s.queue {
+					found = found || q.id == c.in.Item
+				}
+				if !found {
+					return "", fmt.Errorf("no Queue item %q", c.in.Item)
+				}
+			}
+			if cap := c.s.settings.GetDailyCap().GetMicros(); micros(c.in.BudgetUSD).Micros > cap {
+				return "", fmt.Errorf("a goal's budget can't pass the room's daily cap of %s", dollars(cap))
+			}
+			return "The goal is active.", c.add(&pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{
+				GoalId: ulid.Make().String(), QueueItemId: c.in.Item, Title: c.in.Title, Budget: micros(c.in.BudgetUSD)}}})
+		}},
+	{name: "finish_goal", director: true, desc: "Close the active goal: finished when its tasks are done, dropped only when the person said so.",
+		props: one("state", "How it ended", "finished", "dropped") + "," + p("reason", "What shipped, or why it was dropped"), required: []string{"state", "reason"},
+		do: func(c *call) (string, error) {
+			g := c.s.goal
+			if g == nil || g.state != pb.GoalState_GOAL_STATE_ACTIVE {
+				return "", errors.New("no goal is active")
+			}
+			st := pb.GoalState_GOAL_STATE_DROPPED
+			if c.in.State == "finished" {
+				st = pb.GoalState_GOAL_STATE_FINISHED
+				for _, t := range c.s.tasks {
+					if t.goal == g.id && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED {
+						return "", fmt.Errorf("%s is still %s", t.id, short(t.state.String()))
+					}
+				}
+			}
+			return "Closed.", c.add(&pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: g.id, State: st, Reason: c.in.Reason}}})
+		}},
+	{name: "create_task", director: true, desc: "Add a task to the active goal, with its contract. Small enough for one branch and one review.",
+		props: p("title", "The task in a few words") + "," + p("owner", "Who does it, by name") + "," + list("criteria", "What must be true when it is done; each one checkable by a command or a look") + "," +
+			list("files", "Files it should touch, as far as you know") + "," + whole("minutes", "Estimated time") + "," + whole("tokens", "Estimated tokens") + "," +
+			p("approach", "How, only if it matters") + "," + list("depends_on", "Ids of tasks that must finish first"), required: []string{"title", "owner", "criteria", "minutes", "tokens"},
+		do: func(c *call) (string, error) {
+			g := c.s.goal
+			if g == nil || g.state != pb.GoalState_GOAL_STATE_ACTIVE {
+				return "", errors.New("no goal is active; start one first")
+			}
+			o := c.s.find(c.in.Owner)
+			if o == nil {
+				return "", fmt.Errorf("there is no %q in this room", c.in.Owner)
+			}
+			if len(c.in.Criteria) == 0 || c.in.Minutes <= 0 {
+				return "", errors.New("a task needs acceptance criteria and an estimate")
+			}
+			for _, d := range c.in.DependsOn {
+				if c.s.task(d) == nil {
+					return "", fmt.Errorf("there is no task %q to depend on", d)
+				}
+			}
+			id := fmt.Sprintf("T-%d", len(c.s.tasks)+1)
+			return id + " created.", c.add(&pb.Event{TaskId: id, Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{
+				TaskId: id, GoalId: g.id, Title: c.in.Title, OwnerId: o.id, DependsOn: c.in.DependsOn, Contract: &pb.Contract{
+					Criteria: c.in.Criteria, Files: c.in.Files, Approach: c.in.Approach, Estimate: &pb.Estimate{Minutes: c.in.Minutes, Tokens: c.in.Tokens}}}}})
+		}},
+	{name: "assign_task", director: true, desc: "Change who owns a task.",
+		props: p("task", "Its id") + "," + p("owner", "The new owner's name"), required: []string{"task", "owner"},
+		do: func(c *call) (string, error) {
+			t, o := c.s.task(c.in.Task), c.s.find(c.in.Owner)
+			if t == nil || o == nil {
+				return "", fmt.Errorf("no task %q, or no %q in this room", c.in.Task, c.in.Owner)
+			}
+			return "Assigned.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskAssigned{TaskAssigned: &pb.TaskAssigned{TaskId: t.id, OwnerId: o.id}}})
+		}},
+	{name: "set_task_state", director: true, desc: "Move a task on the board, with the reason. A task is done only with evidence its criteria pass.",
+		props: p("task", "Its id") + "," + one("state", "The new state", "todo", "doing", "review", "blocked", "done", "dropped") + "," + p("reason", "Why"), required: []string{"task", "state", "reason"},
+		do: func(c *call) (string, error) {
+			t := c.s.task(c.in.Task)
+			st, ok := taskStates[c.in.State]
+			if t == nil || !ok {
+				return "", fmt.Errorf("no task %q, or no state %q", c.in.Task, c.in.State)
+			}
+			return "Moved.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: c.in.Reason}}})
+		}},
+	{name: "record_decision", director: true, desc: "Write down a decision so the whole crew works to it: one the person made, or one within your rights.",
+		props: p("what", "The decision") + "," + p("why", "Why, and whose it was"), required: []string{"what", "why"},
+		do: func(c *call) (string, error) {
+			return "Recorded.", c.add(&pb.Event{Body: &pb.Event_DecisionMade{DecisionMade: &pb.DecisionMade{
+				DecisionId: ulid.Make().String(), What: strings.TrimSuffix(plain(c.in.What), "."), Why: strings.TrimSuffix(plain(c.in.Why), ".")}}})
+		}},
+	{name: "pause_agent", director: true, desc: "Pause an agent that is looping or spending without progress. The person resumes it.",
+		props: p("agent", "Their name") + "," + p("reason", "Why"), required: []string{"agent", "reason"},
+		do: func(c *call) (string, error) {
+			m := c.s.find(c.in.Agent)
+			if m == nil || m.id == c.me.id {
+				return "", fmt.Errorf("can't pause %q", c.in.Agent)
+			}
+			return "Paused.", c.add(&pb.Event{Body: &pb.Event_MemberStateChanged{MemberStateChanged: &pb.MemberStateChanged{MemberId: m.id, State: pb.MemberState_MEMBER_STATE_PAUSED}}})
+		}},
+	{name: "request_approval", director: true, desc: "Bring the person a decision that is theirs, as a card they can answer with one key. You wake with the answer. A plain question in chat doesn't need a card.",
+		props: p("question", "The decision in one line") + "," + list("facts", "The evidence, as short facts") + "," + list("options", "The choices, in a few words each, yours included") + "," +
+			whole("recommended", "Which option you recommend, counting from 0"), required: []string{"question", "facts", "options", "recommended"},
+		do: func(c *call) (string, error) {
+			if len(c.in.Options) == 0 || c.in.Recommended < 0 || int(c.in.Recommended) >= len(c.in.Options) {
+				return "", errors.New("give at least one option, and recommend one of them")
+			}
+			return "They have the card; you'll wake with the answer.", c.add(&pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
+				ApprovalId: ulid.Make().String(), Gate: pb.Gate_GATE_DECISION, Summary: c.in.Question, Evidence: c.in.Facts,
+				Options: c.in.Options, RecommendedOption: c.in.Recommended}}})
+		}},
+}
+
+func micros(usd float64) *pb.Money { return &pb.Money{Micros: int64(max(usd, 0)*1e6 + 0.5)} }
+
+// toolsFor lists the tools a member has.
+func toolsFor(m *member) (out []model.Tool) {
+	for _, t := range tools {
+		if t.director && m.cfg.GetRole() != pb.Role_ROLE_DIRECTOR {
+			continue
+		}
+		req, _ := json.Marshal(t.required)
+		out = append(out, model.Tool{Name: t.name, Description: t.desc,
+			Schema: json.RawMessage(`{"type":"object","properties":{` + t.props + `},"required":` + string(req) + `}`)})
+	}
+	return out
+}
+
+func plain(s string) string { return strings.NewReplacer("`", "", "**", "").Replace(s) }
+
+// use runs one tool call against the room as it is now. Calls run one at a
+// time, so two agents can't both make T-3.
+func (c *Crew) use(ctx context.Context, id, run string, tc model.ToolCall) (string, error) {
+	c.toolMu.Lock()
+	defer c.toolMu.Unlock()
+	s, err := c.state(ctx)
+	if err != nil {
+		return "", err
+	}
+	me := s.members[id]
+	if me == nil || me.left {
+		return "", errors.New("you have left this room")
+	}
+	for _, t := range tools {
+		if t.name != tc.Name || t.do == nil || (t.director && me.cfg.GetRole() != pb.Role_ROLE_DIRECTOR) {
+			continue
+		}
+		var in args
+		if err := json.Unmarshal(tc.Input, &in); err != nil {
+			return "", fmt.Errorf("the input doesn't fit the tool: %v", err)
+		}
+		// Titles and cards are shown as plain text.
+		in.Title, in.Question = plain(in.Title), plain(in.Question)
+		for _, l := range [][]string{in.Facts, in.Options} {
+			for i := range l {
+				l[i] = plain(l[i])
+			}
+		}
+		var given map[string]json.RawMessage
+		json.Unmarshal(tc.Input, &given)
+		for _, r := range t.required {
+			if v := string(given[r]); v == "" || v == `""` || v == "null" {
+				return "", fmt.Errorf("%s is required", r)
+			}
+		}
+		return t.do(&call{me: me, s: s, in: in, add: func(ev *pb.Event) error {
+			ev.ActorId, ev.RunId = id, run
+			_, err := c.room.Append(ctx, ev)
+			return err
+		}})
+	}
+	return "", fmt.Errorf("you have no tool %q", tc.Name)
+}

@@ -11,19 +11,21 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
 type Server struct {
 	dataDir string
 	ui      fs.FS
+	// OnRoom, if set, is called with each room the person creates.
+	OnRoom func(*room.Room)
 
 	mu    sync.Mutex
 	rooms map[string]*room.Room
@@ -112,7 +114,8 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, out)
 	})
 	mux.HandleFunc("GET /api/keys", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, keysPresent())
+		// Whether each key exists; the keys themselves are never read here.
+		writeJSON(w, map[string]bool{"anthropic": keys.Present("anthropic"), "openai": keys.Present("openai")})
 	})
 	if s.ui != nil {
 		mux.Handle("GET /", spa(s.ui))
@@ -123,16 +126,6 @@ func (s *Server) Handler() http.Handler {
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
-}
-
-// keysPresent reports which providers have orchy's key in the Keychain. It
-// checks only that the item exists; the key itself is never read here.
-func keysPresent() map[string]bool {
-	out := map[string]bool{}
-	for _, p := range []string{"anthropic", "openai"} {
-		out[p] = exec.Command("security", "find-generic-password", "-s", "orchy-"+p, "-a", "orchy").Run() == nil
-	}
-	return out
 }
 
 // loopbackOnly refuses requests whose Host isn't this machine, so a web page

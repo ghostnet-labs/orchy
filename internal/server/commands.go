@@ -19,6 +19,13 @@ var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
 
 // command turns one of the person's commands into an event in the room.
 func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult {
+	if x := cmd.GetCreateRoom(); x != nil {
+		id, err := s.create(ctx, x)
+		if err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		return &pb.CommandResult{Ok: true, Message: id}
+	}
 	r, err := s.Room(cmd.RoomId)
 	if err != nil {
 		return &pb.CommandResult{Message: err.Error()}

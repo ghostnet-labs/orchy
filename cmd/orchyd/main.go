@@ -4,15 +4,23 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
+	"sync"
 	"syscall"
 
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/crew"
 	"github.com/ghostnet-labs/orchy/internal/demo"
+	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/model"
+	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/server"
 	"github.com/ghostnet-labs/orchy/web"
 )
@@ -46,6 +54,8 @@ Options:
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
+	crews := startCrews(ctx, s)
+	defer crews.Wait() // runs before s.Close, so wakes end while rooms are open
 	if *demoRooms {
 		for _, sc := range demo.Scenarios {
 			r, err := s.CreateRoom(sc.ID)
@@ -61,6 +71,49 @@ Options:
 	}
 	log.Printf("orchyd serving http://%s (data in %s)", *addr, *dataDir)
 	if err := s.Serve(ctx, *addr); err != nil {
+		log.Print(err)
+		stop()
+	}
+}
+
+// startCrews runs the agents of every real room, and of each room made later.
+func startCrews(ctx context.Context, s *server.Server) *sync.WaitGroup {
+	var wg sync.WaitGroup
+	start := func(r *room.Room) {
+		wg.Go(func() {
+			if err := crew.New(r, provider).Run(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("room %s: its crew stopped: %v", r.ID, err)
+			}
+		})
+	}
+	s.OnRoom = start
+	ids, err := s.RoomIDs()
+	if err != nil {
 		log.Fatal(err)
 	}
+	for _, id := range ids {
+		if strings.HasPrefix(id, server.DemoPrefix) {
+			continue
+		}
+		r, err := s.Room(id)
+		if err != nil {
+			log.Printf("room %s: %v", id, err)
+			continue
+		}
+		start(r)
+	}
+	return &wg
+}
+
+// provider connects to a member's model provider with orchy's key, read from
+// the Keychain for each wake so a new key works at once.
+func provider(p pb.Provider) (model.Provider, error) {
+	if p != pb.Provider_PROVIDER_ANTHROPIC {
+		return nil, errors.New("only Anthropic models are connected so far; give this agent a Claude model in Crew")
+	}
+	key, err := keys.Get("anthropic")
+	if err != nil {
+		return nil, err
+	}
+	return model.NewAnthropic(key, nil), nil
 }

@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
 func start(t *testing.T) (*Server, string) {
@@ -187,5 +188,38 @@ func TestSettingsAreCheckedBeforeTheyLand(t *testing.T) {
 	}
 	if r := set(8); !r.GetOk() {
 		t.Fatalf("defaults: %v", r)
+	}
+}
+
+func TestThePersonMakesARoomWithADirector(t *testing.T) {
+	s, url := start(t)
+	var made []string
+	s.OnRoom = func(r *room.Room) { made = append(made, r.ID) }
+	c := dial(t, url)
+	create := func(name, repo string) *pb.CommandResult {
+		c.send(&pb.ClientFrame{RequestId: name, Frame: &pb.ClientFrame_Command{Command: &pb.Command{
+			Action: &pb.Command_CreateRoom{CreateRoom: &pb.CreateRoom{Name: name, Repo: &pb.RepoBinding{Url: repo}}}}}})
+		return c.next().GetResult()
+	}
+	if r := create("My App!", ""); !r.Ok || r.Message != "my-app" {
+		t.Fatalf("got %v", r)
+	}
+	for _, bad := range [][2]string{{"my app", ""}, {"!!", ""}, {"Demo two", ""}, {"x", "dev/x"}, {"y", t.TempDir()}} {
+		if r := create(bad[0], bad[1]); r.Ok {
+			t.Errorf("%q with repo %q was accepted", bad[0], bad[1])
+		}
+	}
+	if len(made) != 1 || made[0] != "my-app" {
+		t.Errorf("crews started for %v", made)
+	}
+	r, err := s.Room("my-app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := r.HasMember(context.Background(), "morgan"); !ok {
+		t.Error("the room has no Director")
+	}
+	if sum, _ := r.Summarize(context.Background()); sum.Name != "My App!" {
+		t.Errorf("summary %+v", sum)
 	}
 }
