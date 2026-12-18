@@ -2,18 +2,25 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/coder/websocket"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/room"
+	"github.com/ghostnet-labs/orchy/internal/server"
 )
 
 var errUsage = errors.New("usage")
@@ -66,9 +73,68 @@ func (s *setup) work(args []string) error {
 			}
 			s.say("%d. %s%s", i+1, q.Text, urgent)
 		}
+	case args[0] == "crew" && len(args) == 2:
+		r, err := s.room(name)
+		if err != nil {
+			return err
+		}
+		f, err := s.crew(r.ID)
+		if err != nil {
+			return err
+		}
+		b, err := json.MarshalIndent(f, "", "  ")
+		if err != nil {
+			return err
+		}
+		s.say("%s", b)
+	case args[0] == "crew" && len(args) == 4 && args[2] == "set":
+		return s.setCrew(name, args[3])
 	default:
 		return errUsage
 	}
+	return nil
+}
+
+func (s *setup) crew(id string) (*server.CrewFile, error) {
+	resp, err := http.Get("http://" + s.addr + "/api/crew?room=" + url.QueryEscape(id))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	f := &server.CrewFile{}
+	return f, json.NewDecoder(resp.Body).Decode(f)
+}
+
+// setCrew gives a room the settings and members in a file. Members it doesn't
+// name stay: removing someone hands their work on, which a file shouldn't do.
+func (s *setup) setCrew(name, path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var f server.CrewFile
+	if err := json.Unmarshal(b, &f); err != nil {
+		return fmt.Errorf("%s isn't a crew file: %w", path, err)
+	}
+	if len(f.Settings) > 0 {
+		x := &pb.RoomSettings{}
+		if err := protojson.Unmarshal(f.Settings, x); err != nil {
+			return fmt.Errorf("settings: %w", err)
+		}
+		if err := s.send(name, &pb.Command{Action: &pb.Command_UpdateRoomSettings{UpdateRoomSettings: &pb.UpdateRoomSettings{Settings: x}}}); err != nil {
+			return fmt.Errorf("settings: %w", err)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(f.Members)) {
+		x := &pb.MemberConfig{}
+		if err := protojson.Unmarshal(f.Members[id], x); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
+		}
+		if err := s.send(name, &pb.Command{Action: &pb.Command_UpsertMember{UpsertMember: &pb.UpsertMember{MemberId: id, Config: x}}}); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
+		}
+	}
+	s.say("Set. Anyone the file doesn't name is still there.")
 	return nil
 }
 

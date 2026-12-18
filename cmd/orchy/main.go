@@ -24,6 +24,8 @@ const help = `Usage:
   orchy queue <room> move <number> <to>
   orchy queue <room> urgent <number>
   orchy queue <room> cancel <number>
+  orchy crew <room>
+  orchy crew <room> set <file>
   orchy -h | --help
 
 Description:
@@ -40,6 +42,9 @@ Commands:
   queue          Show a room's Queue, the work waiting behind its goal, and add
                  to it, change an item, give it another place, drop it, or mark
                  it urgent, which sets the goal aside for it.
+  crew           Print a room's settings and crew as JSON, to keep or edit, or
+                 give a room the ones in such a file. Members the file doesn't
+                 name stay.
 
 Options:
   --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui

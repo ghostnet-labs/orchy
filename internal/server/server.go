@@ -119,6 +119,22 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, out)
 	})
+	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.search(r.Context(), r.URL.Query().Get("q"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, out)
+	})
+	mux.HandleFunc("GET /api/crew", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.crewFile(r.Context(), r.URL.Query().Get("room"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		writeJSON(w, out)
+	})
 	mux.HandleFunc("GET /api/keys", func(w http.ResponseWriter, r *http.Request) {
 		// Whether each key exists; the keys themselves are never read here.
 		writeJSON(w, map[string]bool{"anthropic": keys.Present("anthropic"), "openai": keys.Present("openai")})

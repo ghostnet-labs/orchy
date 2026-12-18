@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -74,5 +76,18 @@ func TestTheQueueAndPausingFromTheCommandLine(t *testing.T) {
 	}
 	if do("resume", "barn"); paused() != 0 {
 		t.Error("barn is still paused")
+	}
+
+	file := filepath.Join(t.TempDir(), "crew.json")
+	if err := os.WriteFile(file, []byte(`{"members":{"quinn":{"name":"Quinn","role":"ROLE_TECH_LEAD","provider":"PROVIDER_ANTHROPIC","model":"claude-opus-5-5"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	do("crew", "shed", "set", file)
+	copied := do("crew", "shed")
+	if err := os.WriteFile(file, []byte(copied), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(copied, "ROLE_TECH_LEAD") {
+		t.Errorf("the crew:\n%s", copied)
 	}
 }
