@@ -16,6 +16,10 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - Agents fix what breaks themselves and ask peers before they ask you; you are the last resort (see below).
 - Pay per token with API keys (Anthropic and OpenAI) rather than driving subscriptions through CLIs.
 
+## This repository's workflow (decided 2026-12-17)
+
+orchy's own repo stays private on GitHub's free plan, which gives private repos no rulesets, branch protection or auto-merge (going public or paying for GitHub Team would). So changes go straight to `main`, without pull requests. Local hooks still check every commit: `gitleaks` blocks secrets and `commit-msg` enforces supernova's commit format. See `AGENTS.md`. Cost: nothing on GitHub's side stops a bad push, so the hooks and care are the only guard.
+
 ## Architecture (proposed)
 
 - **One daemon, `orchyd`**, run by launchd as a login agent with KeepAlive. It owns the message bus, the store, the scheduler and every agent loop. The agents are async workers inside it, not five separate services: they spend nearly all their time idle or waiting on an LLM call, and one process gives one place for budgets, logs and the kill switch. The exception is real coding work: the Engineer starts a coding harness (Claude Agent SDK or Codex CLI) as a subprocess in a git worktree.
@@ -186,6 +190,7 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 - Human gates: opening PRs or pushing, spending past a budget, anything outward-facing (posting, email), deleting.
 - API keys in the macOS Keychain, never in files.
 - Kill switch: pause the team or one agent from the UI or `orchy pause`.
+- **Agents follow the room repo's own standards.** Before working in a repo, an agent reads its `AGENTS.md` or `CLAUDE.md`, and every PR uses that repo's PR template, commit format and its own checks (for supernova: `.github/scripts/pr-create.sh`, `check_pr.sh` and `./setup.sh --test`) before you are asked to approve it.
 
 ## Isolation: VMs from day one (decided 2026-12-17)
 
@@ -381,3 +386,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: Engineer runs on the Claude Agent SDK inside the VM; other roles on orchy's own Go loop; Codex as an Engineer deferred (no documented mid-run steering or per-call permissions).
 - 2026-12-17: Manager merged into the Director; the crew is Director, Tech Lead, Engineer and Reviewer.
 - 2026-12-17: decision rights settled: the crew decides how, you decide what, how much, and anything leaving the room.
+- 2026-12-17: orchy's repo stays private and changes go straight to main; local hooks scan for secrets and check commit messages. Agents follow each room repo's own standards (templates, commit format, checks).

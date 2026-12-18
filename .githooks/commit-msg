@@ -1,0 +1,15 @@
+#!/bin/sh
+# Check the first line of the commit message: "type: summary" or "type(scope): summary",
+# lowercase type, at most 72 characters, no trailing period or space. fixup!, squash!
+# and amend! commits pass so they can be folded in with a rebase.
+first=$(sed -n "/^[^#]/{p;q;}" "$1")
+case $first in fixup!*|squash!*|amend!*) exit 0 ;; esac
+types="feat|fix|docs|test|ci|refactor|perf|style|chore|revert"
+if ! printf "%s\n" "$first" | grep -Eq "^($types)(\([a-z0-9-]+\))?: [^ ].*[^. ]$"; then
+  echo "commit-msg: first line must be \"type: summary\" with type one of: $types, and no trailing period" >&2
+  exit 1
+fi
+if [ ${#first} -gt 72 ]; then
+  echo "commit-msg: first line is ${#first} characters; keep it to 72" >&2
+  exit 1
+fi
