@@ -4,7 +4,7 @@ Status: done 2026-12-18. Model spend: none.
 
 **Question:** can a Tart macOS VM run supernova's `./setup.sh --test`, and how long do boot and reset take?
 
-**Answer:** yes. All 104 checks pass on supernova `6374404`, in 216 s. A room resets in 2 s and has its worktree back about 20 s after the reset starts.
+**Answer:** yes. All 106 checks pass on supernova `6374404`, including its two lint checks, in 249 s. A room resets in 2 s and has its worktree back about 20 s after the reset starts.
 
 **Setup:** Cirrus's vanilla macOS 27.0 image (`ghcr.io/cirruslabs/macos-golden-gate-vanilla:27.0`) cloned into a golden VM with 4 CPUs and 6 GB of RAM. `04-supernova-image/host.sh` drives it from the Mac over SSH; `provision.sh` installs the tools. The room VM is a clone of golden with a fresh supernova clone shared in from the Mac. `gh-build` was stopped during the runs.
 
@@ -18,7 +18,7 @@ Status: done 2026-12-18. Model spend: none.
 | Boot until SSH's port answers | 11.5 to 12.1 s | per room and reset |
 | Reset: stop, delete, clone | 2.0 s | between goals |
 | Reset until the worktree is mounted | about 20 s | between goals |
-| `./setup.sh --test`, no Swift compile cache | 216 s | per run |
+| `./setup.sh --test` with linting, no Swift compile cache | 249 s (216 s without linting) | per run |
 
 The golden VM shows as 34 GB on disk. Clones share its blocks (APFS copy-on-write), so a room only adds what it changes.
 
@@ -26,6 +26,7 @@ The golden VM shows as 34 GB on disk. Clones share its blocks (APFS copy-on-writ
 
 - **Command Line Tools with the macOS 26.5 SDK, not 27.** In the 27.3 SDK SwiftUI's `@State` is a macro, and its compiler plugin isn't in the Command Line Tools (Apple ships it with Xcode). With that SDK, every supernova test that builds a SwiftUI app failed. The 27.3 tools also install the 26.5 SDK, so `provision.sh` moves the 27 SDKs out of the folder `xcrun` searches; changing the `MacOSX.sdk` link alone isn't enough, since `xcrun` picks the highest version. Full Xcode isn't needed.
 - **Python 3.14 from Homebrew.** The Command Line Tools bring 3.9, and two test groups need 3.11 or newer.
+- **Ruff 0.16.10 and ShellCheck 0.11.0,** the versions supernova's CI pins, so an agent sees lint errors before it pushes. supernova's macOS CI skips them; its Ubuntu job lints. Update them when supernova's pins change.
 - **The tools supernova's macOS CI installs** (`yq fzf atuin gitleaks tmux`, plus `rich` and `textual`), and git, Node and the Agent SDK.
 
 ## Findings for orchy
@@ -41,4 +42,3 @@ The golden VM shows as 34 GB on disk. Clones share its blocks (APFS copy-on-writ
 - The macOS VM under Softnet's lockdown (spike 3 used Linux). Both spikes 3 and 4 have to hold together before a macOS room runs an agent.
 - The Agent SDK actually running in the macOS VM; it is installed, not started.
 - Two macOS rooms at once, and RAM use with `gh-build` running.
-- Ruff and ShellCheck: those two lint checks are skipped without the tools, as in supernova's macOS CI.

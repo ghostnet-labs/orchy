@@ -39,7 +39,13 @@ step "supernova test tools"
 # Python too: the Command Line Tools bring 3.9, and supernova's tests need 3.11+.
 brew install git node yq fzf atuin gitleaks tmux python@3.14
 python3.14 -m venv --clear ~/.venv/supernova-tests
-~/.venv/supernova-tests/bin/pip install --quiet rich==14.3.3 textual==8.0.1
+~/.venv/supernova-tests/bin/pip install --quiet rich==14.3.3 textual==8.0.1 ruff==0.16.10
+# The linters at the versions supernova's CI pins (RUFF_VERSION and
+# SHELLCHECK_VERSION), so an agent sees lint errors before it pushes.
+curl -sSfL https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.aarch64.tar.xz |
+  tar -xJ -C ~/.venv/supernova-tests/bin --strip-components=1 shellcheck-v0.11.0/shellcheck
+~/.venv/supernova-tests/bin/ruff --version
+~/.venv/supernova-tests/bin/shellcheck --version | grep '^version:'
 
 step "Agent SDK"
 mkdir -p ~/orchy-runner
