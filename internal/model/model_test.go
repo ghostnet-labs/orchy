@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-func TestAClaudeModelNeedsAPriceToBeUsed(t *testing.T) {
-	for _, id := range []string{"claude-opus-4-8", "claude-opus-4-8-20260401", "claude-mythos-5-2", "gpt-6.3-astra"} {
+func TestAModelNeedsAPriceToBeUsed(t *testing.T) {
+	for _, id := range []string{"claude-opus-4-8", "claude-opus-4-8-20260401", "claude-mythos-5-2", "gpt-6.3-astra", "gpt-6.2-sol-2026-12-01"} {
 		if err := CheckModel(id); err != nil {
 			t.Errorf("%s refused: %v", id, err)
 		}
@@ -18,7 +18,7 @@ func TestAClaudeModelNeedsAPriceToBeUsed(t *testing.T) {
 			t.Errorf("%+v is offered: %v", c, err)
 		}
 	}
-	for _, id := range []string{"claude-opus-99", "claude-3-7-sonnet", "claude-instant-1"} {
+	for _, id := range []string{"claude-opus-99", "claude-3-7-sonnet", "claude-instant-1", "gpt-99", "gpt-6.3-astra-healthcare"} {
 		if CheckModel(id) == nil {
 			t.Errorf("%s allowed", id)
 		}

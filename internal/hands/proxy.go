@@ -118,14 +118,14 @@ func check(body []byte, chosen string) (string, error) {
 	}
 	usable := func(o object) error {
 		id := o.text("model")
+		if !strings.HasPrefix(id, "claude-") {
+			return fmt.Errorf("%q is not a Claude model", id)
+		}
 		if err := model.CheckModel(id); err != nil {
 			return err
 		}
 		if model.BelowOpus(id) && !model.BelowOpus(chosen) {
 			return fmt.Errorf("%s is a smaller model than this agent was given", id)
-		}
-		if _, ok := model.Cost(id, model.Usage{}); !ok {
-			return fmt.Errorf("no price is known for %q", id)
 		}
 		if v := o.text("speed"); (v != "" && v != "standard") || (v == "" && !o.empty("speed")) {
 			return fmt.Errorf("that speed costs more than orchy counts")

@@ -81,13 +81,10 @@ type Provider interface {
 	Complete(ctx context.Context, req *Request) (*Response, error)
 }
 
-// CheckModel refuses a Claude model orchy has no price for: it couldn't hold a
-// cap on what it can't count. Which of the others an agent uses is the person's
-// choice; Opus is only the default (PLAN: Decided). Other providers' pass.
+// CheckModel refuses a model orchy has no price for: it couldn't hold a cap on
+// what it can't count. Which of the others an agent uses is the person's
+// choice; Opus is only the default (PLAN: Decided).
 func CheckModel(id string) error {
-	if !strings.HasPrefix(id, "claude-") {
-		return nil
-	}
 	if _, ok := Cost(id, Usage{}); !ok {
 		return fmt.Errorf("orchy has no price for %s, so it can't hold the room's cap; choose another, or add it to internal/model/price.go", id)
 	}

@@ -237,6 +237,7 @@ func TestTheProxyRefusesWaysAroundTheRules(t *testing.T) {
 		"a smaller model in case":    `{"Model":"claude-opus-5-5","model":"claude-haiku-5-5"}`,
 		"no model":                   `{"MODEL":"claude-opus-5-5"}`,
 		"an unpriced model":          `{"model":"claude-opus-99"}`,
+		"another provider's model":   `{"model":"gpt-6.3-astra"}`,
 		"web fetch":                  `{"model":"claude-opus-5-5","tools":[{"type":"web_fetch_20260318","name":"web_fetch"}]}`,
 		"web fetch in case":          `{"model":"claude-opus-5-5","tools":[{"Type":"custom","type":"web_search_20260318"}]}`,
 		"a remote MCP server":        `{"model":"claude-opus-5-5","mcp_servers":[{"url":"https://x"}]}`,

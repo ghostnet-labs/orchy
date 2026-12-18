@@ -29,7 +29,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Agents and models**
 - [x] Anthropic adapter on the official Go SDK, with tool use, prompt caching, per-model prices and a fallback to Opus 4.8 when a request is declined
-- [ ] OpenAI adapter on the official Go SDK; streaming replies for both
+- [x] OpenAI adapter on the official Go SDK (Responses API), tested with stand-ins; not yet tried with a real key
+- [ ] Streaming replies for both
 - [x] Opus by default, with other Claude models to choose from in the Crew tab; `orchyd` refuses a model it has no price for
 - [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
 - [x] Three agents: Director, Engineer, Reviewer, plus you (the Reviewer moves to another model family with the OpenAI adapter)

@@ -8,7 +8,8 @@ import (
 // price is in dollars per million tokens, which is also micro-dollars per token.
 type price struct{ in, out, cacheRead, cacheWrite float64 }
 
-// Anthropic's list prices on 2026-12-18; cache writes are the 5-minute kind.
+// List prices on 2026-12-18; cache writes are Anthropic's 5-minute kind and
+// OpenAI's 30-minute one.
 var prices = map[string]price{
 	"claude-opus-5-5":   {4, 20, 0.20, 5},
 	"claude-opus-5":     {5, 25, 0.50, 6.25},
@@ -23,15 +24,24 @@ var prices = map[string]price{
 	"claude-sonnet-5-5": {2, 10, 0.10, 2.5},
 	"claude-sonnet-5":   {2, 10, 0.20, 2.5},
 	"claude-haiku-5-5":  {0.10, 0.50, 0.01, 0.125},
+
+	"gpt-6.3-astra": {8, 40, 0.40, 10},
+	"gpt-6.2-sol":   {2, 10, 0.10, 2.5},
 }
 
-// Haiku 5.5 costs five times as much for a prompt of more than 100,000 tokens,
-// cached ones included.
-const longPrompt = 100_000
+// longPrices are for a whole call whose prompt, cached tokens included, is
+// longer than over.
+var longPrices = map[string]struct {
+	over int64
+	price
+}{
+	"claude-haiku-5-5": {100_000, price{0.50, 2.50, 0.05, 0.625}},
+	"gpt-6.3-astra":    {272_000, price{16, 60, 0.80, 20}},
+	"gpt-6.2-sol":      {272_000, price{4, 15, 0.20, 5}},
+}
 
-var longPrices = map[string]price{"claude-haiku-5-5": {0.50, 2.50, 0.05, 0.625}}
-
-// Choice is a model the person can give an agent. The first is the default.
+// Choice is a model the person can give an agent. Each provider's first is its
+// default.
 type Choice struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
@@ -45,14 +55,16 @@ type Choice struct {
 // where they are already set.
 func Choices() []Choice {
 	out := []Choice{
-		{ID: "claude-opus-5-5", Name: "Opus 5.5", Note: "the default"},
-		{ID: "claude-fable-5-2", Name: "Fable 5.2", Note: "the most capable, for the hardest work"},
-		{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", Note: "faster and cheaper"},
-		{ID: "claude-haiku-5-5", Name: "Haiku 5.5", Note: "cheapest, for simple work"},
+		{ID: "claude-opus-5-5", Name: "Opus 5.5", Provider: "anthropic", Note: "the default"},
+		{ID: "claude-fable-5-2", Name: "Fable 5.2", Provider: "anthropic", Note: "the most capable, for the hardest work"},
+		{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", Provider: "anthropic", Note: "faster and cheaper"},
+		{ID: "claude-haiku-5-5", Name: "Haiku 5.5", Provider: "anthropic", Note: "cheapest, for simple work"},
+		{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra", Provider: "openai", Note: "OpenAI's most capable"},
+		{ID: "gpt-6.2-sol", Name: "GPT-6.2 Sol", Provider: "openai", Note: "faster and cheaper"},
 	}
 	for i := range out {
 		p := prices[out[i].ID]
-		out[i].Provider, out[i].In, out[i].Out = "anthropic", p.in, p.out
+		out[i].In, out[i].Out = p.in, p.out
 	}
 	return out
 }
@@ -63,9 +75,10 @@ func Cost(id string, u Usage) (int64, bool) {
 	name := id
 	p, ok := prices[id]
 	if !ok {
-		// The API may answer with a dated id such as claude-opus-4-8-20260401.
+		// An API may answer with a dated id, such as claude-opus-4-8-20260401 or
+		// gpt-6.3-astra-2026-12-11.
 		for known := range prices {
-			if date, found := strings.CutPrefix(id, known+"-"); found && len(date) == 8 && strings.Trim(date, "0123456789") == "" {
+			if date, found := strings.CutPrefix(id, known+"-"); found && len(strings.ReplaceAll(date, "-", "")) == 8 && strings.Trim(date, "0123456789-") == "" {
 				name, p, ok = known, prices[known], true
 			}
 		}
@@ -73,8 +86,8 @@ func Cost(id string, u Usage) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	if long, tiered := longPrices[name]; tiered && u.Input+u.CacheRead+u.CacheWrite > longPrompt {
-		p = long
+	if long, tiered := longPrices[name]; tiered && u.Input+u.CacheRead+u.CacheWrite > long.over {
+		p = long.price
 	}
 	c := float64(u.Input)*p.in + float64(u.Output)*p.out + float64(u.CacheRead)*p.cacheRead + float64(u.CacheWrite)*p.cacheWrite
 	return int64(c + 0.5), true
