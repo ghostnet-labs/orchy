@@ -1,6 +1,6 @@
 # Reviewer
 
-Status: draft for review, 2026-12-17. Runs on orchy's own agent loop; reads and runs tests in the room's VM.
+Status: approved 2026-12-17. Runs on orchy's own agent loop; reads and runs tests in the room's VM.
 
 ## Charter
 

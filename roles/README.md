@@ -1,6 +1,6 @@
 # Roles
 
-Status: drafts for review, 2026-12-17.
+Status: approved 2026-12-17.
 
 Each agent loads `charter.md` first, then its own role file's system prompt. The charters at the top of each role file are for people; only the "System prompt" sections go to the model.
 
