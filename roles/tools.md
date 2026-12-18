@@ -1,0 +1,78 @@
+# Agent tools
+
+Status: draft for review, 2026-12-17 (PLAN open question 7).
+
+Three kinds of tool, so every capability has exactly one place it comes from:
+
+- **Room tools** are served by `orchyd` over MCP and reach every agent the same way, local or in a VM. They change the room's record, so `orchyd` checks each call against the caller's role and the decision rights.
+- **Code tools** run inside the room's VM through `orchy-runner`, confined to the task's worktree.
+- **Gated actions** (push, open a PR, merge, spend, anything outward-facing, delete) are tools no agent has. `orchyd` performs them itself after you approve a needs-you card.
+
+Every call is logged with the caller, the arguments and the result, and shows in the room.
+
+## Room tools (all agents)
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `post_message` | thread, text | Writes in a task's thread or the room |
+| `post_status` | task, done, doing, next, on_track, eta, behind_why? | A status update in the charter's shape; one compact row in the room, the full text in the task's thread |
+| `ask_peer` | peer, question, evidence, theory? | Opens a consult thread and wakes the peer; evidence is shown before theory |
+| `escalate` | to, brief: {failed, root_cause, tried[], options[], recommendation} | Climbs the ladder; refuses a brief with no recommendation |
+| `notice` | task, what, where | Adds an item to the Noticed list, deduplicated and linked to the task |
+| `record_fix` | task, cause, fix, check | The cause-and-fix event for a resolved failure |
+| `search_history` | query, kind?, task?, since? | Searches the room's record |
+| `read_board` | goal? | The board: goals, tasks, owners, states, estimates against actuals |
+| `note` | text | Writes to the agent's own notes, loaded on its next wake |
+
+Ending a wake without calling anything is the "no reply needed" outcome.
+
+## Role tools
+
+**Director (Morgan)**
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `create_task` | goal, title, owner, contract? | Adds a task; until a Tech Lead joins, with its contract |
+| `assign_task` | task, owner | Changes the owner |
+| `set_task_state` | task, state, reason | todo, doing, review, blocked, done |
+| `queue_reply` | item, position, estimate | Answers your Queue message with its place in line |
+| `promote_notice` | item, goal | Turns a Noticed item into a task, only within the room's budget |
+| `pause_agent` | agent, reason | Pauses a looping or stuck agent |
+| `request_approval` | gate, summary, evidence, options[], recommendation | The needs-you card; the only way anything reaches you unprompted |
+| `write_digest` | text | The scheduled standup and digest |
+
+**Tech Lead (Quinn)**
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `write_contract` | task, criteria[], files[], estimate {minutes, tokens}, approach? | Sets or updates a task's contract |
+| `approve_file` | task, path, reason | Lets the Engineer edit a file outside the contract |
+| `rescope_task` | task, change, new_contract | Splits or narrows a task, with the reason |
+| `read_code`, `grep_code` | path or pattern | Reads the room's reference checkout |
+
+**Engineer (Kai)**
+
+| Tool | Arguments | Does |
+|---|---|---|
+| Agent SDK built-ins: Read, Edit, Write, Bash, Grep, Glob | as the SDK defines | Inside the VM, in the task's worktree only; `canUseTool` refuses paths outside it and edits to files outside the contract |
+| `commit` | message | Commits on the task's branch, through the repository's own hooks |
+| `request_file` | path, why | Asks the Tech Lead to approve an unplanned file |
+| `finish_task` | summary, check, notices[] | Hands the task to the Reviewer |
+
+**Reviewer (Rowan)**
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `read_diff` | task | The task's full diff and file list |
+| `read_code`, `grep_code` | path or pattern | Reads the task's worktree |
+| `run_check` | command | Runs a check in the task's worktree in the VM; cannot change tracked files |
+| `verdict` | task, result (pass or send_back), checks [{command, result}], problems [{evidence, criterion, fix_hint}] | Records the review; a send-back needs at least one problem with evidence |
+
+## Not given to any agent
+
+`git push`, opening or merging PRs, spending money, sending anything outside the room, deleting branches or rooms, changing budgets, models or the roster. These go through `request_approval` (the Director) or your own actions in the UI.
+
+## Later
+
+- **Subagents (v0.4):** `start_subagent(task, model?)` for the Engineer, Reviewer and Tech Lead, within their caps and budget.
+- **Browser rooms (v0.6):** `browse`, `click`, `type`, `read_page` in the VM's browser, with checkout and sign-in steps always ending in `request_approval` or a hand-over to you.
