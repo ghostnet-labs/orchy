@@ -1,7 +1,8 @@
-import { For, Show, createMemo, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
+import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room } from "../lib/state";
@@ -58,6 +59,10 @@ const lineColour: Record<number, string> = { [OutputStream.STDERR]: "#FF8A80", [
 // its elapsed time, tokens and cost, and its output as it streams.
 export function LiveRun() {
   const r = followed;
+  // The output stays on its newest line unless the person scrolls up.
+  const pin = pinBottom();
+  createEffect(on(() => r()?.out.length, pin.follow));
+  createEffect(on(() => r()?.id, pin.reset));
   const task = () => (r() ? room.tasks[r()!.task] : undefined);
   const member = () => (r() ? room.members[r()!.member] : undefined);
   const elapsed = () => (r() ? (r()!.end || now()) - r()!.start : 0);
@@ -108,14 +113,16 @@ export function LiveRun() {
             );
           }}</For>
         </div>
-        <div class="term m" role="log" aria-label="Live output">
+        <div class="term m" role="log" aria-label="Live output" ref={pin.ref} onScroll={pin.onScroll}>
           <div class="term-head"><span>live output · step {r()!.steps.length}</span><span>stdout + stderr</span></div>
-          <For each={r()!.out.slice(-14)}>{(l, i) => (
-            <div class={i() === Math.min(13, r()!.out.length - 1) ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "#C9CED6" }}>
-              {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
-            </div>
-          )}</For>
-          <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "#4CE0B3", "vertical-align": "-2px" }} /></div></Show>
+          <div>
+            <For each={r()!.out}>{(l, i) => (
+              <div class={i() === r()!.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "#C9CED6" }}>
+                {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
+              </div>
+            )}</For>
+            <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "#4CE0B3", "vertical-align": "-2px" }} /></div></Show>
+          </div>
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
           <button class="chip" disabled={!running(r()!)} onClick={() => focusComposer("", 2)}>Steer</button>

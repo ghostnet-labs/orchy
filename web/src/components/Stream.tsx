@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { MessageKind } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
+import { pinBottom } from "../lib/pin";
 import { agents } from "../lib/derive";
 import { clock, hueOf } from "../lib/look";
 import { MemberState } from "../gen/orchy/v1/common_pb";
@@ -29,29 +30,28 @@ function Who(p: { id: string }) {
 export function Stream() {
   const [filter, setFilter] = createSignal(0);
   const [open, setOpen] = createSignal<Record<string, boolean>>({});
-  let box!: HTMLDivElement;
   const rows = createMemo(() => room.rows.filter(filters[filter()][1]));
   const thinking = createMemo(() => agents().filter((m) => m.state === MemberState.THINKING));
 
-  // Stay pinned to the newest row unless the person scrolled up to read.
-  let pinned = true;
-  createEffect(on(() => rows().length, () => { if (pinned) queueMicrotask(() => (box.scrollTop = box.scrollHeight)); }));
+  const pin = pinBottom();
+  createEffect(on(() => rows().length, pin.follow));
 
   return (
-    <section class="pnl" style={{ flex: 1, display: "flex", "flex-direction": "column", "min-height": "380px" }} aria-label="Room">
+    <section class="pnl roomp" aria-label="Room">
       <div class="filters" role="toolbar" aria-label="Filter the room">
         <span class="lbl" style={{ color: "var(--fg)", "margin-right": "8px" }}>Room</span>
         <For each={filters}>{([label], i) => (
           <button aria-pressed={filter() === i()} onClick={() => setFilter(i())}>{label}</button>
         )}</For>
       </div>
-      <div class="stream" ref={box} onScroll={() => (pinned = box.scrollHeight - box.scrollTop - box.clientHeight < 40)} aria-live="polite">
+      <div class="stream" ref={pin.ref} onScroll={pin.onScroll} aria-live="polite">
         <For each={rows()}>{(r) => (
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
             <span class="k m" style={{ color: kindColour[r.kind] }}>{r.kind}</span>
             <div class="x">
               <Who id={r.actor} />
+              <Show when={r.repeats}><span class="m" style={{ color: "var(--faint)", "font-size": "11px" }}> ×{r.repeats} since {clock(r.since!)}</span></Show>
               <Show when={r.to}> → <Who id={r.to!} /></Show>{" "}
               {r.text}
               <Show when={r.replies?.length}>

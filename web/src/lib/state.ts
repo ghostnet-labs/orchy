@@ -27,7 +27,7 @@ export type Run = {
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
-export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[] };
+export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
   at: number; actor: string; task: string; answer: ApprovalAnswer; answeredAt: number;
@@ -147,7 +147,16 @@ export function applyEvent(ev: Event) {
         row(r, ev, "STATUS", `${parts}. ${s.onTrack ? "On track" : `Behind: ${s.behindWhy}`}${eta ? `, ETA ${hhmm(eta)}` : ""}.`);
         break;
       }
-      case "heartbeatPosted": row(r, ev, "HEARTBEAT", b.value.text); break;
+      case "heartbeatPosted": {
+        // orchyd writes heartbeats for the agent on the task; show them as that
+        // agent's, and fold an unchanged one into the row before it.
+        const actor = r.tasks[ev.taskId]?.owner ?? ev.actorId;
+        const last = r.rows[r.rows.length - 1];
+        if (last?.kind === "HEARTBEAT" && last.actor === actor && last.text === b.value.text) {
+          last.since ??= last.at; last.at = at; last.seq = Number(ev.seq); last.repeats = (last.repeats ?? 1) + 1;
+        } else row(r, { ...ev, actorId: actor } as Event, "HEARTBEAT", b.value.text);
+        break;
+      }
       case "consultOpened":
         row(r, ev, "CONSULT", b.value.question, { to: b.value.peerId, thread: b.value.consultId, replies: [] });
         break;

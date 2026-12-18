@@ -259,9 +259,9 @@ func (p *player) idle(ctx context.Context) error {
 		if err := p.output(ctx, "run-t15", lines[i%len(lines)]); err != nil {
 			return err
 		}
-		if i%40 == 39 {
+		if i%600 == 599 { // every 15 minutes, the room's default heartbeat
 			if err := p.add(ctx, &pb.Event{ActorId: "orchyd", TaskId: "T-15", Body: &pb.Event_HeartbeatPosted{HeartbeatPosted: &pb.HeartbeatPosted{
-				Text: "Kai: no change since the last update, still on T-15 uninstall"}}}); err != nil {
+				Text: "no change since the last update, still on T-15 uninstall"}}}); err != nil {
 				return err
 			}
 		}
