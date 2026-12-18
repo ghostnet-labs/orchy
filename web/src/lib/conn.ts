@@ -6,6 +6,7 @@ import { createSignal } from "solid-js";
 import {
   ClientFrameSchema, ServerFrameSchema, type CommandResult, type CommandSchema,
 } from "../gen/orchy/v1/client_pb";
+import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
 import { applyEvent, applyOutput, markLoaded, resetRoom, room } from "./state";
 
@@ -106,14 +107,14 @@ export function command(action: Action): Promise<CommandResult> {
 }
 
 /** Makes a room with you and a Director in it, and shows it. Returns what went wrong, or "". */
-export function createRoom(name: string, url: string, baseBranch: string): Promise<string> {
+export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation): Promise<string> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
     pending.set(requestId, async (r) => {
       if (r.ok) { await refreshRooms(); switchRoom(r.message); }
       resolve(r.ok ? "" : r.message);
     });
-    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch } } } } }, requestId);
+    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation } } } }, requestId);
     if (!sent) { pending.delete(requestId); resolve("orchyd is offline"); }
   });
 }

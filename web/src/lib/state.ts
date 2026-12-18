@@ -133,6 +133,11 @@ export function applyEvent(ev: Event) {
         r.queue = r.queue.filter((q) => q.id !== b.value.queueItemId);
         row(r, ev, "EVENT", `started the goal “${b.value.title}”.`);
         break;
+      case "goalBudgetChanged":
+        if (r.goal?.id === b.value.goalId) r.goal.budget = usd(b.value.budget);
+        row(r, ev, "EVENT", `raised the goal's budget to $${usd(b.value.budget).toFixed(2)}.`);
+        break;
+      case "vmReset": row(r, ev, "EVENT", "put the room's VM back to a clean start for this goal."); break;
       case "goalStateChanged": if (r.goal?.id === b.value.goalId) r.goal.state = b.value.state; break;
       case "taskCreated": {
         const est = b.value.contract?.estimate;
@@ -148,8 +153,10 @@ export function applyEvent(ev: Event) {
         const t = r.tasks[b.value.taskId];
         if (!t) break;
         t.state = b.value.state;
-        if (b.value.state === TaskState.DONE && r.loaded)
-          row(r, ev, "EVENT", `passed ${t.id} ${t.title}${b.value.reason ? ` · ${b.value.reason}` : ""}.`);
+        // With a reason it is worth keeping in the room; without one, only as news.
+        const verb = { [TaskState.DONE]: "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
+        if (verb && (b.value.reason || (r.loaded && b.value.state === TaskState.DONE)))
+          row(r, ev, "EVENT", `${verb} ${t.id} ${t.title}${b.value.reason ? `: ${b.value.reason}` : ""}`);
         break;
       }
       case "taskBehind": {

@@ -11,12 +11,14 @@ const models: Record<number, string[]> = {
 const efforts: [Effort, string][] = [[Effort.LOW, "low"], [Effort.MEDIUM, "medium"], [Effort.HIGH, "high"], [Effort.XHIGH, "xhigh"], [Effort.MAX, "max"]];
 const roles: Role[] = [Role.DIRECTOR, Role.TECH_LEAD, Role.ENGINEER, Role.REVIEWER];
 
-// Defaults per role, from PLAN's Default numbers.
+// Defaults per role, from PLAN's Default numbers. The Tech Lead and Reviewer
+// are meant for another model family; they start on Claude until orchyd can
+// call OpenAI.
 const preset: Record<number, { name: string; provider: Provider; model: string; effort: Effort; ctxCap: number; budget: number }> = {
   [Role.DIRECTOR]: { name: "Morgan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.MEDIUM, ctxCap: 40_000, budget: 3 },
-  [Role.TECH_LEAD]: { name: "Quinn", provider: Provider.OPENAI, model: "gpt-6.3-astra", effort: Effort.HIGH, ctxCap: 120_000, budget: 4 },
+  [Role.TECH_LEAD]: { name: "Quinn", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 120_000, budget: 4 },
   [Role.ENGINEER]: { name: "Kai", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 0, budget: 12 },
-  [Role.REVIEWER]: { name: "Rowan", provider: Provider.OPENAI, model: "gpt-6.3-astra", effort: Effort.HIGH, ctxCap: 200_000, budget: 5 },
+  [Role.REVIEWER]: { name: "Rowan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 200_000, budget: 5 },
 };
 
 type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number };

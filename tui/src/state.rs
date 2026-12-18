@@ -253,6 +253,14 @@ impl Room {
                 self.row(at, Kind::Event, actor, format!("started the goal “{}”.", b.title));
                 self.goal = Some(Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget) });
             }
+            Body::GoalBudgetChanged(b) => {
+                let to = usd(&b.budget);
+                if let Some(g) = self.goal.as_mut().filter(|g| g.id == b.goal_id) {
+                    g.budget = to;
+                }
+                self.row(at, Kind::Event, actor, format!("raised the goal's budget to ${to:.2}."));
+            }
+            Body::VmReset(_) => self.row(at, Kind::Event, actor, "put the room's VM back to a clean start for this goal.".into()),
             Body::TaskCreated(b) => {
                 let est = b.contract.and_then(|c| c.estimate).map_or(0, |e| e.minutes);
                 self.task_order.push(b.task_id.clone());
@@ -270,9 +278,19 @@ impl Room {
                 let s = b.state();
                 let Some(t) = self.tasks.get_mut(&b.task_id) else { return };
                 t.state = s;
-                if s == TaskState::Done {
-                    let why = if b.reason.is_empty() { String::new() } else { format!(" · {}", b.reason) };
-                    let text = format!("passed {} {}{why}.", b.task_id, t.title);
+                let verb = match s {
+                    TaskState::Done => "passed",
+                    TaskState::Review => "handed in",
+                    TaskState::Blocked => "stopped",
+                    TaskState::Todo => "sent back",
+                    _ => return,
+                };
+                // With a reason it is worth keeping in the room; without one, only as news.
+                if !b.reason.is_empty() {
+                    let text = format!("{verb} {} {}: {}", b.task_id, t.title, b.reason);
+                    self.row(at, Kind::Event, actor, text);
+                } else if s == TaskState::Done {
+                    let text = format!("{verb} {} {}", b.task_id, t.title);
                     self.news(at, actor, text);
                 }
             }
