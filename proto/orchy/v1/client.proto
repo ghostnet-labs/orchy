@@ -74,6 +74,7 @@ message Command {
     PauseAll pause_all = 37; // for every room; room_id is empty
     ResumeAll resume_all = 38; // for every room; room_id is empty
     BriefMe brief_me = 39;
+    SetMenuBar set_menu_bar = 40; // for this Mac; room_id is empty
   }
 }
 
@@ -189,6 +190,11 @@ message DismissNotice {
 // Asks the Director for a catch-up on everything after an event.
 message BriefMe {
   int64 since_seq = 1;
+}
+
+// Whether orchy has an item in this Mac's menu bar.
+message SetMenuBar {
+  bool on = 1;
 }
 
 message PauseAll {}

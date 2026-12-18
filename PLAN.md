@@ -520,3 +520,5 @@ Note: this Mac's Xcode Command Line Tools (26.6) are older than macOS 27, which 
 - 2026-12-18: finished work is checked on a machine nobody codes on. With a VM for each task, the Engineer starting its next one would have stopped a check under way.
 - 2026-12-18: what each run's last model call was shown is kept in the room's file, up to some hundreds of KB a run. From it a turn can be asked again on another model, which only says what it would do. A coding run forks from where it is, not from an earlier step: the files as they were then aren't kept.
 - 2026-12-18: the page can show the room as it was at any time, by folding its events up to then. Nothing can be answered or sent from the past.
+- 2026-12-18: the five themes of the first mockup are back as a choice, in one file for both screens, on fonts every Mac has. Layouts are kept in the browser and not in orchyd, so each device has its own.
+- 2026-12-18: the menu bar item is the notification app staying on, run by `orchyd`, and off by default. It only reads, except for pausing and resuming every room.

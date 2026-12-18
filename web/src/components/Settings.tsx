@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createResource, createSignal, on } from "solid-js";
 import { Isolation, Provider } from "../gen/orchy/v1/common_pb";
-import { cap, command, keys } from "../lib/conn";
+import { cap, command, keys, menuBar } from "../lib/conn";
 import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
@@ -79,6 +79,7 @@ export default function SettingsPage() {
 
   const [all, { refetch }] = createResource(cap);
   const [capMsg, setCapMsg] = createSignal("");
+  const [inBar, { refetch: lookAgain }] = createResource(menuBar);
   async function saveCap(dollars: number) {
     const res = await command({ case: "setDailyCap", value: { limit: { micros: BigInt(Math.round((dollars || 0) * 1e6)) } } });
     setCapMsg(res.ok ? "Saved." : res.message);
@@ -155,6 +156,11 @@ export default function SettingsPage() {
             <span class="hintline">Every room stops when they have spent this much between them today. 0 leaves it to each room's own cap. Saved as you leave the field. Spent today: ${(all()?.spent ?? 0).toFixed(2)}.</span>
             <Show when={capMsg()}><span class={capMsg() === "Saved." ? "okmsg" : "fielderr"}>{capMsg()}</span></Show>
           </label>
+          <div class="setting">
+            <span class="setting-top"><span>Menu bar</span>
+              <button class="chip" role="switch" aria-checked={!!inBar()} onClick={async () => { await command({ case: "setMenuBar", value: { on: !inBar() } }); lookAgain(); }}>{inBar() ? "On" : "Off"}</button></span>
+            <span class="hintline">An item in your Mac's menu bar: what waits on you, how each room is, and pausing them all.</span>
+          </div>
         </section>
         <section class="pnl card" aria-label="Provider keys">
           <span class="lbl" style={{ color: "var(--fg)" }}>Provider keys</span>

@@ -29,6 +29,19 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		}
 		return &pb.CommandResult{Ok: true}
 	}
+	if x := cmd.GetSetMenuBar(); x != nil {
+		var on int64
+		if x.On {
+			on = 1
+		}
+		if err := s.saveLimit(menuBar, on); err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		if s.OnMenuBar != nil {
+			s.OnMenuBar(x.On)
+		}
+		return &pb.CommandResult{Ok: true}
+	}
 	if x := cmd.GetSetDailyCap(); x != nil {
 		if err := s.saveLimit(dailyCap, x.GetLimit().GetMicros()); err != nil {
 			return &pb.CommandResult{Message: err.Error()}

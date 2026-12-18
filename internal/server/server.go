@@ -33,6 +33,8 @@ type Server struct {
 	// agents have stopped. OnDelete removes what a room has outside its record.
 	OnGone   func(id string)
 	OnDelete func(ctx context.Context, id string) error
+	// OnMenuBar, if set, is told when the person turns the menu bar item on or off.
+	OnMenuBar func(bool)
 	// Diff, if set, is what a room's task has changed.
 	Diff func(ctx context.Context, room, task string) (string, error)
 
@@ -200,6 +202,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, map[string]float64{"limit": float64(s.DailyCap()) / 1e6, "spent": float64(spent) / 1e6})
 	})
+	mux.HandleFunc("GET /api/menubar", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.MenuBar()) })
 	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })
 	if s.ui != nil {
 		mux.Handle("GET /", spa(s.ui))

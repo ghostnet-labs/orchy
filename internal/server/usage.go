@@ -98,6 +98,17 @@ func (s *Server) limits() (map[string]int64, error) {
 // dailyCap is the key in limits.json of what all rooms may spend in a day.
 const dailyCap = "daily"
 
+// menuBar is the key in the same file of whether orchy is in the menu bar.
+const menuBar = "menubar"
+
+// MenuBar reports whether the person wants orchy in the menu bar.
+func (s *Server) MenuBar() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.limits()
+	return err == nil && all[menuBar] == 1
+}
+
 // DailyCap is what all rooms together may spend in a day, 0 for no cap.
 func (s *Server) DailyCap() int64 {
 	s.mu.Lock()

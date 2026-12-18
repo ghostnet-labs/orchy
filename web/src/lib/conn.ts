@@ -148,5 +148,8 @@ export const context = (run: string): Promise<Part[]> => fetch(`/api/context?roo
 /** What every room together may spend in a day (0 for no cap), and has today. */
 export const cap = (): Promise<{ limit: number; spent: number }> => fetch("/api/cap").then((r) => r.json());
 
+/** Whether orchy is in this Mac's menu bar. */
+export const menuBar = (): Promise<boolean> => fetch("/api/menubar").then((r) => r.json());
+
 /** Which providers have orchy's key in the Keychain (never the keys). */
 export const keys = (): Promise<Record<string, boolean>> => fetch("/api/keys").then((r) => r.json());

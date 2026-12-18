@@ -113,7 +113,7 @@ func (s *setup) fromCheckout(to string) error {
 				return err
 			}
 		}
-		if err := run("mac", "swiftc", "-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify"), "main.swift"); err != nil {
+		if err := run("mac", "swiftc", "-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify"), "main.swift", "menu.swift"); err != nil {
 			return err
 		}
 		if err := run("mac", "cp", "Info.plist", filepath.Join(app, "Contents")); err != nil {

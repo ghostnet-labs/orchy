@@ -1,10 +1,12 @@
 // orchy's Mac app: it puts orchyd's notifications on screen, and opens the
 // page a clicked one is about. orchyd runs it for each one and it ends at
-// once; macOS starts it again for a click. It has no window of its own.
+// once; macOS starts it again for a click. It is also the menu bar item, while
+// the person has that on (menu.swift). It has no window of its own.
 import AppKit
 import UserNotifications
 
 let home = URL(string: "http://127.0.0.1:7477/")!
+var bar: Bar? // set while this is the menu bar item, which stays
 let center = UNUserNotificationCenter.current()
 
 func end(_ problem: String? = nil) -> Never {
@@ -28,6 +30,9 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
             center.requestAuthorization(options: [.alert, .sound]) { ok, problem in end(ok ? nil : "notifications are off for orchy" + (problem.map { " (\($0.localizedDescription))" } ?? "")) }
         case ("--post", 6):
             post(id: args[1], room: args[2], title: args[3], body: args[4], link: args[5])
+        case ("--menu", 2):
+            bar = Bar(page(args[1]))
+            return
         case ("--remove", 2):
             center.removeDeliveredNotifications(withIdentifiers: [args[1]])
             // Removing has no reply; asking for what is left waits until it is done.
@@ -54,14 +59,14 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
 
     func open(_ url: URL) {
         NSWorkspace.shared.open(url)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { end() }
+        if bar == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { end() } }
     }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         done()
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             open(page(response.notification.request.content.userInfo["link"] as? String))
-        } else {
+        } else if bar == nil {
             end()
         }
     }

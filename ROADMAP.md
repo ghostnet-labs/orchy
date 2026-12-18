@@ -177,13 +177,13 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.5 Make it yours, take it with you
 
-- [ ] Customize panel (web) and the same in the TUI palette: theme, text size (90 to 125 percent), density, side column, show, hide and reorder cards, drag to move and resize
-- [ ] Themes: Graphite, Paper, Phosphor, Blueprint, Swiss, and your own from the token file
-- [ ] Saved layouts per room and per device; reset to default
+- [x] Customize panel (web): theme, text size (90 to 125 percent), spacing, cards shown, hidden, moved and dragged between columns, columns resized. The TUI has the themes (`c`)
+- [x] Themes: Graphite, Paper, Phosphor, Blueprint, Swiss (`design/themes.json`), and your own on the web from `theme.json` in the data folder
+- [x] Saved layouts per room and per device; reset to default
 - [ ] Tailscale serves the web UI over HTTPS to your own devices only (Tailscale installed with your OK)
 - [ ] Web UI installable to the iPhone Home Screen; Web Push for needs-you cards, opening straight to the card
 - [ ] Approvals from the phone need Face ID through a passkey
-- [ ] Menu bar app in Swift showing team status
+- [x] Menu bar item in Swift showing what waits on you and each room's status; off until you turn it on in Settings
 - [ ] supernova install hook in `setup/dependencies.sh`
 
 ## v0.6 Rooms beyond code

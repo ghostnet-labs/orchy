@@ -68,6 +68,9 @@ Options:
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
 	crews := startCrews(ctx, s, *dataDir, *addr)
+	menu := notify.NewMenu(ctx, "http://"+*addr+"/")
+	s.OnMenuBar = menu.Set
+	menu.Set(s.MenuBar())
 	defer crews.Wait() // runs before s.Close, so wakes end while rooms are open
 	if *demoRooms {
 		for _, sc := range demo.Scenarios {
