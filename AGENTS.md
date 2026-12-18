@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Codex) working in this repository.
 
 ## Project
 
-orchy: standing crews of AI agents that coordinate work in rooms. Nothing is built yet. `PLAN.md` is the record of every decision and the open questions; `ROADMAP.md` places every feature in a release; `design/` holds the UI mockups. Read `PLAN.md` before changing anything, and record each new decision there with a line in its Log.
+orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s core is being built for v0.1. `PLAN.md` is the record of every decision and the open questions; `ROADMAP.md` places every feature in a release; `design/` holds the UI mockups. Read `PLAN.md` before changing anything, and record each new decision there with a line in its Log.
 
 ## Workflow
 
@@ -20,7 +20,12 @@ orchy: standing crews of AI agents that coordinate work in rooms. Nothing is bui
 
 ## Schema
 
-- The wire format lives in `proto/orchy/v1/`. After changing it, run `buf build && buf lint` (install with `brew install buf`); both must pass. Once clients exist, also run `buf breaking --against '.git#branch=main'` so old clients keep working.
+- The wire format lives in `proto/orchy/v1/`. After changing it, run `buf build && buf lint && buf generate` (install with `brew install buf`); all must pass, and the regenerated `gen/go/` is committed with the change. Once clients exist, also run `buf breaking --against '.git#branch=main'` so old clients keep working.
+
+## Code
+
+- `orchyd` is Go (`cmd/`, `internal/`), with types generated from the schema into `gen/go/`. Check every change with `go vet ./... && go test ./...`.
+- `protoc-gen-go` is a Go tool dependency (`go tool protoc-gen-go`), so nothing is installed system-wide.
 
 ## Secrets
 
