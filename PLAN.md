@@ -15,6 +15,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - Add, remove and change team members live, from the web UI or a TUI, with no restart.
 - Agents fix what breaks themselves and ask peers before they ask you; you are the last resort (see below).
 - Pay per token with API keys (Anthropic and OpenAI) rather than driving subscriptions through CLIs.
+- **Claude models are Opus or above, never anything smaller** (no Sonnet, no Haiku), for every agent, subagent and background job such as summaries. `orchyd` refuses a roster entry or setting that names a smaller Claude model. To spend less, lower the effort setting rather than the model.
 
 ## This repository's workflow (decided 2026-12-17)
 
@@ -167,7 +168,7 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 - **Caps:** a maximum number of subagents at once per agent, and the total stays inside the parent's budget.
 - **The parent stays accountable:** it checks each subagent's result against the task's criteria, posts the status updates, and hands finished work to the Reviewer. Branches merge one at a time, each rebased and retested on the last, because tasks with separate files can still break each other.
 - **Who fans out:** the Engineer (tasks in parallel), the Reviewer (several reviews at once), the Tech Lead (subagents that read and research code). Not the Director: coordination stays in one head.
-- **Model per subagent:** each role can name a cheaper model for its subagents on simple tasks.
+- **Model per subagent:** each role can name a different model for its subagents (for Claude, Opus or above only), and a lower effort setting for simple tasks.
 
 
 
@@ -396,3 +397,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: Engineer (Kai) prompt approved as drafted.
 - 2026-12-17: Reviewer (Rowan) prompt approved; all of roles/ approved.
 - 2026-12-17: agent tool set approved (roles/tools.md): room tools over MCP, role tools checked against decision rights, code tools in the VM, gated actions held by no agent.
+- 2026-12-17: Claude models in orchy are Opus or above only, enforced by orchyd; cost is managed with effort settings, not smaller models.

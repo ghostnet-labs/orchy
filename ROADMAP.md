@@ -29,6 +29,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Agents and models**
 - [ ] Provider adapters on the official Anthropic and OpenAI Go SDKs, streaming and tool use
+- [ ] `orchyd` refuses any Claude model below Opus in the roster or settings
 - [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
 - [ ] Three agents: Director, Engineer, Reviewer (Reviewer on a different model family from the Engineer), plus you
 - [ ] Agents as lasting identities: idle, thinking, working, waiting on you, paused
@@ -127,7 +128,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.4 Deep tools
 
-- [ ] Subagents: per-role fan-out threshold for independent tasks (no file overlap), caps, slice of parent budget, cheaper model per role, parent accountable, merges one at a time rebased and retested; Engineer, Reviewer and Tech Lead fan out
+- [ ] Subagents: per-role fan-out threshold for independent tasks (no file overlap), caps, slice of parent budget, model and effort per role (Claude: Opus or above), parent accountable, merges one at a time rebased and retested; Engineer, Reviewer and Tech Lead fan out
 - [ ] Flight recorder: 15 min to 24 h windows, consult arcs, scrub and replay
 - [ ] Inspector, the context X-ray: context window as a stacked bar, every tool call, open worktree, replay run, fork from here (other model or a steer)
 - [ ] Fork onto another model from the live run panel (`f` in the TUI)
