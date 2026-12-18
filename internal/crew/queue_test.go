@@ -1,0 +1,151 @@
+package crew
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
+	"github.com/ghostnet-labs/orchy/internal/model"
+)
+
+func goalIs(id string, st pb.GoalState) func(*pb.Event) bool {
+	return func(ev *pb.Event) bool {
+		x := ev.GetGoalStateChanged()
+		return x.GetState() == st && (id == "" || x.GoalId == id)
+	}
+}
+
+func queued(id, text string) *pb.Event {
+	return &pb.Event{Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{ItemId: id, Text: text}}}
+}
+
+func TestTheNextOnTheQueueStartsWhenAGoalEnds(t *testing.T) {
+	s := play(t, 20,
+		model.Calls("1", "start_goal", map[string]any{"title": "first", "item": "Q-1", "budget_usd": 3}), model.Says("Started."),
+		model.Calls("2", "finish_goal", map[string]any{"state": "finished", "reason": "done"}), model.Says("First is done."),
+		model.Calls("3", "start_goal", map[string]any{"title": "second", "item": "Q-2", "budget_usd": 3}), model.Says("On to the second."))
+	s.add(person, queued("Q-1", "the first thing"))
+	s.until("the first", 1, said("morgan", "Started."))
+	if got := s.fake.Calls()[0].Messages[0].Text; !strings.Contains(got, "Nothing is active, so start it") {
+		t.Errorf("Morgan woke to:\n%s", got)
+	}
+	s.add("rowan", queued("Q-2", "the second thing"))
+	s.write("close the first")
+	s.until("the second", 1, said("morgan", "On to the second."))
+	if st := fold(s.events()); st.goal.title != "second" || len(st.queue) != 0 {
+		t.Errorf("goal %v, queue %v", st.goal, st.queue)
+	}
+}
+
+func TestUrgentWorkSetsTheGoalAsideAndItIsTakenUpAgain(t *testing.T) {
+	stopped := make(chan struct{})
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(ctx context.Context, _ *bench, _ hands.Job) (hands.Event, error) {
+			<-ctx.Done()
+			close(stopped)
+			return hands.Event{Stopped: true}, nil
+		}, handsIn}}
+	s := workshop(t, b, model.NewFake(
+		model.Calls("1", "start_goal", map[string]any{"title": "the fire", "item": "Q-1", "budget_usd": 1}), model.Says("On it."),
+		model.Calls("2", "finish_goal", map[string]any{"state": "finished", "reason": "out"}), model.Says("Out."),
+		model.Says("T-1 is in.")), nil, 5, "kai: parse")
+	b.count(s.ctx, 1)
+	s.add("rowan", queued("Q-1", "put out the fire"))
+	s.add(person, &pb.Event{Body: &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: "Q-1"}}})
+	s.until("the goal set aside", 1, goalIs("g1", pb.GoalState_GOAL_STATE_PAUSED))
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Kai kept working")
+	}
+	ev := s.until("T-1 back on the board", 1, became("T-1", pb.TaskState_TASK_STATE_TODO))
+	if !strings.Contains(ev.GetTaskStateChanged().Reason, "urgent") || b.saved != 1 {
+		t.Errorf("%v, saved %d", ev, b.saved)
+	}
+	s.until("Morgan", 1, said("morgan", "On it."))
+	if n := b.count(s.ctx, 1); n != 1 {
+		for _, l := range fold(s.events()).talk {
+			t.Log(l.text)
+		}
+		t.Errorf("Kai started %d runs while the goal was set aside", n)
+	}
+	s.write("is it out?")
+	s.until("the goal taken up again", 1, goalIs("g1", pb.GoalState_GOAL_STATE_ACTIVE))
+	s.until("T-1 handed in", 1, became("T-1", pb.TaskState_TASK_STATE_REVIEW))
+	if st := fold(s.events()); st.tasks[0].sent != 0 {
+		t.Error("being set aside counted as sent back")
+	}
+}
+
+func TestThePersonsQueueIsInTheirOrder(t *testing.T) {
+	var evs []*pb.Event
+	add := func(ev *pb.Event) { ev.ActorId = person; evs = append(evs, ev) }
+	add(queued("a", "A"))
+	add(queued("b", "B"))
+	c := queued("c", "C")
+	c.GetQueueItemAdded().Position = 1
+	add(c)
+	add(&pb.Event{Body: &pb.Event_QueueReordered{QueueReordered: &pb.QueueReordered{ItemIds: []string{"b", "c", "a"}}}})
+	add(&pb.Event{Body: &pb.Event_QueueItemEdited{QueueItemEdited: &pb.QueueItemEdited{ItemId: "c", Text: "C2"}}})
+	add(&pb.Event{Body: &pb.Event_QueueItemCancelled{QueueItemCancelled: &pb.QueueItemCancelled{ItemId: "b"}}})
+	add(&pb.Event{Body: &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: "a"}}})
+	q := fold(evs).queue
+	if len(q) != 2 || q[0].id != "a" || !q[0].urgent || q[1].text != "C2" {
+		t.Errorf("%v %v", q[0], q[1])
+	}
+}
+
+func TestATechLeadPlansWhatTheDirectorCreates(t *testing.T) {
+	quinn := model.NewFake(
+		model.Calls("1", "write_contract", map[string]any{"task": "T-1", "criteria": []string{"tests pass"}, "files": []string{"b.go"}, "minutes": 10, "tokens": 5000}), model.Calls("2", noReply, map[string]any{"why": "-"}),
+		model.Calls("3", "approve_file", map[string]any{"task": "T-1", "path": "a.go", "reason": "the parser lives there"}), model.Calls("4", noReply, map[string]any{"why": "-"}))
+	var refused error
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error) {
+			_, refused = b.office.Use(ctx, j.Run, toolCall("finish_task", `{"summary":"Done.","check":"ok"}`))
+			if _, err := b.office.Use(ctx, j.Run, toolCall("request_file", `{"path":"a.go","why":"the parser"}`)); err != nil {
+				return hands.Event{}, err
+			}
+			for told := 0; told == 0 && ctx.Err() == nil; time.Sleep(time.Millisecond) {
+				b.mu.Lock()
+				told = len(b.steers)
+				b.mu.Unlock()
+			}
+			return handsIn(ctx, b, j)
+		}}}
+	s := workshop(t, b, model.NewFake(model.Says("It's in.")), quinn, 5)
+	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "rowan", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_OPENAI, Model: "x"}}}})
+	s.add("morgan", &pb.Event{TaskId: "T-1", Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", OwnerId: "kai", Title: "parse"}}})
+	s.until("T-1 handed in", 1, became("T-1", pb.TaskState_TASK_STATE_REVIEW))
+	if refused == nil || !strings.Contains(refused.Error(), "a.go") {
+		t.Errorf("a file outside the plan was handed in: %v", refused)
+	}
+	if !strings.Contains(b.jobs[0].Prompt, "Files you may change: b.go") {
+		t.Errorf("Kai was told:\n%s", b.jobs[0].Prompt)
+	}
+	for _, x := range toolsFor(&member{cfg: &pb.MemberConfig{Role: pb.Role_ROLE_TECH_LEAD}}, false) {
+		if x.Name == "start_goal" || x.Name == "verdict" || x.Name == "request_pr" {
+			t.Errorf("the Tech Lead has %s", x.Name)
+		}
+	}
+}
+
+func TestNoticedThingsAreListedOnceAndSettled(t *testing.T) {
+	s := play(t, 20,
+		model.Calls("1", "notice", map[string]any{"what": "a typo", "where": "a.go"}),
+		model.Calls("2", "notice", map[string]any{"what": "A typo", "where": "a.go"}),
+		model.Says("Noted."))
+	s.write("look around")
+	s.until("Morgan", 1, said("morgan", "Noted."))
+	st := fold(s.events())
+	if len(st.notices) != 1 {
+		t.Fatalf("%d on the list", len(st.notices))
+	}
+	s.add(person, &pb.Event{Body: &pb.Event_NoticeDismissed{NoticeDismissed: &pb.NoticeDismissed{NoticeId: st.notices[0].id}}})
+	if st := fold(s.events()); len(st.notices) != 0 {
+		t.Error("it is still there")
+	}
+}

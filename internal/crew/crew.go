@@ -86,6 +86,7 @@ type Crew struct {
 type live struct {
 	who, task string
 	micros    int64
+	setAside  bool  // its goal gave way to something urgent
 	recorded  int64 // how much of it is in the record already, in case it never finishes
 	usage     model.Usage
 	capped    string // the cap that ended it
@@ -168,6 +169,12 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 	look := time.NewTicker(c.every)
 	defer look.Stop()
 	c.lookAtPulls(ctx)
+	see := func(f *pb.ServerFrame) {
+		if ev := f.GetEvent(); ev != nil {
+			*last = ev.Seq
+			c.note(ev)
+		}
+	}
 	for {
 		if err := c.dispatch(ctx); err != nil && ctx.Err() == nil {
 			c.oops(err)
@@ -179,12 +186,17 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 			if !ok {
 				return nil
 			}
-			if ev := f.GetEvent(); ev != nil {
-				*last = ev.Seq
-				c.note(ev)
-			}
+			see(f)
 		case id := <-c.done:
 			delete(c.busy, id)
+			// What it recorded as it ended decides what comes next.
+			for len(sub.C) > 0 {
+				f, ok := <-sub.C
+				if !ok {
+					return nil
+				}
+				see(f)
+			}
 		case <-tick.C:
 			c.liveMu.Lock()
 			runs := slices.Collect(maps.Keys(c.live))
@@ -360,6 +372,9 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(q.from, "%s answered consult %s (confidence %s): %s", from, x.ConsultId, x.Confidence, x.Diagnosis)
 		}
 	case *pb.Event_TaskCreated:
+		if l := s.lead(); l != nil && len(b.TaskCreated.GetContract().GetCriteria()) == 0 {
+			wake(l.id, "%s created %s, %q, for %s. Write its contract with write_contract; it can't start without one.", from, b.TaskCreated.TaskId, b.TaskCreated.Title, s.nameOf(b.TaskCreated.OwnerId))
+		}
 		if m := s.members[b.TaskCreated.OwnerId]; m != nil && !isEngineer(m) { // an Engineer's work starts from the board
 			wake(m.id, "%s gave you %s: %s", from, b.TaskCreated.TaskId, b.TaskCreated.Title)
 		}
@@ -381,6 +396,8 @@ func (c *Crew) note(ev *pb.Event) {
 		case pb.TaskState_TASK_STATE_BLOCKED:
 			if t := s.task(x.TaskId); d != nil && t != nil && t.pr.open {
 				wake(d.id, "%s is blocked, and its pull request is open: %s\n  What its checks printed, if anything:\n%s\n  Decide what happens: set it back to todo with what its owner should do, change the title or description with request_pr if those are what failed, or tell the person what only they can do.", x.TaskId, withDetail(x), t.pr.log)
+			} else if l := s.lead(); l != nil {
+				wake(l.id, "%s is blocked: %s\n  Unblock it: plan it again with write_contract, which starts it again, split it, or set it back to todo with the next step to take. If only the Director or the person can, escalate.", x.TaskId, withDetail(x))
 			} else if d != nil {
 				wake(d.id, "%s is blocked: %s\n  Decide what happens: set it back to todo to try again, with what should be different in the reason, split it, or ask the person.", x.TaskId, withDetail(x))
 			}
@@ -391,6 +408,54 @@ func (c *Crew) note(ev *pb.Event) {
 				wake(d.id, "%s passed %s: %s", from, x.TaskId, withDetail(x))
 			}
 		}
+	case *pb.Event_MemberLeft:
+		var left []string
+		for _, t := range s.tasks {
+			if t.owner == b.MemberLeft.MemberId && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED {
+				left = append(left, t.id)
+			}
+		}
+		if d := s.director(); d != nil && len(left) > 0 {
+			wake(d.id, "%s left the crew with %s unfinished. Give them to someone with assign_task, or tell the person nobody here can do them.", s.nameOf(b.MemberLeft.MemberId), strings.Join(left, ", "))
+		}
+	case *pb.Event_EscalationRaised:
+		x := b.EscalationRaised.GetBrief()
+		wake(b.EscalationRaised.ToId, "%s escalated to you: %s\n  Root cause: %s\n  Tried: %s\n  Options: %s\n  They recommend: %s", from, x.GetFailed(), x.GetRootCause(), strings.Join(x.GetTried(), "; "), strings.Join(x.GetOptions(), "; "), x.GetRecommendation())
+	case *pb.Event_TaskContractSet:
+		if t := s.task(b.TaskContractSet.TaskId); t != nil && t.state == pb.TaskState_TASK_STATE_DOING {
+			wake(t.owner, "%s changed what %s has to deliver. It is now done when: %s\n  Files: %s\n  Approach: %s", from, t.id, strings.Join(t.contract.GetCriteria(), " | "), strings.Join(t.contract.GetFiles(), ", "), t.contract.GetApproach())
+		}
+	case *pb.Event_TaskFileApproved:
+		if t := s.task(b.TaskFileApproved.TaskId); t != nil {
+			wake(t.owner, "%s says you may change %s for %s: %s", from, b.TaskFileApproved.Path, t.id, b.TaskFileApproved.Reason)
+		}
+	case *pb.Event_QueueItemAdded:
+		if d := s.director(); d != nil && fromPerson {
+			now := "Give them its place in line only if they'd be surprised by it."
+			if s.goalNow() == "" && s.waitingGoal() == nil {
+				now = "Nothing is active, so start it with start_goal."
+			}
+			wake(d.id, "The person put this on the Queue: [%s] %s\n  %s", b.QueueItemAdded.ItemId, b.QueueItemAdded.Text, now)
+		}
+	case *pb.Event_QueueItemMarkedUrgent:
+		if d, q := s.director(), s.queued(b.QueueItemMarkedUrgent.ItemId); d != nil && q != nil {
+			wake(d.id, "The person marked this urgent: [%s] %s\n  Start it now with start_goal. The active goal is set aside, its work kept, and taken up again by itself afterwards.", q.id, q.text)
+		}
+	case *pb.Event_NoticePromoted:
+		if d := s.director(); d != nil && fromPerson {
+			wake(d.id, "The person wants %s from the Noticed list done. Make it a task of the active goal if it fits there, or put it on the Queue.", b.NoticePromoted.NoticeId)
+		}
+	case *pb.Event_GoalStateChanged:
+		switch b.GoalStateChanged.State {
+		case pb.GoalState_GOAL_STATE_PAUSED:
+			c.setAside(b.GoalStateChanged.GoalId)
+		case pb.GoalState_GOAL_STATE_FINISHED, pb.GoalState_GOAL_STATE_DROPPED:
+			// The one who closed it is the one to start the next, so this isn't
+			// held back for being their own doing.
+			if d := s.director(); d != nil && s.waitingGoal() == nil && len(s.queue) > 0 {
+				c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf("- The goal is closed, and next on the Queue is [%s] %s\n  Start it now with start_goal, and plan it.", s.queue[0].id, s.queue[0].text))
+			}
+		}
 	case *pb.Event_RunStarted:
 		c.runs[ev.RunId] = b.RunStarted.MemberId
 	case *pb.Event_RunInterrupted:
@@ -399,6 +464,19 @@ func (c *Crew) note(ev *pb.Event) {
 		}
 	case *pb.Event_RunFinished:
 		delete(c.runs, ev.RunId)
+	}
+}
+
+// setAside stops the coding run on a goal that gave way to something urgent. Its
+// work is kept, and its task goes back to the board.
+func (c *Crew) setAside(goal string) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	for _, l := range c.live {
+		if t := c.now.task(l.task); t != nil && t.goal == goal && c.busy[l.who] != nil {
+			l.setAside = true
+			c.busy[l.who]()
+		}
 	}
 }
 
@@ -430,6 +508,13 @@ func (c *Crew) dispatch(ctx context.Context) error {
 		return err
 	}
 	c.openApproved(ctx, answers)
+	if g := s.waitingGoal(); g != nil && s.goalNow() == "" {
+		g.state, s.goal = pb.GoalState_GOAL_STATE_ACTIVE, g // before the event comes back
+		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{
+			GoalId: g.id, State: pb.GoalState_GOAL_STATE_ACTIVE, Reason: "taken up again"}}}); err != nil {
+			return err
+		}
+	}
 	if s.paused {
 		return nil // kept until the person resumes
 	}

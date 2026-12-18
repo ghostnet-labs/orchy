@@ -1,8 +1,10 @@
 package crew
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,12 +26,12 @@ type state struct {
 	paused             bool
 	members            map[string]*member
 	order              []string
-	goal               *goal             // the latest
-	goals              map[string]string // every goal's title
+	goal               *goal // the latest
+	goals              map[string]*goal
 	tasks              []*task
 	queue              []*queueItem
 	decisions          []string
-	notices            []string
+	notices            []*notice
 	approvals          []*approval
 	consults           map[string]*consult
 	notes              map[string][]string
@@ -59,7 +61,8 @@ type task struct {
 	state                  pb.TaskState
 	contract               *pb.Contract
 	deps                   []string
-	sent                   int // times a review or its pull request's checks sent it back
+	files                  []string // ones allowed since it was planned
+	sent                   int      // times a review or its pull request's checks sent it back
 	pr                     pull
 	planned                time.Time // when its contract was last set
 }
@@ -104,7 +107,7 @@ func (s *state) ready(owner string) *task {
 	for _, want := range []pb.TaskState{pb.TaskState_TASK_STATE_DOING, pb.TaskState_TASK_STATE_TODO} {
 	next:
 		for _, t := range s.tasks {
-			if t.owner != owner || t.state != want || (t.goal != s.goalNow() && !t.pr.open) {
+			if t.owner != owner || t.state != want || (t.goal != s.goalNow() && !t.pr.open) || len(t.contract.GetCriteria()) == 0 {
 				continue
 			}
 			for _, id := range t.deps {
@@ -150,6 +153,12 @@ type queueItem struct {
 	id, text string
 	minutes  int32
 	micros   int64
+	urgent   bool
+}
+
+// notice is something found on the way that isn't part of the work.
+type notice struct {
+	id, what, where, task string
 }
 
 type approval struct {
@@ -183,7 +192,7 @@ type spent struct {
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, asked: map[string]int{}, goals: map[string]string{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, asked: map[string]int{}, goals: map[string]*goal{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -220,6 +229,67 @@ func (s *state) find(who string) *member {
 }
 
 func (s *state) director() *member { return s.find("director") }
+
+// lead is the Tech Lead, if the room has one.
+func (s *state) lead() *member { return s.find("tech lead") }
+
+// planner is who writes contracts and unblocks tasks.
+func (s *state) planner() *member {
+	if l := s.lead(); l != nil {
+		return l
+	}
+	return s.director()
+}
+
+func (s *state) queued(id string) *queueItem {
+	for _, q := range s.queue {
+		if strings.EqualFold(q.id, id) {
+			return q
+		}
+	}
+	return nil
+}
+
+// settle takes an item off the Noticed list.
+func (s *state) settle(id string) {
+	s.notices = slices.DeleteFunc(s.notices, func(n *notice) bool { return strings.EqualFold(n.id, id) })
+}
+
+// waitingGoal is the goal set aside most recently, if any is.
+func (s *state) waitingGoal() (g *goal) {
+	aside := func(x *goal) bool {
+		return x != nil && x != s.goal && (x.state == pb.GoalState_GOAL_STATE_PAUSED || x.state == pb.GoalState_GOAL_STATE_ACTIVE)
+	}
+	for _, t := range s.tasks {
+		if x := s.goals[t.goal]; aside(x) {
+			g = x
+		}
+	}
+	for _, x := range s.goals { // one with no task yet
+		if g == nil && aside(x) {
+			g = x
+		}
+	}
+	return g
+}
+
+// unplanned are the changed files a task's contract doesn't allow for. One
+// that names no files allows any.
+func (t *task) unplanned(changed []string) (out []string) {
+	planned := append(slices.Clone(t.contract.GetFiles()), t.files...)
+	if len(t.contract.GetFiles()) == 0 {
+		return nil
+	}
+	for _, f := range changed {
+		if !slices.ContainsFunc(planned, func(p string) bool {
+			p = strings.TrimSuffix(strings.TrimPrefix(p, "./"), "/")
+			return f == p || strings.HasPrefix(f, p+"/")
+		}) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
 
 func (s *state) task(id string) *task {
 	for _, t := range s.tasks {
@@ -280,8 +350,36 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_QueueItemAdded:
 		x := b.QueueItemAdded
-		s.queue = append(s.queue, &queueItem{x.ItemId, x.Text, x.GetEstimate().GetMinutes(), x.GetCostEstimate().GetMicros()})
+		q := &queueItem{id: x.ItemId, text: x.Text, minutes: x.GetEstimate().GetMinutes(), micros: x.GetCostEstimate().GetMicros()}
+		at := len(s.queue)
+		if n := int(x.Position) - 1; n >= 0 && n < at {
+			at = n
+		}
+		s.queue = slices.Insert(s.queue, at, q)
 		say(false, " added to the Queue: %s", x.Text)
+	case *pb.Event_QueueReordered:
+		place := map[string]int{}
+		for i, id := range b.QueueReordered.ItemIds {
+			place[id] = i + 1
+		}
+		slices.SortStableFunc(s.queue, func(a, b *queueItem) int { return cmp.Compare(place[a.id], place[b.id]) })
+		say(false, " put the Queue in another order")
+	case *pb.Event_QueueItemEdited:
+		if q := s.queued(b.QueueItemEdited.ItemId); q != nil {
+			q.text = b.QueueItemEdited.Text
+			say(false, " changed [%s] on the Queue to: %s", q.id, q.text)
+		}
+	case *pb.Event_QueueItemCancelled:
+		if q := s.queued(b.QueueItemCancelled.ItemId); q != nil {
+			s.queue = slices.DeleteFunc(s.queue, func(x *queueItem) bool { return x == q })
+			say(false, " took off the Queue: %s", q.text)
+		}
+	case *pb.Event_QueueItemMarkedUrgent:
+		if q := s.queued(b.QueueItemMarkedUrgent.ItemId); q != nil {
+			q.urgent = true
+			s.queue = slices.Insert(slices.DeleteFunc(s.queue, func(x *queueItem) bool { return x == q }), 0, q)
+			say(false, " marked as urgent: %s", q.text)
+		}
 	case *pb.Event_GoalStarted:
 		x := b.GoalStarted
 		for i, q := range s.queue {
@@ -290,19 +388,22 @@ func (s *state) apply(ev *pb.Event) {
 				break
 			}
 		}
-		s.goals[x.GoalId] = x.Title
 		s.goal = &goal{x.GoalId, x.Title, x.GetBudget().GetMicros(), pb.GoalState_GOAL_STATE_ACTIVE}
+		s.goals[x.GoalId] = s.goal
 		say(false, " started the goal: %s", x.Title)
 	case *pb.Event_GoalStateChanged:
 		x := b.GoalStateChanged
-		if s.goal != nil && s.goal.id == x.GoalId {
-			s.goal.state = x.State
+		if g := s.goals[x.GoalId]; g != nil {
+			g.state = x.State
+			if x.State == pb.GoalState_GOAL_STATE_ACTIVE {
+				s.goal = g // taken up again
+			}
 			say(false, " marked the goal %s: %s", short(x.State.String()), x.Reason)
 		}
 	case *pb.Event_GoalBudgetChanged:
-		if x := b.GoalBudgetChanged; s.goal != nil && s.goal.id == x.GoalId {
-			s.goal.budget = x.GetBudget().GetMicros()
-			say(false, " raised the goal's budget to %s", dollars(s.goal.budget))
+		if g := s.goals[b.GoalBudgetChanged.GoalId]; g != nil {
+			g.budget = b.GoalBudgetChanged.GetBudget().GetMicros()
+			say(false, " raised the goal's budget to %s", dollars(g.budget))
 		}
 	case *pb.Event_VmReset:
 		if t := s.task(ev.TaskId); t != nil {
@@ -357,8 +458,21 @@ func (s *state) apply(ev *pb.Event) {
 		say(false, " fixed: %s; fix: %s; check: %s", x.Cause, x.Fix, x.Check)
 	case *pb.Event_NoticeAdded:
 		x := b.NoticeAdded
-		s.notices = append(s.notices, fmt.Sprintf("%s (%s)", x.What, x.Where))
+		s.notices = append(s.notices, &notice{x.NoticeId, x.What, x.Where, ev.TaskId})
 		say(false, " noticed: %s (%s)", x.What, x.Where)
+	case *pb.Event_NoticePromoted:
+		s.settle(b.NoticePromoted.NoticeId)
+	case *pb.Event_NoticeDismissed:
+		s.settle(b.NoticeDismissed.NoticeId)
+	case *pb.Event_EscalationRaised:
+		x := b.EscalationRaised.GetBrief()
+		say(true, " escalated to %s: %s. Cause: %s. Tried: %s. Options: %s. Recommends: %s", s.nameOf(b.EscalationRaised.ToId), x.GetFailed(), x.GetRootCause(),
+			strings.Join(x.GetTried(), "; "), strings.Join(x.GetOptions(), "; "), x.GetRecommendation())
+	case *pb.Event_TaskFileApproved:
+		if t := s.task(b.TaskFileApproved.TaskId); t != nil {
+			t.files = append(t.files, b.TaskFileApproved.Path)
+			say(false, " allowed %s to change %s: %s", t.id, b.TaskFileApproved.Path, b.TaskFileApproved.Reason)
+		}
 	case *pb.Event_DecisionMade:
 		d := fmt.Sprintf("%s (why: %s)", b.DecisionMade.What, b.DecisionMade.Why)
 		s.decisions = append(s.decisions, d)

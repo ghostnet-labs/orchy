@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -131,6 +132,8 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	switch {
 	case l.finished:
 		fin.Check, fin.LinesAdded, fin.LinesRemoved = l.check, int32(l.change.Added), int32(l.change.Removed)
+	case l.setAside: // for something urgent; it carries on afterwards
+		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_INTERRUPTED, "set aside for something urgent"
 	case l.capped != "": // the task waits on the board until the cap is raised
 		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED, l.capped+" is reached"
 	case ctx.Err() != nil:
@@ -157,7 +160,10 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	}
 	c.bill(run, fin)
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunFinished{RunFinished: fin}})
-	if strings.HasPrefix(l.capped, taskBudget) {
+	if l.setAside {
+		add(&pb.Event{ActorId: daemon, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_TODO,
+			Reason: "Set aside for something urgent.", Detail: "What was done is on the branch; a \"wip\" commit on top holds what wasn't committed. Carry on from there, and fold it in."}}})
+	} else if strings.HasPrefix(l.capped, taskBudget) {
 		if s, err := c.state(life); err == nil {
 			limit, used := s.taskBudget(s.task(t.id))
 			if err := c.replan(life, t, limit, used); err != nil {
@@ -276,11 +282,13 @@ const inTheVM = `# Where you are working
 // assignment is the message a coding run starts from.
 func assignment(s *state, me *member, t *task, why []string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Your task is %s: %s\n\nThe goal it is part of: %s\n\n## Contract\n", t.id, t.title, s.goals[t.goal])
+	fmt.Fprintf(&b, "Your task is %s: %s\n\nThe goal it is part of: %s\n\n## Contract\n", t.id, t.title, s.goals[t.goal].title)
 	for _, c := range t.contract.GetCriteria() {
 		fmt.Fprintf(&b, "- %s\n", c)
 	}
-	if f := t.contract.GetFiles(); len(f) > 0 {
+	if f := append(slices.Clone(t.contract.GetFiles()), t.files...); len(f) > 0 && s.lead() != nil {
+		fmt.Fprintf(&b, "\nFiles you may change: %s. If the criteria can't be met without another, ask for it with request_file before you hand in.\n", strings.Join(f, ", "))
+	} else if len(f) > 0 {
 		fmt.Fprintf(&b, "\nFiles expected to change: %s. Touch others only if the criteria need it, and say so when you hand it in.\n", strings.Join(f, ", "))
 	}
 	if a := t.contract.GetApproach(); a != "" {
@@ -381,8 +389,8 @@ func (c *Crew) budgetAnswers(ctx context.Context, answers []*pb.ApprovalAnswered
 				fmt.Sscan(parts[1], &micros)
 			}
 		}
-		g := c.now.goal
-		if g == nil || g.id != goal || micros <= g.budget || x.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE {
+		g := c.now.goals[goal]
+		if g == nil || micros <= g.budget || x.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE {
 			continue
 		}
 		g.budget = micros // so that work can go on before the event comes back

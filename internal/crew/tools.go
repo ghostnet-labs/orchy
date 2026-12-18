@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,9 @@ type args struct {
 	Done, Doing, Next, Summary       string
 	Cause, Fix, Check, Path          string
 	Command, Result, Notes, Body     string
+	Notice, Failed, Recommendation   string
+	Change                           string
+	Tried                            []string
 	BehindWhy                        string   `json:"behind_why"`
 	OnTrack                          bool     `json:"on_track"`
 	BudgetUSD                        float64  `json:"budget_usd"`
@@ -34,6 +38,10 @@ type args struct {
 	Facts, Options, Criteria, Files  []string
 	Minutes, Recommended             int32
 	Tokens                           int64
+}
+
+func (a *args) contract() *pb.Contract {
+	return &pb.Contract{Criteria: a.Criteria, Files: a.Files, Approach: a.Approach, Estimate: &pb.Estimate{Minutes: a.Minutes, Tokens: a.Tokens}}
 }
 
 // call is one tool call: who made it, the room at that moment, and its input.
@@ -52,6 +60,7 @@ type tool struct {
 	props      string // JSON schema properties
 	required   []string
 	director   bool    // only the Director has it
+	lead       bool    // the Tech Lead has it too
 	role       pb.Role // the one other role that has it, if it isn't for all
 	coding     bool    // only during a coding run
 	slow       bool    // works in the VM, so it does not hold up other tools
@@ -129,8 +138,14 @@ var tools = []tool{
 	{name: "notice", desc: "Put something you found, that isn't part of the current work, on the Noticed list.",
 		props: p("what", "What you saw") + "," + p("where", "File, command or place"), required: []string{"what", "where"},
 		do: func(c *call) (string, error) {
-			return "Added to the Noticed list.", c.add(&pb.Event{Body: &pb.Event_NoticeAdded{NoticeAdded: &pb.NoticeAdded{
-				NoticeId: ulid.Make().String(), What: c.in.What, Where: c.in.Where}}})
+			for _, n := range c.s.notices {
+				if n.where == c.in.Where && strings.EqualFold(n.what, c.in.What) {
+					return "It is on the list already, as " + n.id + ".", nil
+				}
+			}
+			l, _ := c.c.liveRun(c.run)
+			return "Added to the Noticed list. Carry on with your work.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_NoticeAdded{NoticeAdded: &pb.NoticeAdded{
+				NoticeId: "N-" + ulid.Make().String()[20:], What: c.in.What, Where: c.in.Where}}})
 		}},
 	{name: "ask_peer", desc: "Ask another agent for a second opinion. They wake, look, and answer; you wake again with their answer. Give symptoms and evidence, and keep your own theory separate so they look with fresh eyes.",
 		props: p("peer", "Their name") + "," + p("question", "What you want to know") + "," + p("evidence", "What you saw: output, facts, quotes") + "," + p("theory", "Your own theory, if any"), required: []string{"peer", "question", "evidence"},
@@ -181,7 +196,7 @@ var tools = []tool{
 		props: p("summary", forPerson+" Say what is different for them now, not what you did") + "," + p("check", "For the Reviewer: the command that proves it and its result, and anything else they should know"), required: []string{"summary", "check"},
 		do: func(c *call) (string, error) { return c.c.finish(c) }},
 
-	{name: "read_diff", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "A task's whole change, as a diff from where its branch began.",
+	{name: "read_diff", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, lead: true, desc: "A task's whole change, as a diff from where its branch began.",
 		props: p("task", "Its id"), required: []string{"task"},
 		do: func(c *call) (string, error) {
 			t, err := c.branchOf(c.in.Task)
@@ -195,7 +210,7 @@ var tools = []tool{
 			d, err := c.c.hands.Diff(c.ctx, c.s.start(t), t.branch(), 100_000)
 			return fmt.Sprintf("%s, +%d -%d, in: %s\n\n%s", plural(ch.Commits, "commit"), ch.Added, ch.Removed, strings.Join(ch.Files, ", "), d), err
 		}},
-	{name: "read_file", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "One file from the repository, or the list of files if path is empty. Without a task, it reads the base branch.",
+	{name: "read_file", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, lead: true, desc: "One file from the repository, or the list of files if path is empty. Without a task, it reads the base branch.",
 		props: p("path", "Its path") + "," + p("task", "Read it on this task's branch"), required: []string{},
 		do: func(c *call) (string, error) {
 			if c.c.hands == nil {
@@ -218,7 +233,7 @@ var tools = []tool{
 			out, err := read()
 			return clip(out, 60_000), err
 		}},
-	{name: "run_check", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, desc: "Run a command on a clean checkout of a task's commits, in the room's VM, which has no internet. Returns its exit code and output. Use the repository's own checks.",
+	{name: "run_check", slow: true, role: pb.Role_ROLE_REVIEWER, director: true, lead: true, desc: "Run a command on a clean checkout of a task's commits, in the room's VM, which has no internet. Returns its exit code and output. Use the repository's own checks.",
 		props: p("task", "Its id") + "," + p("command", "A shell command, run from the repository's root") + "," + whole("minutes", "Time limit, at most 20"), required: []string{"task", "command"},
 		do: func(c *call) (string, error) {
 			t, err := c.branchOf(c.in.Task)
@@ -279,23 +294,27 @@ var tools = []tool{
 	{name: "start_goal", director: true, desc: "Make a piece of work the active goal: the next Queue item, or what the person just asked to start now. Only the person's own asks become goals.",
 		props: p("title", "The goal in a few words") + "," + p("item", "The Queue item's id, if it came from the Queue") + "," + num("budget_usd", "What it may cost in dollars"), required: []string{"title", "budget_usd"},
 		do: func(c *call) (string, error) {
-			if g := c.s.goal; g != nil && g.state == pb.GoalState_GOAL_STATE_ACTIVE {
-				return "", fmt.Errorf("%q is still active; finish or drop it first", g.title)
+			q := c.s.queued(c.in.Item)
+			if c.in.Item != "" && q == nil {
+				return "", fmt.Errorf("no Queue item %q", c.in.Item)
 			}
-			if c.in.Item != "" {
-				found := false
-				for _, q := range c.s.queue {
-					found = found || q.id == c.in.Item
-				}
-				if !found {
-					return "", fmt.Errorf("no Queue item %q", c.in.Item)
-				}
+			active := c.s.goalNow() != ""
+			if active && (q == nil || !q.urgent) {
+				return "", fmt.Errorf("%q is still active; finish or drop it first. Only what the person marked urgent goes ahead of it", c.s.goal.title)
 			}
 			if cap := c.s.settings.GetDailyCap().GetMicros(); micros(c.in.BudgetUSD).Micros > cap {
 				return "", fmt.Errorf("a goal's budget can't pass the room's daily cap of %s", dollars(cap))
 			}
-			return "The goal is active.", c.add(&pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{
-				GoalId: ulid.Make().String(), QueueItemId: c.in.Item, Title: c.in.Title, Budget: micros(c.in.BudgetUSD)}}})
+			if err := c.add(&pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{
+				GoalId: ulid.Make().String(), QueueItemId: c.in.Item, Title: c.in.Title, Budget: micros(c.in.BudgetUSD)}}}); err != nil {
+				return "", err
+			}
+			if active { // after the new one has started, so that nothing looks unstarted in between
+				if err := c.add(&pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: c.s.goal.id, State: pb.GoalState_GOAL_STATE_PAUSED, Reason: "set aside for something urgent"}}}); err != nil {
+					return "", err
+				}
+			}
+			return "The goal is active.", nil
 		}},
 	{name: "finish_goal", director: true, desc: "Close the active goal: finished when its tasks are done, dropped only when the person said so.",
 		props: one("state", "How it ended", "finished", "dropped") + "," + p("reason", "What shipped, or why it was dropped"), required: []string{"state", "reason"},
@@ -315,10 +334,10 @@ var tools = []tool{
 			}
 			return "Closed.", c.add(&pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: g.id, State: st, Reason: c.in.Reason}}})
 		}},
-	{name: "create_task", director: true, desc: "Add a task to the active goal, with its contract. Small enough for one branch and one review.",
+	{name: "create_task", director: true, lead: true, desc: "Add a task to the active goal. Small enough for one branch and one review. With a Tech Lead in the room, leave the contract to them: criteria, files, approach and estimates. Otherwise give it here; the task can't start without it.",
 		props: p("title", "The task in a few words") + "," + p("owner", "Who does it, by name") + "," + list("criteria", "What must be true when it is done; each one checkable by a command or a look") + "," +
 			list("files", "Files it should touch, as far as you know") + "," + whole("minutes", "Estimated time") + "," + whole("tokens", "Estimated tokens") + "," +
-			p("approach", "How, only if it matters") + "," + list("depends_on", "Ids of the tasks it builds on. It waits for them, and its branch starts from the last one's. Name a finished task from an earlier goal too, if this one needs its work and that isn't in the base branch yet"), required: []string{"title", "owner", "criteria", "minutes", "tokens"},
+			p("approach", "How, only if it matters") + "," + list("depends_on", "Ids of the tasks it builds on. It waits for them, and its branch starts from the last one's. Name a finished task from an earlier goal too, if this one needs its work and that isn't in the base branch yet") + "," + p("notice", "The Noticed item it deals with, if it came from there"), required: []string{"title", "owner"},
 		do: func(c *call) (string, error) {
 			g := c.s.goal
 			if g == nil || g.state != pb.GoalState_GOAL_STATE_ACTIVE {
@@ -328,8 +347,14 @@ var tools = []tool{
 			if o == nil {
 				return "", fmt.Errorf("there is no %q in this room", c.in.Owner)
 			}
-			if len(c.in.Criteria) == 0 || c.in.Minutes <= 0 {
-				return "", errors.New("a task needs acceptance criteria and an estimate")
+			planned := len(c.in.Criteria) > 0 && c.in.Minutes > 0 && c.in.Tokens > 0
+			if !planned && (c.s.lead() == nil || c.me.cfg.GetRole() == pb.Role_ROLE_TECH_LEAD) {
+				return "", errors.New("a task needs acceptance criteria and an estimate in minutes and tokens")
+			}
+			if c.in.Notice != "" {
+				if !slices.ContainsFunc(c.s.notices, func(n *notice) bool { return strings.EqualFold(n.id, c.in.Notice) }) {
+					return "", fmt.Errorf("no Noticed item %q", c.in.Notice)
+				}
 			}
 			for _, d := range c.in.DependsOn {
 				if c.s.task(d) == nil {
@@ -337,9 +362,91 @@ var tools = []tool{
 				}
 			}
 			id := fmt.Sprintf("T-%d", len(c.s.tasks)+1)
-			return id + " created.", c.add(&pb.Event{TaskId: id, Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{
-				TaskId: id, GoalId: g.id, Title: c.in.Title, OwnerId: o.id, DependsOn: c.in.DependsOn, Contract: &pb.Contract{
-					Criteria: c.in.Criteria, Files: c.in.Files, Approach: c.in.Approach, Estimate: &pb.Estimate{Minutes: c.in.Minutes, Tokens: c.in.Tokens}}}}})
+			said := &pb.TaskCreated{TaskId: id, GoalId: g.id, Title: c.in.Title, OwnerId: o.id, DependsOn: c.in.DependsOn}
+			if planned {
+				said.Contract = c.in.contract()
+			}
+			if err := c.add(&pb.Event{TaskId: id, Body: &pb.Event_TaskCreated{TaskCreated: said}}); err != nil {
+				return "", err
+			}
+			if c.in.Notice != "" {
+				if err := c.add(&pb.Event{Body: &pb.Event_NoticePromoted{NoticePromoted: &pb.NoticePromoted{NoticeId: c.in.Notice, TaskId: id}}}); err != nil {
+					return "", err
+				}
+			}
+			if !planned {
+				return id + " created; the Tech Lead writes its contract now, and it starts after that.", nil
+			}
+			return id + " created.", nil
+		}},
+	{name: "write_contract", director: true, lead: true, desc: "Set or replace a task's contract: what it must deliver, where, and how much it should take. Its owner is told. A blocked task starts again with it.",
+		props: p("task", "Its id") + "," + list("criteria", "What must be true when it is done; each one checkable by a command or a look") + "," + list("files", "The files it may change; a folder allows everything in it") + "," +
+			whole("minutes", "Estimated time") + "," + whole("tokens", "Estimated tokens, not counting what is read again from the cache") + "," + p("approach", "How, only if it matters, with the reason") + "," +
+			p("change", "If it replaces one: what changed and why, for its owner"), required: []string{"task", "criteria", "minutes", "tokens"},
+		do: func(c *call) (string, error) {
+			t := c.s.task(c.in.Task)
+			switch {
+			case t == nil:
+				return "", fmt.Errorf("there is no task %q", c.in.Task)
+			case t.state == pb.TaskState_TASK_STATE_DONE || t.state == pb.TaskState_TASK_STATE_DROPPED:
+				return "", fmt.Errorf("%s is %s", t.id, short(t.state.String()))
+			case len(c.in.Criteria) == 0 || c.in.Minutes <= 0 || c.in.Tokens <= 0:
+				return "", errors.New("give at least one criterion, and an estimate in minutes and tokens")
+			}
+			if err := c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskContractSet{TaskContractSet: &pb.TaskContractSet{TaskId: t.id, Contract: c.in.contract()}}}); err != nil {
+				return "", err
+			}
+			if t.state != pb.TaskState_TASK_STATE_BLOCKED {
+				return "Set. Its owner knows.", nil
+			}
+			why := c.in.Change
+			if why == "" {
+				why = "It has a new plan."
+			}
+			return "Set, and the task starts again.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_TODO, Reason: why}}})
+		}},
+	{name: "approve_file", director: true, lead: true, desc: "Let a task change a file its contract doesn't list, because its criteria can't be met without it.",
+		props: p("task", "Its id") + "," + p("path", "The file") + "," + p("reason", "Why it is needed"), required: []string{"task", "path", "reason"},
+		do: func(c *call) (string, error) {
+			t := c.s.task(c.in.Task)
+			if t == nil {
+				return "", fmt.Errorf("there is no task %q", c.in.Task)
+			}
+			return "Allowed; its owner knows.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskFileApproved{TaskFileApproved: &pb.TaskFileApproved{TaskId: t.id, Path: c.in.Path, Reason: c.in.Reason}}})
+		}},
+	{name: "request_file", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Ask whoever planned your task to let you change a file its contract doesn't list. Carry on with the rest meanwhile; their answer arrives as a message.",
+		props: p("path", "The file") + "," + p("why", "Which criterion can't be met without it"), required: []string{"path", "why"},
+		do: func(c *call) (string, error) {
+			l, _ := c.c.liveRun(c.run)
+			to := c.s.planner()
+			if to == nil {
+				return "Nobody here can decide it, so go ahead, and say so when you hand in.", nil
+			}
+			return "Asked " + to.cfg.Name + ".", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{MessageId: ulid.Make().String(), Kind: pb.MessageKind_MESSAGE_KIND_CHAT,
+				Text: fmt.Sprintf("@%s may I also change `%s` for %s? %s", to.id, c.in.Path, l.task, c.in.Why)}}})
+		}},
+	{name: "escalate", desc: "Pass a problem you couldn't solve one step up, as a brief they can act on: from an Engineer or Reviewer to the Tech Lead, and from the Tech Lead to the Director. Only after diagnosing it, trying a fix and asking a peer.",
+		props: p("failed", "What failed") + "," + p("cause", "The root cause, as far as you found it") + "," + list("tried", "What you tried, and why each didn't work") + "," + list("options", "What could be done now") + "," +
+			p("recommendation", "Which of them you would do, and why"), required: []string{"failed", "cause", "tried", "options", "recommendation"},
+		do: func(c *call) (string, error) {
+			to := c.s.planner()
+			if c.me.cfg.GetRole() == pb.Role_ROLE_TECH_LEAD {
+				to = c.s.director()
+			}
+			if to == nil || to.id == c.me.id {
+				return "", errors.New("you are the last step before the person: bring it to them with request_approval, options and your recommendation included")
+			}
+			l, _ := c.c.liveRun(c.run)
+			return to.cfg.Name + " has it, and will answer here.", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_EscalationRaised{EscalationRaised: &pb.EscalationRaised{ToId: to.id, Brief: &pb.Brief{
+				Failed: c.in.Failed, RootCause: c.in.Cause, Tried: c.in.Tried, Options: c.in.Options, Recommendation: c.in.Recommendation}}}})
+		}},
+	{name: "dismiss_notice", director: true, desc: "Take something off the Noticed list that isn't worth doing. To do it instead, name it in create_task or add_to_queue.",
+		props: p("notice", "Its id") + "," + p("reason", "Why not"), required: []string{"notice", "reason"},
+		do: func(c *call) (string, error) {
+			if !slices.ContainsFunc(c.s.notices, func(n *notice) bool { return strings.EqualFold(n.id, c.in.Notice) }) {
+				return "", fmt.Errorf("no Noticed item %q", c.in.Notice)
+			}
+			return "Gone.", c.add(&pb.Event{Body: &pb.Event_NoticeDismissed{NoticeDismissed: &pb.NoticeDismissed{NoticeId: c.in.Notice, Reason: c.in.Reason}}})
 		}},
 	{name: "assign_task", director: true, desc: "Change who owns a task.",
 		props: p("task", "Its id") + "," + p("owner", "The new owner's name"), required: []string{"task", "owner"},
@@ -350,13 +457,16 @@ var tools = []tool{
 			}
 			return "Assigned.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskAssigned{TaskAssigned: &pb.TaskAssigned{TaskId: t.id, OwnerId: o.id}}})
 		}},
-	{name: "set_task_state", director: true, desc: "Move a task on the board, with the reason. A task is done only with evidence its criteria pass.",
+	{name: "set_task_state", director: true, lead: true, desc: "Move a task on the board, with the reason. A task is done only with evidence its criteria pass.",
 		props: p("task", "Its id") + "," + one("state", "The new state", "todo", "doing", "review", "blocked", "done", "dropped") + "," + p("reason", "Why"), required: []string{"task", "state", "reason"},
 		do: func(c *call) (string, error) {
 			t := c.s.task(c.in.Task)
 			st, ok := taskStates[c.in.State]
 			if t == nil || !ok {
 				return "", fmt.Errorf("no task %q, or no state %q", c.in.Task, c.in.State)
+			}
+			if st == pb.TaskState_TASK_STATE_DONE && c.me.cfg.GetRole() == pb.Role_ROLE_TECH_LEAD {
+				return "", errors.New("the Reviewer decides when it is done, not whoever planned it")
 			}
 			if st == pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_REVIEW {
 				return "", fmt.Errorf("%s is %s; only a task that was handed in for review can be done", t.id, short(t.state.String()))
@@ -412,8 +522,8 @@ func (t *tool) has(m *member, coding bool) bool {
 		return false
 	case coding && t.name == noReply: // a coding run ends by finishing
 		return false
-	case t.director || t.role != pb.Role_ROLE_UNSPECIFIED:
-		return (t.director && r == pb.Role_ROLE_DIRECTOR) || t.role == r
+	case t.director || t.lead || t.role != pb.Role_ROLE_UNSPECIFIED:
+		return (t.director && r == pb.Role_ROLE_DIRECTOR) || (t.lead && r == pb.Role_ROLE_TECH_LEAD) || t.role == r
 	}
 	return true
 }
@@ -460,7 +570,14 @@ func (c *Crew) finish(k *call) (string, error) {
 	case ch.Commits == 0:
 		return "", errors.New("the branch has no commits yet")
 	}
+	extra := t.unplanned(ch.Files)
+	if len(extra) > 0 && k.s.lead() != nil {
+		return "", fmt.Errorf("these files aren't in the task's plan: %s. Undo the changes the criteria don't need, or ask for the file with request_file and hand in once you have the answer", strings.Join(extra, ", "))
+	}
 	detail := fmt.Sprintf("Check: %s\n%s, +%d -%d, %s", k.in.Check, plural(ch.Commits, "commit"), ch.Added, ch.Removed, plural(len(ch.Files), "file"))
+	if len(extra) > 0 {
+		detail += "\nNot in the plan: " + strings.Join(extra, ", ")
+	}
 	if err := k.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_REVIEW, Reason: k.in.Summary, Detail: detail}}}); err != nil {
 		return "", err
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -35,7 +36,8 @@ const today = `# Working in this version of orchy
 - You haven't seen the code unless it is shown to you or you read it. Don't state what is in a file as fact otherwise.
 `
 
-const withCode = `- An Engineer starts by itself on its next task whose dependencies are done, one at a time, in a VM with no internet. Nothing needs to tell it to begin; messages to it while it works reach it at its next step. So create tasks only when you mean them to start, in the order they should run, and put what it must know in the contract.
+const withCode = `- With a Tech Lead in the room, the Director creates tasks with only a title and an owner, and the Tech Lead writes each one's contract, which is what lets it start. Blocked tasks and second looks at a plan go to the Tech Lead too. Without one, the Director does all of it.
+- An Engineer starts by itself on its next task whose dependencies are done, one at a time, in a VM with no internet. Nothing needs to tell it to begin; messages to it while it works reach it at its next step. So create tasks only when you mean them to start, in the order they should run, and put what it must know in the contract.
 - A finished task's commits stay on its branch in orchyd's copy of the repository. No agent can push. For a repository on GitHub, work lands by pull request: once a goal's work is done and reviewed, the Director proposes one with request_pr, after reading the repository's rules on pull requests and its template (read_file). The person's card shows it in full, so don't ask for it in chat as well. orchyd then follows it: it starts a check again when GitHub couldn't run it, sends the task back to its owner when a check really fails, and records the merge. A fix goes the same way as the first version: reviewed, then proposed with request_pr, which shows the person a card to push it. Don't start a goal or a task for that.
 - Finished work is in the base branch only once its pull request has merged. Until then, a task that needs it must name that task in depends_on, or it starts without it. Say so only when it matters.`
 
@@ -111,10 +113,25 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	section("Board", board(s)...)
 	var queue []string
 	for i, q := range s.queue {
-		queue = append(queue, fmt.Sprintf("%d. [%s] %s (estimate %d min, %s)", i+1, q.id, q.text, q.minutes, dollars(q.micros)))
+		l := fmt.Sprintf("%d. [%s] %s", i+1, q.id, q.text)
+		if q.minutes > 0 {
+			l += fmt.Sprintf(" (estimate %d min, %s)", q.minutes, dollars(q.micros))
+		}
+		if q.urgent {
+			l += " URGENT"
+		}
+		queue = append(queue, l)
 	}
 	section("The Queue, in the person's order", queue...)
-	section("Noticed list", bullets(s.notices)...)
+	var noticed []string
+	for _, n := range s.notices {
+		l := fmt.Sprintf("- [%s] %s (%s)", n.id, n.what, n.where)
+		if n.task != "" {
+			l += ", found during " + n.task
+		}
+		noticed = append(noticed, l)
+	}
+	section("Noticed list", noticed...)
 	var open []string
 	for _, a := range s.approvals {
 		if a.open {
@@ -158,6 +175,9 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 func board(s *state) (out []string) {
 	if s.goalNow() == "" {
 		out = append(out, "No active goal.")
+		if g := s.waitingGoal(); g != nil {
+			out = append(out, "Set aside, and taken up again next: "+g.title)
+		}
 	} else {
 		out = append(out, fmt.Sprintf("Active goal: %s (%s of its %s budget spent)", s.goal.title, dollars(s.goalSpent(s.goal.id)), dollars(s.goal.budget)))
 	}
@@ -167,14 +187,17 @@ func board(s *state) (out []string) {
 		}
 		l := fmt.Sprintf("- %s [%s] %s, owner %s", t.id, short(t.state.String()), t.title, s.nameOf(t.owner))
 		if t.goal != s.goalNow() {
-			l += ", from the goal " + s.goals[t.goal]
+			l += ", from the goal " + s.goals[t.goal].title
 		}
 		if len(t.deps) > 0 {
 			l += ", after " + strings.Join(t.deps, ", ")
 		}
 		if c := t.contract; c != nil {
 			l += fmt.Sprintf("; estimate %d min, %d tokens; files: %s; done when: %s",
-				c.GetEstimate().GetMinutes(), c.GetEstimate().GetTokens(), strings.Join(c.Files, ", "), strings.Join(c.Criteria, " | "))
+				c.GetEstimate().GetMinutes(), c.GetEstimate().GetTokens(), strings.Join(append(slices.Clone(c.Files), t.files...), ", "), strings.Join(c.Criteria, " | "))
+		}
+		if len(t.contract.GetCriteria()) == 0 {
+			l += "; waiting for its contract"
 		}
 		switch {
 		case t.pr.merged:

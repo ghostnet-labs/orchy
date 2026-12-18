@@ -64,9 +64,6 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		x := a.AnswerApproval
 		ev.Body = &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
 			ApprovalId: x.ApprovalId, Answer: x.Answer, ChosenOption: x.ChosenOption, Note: x.Note}}
-	case *pb.Command_QueueAdd:
-		ev.Body = &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{
-			ItemId: ulid.Make().String(), Text: a.QueueAdd.Text, Position: a.QueueAdd.Position}}
 	case *pb.Command_PauseRoom:
 		ev.Body = &pb.Event_RoomPaused{RoomPaused: &pb.RoomPaused{Reason: a.PauseRoom.Reason}}
 	case *pb.Command_ResumeRoom:
@@ -105,6 +102,28 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			return &pb.CommandResult{Message: err.Error()}
 		}
 		ev.Body = &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: a.UpdateRoomSettings.Settings}}
+	case *pb.Command_QueueAdd:
+		text := strings.TrimSpace(a.QueueAdd.Text)
+		if text == "" {
+			return &pb.CommandResult{Message: "say what to add"}
+		}
+		ev.Body = &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{ItemId: "Q-" + ulid.Make().String()[20:], Text: text, Position: a.QueueAdd.Position}}
+	case *pb.Command_QueueReorder:
+		ev.Body = &pb.Event_QueueReordered{QueueReordered: &pb.QueueReordered{ItemIds: a.QueueReorder.ItemIds}}
+	case *pb.Command_QueueEdit:
+		text := strings.TrimSpace(a.QueueEdit.Text)
+		if text == "" {
+			return &pb.CommandResult{Message: "the text is empty; cancel the item instead"}
+		}
+		ev.Body = &pb.Event_QueueItemEdited{QueueItemEdited: &pb.QueueItemEdited{ItemId: a.QueueEdit.ItemId, Text: text}}
+	case *pb.Command_QueueCancel:
+		ev.Body = &pb.Event_QueueItemCancelled{QueueItemCancelled: &pb.QueueItemCancelled{ItemId: a.QueueCancel.ItemId}}
+	case *pb.Command_QueueMarkUrgent:
+		ev.Body = &pb.Event_QueueItemMarkedUrgent{QueueItemMarkedUrgent: &pb.QueueItemMarkedUrgent{ItemId: a.QueueMarkUrgent.ItemId}}
+	case *pb.Command_PromoteNotice:
+		ev.Body = &pb.Event_NoticePromoted{NoticePromoted: &pb.NoticePromoted{NoticeId: a.PromoteNotice.NoticeId}}
+	case *pb.Command_DismissNotice:
+		ev.Body = &pb.Event_NoticeDismissed{NoticeDismissed: &pb.NoticeDismissed{NoticeId: a.DismissNotice.NoticeId, Reason: a.DismissNotice.Reason}}
 	case *pb.Command_RemoveMember:
 		ev.Body = &pb.Event_MemberLeft{MemberLeft: &pb.MemberLeft{MemberId: a.RemoveMember.MemberId}}
 	default:
