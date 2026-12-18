@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -89,13 +90,40 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(ids)
+		out := []room.Summary{}
+		for _, id := range ids {
+			rm, err := s.Room(id)
+			if err != nil {
+				continue
+			}
+			if sum, err := rm.Summarize(r.Context()); err == nil {
+				out = append(out, sum)
+			}
+		}
+		writeJSON(w, out)
+	})
+	mux.HandleFunc("GET /api/keys", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, keysPresent())
 	})
 	if s.ui != nil {
 		mux.Handle("GET /", spa(s.ui))
 	}
 	return loopbackOnly(mux)
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+// keysPresent reports which providers have orchy's key in the Keychain. It
+// checks only that the item exists; the key itself is never read here.
+func keysPresent() map[string]bool {
+	out := map[string]bool{}
+	for _, p := range []string{"anthropic", "openai"} {
+		out[p] = exec.Command("security", "find-generic-password", "-s", "orchy-"+p, "-a", "orchy").Run() == nil
+	}
+	return out
 }
 
 // loopbackOnly refuses requests whose Host isn't this machine, so a web page

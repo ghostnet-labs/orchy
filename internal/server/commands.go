@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -77,6 +78,11 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 	case *pb.Command_StopRun:
 		ev.RunId = a.StopRun.RunId
 		ev.Body = &pb.Event_RunInterrupted{RunInterrupted: &pb.RunInterrupted{Reason: "stopped by you"}}
+	case *pb.Command_UpdateRoomSettings:
+		if err := checkSettings(a.UpdateRoomSettings.Settings); err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		ev.Body = &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: a.UpdateRoomSettings.Settings}}
 	case *pb.Command_RemoveMember:
 		ev.Body = &pb.Event_MemberLeft{MemberLeft: &pb.MemberLeft{MemberId: a.RemoveMember.MemberId}}
 	default:
@@ -87,4 +93,34 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		return &pb.CommandResult{Message: err.Error()}
 	}
 	return &pb.CommandResult{Ok: true, EventSeq: got.Seq}
+}
+
+// checkSettings keeps each setting in a range that can't stall or bankrupt a room.
+func checkSettings(s *pb.RoomSettings) error {
+	if s == nil {
+		return fmt.Errorf("no settings")
+	}
+	for _, c := range []struct {
+		name     string
+		v, lo, hi int64
+	}{
+		{"daily cap (micro-dollars)", s.GetDailyCap().GetMicros(), 0, 1_000_000_000},
+		{"heartbeat minutes", int64(s.HeartbeatMinutes), 1, 24 * 60},
+		{"active goals", int64(s.ActiveGoalLimit), 1, 10},
+		{"hop limit", int64(s.HopLimit), 1, 50},
+		{"fix attempts", int64(s.FixAttempts), 1, 10},
+		{"peer consults", int64(s.PeerConsults), 0, 10},
+		{"consult tokens", s.ConsultTokens, 0, 1_000_000},
+		{"needs-you reminder minutes", int64(s.NeedsYouReminderMinutes), 1, 24 * 60},
+		{"summary after messages", int64(s.SummaryAfterMessages), 5, 500},
+		{"summary after tokens", s.SummaryAfterTokens, 1_000, 500_000},
+	} {
+		if c.v < c.lo || c.v > c.hi {
+			return fmt.Errorf("%s must be between %d and %d", c.name, c.lo, c.hi)
+		}
+	}
+	if s.TaskBudgetFactor < 1 || s.TaskBudgetFactor > 5 {
+		return fmt.Errorf("task budget must be 1× to 5× the estimate")
+	}
+	return nil
 }

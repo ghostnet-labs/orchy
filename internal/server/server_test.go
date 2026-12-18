@@ -155,3 +155,22 @@ func TestUIRoutesFallBackToIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsAreCheckedBeforeTheyLand(t *testing.T) {
+	_, url := start(t)
+	c := dial(t, url)
+	set := func(hop int32) *pb.CommandResult {
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Command{Command: &pb.Command{RoomId: "demo",
+			Action: &pb.Command_UpdateRoomSettings{UpdateRoomSettings: &pb.UpdateRoomSettings{Settings: &pb.RoomSettings{
+				DailyCap: &pb.Money{Micros: 20e6}, HeartbeatMinutes: 15, ActiveGoalLimit: 1, HopLimit: hop, FixAttempts: 3, PeerConsults: 2,
+				ConsultTokens: 50_000, TaskBudgetFactor: 1.5, NeedsYouReminderMinutes: 30, SummaryAfterMessages: 30, SummaryAfterTokens: 20_000,
+			}}}}}})
+		return c.next().GetResult()
+	}
+	if r := set(0); r.GetOk() || !strings.Contains(r.Message, "hop limit") {
+		t.Fatalf("hop 0: %v", r)
+	}
+	if r := set(8); !r.GetOk() {
+		t.Fatalf("defaults: %v", r)
+	}
+}

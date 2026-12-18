@@ -10,44 +10,58 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
-// The whole script plays into a real room, and the crew answers the person.
-func TestScriptPlaysAndAnswersApproval(t *testing.T) {
-	r, err := room.Open(filepath.Join(t.TempDir(), "demo.sqlite"), "demo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer r.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	go Run(ctx, r, 200)
-
-	waitFor := func(what string, ok func(*pb.Event) bool) {
-		t.Helper()
-		for ctx.Err() == nil {
-			evs, _ := r.Since(ctx, 0, -1)
-			for _, ev := range evs {
-				if ok(ev) {
-					return
-				}
+func waitFor(t *testing.T, ctx context.Context, r *room.Room, what string, ok func(*pb.Event) bool) {
+	t.Helper()
+	for ctx.Err() == nil {
+		evs, _ := r.Since(ctx, 0, -1)
+		for _, ev := range evs {
+			if ok(ev) {
+				return
 			}
-			time.Sleep(20 * time.Millisecond)
 		}
-		t.Fatalf("never saw %s", what)
+		time.Sleep(20 * time.Millisecond)
 	}
-	waitFor("the PR approval request", func(ev *pb.Event) bool { return ev.GetApprovalRequested() != nil })
-	waitFor("T-15 falling behind", func(ev *pb.Event) bool { return ev.GetTaskBehind() != nil })
+	t.Fatalf("never saw %s", what)
+}
 
-	r.Append(ctx, &pb.Event{ActorId: you, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
-		ApprovalId: "a1", Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}})
-	waitFor("the PR being opened", func(ev *pb.Event) bool { return ev.GetGateExecuted() != nil })
+// Every scenario plays into a real room, asks for its decision, and the crew
+// acts on the person's approval and answers a message.
+func TestScenariosPlayAndAnswer(t *testing.T) {
+	for _, sc := range Scenarios {
+		t.Run(sc.ID, func(t *testing.T) {
+			r, err := room.Open(filepath.Join(t.TempDir(), "r.sqlite"), sc.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			go Play(ctx, r, sc, 200)
 
-	r.Append(ctx, &pb.Event{ActorId: you, Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
-		MessageId: "m1", Text: "@kai how is it going?", Mentions: []string{"kai"}}}})
-	waitFor("Kai's reply", func(ev *pb.Event) bool {
-		return ev.ActorId == kai && ev.GetMessagePosted() != nil
-	})
-	out, _ := r.Output(ctx, "run-t14", 100)
-	if len(out) < 5 {
-		t.Fatalf("run-t14 output: %d chunks", len(out))
+			var approval string
+			waitFor(t, ctx, r, "an approval request", func(ev *pb.Event) bool {
+				approval = ev.GetApprovalRequested().GetApprovalId()
+				return approval != ""
+			})
+			if sc.Approvals[approval] == nil {
+				t.Fatalf("no answer scripted for approval %s", approval)
+			}
+			r.Append(ctx, &pb.Event{ActorId: you, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
+				ApprovalId: approval, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}})
+			waitFor(t, ctx, r, "the crew acting on the approval", func(ev *pb.Event) bool {
+				return ev.GetDecisionMade().GetDecisionId() == "d2" || ev.GetGateExecuted() != nil
+			})
+			r.Append(ctx, &pb.Event{ActorId: you, Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
+				MessageId: "m1", Text: "@kai how is it going?", Mentions: []string{"kai"}}}})
+			waitFor(t, ctx, r, "Kai's reply", func(ev *pb.Event) bool {
+				return ev.ActorId == kai && ev.GetMessagePosted() != nil
+			})
+			if out, _ := r.Output(ctx, sc.IdleRun, 100); len(out) == 0 {
+				t.Fatalf("no output on %s", sc.IdleRun)
+			}
+			if sum, _ := r.Summarize(ctx); sum.Name == sc.ID || sum.Goal == "" {
+				t.Fatalf("summary: %+v", sum)
+			}
+		})
 	}
 }
