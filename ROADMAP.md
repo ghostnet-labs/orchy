@@ -19,7 +19,7 @@ Releases:
 Done when: you post a goal in the web UI, close the browser, and later come back to a reviewed branch in a worktree waiting on your approval to open the PR, with the conversation that produced it, its live output, and what it cost.
 
 **Daemon and storage**
-- [ ] `orchyd` in Go, run by launchd (login agent, KeepAlive), installed by `orchy --install`; `orchy --help`
+- [x] `orchyd` in Go, run by launchd (login agent, KeepAlive), installed by `orchy --install`; `orchy --help`
 - [ ] SQLite (WAL), one database file per room plus a rooms index (one room used in v0.1)
 - [x] Append-only room event log; board, decisions and Noticed list built as views of it
 - [x] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
