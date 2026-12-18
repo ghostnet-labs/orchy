@@ -37,6 +37,15 @@ func TestScenariosPlayAndAnswer(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			go Play(ctx, r, sc, 200)
+			time.Sleep(50 * time.Millisecond)
+			if n := int(r.LastSeq()); n != len(sc.Seed()) {
+				t.Fatalf("it played to event %d with nobody watching", n)
+			}
+			_, sub, err := r.Subscribe(ctx, 0, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Unsubscribe(sub)
 
 			var approval string
 			waitFor(t, ctx, r, "an approval request", func(ev *pb.Event) bool {

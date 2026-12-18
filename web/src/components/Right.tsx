@@ -80,6 +80,8 @@ export function LiveRun() {
   const task = () => (r() ? room.tasks[r()!.task] : undefined);
   const member = () => (r() ? room.members[r()!.member] : undefined);
   const elapsed = () => (r() ? (r()!.end || now()) - r()!.start : 0);
+  // How long since the last step ended: a test suite can print nothing for minutes.
+  const onStep = () => { const last = r()!.steps.at(-1); return now() - Math.max(r()!.start, last ? last.at + last.ms : 0); };
   // Scale: the larger of the estimate and the elapsed time, plus headroom.
   const span = createMemo(() => Math.max((task()?.estMin ?? 0) * 60_000, elapsed()) * 1.15 || 60_000);
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - r()!.start) / span()) * 100))}%`;
@@ -135,7 +137,9 @@ export function LiveRun() {
                 {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
               </div>
             )}</For>
-            <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "#4CE0B3", "vertical-align": "-2px" }} /></div></Show>
+            <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "#4CE0B3", "vertical-align": "-2px" }} />
+              <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step</span></Show>
+            </div></Show>
           </div>
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>

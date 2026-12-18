@@ -49,14 +49,16 @@ type player struct {
 	queue int
 }
 
-// Play seeds an empty room and plays its script, then keeps the last run's
+// Play seeds an empty room, plays its script once someone opens it, so that
+// they see it from the start, then keeps the last run's
 // output going and answers the person until ctx ends. A room played before
 // picks up where its script left off.
 func Play(ctx context.Context, r *room.Room, sc Scenario, speed float64) error {
 	p := &player{r: r, sc: sc, speed: speed, queue: 1}
-	fresh := r.LastSeq() == 0
-	if fresh {
-		for _, ev := range sc.Seed() {
+	seed := sc.Seed()
+	fresh := r.LastSeq() <= int64(len(seed)) // nothing played yet
+	if r.LastSeq() == 0 {
+		for _, ev := range seed {
 			if err := p.add(ctx, ev); err != nil {
 				return err
 			}
@@ -68,6 +70,11 @@ func Play(ctx context.Context, r *room.Room, sc Scenario, speed float64) error {
 	}
 	defer r.Unsubscribe(sub)
 	go p.answer(ctx, sub)
+	for fresh && !r.Watched() {
+		if err := p.wait(ctx, 200*time.Millisecond); err != nil {
+			return err
+		}
+	}
 	if fresh {
 		if err := p.script(ctx); err != nil {
 			return err

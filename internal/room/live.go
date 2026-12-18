@@ -36,6 +36,18 @@ func (r *Room) Subscribe(ctx context.Context, after int64, withOutput bool) ([]*
 	return past, s, nil
 }
 
+// Watched reports whether a UI is showing the room: only they ask for output.
+func (r *Room) Watched() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for s := range r.subs {
+		if s.output {
+			return true
+		}
+	}
+	return false
+}
+
 // Unsubscribe stops s and closes its channel.
 func (r *Room) Unsubscribe(s *Sub) {
 	r.mu.Lock()
