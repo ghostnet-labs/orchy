@@ -32,7 +32,8 @@ type state struct {
 	notes              map[string][]string
 	talk               []line // what people and agents said and did, oldest first
 	spend              []spent
-	vmGoal             string // the goal the room's VM was last made clean for
+	runGoal            map[string]string // the goal active when each open run began
+	vmGoal             string            // the goal the room's VM was last made clean for
 }
 
 type member struct {
@@ -111,10 +112,19 @@ func (s *state) withRole(role pb.Role) (out []*member) {
 	return out
 }
 
-// goalSpent is what the runs on a goal's tasks have cost.
+// goalNow is the active goal's id, or "".
+func (s *state) goalNow() string {
+	if s.goal != nil && s.goal.state == pb.GoalState_GOAL_STATE_ACTIVE {
+		return s.goal.id
+	}
+	return ""
+}
+
+// goalSpent is what a goal has cost: the work on its tasks, and everything
+// else the crew did while it was active, such as planning and reviews.
 func (s *state) goalSpent(goal string) (micros int64) {
 	for _, x := range s.spend {
-		if t := s.task(x.task); t != nil && t.goal == goal {
+		if x.goal == goal {
 			micros += x.micros
 		}
 	}
@@ -148,13 +158,13 @@ type line struct {
 
 type spent struct {
 	who    string
-	task   string
+	goal   string
 	at     time.Time
 	micros int64
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, runGoal: map[string]string{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -356,8 +366,17 @@ func (s *state) apply(ev *pb.Event) {
 		say(false, " %s %s", x.Result, x.Url)
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
+	case *pb.Event_RunStarted:
+		s.runGoal[ev.RunId] = s.goalNow()
 	case *pb.Event_RunFinished:
-		s.spend = append(s.spend, spent{ev.ActorId, ev.TaskId, at, b.RunFinished.GetCost().GetMicros()})
+		goal := s.runGoal[ev.RunId]
+		if t := s.task(ev.TaskId); t != nil {
+			goal = t.goal
+		} else if goal == "" {
+			goal = s.goalNow() // the run that started it
+		}
+		delete(s.runGoal, ev.RunId)
+		s.spend = append(s.spend, spent{ev.ActorId, goal, at, b.RunFinished.GetCost().GetMicros()})
 	}
 }
 

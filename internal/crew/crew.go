@@ -414,7 +414,11 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 		if l.who == id {
 			mine += l.micros
 		}
-		if lt := s.task(l.task); t != nil && lt != nil && lt.goal == t.goal {
+		on := s.goalNow()
+		if lt := s.task(l.task); lt != nil {
+			on = lt.goal
+		}
+		if t != nil && on == t.goal {
 			goal += l.micros
 		}
 	}

@@ -296,3 +296,35 @@ func TestAnAgentsOwnBudgetHoldsOnlyThatAgent(t *testing.T) {
 	budget(5)
 	s.until("the held message answered", 1, said("morgan", "morgan again"))
 }
+
+func TestAGoalCostsWhatTheWholeCrewSpentOnIt(t *testing.T) {
+	var evs []*pb.Event
+	add := func(who, run, task string, ev *pb.Event) {
+		ev.Seq, ev.ActorId, ev.RunId, ev.TaskId = int64(len(evs)+1), who, run, task
+		evs = append(evs, ev)
+	}
+	begin := func(who, run, task string) {
+		add(who, run, task, &pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{MemberId: who}}})
+	}
+	end := func(who, run, task string, usd float64) {
+		add(who, run, task, &pb.Event{Body: &pb.Event_RunFinished{RunFinished: &pb.RunFinished{Cost: micros(usd)}}})
+	}
+	begin("morgan", "chat", "")
+	end("morgan", "chat", "", 10) // before the goal
+	begin("morgan", "plan", "")
+	add("morgan", "plan", "", &pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{GoalId: "g1", Title: "ship", Budget: micros(9)}}})
+	add("morgan", "plan", "T-1", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", OwnerId: "kai"}}})
+	end("morgan", "plan", "", 1)
+	begin("kai", "code", "T-1")
+	end("kai", "code", "T-1", 2)
+	begin("rowan", "review", "")
+	end("rowan", "review", "", 3)
+	begin("morgan", "close", "")
+	add("morgan", "close", "", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_FINISHED}}})
+	end("morgan", "close", "", 0.5)
+	begin("morgan", "later", "")
+	end("morgan", "later", "", 10) // after it
+	if got := fold(evs).goalSpent("g1"); got != 6_500_000 {
+		t.Errorf("the goal cost %s, not $6.50", dollars(got))
+	}
+}
