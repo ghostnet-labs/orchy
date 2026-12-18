@@ -104,35 +104,9 @@ func fromMessage(msg *anthropic.BetaMessage) (*Response, error) {
 			r.ToolCalls = append(r.ToolCalls, ToolCall{ID: b.ID, Name: b.Name, Input: json.RawMessage(b.JSON.Input.Raw())})
 		}
 	}
-	// With a fallback, each attempt is billed at its own model's price, and the
-	// top-level usage covers only the attempt that answered.
-	add := func(id string, u Usage) error {
-		c, ok := Cost(id, u)
-		if !ok {
-			return fmt.Errorf("orchy has no price for %s, which answered this call", id)
-		}
-		r.Micros += c
-		r.Usage.Input += u.Input
-		r.Usage.Output += u.Output
-		r.Usage.CacheRead += u.CacheRead
-		r.Usage.CacheWrite += u.CacheWrite
-		return nil
-	}
-	for _, it := range msg.Usage.Iterations {
-		u := Usage{Input: it.InputTokens, Output: it.OutputTokens, CacheRead: it.CacheReadInputTokens, CacheWrite: it.CacheCreationInputTokens}
-		id := it.Model
-		if id == "" {
-			id = msg.Model
-		}
-		if err := add(id, u); err != nil {
-			return nil, err
-		}
-	}
-	if len(msg.Usage.Iterations) == 0 {
-		u := msg.Usage
-		if err := add(msg.Model, Usage{Input: u.InputTokens, Output: u.OutputTokens, CacheRead: u.CacheReadInputTokens, CacheWrite: u.CacheCreationInputTokens}); err != nil {
-			return nil, err
-		}
+	var ok bool
+	if r.Usage, r.Micros, ok = Meter(msg.Model, json.RawMessage(msg.Usage.RawJSON())); !ok {
+		return nil, fmt.Errorf("orchy can't price this call to %s", msg.Model)
 	}
 	return r, nil
 }

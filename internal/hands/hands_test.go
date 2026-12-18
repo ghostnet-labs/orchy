@@ -1,0 +1,273 @@
+package hands
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ghostnet-labs/orchy/internal/model"
+)
+
+// local runs the real runner as a process here, with a scripted SDK, in place
+// of a VM.
+type local struct {
+	l    net.Listener
+	cmd  *exec.Cmd
+	gone chan struct{}
+}
+
+func (m *local) Listen(uint16) (net.Listener, error) { return m.l, nil }
+func (m *local) ListenPacket(uint16) (net.PacketConn, error) {
+	return net.ListenPacket("udp", "127.0.0.1:0")
+}
+func (m *local) Gone() <-chan struct{} { return m.gone }
+func (m *local) Stop()                 { m.cmd.Process.Kill(); <-m.gone }
+
+type office struct {
+	mu    sync.Mutex
+	used  []string
+	cost  int64
+	stop  error
+	calls int
+}
+
+func (o *office) Allow(context.Context, string) error { o.calls++; return o.stop }
+func (o *office) Spent(_ string, _ model.Usage, m int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.cost += m
+}
+func (o *office) Tools(string) []model.Tool {
+	return []model.Tool{{Name: "notice", Description: "x", Schema: []byte(`{"type":"object","properties":{"what":{"type":"string"}}}`)}}
+}
+func (o *office) Use(_ context.Context, run string, c model.ToolCall) (string, error) {
+	o.used = append(o.used, run+" "+c.Name+" "+string(c.Input))
+	if strings.Contains(string(c.Input), "bad") {
+		return "", fmt.Errorf("not that one")
+	}
+	return "noted", nil
+}
+
+func sh(t *testing.T, dir, script string) string {
+	t.Helper()
+	c := exec.Command("bash", "-ec", script)
+	c.Dir = dir
+	c.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", script, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func setup(t *testing.T, upstream string) (*Hands, *office, string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the runner needs node")
+	}
+	src, dir, home := t.TempDir(), t.TempDir(), t.TempDir()
+	sh(t, src, `git init -q -b main; echo one > a.txt; git add .; git commit -qm "feat: start"`)
+	sdk, _ := filepath.Abs("testdata/fake-sdk.mjs")
+	o := &office{}
+	h := New(Config{Dir: dir, From: src, Base: "main", Upstream: upstream, Key: func() (string, error) { return "the-real-key", nil },
+		Start: func(ctx context.Context, logs io.Writer) (Machine, error) {
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				return nil, err
+			}
+			js := filepath.Join(home, "runner.mjs")
+			if err := os.WriteFile(js, runnerJS, 0o600); err != nil {
+				return nil, err
+			}
+			m := &local{l: l, gone: make(chan struct{})}
+			m.cmd = exec.Command(node, js)
+			m.cmd.Env = append(os.Environ(), "HOME="+home, "ORCHYD=http://"+l.Addr().String(), "ORCHY_SDK="+sdk, "GIT_CONFIG_GLOBAL=/dev/null")
+			m.cmd.Stdout, m.cmd.Stderr = logs, logs
+			if err := m.cmd.Start(); err != nil {
+				return nil, err
+			}
+			go func() { m.cmd.Wait(); close(m.gone) }()
+			return m, nil
+		},
+		Reset: func(context.Context) error { return os.RemoveAll(filepath.Join(home, "work")) },
+	}, o)
+	t.Cleanup(h.Stop)
+	return h, o, src
+}
+
+func job(run, prompt string) Job {
+	return Job{Run: run, Task: "T-1", Branch: "orchy/t-1", Start: "main", Model: "claude-opus-5-5", Author: "Kai", Prompt: prompt}
+}
+
+func TestATaskGoesInAndItsCommitsComeOut(t *testing.T) {
+	h, o, src := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var log []string
+	on := func(ev Event) {
+		log = append(log, strings.TrimSpace(fmt.Sprint(ev.Type, " ", ev.Name, " ", ev.About, " ", ev.Text, ev.Output, " ", ev.Failed)))
+	}
+	end, err := h.Code(ctx, job("r1", `RUN cat a.txt
+TOOL notice {"what":"hi"}
+TOOL notice {"what":"bad"}
+RUN echo two >> a.txt && git commit -qam "feat: second"
+RUN echo loose > b.txt`), on)
+	if err != nil || !end.OK {
+		t.Fatalf("%+v %v\n%s", end, err, strings.Join(log, "\n"))
+	}
+	all := strings.Join(log, "\n")
+	for _, want := range []string{"tool_done Bash  one", "noted false", "not that one true"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("no %q in:\n%s", want, all)
+		}
+	}
+	if len(o.used) != 2 || o.used[0] != `r1 notice {"what":"hi"}` {
+		t.Errorf("room tools: %q", o.used)
+	}
+
+	c, err := h.Collect(ctx, "T-1", "main", "orchy/t-1", false)
+	if err != nil || c.Commits != 1 || !c.Dirty || c.Added != 1 || len(c.Files) != 1 {
+		t.Fatalf("change %+v, %v", c, err)
+	}
+	if c, err = h.Collect(ctx, "T-1", "main", "orchy/t-1", true); err != nil || c.Commits != 2 || c.Dirty {
+		t.Fatalf("rescued change %+v, %v", c, err)
+	}
+	if got := sh(t, src, "git branch --format='%(refname:short)'"); got != "main" {
+		t.Errorf("the person's clone gained %q", got)
+	}
+	if got := sh(t, h.Repo(), "git log -1 --format='%an <%ae>' orchy/t-1"); got != "Kai <kai@orchy.invalid>" {
+		t.Errorf("author %q", got)
+	}
+	if d, err := h.Diff(ctx, "main", "orchy/t-1", 10_000); err != nil || !strings.Contains(d, "+two") {
+		t.Errorf("diff %q %v", d, err)
+	}
+	// A check sees only what was committed, and can't disturb the task's checkout.
+	out, code, err := h.Check(ctx, "T-1", "orchy/t-1", "cat a.txt; echo mess > a.txt; exit 3", time.Minute)
+	if err != nil || code != 3 || out != "one\ntwo\n" {
+		t.Errorf("check: %q %d %v", out, code, err)
+	}
+
+	// After a reset the branch comes back from orchyd's copy.
+	if err := h.Reset(ctx); err != nil {
+		t.Fatal(err)
+	}
+	log = nil
+	if _, err := h.Code(ctx, job("r2", "RUN git log --format=%s -1 && git status --porcelain"), on); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(log, "\n"), "wip: stopped") {
+		t.Errorf("the branch was lost:\n%s", strings.Join(log, "\n"))
+	}
+}
+
+func TestSteerAndStop(t *testing.T) {
+	h, _, _ := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var said string
+	end, err := h.Code(ctx, job("r1", "RUN true\nSTEER"), func(ev Event) {
+		if ev.Type == "tool_done" {
+			h.Steer(ctx, "r1", "use tabs")
+		}
+		said += ev.Text
+	})
+	if err != nil || !end.OK || said != "steered: use tabs" {
+		t.Fatalf("%+v %v said %q", end, err, said)
+	}
+	run, halt := context.WithCancel(ctx)
+	end, err = h.Code(run, job("r2", "RUN true\nHANG"), func(ev Event) {
+		if ev.Type == "tool_done" {
+			halt()
+		}
+	})
+	if err != nil || !end.Stopped {
+		t.Fatalf("stopping gave %+v %v", end, err)
+	}
+}
+
+func TestModelCallsAreKeyedMeteredAndHeld(t *testing.T) {
+	var key string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key = r.Header.Get("X-Api-Key")
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}\n\n"+
+			"data: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":100}}\n\ndata: {\"type\":\"message_stop\"}\n\n")
+	}))
+	defer api.Close()
+	h, o, _ := setup(t, api.URL)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	call := func(run string) (out Event) {
+		t.Helper()
+		if _, err := h.Code(ctx, job(run, `MODEL {"model":"claude-opus-5-5","messages":[]}`), func(ev Event) {
+			if ev.Type == "tool_done" {
+				out = ev
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if ev := call("r1"); ev.Failed || key != "the-real-key" {
+		t.Fatalf("%+v with key %q", ev, key)
+	}
+	if o.cost != 4000+2000 {
+		t.Errorf("metered %d micro-dollars", o.cost)
+	}
+	o.stop = fmt.Errorf("the cap is reached")
+	if ev := call("r2"); !ev.Failed || !strings.Contains(ev.Output, "403") || !strings.Contains(ev.Output, "the cap is reached") {
+		t.Errorf("past the cap: %+v", ev)
+	}
+}
+
+func TestTheProxyRefusesWaysAroundTheRules(t *testing.T) {
+	for what, body := range map[string]string{
+		"a smaller model":            `{"model":"claude-haiku-5-5"}`,
+		"a smaller model in case":    `{"Model":"claude-opus-5-5","model":"claude-haiku-5-5"}`,
+		"no model":                   `{"MODEL":"claude-opus-5-5"}`,
+		"an unpriced model":          `{"model":"claude-opus-99"}`,
+		"web fetch":                  `{"model":"claude-opus-5-5","tools":[{"type":"web_fetch_20260318","name":"web_fetch"}]}`,
+		"web fetch in case":          `{"model":"claude-opus-5-5","tools":[{"Type":"custom","type":"web_search_20260318"}]}`,
+		"a remote MCP server":        `{"model":"claude-opus-5-5","mcp_servers":[{"url":"https://x"}]}`,
+		"a remote container":         `{"model":"claude-opus-5-5","container":"c1"}`,
+		"a smaller fallback":         `{"model":"claude-opus-5-5","fallbacks":[{"model":"claude-sonnet-5-5"}]}`,
+		"an unnamed fallback":        `{"model":"claude-opus-5-5","fallbacks":"default"}`,
+		"fast mode":                  `{"model":"claude-opus-5-5","speed":"fast"}`,
+		"an image from a URL":        `{"model":"claude-opus-5-5","messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"https://x"}}]}]}`,
+		"a URL inside a tool result": `{"model":"claude-opus-5-5","messages":[{"role":"user","content":[{"type":"tool_result","content":[{"type":"document","source":{"type":"url","url":"https://x"}}]}]}]}`,
+	} {
+		if _, err := check([]byte(body)); err == nil {
+			t.Errorf("%s was let through", what)
+		}
+	}
+	ok := `{"model":"claude-opus-5-5","tools":[{"name":"Bash","input_schema":{}},{"type":"custom","name":"x"},{"type":"tool_search_tool_regex_20251119"}],
+		"fallbacks":[{"model":"claude-opus-4-8"}],"messages":[{"role":"assistant","content":[{"type":"tool_use","input":{"source":{"type":"url"}}}]},{"role":"user","content":"hi"}]}`
+	if id, err := check([]byte(ok)); err != nil || id != "claude-opus-5-5" {
+		t.Errorf("an ordinary request: %q %v", id, err)
+	}
+}
+
+func TestLookupsAreAnsweredNoSuchName(t *testing.T) {
+	q := append([]byte{0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1}, "\x07example\x03com\x00\x00\x01\x00\x01"...)
+	opt := append(append([]byte(nil), q...), 0, 0, 41, 16, 0, 0, 0, 0, 0, 0, 0)
+	a := noSuchName(opt)
+	if len(a) != len(q) || a[0] != 0x12 || a[1] != 0x34 || a[2] != 0x81 || a[3]&0xf != 3 || a[11] != 0 {
+		t.Fatalf("answer % x", a)
+	}
+	for _, bad := range [][]byte{nil, q[:20], a} {
+		if noSuchName(bad) != nil {
+			t.Errorf("answered % x", bad)
+		}
+	}
+}

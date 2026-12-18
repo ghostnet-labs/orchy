@@ -87,3 +87,19 @@ func TestAnthropicRefusesWhatItCannotMeter(t *testing.T) {
 		}
 	}
 }
+
+func TestMeterPricesFallbacksAndLongCaches(t *testing.T) {
+	_, plain, _ := Meter("claude-opus-5-5", json.RawMessage(`{"input_tokens":1000,"output_tokens":100}`))
+	if plain != 4000+2000 {
+		t.Errorf("plain: %d", plain)
+	}
+	_, hour, _ := Meter("claude-opus-5-5", json.RawMessage(`{"cache_creation_input_tokens":1000,"cache_creation":{"ephemeral_1h_input_tokens":1000}}`))
+	if hour != 8000 {
+		t.Errorf("a one-hour cache write: %d, want twice the input price", hour)
+	}
+	u, both, _ := Meter("claude-opus-4-8", json.RawMessage(`{"input_tokens":1000,"output_tokens":100,"iterations":[
+		{"model":"claude-opus-5-5","input_tokens":1000,"output_tokens":0},{"model":"claude-opus-4-8","input_tokens":1000,"output_tokens":100}]}`))
+	if both != 4000+5000+2500 || u.Input != 2000 {
+		t.Errorf("fallback: %d for %+v", both, u)
+	}
+}

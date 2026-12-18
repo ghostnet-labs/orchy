@@ -1,0 +1,651 @@
+// Package hands is where a room's agents do work that touches code: one VM
+// for the room, the runner inside it, and the few services orchyd offers it
+// (PLAN: Isolation). An agent's identity, messages and budget stay in
+// internal/crew; only its hands are in here.
+package hands
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/oklog/ulid/v2"
+	"google.golang.org/protobuf/encoding/protojson"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/model"
+	"github.com/ghostnet-labs/orchy/internal/vm"
+)
+
+//go:embed runner.mjs
+var runnerJS []byte
+
+// Office is what the crew answers for a coding run: whether it may spend, and
+// its room tools. Every request from a VM goes through it.
+type Office interface {
+	Allow(ctx context.Context, run string) error // blocks while paused; an error ends the call
+	Spent(run string, u model.Usage, micros int64)
+	Tools(run string) []model.Tool
+	Use(ctx context.Context, run string, call model.ToolCall) (string, error)
+}
+
+// Machine is where the runner lives: a VM, or a process in tests.
+type Machine interface {
+	Listen(port uint16) (net.Listener, error)
+	ListenPacket(port uint16) (net.PacketConn, error)
+	Gone() <-chan struct{}
+	Stop()
+}
+
+// Config describes a room's hands.
+type Config struct {
+	Dir      string // where the room's repository copy and logs are kept
+	From     string // the person's clone, or a URL
+	Base     string // the base branch
+	Key      func() (string, error)
+	Start    func(ctx context.Context, logs io.Writer) (Machine, error)
+	Reset    func(ctx context.Context) error
+	Upstream string            // the model API; "" for Anthropic's
+	Network  http.RoundTripper // nil for the real one
+}
+
+// Golden is the image each kind of room's VM is cloned from.
+var Golden = map[pb.Isolation]string{
+	pb.Isolation_ISOLATION_UNSPECIFIED: "orchy-linux",
+	pb.Isolation_ISOLATION_LINUX_VM:    "orchy-linux",
+	pb.Isolation_ISOLATION_MACOS_VM:    "orchy-macos-golden",
+}
+
+// InVM fills in how a room's VM is started and reset.
+func InVM(c Config, room string, kind pb.Isolation) Config {
+	name := "orchy-room-" + room
+	c.Start = func(ctx context.Context, logs io.Writer) (Machine, error) {
+		v, err := vm.Start(ctx, name, Golden[kind], logs)
+		if err != nil {
+			return nil, err
+		}
+		return v, nil
+	}
+	c.Reset = func(ctx context.Context) error { return vm.Reset(ctx, name) }
+	return c
+}
+
+// Hands works for one room. One coding run uses it at a time; commands can
+// run beside it.
+type Hands struct {
+	cfg    Config
+	repo   repo
+	office Office
+
+	boot sync.Mutex // one start or stop at a time
+
+	mu      sync.Mutex
+	machine Machine
+	conn    *websocket.Conn
+	ready   chan struct{} // closed once the runner has connected
+	run     string        // the coding run under way
+	events  chan Event
+	ended   chan Event // the run's end, apart so that it always fits
+	execs   map[string]*command
+	used    time.Time
+}
+
+func New(c Config, office Office) *Hands {
+	if c.Upstream == "" {
+		c.Upstream = "https://api.anthropic.com"
+	}
+	return &Hands{cfg: c, office: office, execs: map[string]*command{},
+		repo: repo{dir: filepath.Join(c.Dir, "repo.git"), from: c.From, base: c.Base}}
+}
+
+// Repo is where finished branches are kept, for the person to fetch from.
+func (h *Hands) Repo() string { return h.repo.dir }
+
+// Event is something the harness did.
+type Event struct {
+	Type    string `json:"-"` // ready, text, tool, tool_done, end
+	Session string
+	Tools   string // the room tools' connection, with ready
+	ID      string
+	Name    string
+	About   string
+	Text    string
+	Output  string
+	At, MS  int64
+	Failed  bool
+	OK      bool
+	Stopped bool
+}
+
+// ---- The machine ----
+
+// up makes sure the machine is running and its runner is connected.
+func (h *Hands) up(ctx context.Context) error {
+	h.boot.Lock()
+	defer h.boot.Unlock()
+	h.mu.Lock()
+	h.used = time.Now()
+	m, ready := h.machine, h.ready
+	h.mu.Unlock()
+	if m == nil {
+		if err := os.MkdirAll(h.cfg.Dir, 0o700); err != nil {
+			return err
+		}
+		logs, err := os.Create(filepath.Join(h.cfg.Dir, "vm.log"))
+		if err != nil {
+			return err
+		}
+		if m, err = h.cfg.Start(ctx, logs); err != nil {
+			logs.Close()
+			return err
+		}
+		l, err := m.Listen(80)
+		if err != nil {
+			m.Stop()
+			return err
+		}
+		names, err := m.ListenPacket(53)
+		if err != nil {
+			m.Stop()
+			return err
+		}
+		go serveDNS(names)
+		ready = make(chan struct{})
+		h.mu.Lock()
+		h.machine, h.ready = m, ready
+		h.mu.Unlock()
+		srv := &http.Server{Handler: h.gateway()}
+		go srv.Serve(l)
+		go func() {
+			<-m.Gone()
+			srv.Close()
+			names.Close()
+			logs.Close()
+			h.mu.Lock()
+			if h.machine == m {
+				h.machine = nil
+			}
+			h.mu.Unlock()
+		}()
+	}
+	select {
+	case <-ready:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-m.Gone():
+		return errors.New("the VM stopped while starting")
+	case <-time.After(3 * time.Minute):
+		go h.Stop() // it may be wedged; the next try starts it again
+		return errors.New("the VM started, but its runner never connected")
+	}
+}
+
+// Stop shuts the machine down, keeping its disk.
+func (h *Hands) Stop() {
+	h.boot.Lock()
+	defer h.boot.Unlock()
+	h.mu.Lock()
+	m := h.machine
+	h.machine = nil
+	h.mu.Unlock()
+	if m != nil {
+		m.Stop()
+	}
+}
+
+// StopIdle shuts the machine down if nothing has used it for d, giving its
+// memory back.
+func (h *Hands) StopIdle(d time.Duration) {
+	h.mu.Lock()
+	idle := h.machine != nil && h.run == "" && len(h.execs) == 0 && time.Since(h.used) > d
+	h.mu.Unlock()
+	if idle {
+		h.Stop()
+	}
+}
+
+// Reset throws the machine away, so the next goal starts on a clean one.
+func (h *Hands) Reset(ctx context.Context) error {
+	h.Stop()
+	return h.cfg.Reset(ctx)
+}
+
+// ---- What the VM can reach ----
+
+func (h *Hands) gateway() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /runner.mjs", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		w.Write(runnerJS)
+	})
+	mux.HandleFunc("GET /runner", h.serveRunner)
+	mux.Handle("/v1/", &proxy{
+		upstream: h.cfg.Upstream, key: h.cfg.Key, client: h.cfg.Network,
+		allow: func(r *http.Request) error {
+			run := h.current()
+			if run == "" {
+				return errors.New("no task is running")
+			}
+			return h.office.Allow(r.Context(), run)
+		},
+		spent: func(u model.Usage, micros int64) { h.office.Spent(h.current(), u, micros) },
+	})
+	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return h.roomTools() }, nil))
+	mux.HandleFunc("GET /code.bundle", h.sendCode)
+	mux.HandleFunc("PUT /work/{id}", h.takeWork)
+	return mux
+}
+
+func (h *Hands) current() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.run
+}
+
+// roomTools serves the current run's room tools over MCP.
+func (h *Hands) roomTools() *mcp.Server {
+	s := mcp.NewServer(&mcp.Implementation{Name: "orchy", Version: "1"}, nil)
+	for _, t := range h.office.Tools(h.current()) {
+		s.AddTool(&mcp.Tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema},
+			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				run := h.current()
+				if run == "" {
+					return nil, errors.New("no task is running")
+				}
+				out, err := h.office.Use(ctx, run, model.ToolCall{Name: req.Params.Name, Input: json.RawMessage(req.Params.Arguments)})
+				if err != nil {
+					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
+				}
+				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: out}}}, nil
+			})
+	}
+	return s
+}
+
+// serveRunner holds the runner's connection for as long as it lasts.
+func (h *Hands) serveRunner(w http.ResponseWriter, r *http.Request) {
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true}) // only the VM can reach this
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(4 << 20)
+	for first := true; ; first = false {
+		_, data, err := ws.Read(r.Context())
+		if err != nil {
+			break
+		}
+		f := &pb.RunnerFrame{}
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, f); err != nil {
+			log.Printf("a runner sent a bad frame: %v", err)
+			continue
+		}
+		if first {
+			if f.GetHello() == nil {
+				return
+			}
+			h.mu.Lock()
+			h.conn = ws
+			select {
+			case <-h.ready: // a runner that came back
+			default:
+				close(h.ready)
+			}
+			h.mu.Unlock()
+			continue
+		}
+		h.handle(f)
+	}
+	// The runner is gone: whatever was running in it has ended.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.conn != ws {
+		return
+	}
+	h.conn = nil
+	h.ready = make(chan struct{})
+	for id, c := range h.execs {
+		c.code = -1
+		close(c.done)
+		delete(h.execs, id)
+	}
+	if h.events != nil {
+		close(h.events)
+		h.events = nil
+	}
+}
+
+func (h *Hands) handle(f *pb.RunnerFrame) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	switch f := f.Frame.(type) {
+	case *pb.RunnerFrame_ExecOutput:
+		if c := h.execs[f.ExecOutput.ExecId]; c != nil {
+			c.write(f.ExecOutput.Data)
+		}
+	case *pb.RunnerFrame_ExecExited:
+		if c := h.execs[f.ExecExited.ExecId]; c != nil {
+			c.code = int(f.ExecExited.ExitCode)
+			close(c.done)
+			delete(h.execs, f.ExecExited.ExecId)
+		}
+	case *pb.RunnerFrame_HarnessEvent:
+		if f.HarnessEvent.RunId != h.run || h.events == nil {
+			return
+		}
+		ev := Event{}
+		if json.Unmarshal(f.HarnessEvent.Json, &ev) != nil {
+			return
+		}
+		ev.Type = f.HarnessEvent.Type
+		to := h.events
+		if ev.Type == "end" {
+			to = h.ended
+		}
+		select {
+		case to <- ev:
+		default: // a harness gone wild loses narration, never its end
+		}
+	}
+}
+
+func (h *Hands) send(ctx context.Context, f *pb.OrchydFrame) error {
+	data, err := protojson.Marshal(f)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	ws := h.conn
+	h.mu.Unlock()
+	if ws == nil {
+		return errors.New("the VM isn't connected")
+	}
+	return ws.Write(ctx, websocket.MessageText, data)
+}
+
+// ---- Commands ----
+
+// keep is how much of a command's output is kept: its start and its end.
+const keep = 64 << 10
+
+type command struct {
+	head, tail []byte
+	cut        bool
+	code       int
+	done       chan struct{}
+}
+
+func (c *command) write(b []byte) {
+	if n := min(len(b), keep/2-len(c.head)); n > 0 {
+		c.head = append(c.head, b[:n]...)
+		b = b[n:]
+	}
+	c.tail = append(c.tail, b...)
+	if over := len(c.tail) - keep/2; over > 0 {
+		c.tail = append([]byte(nil), c.tail[over:]...)
+		c.cut = true
+	}
+}
+
+func (c *command) text() string {
+	if c.cut {
+		return string(c.head) + "\n… (output cut) …\n" + string(c.tail)
+	}
+	return string(c.head) + string(c.tail)
+}
+
+// exec runs a shell command in the VM and returns its output and exit code.
+func (h *Hands) exec(ctx context.Context, dir, script string, timeout time.Duration, args ...string) (string, int, error) {
+	id := ulid.Make().String()
+	c := &command{done: make(chan struct{})}
+	h.mu.Lock()
+	h.execs[id] = c
+	h.mu.Unlock()
+	argv := append([]string{"bash", "-c", script, "orchy"}, args...)
+	err := h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_Exec{Exec: &pb.Exec{
+		ExecId: id, Worktree: dir, Argv: argv, TimeoutSeconds: int32(timeout.Seconds())}}})
+	if err == nil {
+		select {
+		case <-c.done:
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			h.used = time.Now()
+			if c.code == -1 {
+				return c.text(), c.code, errors.New("the VM went away")
+			}
+			return c.text(), c.code, nil
+		case <-ctx.Done():
+			err = ctx.Err()
+			h.send(context.WithoutCancel(ctx), &pb.OrchydFrame{Frame: &pb.OrchydFrame_KillExec{KillExec: &pb.KillExec{ExecId: id}}})
+		}
+	}
+	h.mu.Lock()
+	delete(h.execs, id)
+	h.mu.Unlock()
+	return "", -1, err
+}
+
+// must is exec for orchy's own steps, where any failure is an error.
+func (h *Hands) must(ctx context.Context, what, script string, args ...string) (string, error) {
+	out, code, err := h.exec(ctx, "", "set -euo pipefail\n"+script, 5*time.Minute, args...)
+	if err == nil && code != 0 {
+		err = fmt.Errorf("%s failed in the VM: %s", what, strings.TrimSpace(out))
+	}
+	return out, err
+}
+
+// ---- Code in, commits out ----
+
+func (h *Hands) sendCode(w http.ResponseWriter, r *http.Request) {
+	http.ServeFile(w, r, filepath.Join(h.cfg.Dir, "code.bundle"))
+}
+
+// takeWork stores a bundle the VM uploads. Collect asked for it by this id.
+func (h *Hands) takeWork(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	_, asked := h.execs["work-"+r.PathValue("id")]
+	h.mu.Unlock()
+	if !asked {
+		http.Error(w, "nobody asked for this", http.StatusForbidden)
+		return
+	}
+	path, err := save(h.cfg.Dir, r.Body)
+	if err == nil {
+		err = os.Rename(path, filepath.Join(h.cfg.Dir, "work-"+r.PathValue("id")+".bundle"))
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInsufficientStorage)
+	}
+}
+
+// Job is one task for the coding harness.
+type Job struct {
+	Run, Task     string
+	Branch, Start string // the task's branch, and what it starts from
+	Model         string
+	Effort        pb.Effort
+	Role, Prompt  string
+	Author        string
+}
+
+// where is a task's checkout inside the VM, relative to its home folder.
+const where = `dir="$HOME/work/$1"`
+
+// Code runs the harness on a job until it ends, reporting what it does to on.
+// Cancelling ctx stops it at its next step.
+func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error) {
+	var end Event
+	if err := h.repo.refresh(ctx); err != nil {
+		return end, err
+	}
+	branches := []string{h.repo.base}
+	for _, b := range []string{job.Start, job.Branch} {
+		if b != h.repo.base && h.repo.has(ctx, b) {
+			branches = append(branches, b)
+		}
+	}
+	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), branches...); err != nil {
+		return end, err
+	}
+	if err := h.up(ctx); err != nil {
+		return end, err
+	}
+	// A task keeps its checkout between runs; a new one, or one lost to a
+	// reset, is cloned and picks up any commits already collected.
+	home, err := h.must(ctx, "getting the code", where+`
+		if [ ! -d "$dir/.git" ]; then
+			mkdir -p "$HOME/work"; rm -rf "$dir"
+			curl -sf "$ORCHYD/code.bundle" -o "/tmp/$1.bundle"
+			git clone -q -b "$2" "/tmp/$1.bundle" "$dir"; rm "/tmp/$1.bundle"
+			cd "$dir"
+			git config user.name "$5"; git config user.email "$(echo "$5" | tr 'A-Z ' 'a-z-')@orchy.invalid"
+			if git rev-parse -q --verify "refs/remotes/origin/$3" >/dev/null; then git checkout -q -B "$3" "origin/$3"
+			else git checkout -q -B "$3" "origin/$4"; fi
+			git branch -q --unset-upstream 2>/dev/null || true
+		fi
+		cd "$dir"; pwd`, job.Task, h.repo.base, job.Branch, job.Start, job.Author)
+	if err != nil {
+		return end, err
+	}
+
+	events, ended := make(chan Event, 4096), make(chan Event, 1)
+	h.mu.Lock()
+	if h.run != "" {
+		h.mu.Unlock()
+		return end, errors.New("another run is using the VM")
+	}
+	h.run, h.events, h.ended = job.Run, events, ended
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.run, h.events, h.used = "", nil, time.Now()
+		h.mu.Unlock()
+	}()
+	if err := h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_StartHarness{StartHarness: &pb.StartHarness{
+		RunId: job.Run, Worktree: strings.TrimSpace(home), Model: job.Model, Effort: job.Effort, SystemPrompt: job.Role, TaskPrompt: job.Prompt}}}); err != nil {
+		return end, err
+	}
+	stop := ctx.Done()
+	var late <-chan time.Time
+	for {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				return end, errors.New("the VM went away during the run")
+			}
+			on(ev)
+		case ev := <-ended:
+			for len(events) > 0 { // what it did just before ending
+				on(<-events)
+			}
+			return ev, nil
+		case <-stop:
+			stop = nil
+			late = time.After(15 * time.Second)
+			h.send(context.WithoutCancel(ctx), &pb.OrchydFrame{Frame: &pb.OrchydFrame_InterruptHarness{InterruptHarness: &pb.InterruptHarness{RunId: job.Run}}})
+		case <-late:
+			go h.Stop() // it won't stop by itself
+			return end, ctx.Err()
+		}
+	}
+}
+
+// Steer passes the harness a message, which it reads at its next step.
+func (h *Hands) Steer(ctx context.Context, run, text string) error {
+	return h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_SteerHarness{SteerHarness: &pb.SteerHarness{RunId: run, Text: text}}})
+}
+
+// Collect brings a task's commits out of the VM and says what they change from
+// base. With rescue, uncommitted changes are committed first, so that work cut
+// short isn't lost.
+func (h *Hands) Collect(ctx context.Context, task, base, branch string, rescue bool) (Change, error) {
+	var c Change
+	id := ulid.Make().String()
+	h.mu.Lock()
+	h.execs["work-"+id] = &command{done: make(chan struct{})} // expected by takeWork
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		delete(h.execs, "work-"+id)
+		h.mu.Unlock()
+	}()
+	out, err := h.must(ctx, "collecting the commits", where+`
+		cd "$dir"
+		if [ "$4" = rescue ] && [ -n "$(git status --porcelain)" ]; then
+			git add -A; git -c core.hooksPath=/dev/null commit -qm "wip: stopped before finishing"
+		fi
+		[ "$(git symbolic-ref --short HEAD)" = "$2" ] || { echo "the checkout isn't on $2"; exit 1; }
+		git bundle create --quiet /tmp/work.bundle "refs/heads/$2"
+		curl -sf -T /tmp/work.bundle "$ORCHYD/work/$3"; rm /tmp/work.bundle
+		if [ -n "$(git status --porcelain)" ]; then echo dirty; fi`, task, branch, id, map[bool]string{true: "rescue", false: ""}[rescue])
+	if err != nil {
+		return c, err
+	}
+	bundle := filepath.Join(h.cfg.Dir, "work-"+id+".bundle")
+	defer os.Remove(bundle)
+	if err := h.repo.unpack(ctx, bundle, branch); err != nil {
+		return c, err
+	}
+	c, err = h.repo.change(ctx, base, branch)
+	c.Dirty = strings.HasSuffix(strings.TrimSpace(out), "dirty")
+	return c, err
+}
+
+// Check runs a command on a fresh checkout of a task's collected commits, so
+// its result can't come from files that were never committed.
+func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout time.Duration) (string, int, error) {
+	if err := h.repo.pack(ctx, filepath.Join(h.cfg.Dir, "code.bundle"), branch); err != nil {
+		return "", -1, err
+	}
+	if err := h.up(ctx); err != nil {
+		return "", -1, err
+	}
+	out, err := h.must(ctx, "preparing a clean checkout", `dir="$HOME/check/$1"; rm -rf "$dir"; mkdir -p "$HOME/check"
+		curl -sf "$ORCHYD/code.bundle" -o "/tmp/check.bundle"
+		git clone -q -b "$2" /tmp/check.bundle "$dir"; rm /tmp/check.bundle; cd "$dir"; pwd`, task, branch)
+	if err != nil {
+		return "", -1, err
+	}
+	return h.exec(ctx, strings.TrimSpace(out), command, timeout)
+}
+
+// Diff is what a branch changes from base, up to limit bytes.
+func (h *Hands) Diff(ctx context.Context, base, branch string, limit int) (string, error) {
+	out, err := git(ctx, h.repo.dir, "diff", "--no-ext-diff", "--no-textconv", "refs/heads/"+base+"...refs/heads/"+branch, "--")
+	if err == nil && len(out) > limit {
+		out = out[:limit] + fmt.Sprintf("\n… (%d more bytes; read the files with read_file)", len(out)-limit)
+	}
+	return out, err
+}
+
+// File is one file at a branch's tip.
+func (h *Hands) File(ctx context.Context, branch, path string) (string, error) {
+	return git(ctx, h.repo.dir, "show", "--no-textconv", "refs/heads/"+branch+":"+path)
+}
+
+// Tree lists a branch's files.
+func (h *Hands) Tree(ctx context.Context, branch string) (string, error) {
+	return git(ctx, h.repo.dir, "ls-tree", "-r", "--name-only", "refs/heads/"+branch)
+}
+
+// Refresh updates orchyd's copy of the base branch.
+func (h *Hands) Refresh(ctx context.Context) error { return h.repo.refresh(ctx) }
+
+// Change is what a branch holds compared with base.
+func (h *Hands) Change(ctx context.Context, base, branch string) (Change, error) {
+	return h.repo.change(ctx, base, branch)
+}

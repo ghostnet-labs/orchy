@@ -1,0 +1,176 @@
+// orchy's runner, inside a room's VM. orchyd serves this file at each boot
+// (images/boot.sh), so it always matches the orchyd it talks to. It does two
+// things orchyd asks for: run a command, and run the coding harness (the
+// Claude Agent SDK) on a task. Everything it sends is a claim from inside the
+// VM; orchyd decides what to believe. Frames are orchy.v1 RunnerFrame and
+// OrchydFrame as JSON (proto/orchy/v1/runner.proto).
+import { execFileSync, spawn } from "node:child_process";
+import { homedir } from "node:os";
+import { isAbsolute, relative, resolve } from "node:path";
+
+const ORCHYD = process.env.ORCHYD ?? "http://10.77.0.1";
+if (ORCHYD === "http://10.77.0.1") useOrchydsDNS();
+const { query } = await import(process.env.ORCHY_SDK ?? "@anthropic-ai/claude-agent-sdk");
+
+const ws = new WebSocket(`${ORCHYD.replace(/^http/, "ws")}/runner`);
+const send = (frame) => ws.readyState === 1 && ws.send(JSON.stringify(frame));
+ws.onopen = () => send({ hello: { runnerVersion: "1" } });
+ws.onclose = ws.onerror = () => process.exit(1); // the boot service starts a fresh one
+
+const execs = new Map();
+const runs = new Map();
+
+ws.onmessage = ({ data }) => {
+  const f = JSON.parse(data);
+  if (f.exec) exec(f.exec);
+  else if (f.killExec) kill(execs.get(f.killExec.execId));
+  else if (f.startHarness) harness(f.startHarness);
+  else if (f.steerHarness) runs.get(f.steerHarness.runId)?.steer(f.steerHarness.text);
+  else if (f.interruptHarness) runs.get(f.interruptHarness.runId)?.stop();
+};
+
+// orchyd answers every lookup with "no such name"; the DNS server the network
+// hands out is blocked, and waiting for it would hang every tool that asks.
+function useOrchydsDNS() {
+  const sh = process.platform === "darwin"
+    ? 'networksetup -listallnetworkservices | tail -n +2 | while read -r s; do sudo -n networksetup -setdnsservers "$s" 10.77.0.1; done'
+    // systemd-resolved would go on asking the blocked server on the side.
+    : 'sudo -n systemctl mask --now --runtime --quiet systemd-resolved.service systemd-resolved-varlink.socket systemd-resolved-monitor.socket 2>/dev/null; sudo -n rm -f /etc/resolv.conf; echo nameserver 10.77.0.1 | sudo -n tee /etc/resolv.conf >/dev/null';
+  try { execFileSync("sh", ["-c", sh], { stdio: "inherit" }); } catch (e) { console.error(`DNS: ${e.message}`); }
+}
+
+// ---- Commands ----
+
+const env = { ...process.env, ORCHYD, CI: "1", NO_COLOR: "1", GIT_TERMINAL_PROMPT: "0" };
+const kill = (child) => { try { child && process.kill(-child.pid, "SIGKILL"); } catch {} };
+
+function exec({ execId, argv, worktree, timeoutSeconds }) {
+  const t0 = Date.now();
+  const output = (stream) => (data) => send({ execOutput: { execId, stream, data: data.toString("base64") } });
+  let child;
+  try {
+    child = spawn(argv[0], argv.slice(1), { cwd: worktree || homedir(), env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) { // such as a command too long to run
+    output("OUTPUT_STREAM_STDERR")(Buffer.from(`${e.message}\n`));
+    return send({ execExited: { execId, exitCode: 126, durationMs: "0" } });
+  }
+  execs.set(execId, child);
+  const timer = setTimeout(() => kill(child), (timeoutSeconds || 60) * 1000);
+  child.stdout.on("data", output("OUTPUT_STREAM_STDOUT"));
+  child.stderr.on("data", output("OUTPUT_STREAM_STDERR"));
+  let over = false;
+  const end = (code) => {
+    if (over) return;
+    over = true;
+    clearTimeout(timer);
+    execs.delete(execId);
+    send({ execExited: { execId, exitCode: code ?? 137, durationMs: String(Date.now() - t0) } });
+  };
+  child.on("error", (e) => { output("OUTPUT_STREAM_STDERR")(Buffer.from(`${e.message}\n`)); end(127); });
+  child.on("close", end);
+}
+
+// ---- The coding harness ----
+
+// What to say about a tool call: the file or the command, not its whole input.
+const about = (name, input = {}) =>
+  String(input.command ?? input.file_path ?? input.pattern ?? input.title ?? input.summary ?? input.doing ?? input.question ?? input.what ?? "").split("\n")[0].slice(0, 200);
+const textOf = (content) =>
+  typeof content === "string" ? content : (content ?? []).map((c) => c.text ?? "").join("\n");
+
+async function harness(job) {
+  const { runId, worktree } = job;
+  const emit = (type, body = {}) => send({ harnessEvent: { runId, type, json: Buffer.from(JSON.stringify(body)).toString("base64") } });
+
+  // Messages go in through a queue that stays open, so the run can be steered.
+  const queue = [];
+  let wake, closed = false;
+  const nudge = () => { wake?.(); wake = undefined; };
+  const say = (text, priority) => { queue.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, ...(priority && { priority }) }); nudge(); };
+  async function* messages() {
+    for (;;) {
+      while (queue.length) yield queue.shift();
+      if (closed) return;
+      await new Promise((r) => (wake = r));
+    }
+  }
+  const close = () => { closed = true; nudge(); };
+
+  const inside = (p) => { const r = relative(worktree, resolve(worktree, p)); return r === "" || (!r.startsWith("..") && !isAbsolute(r)); };
+  const model = job.model;
+  let stopped = false, steered = 0;
+  const open = new Map(); // tool calls under way
+  let q;
+  try {
+    q = query({
+      prompt: messages(),
+      options: {
+        model,
+        effort: (job.effort ?? "EFFORT_MEDIUM").replace("EFFORT_", "").toLowerCase(), // unset fields are left out of the frame
+        cwd: worktree,
+        systemPrompt: { type: "preset", preset: "claude_code", append: job.systemPrompt ?? "" },
+        settingSources: ["project"],
+        tools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
+        mcpServers: { orchy: { type: "http", url: `${ORCHYD}/mcp` } },
+        permissionMode: "default",
+        canUseTool: async (name, input) => {
+          const path = input.file_path ?? input.notebook_path;
+          return path && ["Write", "Edit"].includes(name) && !inside(path)
+            ? { behavior: "deny", message: `Write only inside the task's worktree, ${worktree}.` }
+            : { behavior: "allow" };
+        },
+        maxTurns: 200,
+        env: {
+          ...env,
+          ANTHROPIC_BASE_URL: ORCHYD,
+          ANTHROPIC_API_KEY: "orchyd-holds-the-real-key",
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          // Its housekeeping calls would use smaller models; orchyd refuses those.
+          ANTHROPIC_SMALL_FAST_MODEL: model, ANTHROPIC_DEFAULT_HAIKU_MODEL: model, ANTHROPIC_DEFAULT_SONNET_MODEL: model, ANTHROPIC_DEFAULT_OPUS_MODEL: model,
+        },
+      },
+    });
+  } catch (e) {
+    return emit("end", { ok: false, text: String(e?.message ?? e) });
+  }
+  runs.set(runId, {
+    steer: (text) => { steered++; say(text, "next"); },
+    stop: () => { stopped = true; Promise.resolve(q.interrupt()).catch(() => {}).finally(close); },
+  });
+  say(job.taskPrompt);
+
+  let result = { ok: false, text: "the harness ended without a result" };
+  try {
+    for await (const m of q) {
+      if (m.type === "system" && m.subtype === "init") {
+        const orchy = m.mcp_servers?.find((s) => s.name === "orchy");
+        emit("ready", { session: m.session_id, tools: orchy?.status ?? "missing" });
+      } else if (m.type === "assistant") {
+        for (const b of m.message.content) {
+          if (b.type === "text" && b.text.trim()) emit("text", { text: b.text.trim() });
+          if (b.type === "tool_use") {
+            const name = b.name.replace(/^mcp__orchy__/, "");
+            open.set(b.id, { name, at: Date.now() });
+            emit("tool", { id: b.id, name, about: about(name, b.input) });
+          }
+        }
+      } else if (m.type === "user" && Array.isArray(m.message?.content)) {
+        for (const b of m.message.content) {
+          const call = b.type === "tool_result" && open.get(b.tool_use_id);
+          if (!call) continue;
+          open.delete(b.tool_use_id);
+          emit("tool_done", { id: b.tool_use_id, name: call.name, at: call.at, ms: Date.now() - call.at, failed: !!b.is_error, output: textOf(b.content).slice(0, 8000) });
+        }
+      } else if (m.type === "result") {
+        result = { ok: m.subtype === "success" && !m.is_error, text: String(m.result ?? m.subtype) };
+        if (steered > 0 && queue.length) continue; // a steer arrived as it finished
+        close();
+      }
+    }
+  } catch (e) {
+    // After a stop the SDK's stream throws; that is how a stopped run ends (spike 2).
+    if (!stopped && !result.ok) result = { ok: false, text: String(e?.message ?? e).split("\n")[0] };
+  }
+  runs.delete(runId);
+  emit("end", { ...result, stopped });
+}
