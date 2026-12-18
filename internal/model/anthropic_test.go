@@ -1,0 +1,89 @@
+package model
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/ghostnet-labs/orchy/internal/cassette"
+)
+
+// A wake's shape against the real API: the model calls a tool, gets its result
+// with its own turn sent back unchanged, and answers. Re-record with
+// ORCHY_RECORD=1 (about a cent, using orchy's key from the Keychain).
+func TestAnthropicToolRoundTrip(t *testing.T) {
+	tape, err := cassette.Open("testdata/anthropic_tool.json", http.DefaultTransport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "replayed"
+	if tape.Recording() {
+		out, err := exec.Command("security", "find-generic-password", "-s", "orchy-anthropic", "-a", "orchy", "-w").Output()
+		if err != nil {
+			t.Fatal("no Anthropic key in the Keychain")
+		}
+		key = strings.TrimSpace(string(out))
+	}
+	a := NewAnthropic(key, tape)
+	req := &Request{
+		Model: "claude-opus-5-5", Effort: "low", MaxTokens: 2000,
+		System:   "You run a small crew. Use read_board to see the work before answering. Answer in one short sentence.",
+		Messages: []Message{{Role: User, Text: "How many tasks are open?"}},
+		Tools: []Tool{{Name: "read_board", Description: "The crew's tasks.",
+			Schema: json.RawMessage(`{"type":"object","properties":{"state":{"type":"string","description":"Only tasks in this state"}},"required":["state"]}`)}},
+	}
+	ctx := context.Background()
+	first, err := a.Complete(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Stop != ToolUse || len(first.ToolCalls) != 1 || first.ToolCalls[0].Name != "read_board" || !json.Valid(first.ToolCalls[0].Input) {
+		t.Fatalf("want one read_board call, got %+v", first)
+	}
+	req.Messages = append(req.Messages,
+		Message{Role: Assistant, Raw: first.Raw},
+		Message{Role: User, ToolResults: []ToolResult{{CallID: first.ToolCalls[0].ID, Content: "T-1 doing, T-2 todo, T-3 review"}}})
+	second, err := a.Complete(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Stop != EndTurn || second.Text == "" {
+		t.Fatalf("want an answer, got %+v", second)
+	}
+	for i, r := range []*Response{first, second} {
+		if want, _ := Cost("claude-opus-5-5", r.Usage); r.Micros != want || r.Micros == 0 || r.Usage.Output == 0 {
+			t.Errorf("call %d: cost %d, want %d for %+v", i+1, r.Micros, want, r.Usage)
+		}
+	}
+	if err := tape.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if n := tape.Unused(); n != 0 {
+		t.Errorf("%d recorded calls not replayed", n)
+	}
+}
+
+func TestCost(t *testing.T) {
+	u := Usage{Input: 1000, Output: 100, CacheRead: 10_000, CacheWrite: 200}
+	if c, ok := Cost("claude-opus-5-5", u); !ok || c != 4000+2000+2000+1000 {
+		t.Errorf("opus 5.5: %d %v", c, ok)
+	}
+	if dated, _ := Cost("claude-opus-4-8-20260401", u); dated == 0 {
+		t.Error("a dated id should have its model's price")
+	}
+	if _, ok := Cost("claude-opus-9", u); ok {
+		t.Error("a model without a price must not be priced")
+	}
+}
+
+func TestAnthropicRefusesWhatItCannotMeter(t *testing.T) {
+	a := NewAnthropic("unused", http.DefaultTransport)
+	for _, id := range []string{"claude-opus-9", "claude-sonnet-5-5"} {
+		if _, err := a.Complete(context.Background(), &Request{Model: id}); err == nil {
+			t.Errorf("%s was not refused", id)
+		}
+	}
+}

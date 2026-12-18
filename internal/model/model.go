@@ -40,6 +40,9 @@ type Message struct {
 	Text        string
 	ToolCalls   []ToolCall   // assistant turns
 	ToolResults []ToolResult // user turns
+	// Raw is the provider's own form of an assistant turn (Response.Raw). Send it
+	// back unchanged: a model's thinking is only valid in the turn it came in.
+	Raw any
 }
 
 type Tool struct {
@@ -69,6 +72,8 @@ type Response struct {
 	ToolCalls []ToolCall
 	Stop      StopReason
 	Usage     Usage
+	Micros    int64 // what the call cost, in micro-dollars
+	Raw       any   // for Message.Raw
 }
 
 type Provider interface {
