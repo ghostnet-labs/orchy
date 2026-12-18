@@ -54,9 +54,12 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
 - [ ] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM
 - [ ] Room tools served by `orchyd` over MCP, tunnelled through the runner
-- [ ] macOS VM per room, reset to snapshot between goals (supernova); detect a refused start (two-VM limit) and retry or tell you
+- [ ] Tart for VMs: golden image per room type, `tart clone` per room or task, reset by delete and re-clone
+- [ ] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack
+- [ ] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
+- [ ] macOS VM per room, reset between goals (supernova); detect a refused start (two-VM limit) and retry or tell you
 - [ ] Base image for supernova: Homebrew and Xcode tooling; rebuilt on demand
-- [ ] Only the task worktree shared in; network limited to `orchyd` and allowed registries
+- [ ] Only the task worktree shared in (virtiofs)
 - [ ] Linux VM per task from a snapshot (for portable repos)
 
 **Work and git**

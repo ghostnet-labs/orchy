@@ -230,6 +230,7 @@ Every command an agent runs happens inside a VM, never on your Mac's own account
 - **Which VM, per room setting:**
   - **Linux rooms:** a fresh VM per task from a snapshot, discarded after. Cheap and parallel.
   - **macOS rooms** (supernova, the first job, is one): one VM per room, reset to its snapshot between goals. Apple's licence and its Virtualization framework allow at most **two macOS VMs running at once per Mac**, so at most two macOS rooms can be active together; the governor queues the rest. One unconfirmed report says the framework's VM counter can fail to reset after a shutdown, so `orchyd` must detect a refused start and retry or tell you.
+- **VM manager (decided 2026-12-17, spike 1): Tart plus Softnet,** driven by `orchyd`. Tart clones and resets VMs in under a second (APFS copy-on-write) and boots Linux in under ten seconds; `orchyd` drives Softnet over its JSON-RPC control socket. The network blocks everything, `@host` included, because allowing the host exposes every service listening on all interfaces; the VM reaches `orchyd` only through Softnet's WireGuard tunnel to `orchyd`'s own user-space network stack, and registries through a proxy in `orchyd` (proved in spike 3). See `design/spikes/01-vm-manager.md`.
 - **Images:** a base image per room type with its toolchains (for supernova: Homebrew, Xcode command line tools or full Xcode for the Swift apps), kept by `orchyd`, rebuilt on demand.
 - **Hard nevers, even inside:** no host paths beyond the worktree, no keys, and nothing that repairs or reconfigures your Mac (`./setup.sh --fix` runs only inside the VM against the VM).
 
@@ -402,10 +403,10 @@ All thirteen are settled. What remains is found by building; see Next: spikes be
 
 Short, throwaway experiments that answer what the docs couldn't, before v0.1's real code:
 
-1. **VM manager:** how `orchyd` creates, snapshots, resets and talks to macOS and Linux VMs (candidates: Tart, Lima, or Apple's Virtualization framework directly from Go), including sharing one worktree in and limiting the network.
+1. ~~**VM manager.**~~ Done 2026-12-17: Tart plus Softnet (`design/spikes/01-vm-manager.md`).
 2. **Agent SDK in the VM:** the Claude Agent SDK running inside a VM with its own sandbox off, calling the model through a proxy on the host, with room tools over MCP, `canUseTool`, `streamInput` and `interrupt` all working; record the exact request format the proxy sees.
-3. **The runner connection:** `orchy-runner` opening one connection out, running commands and tunnelling the proxy and MCP ports over it.
-4. **A supernova image:** a macOS VM image that can run supernova's `./setup.sh --test`, and how long it takes to boot and reset.
+3. **The runner connection:** `orchy-runner` reaching `orchyd` only through Softnet's WireGuard tunnel (everything else blocked, `@host` included), running commands, and carrying the model proxy, room tools and a registry proxy.
+4. **A supernova image:** a macOS Tart image that can run supernova's `./setup.sh --test`, and how long it takes to boot and reset; needs about 6 GB of RAM free beyond the host's reserve, so one of supernova's Lima CI VMs stops during the test.
 
 Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks Homebrew source builds and may matter for building VM images; updating them is the person's call (System Settings, Software Update).
 
@@ -456,3 +457,4 @@ Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks 
 - 2026-12-17: OpenAI model id confirmed: gpt-6.3-astra.
 - 2026-12-17: dedicated API keys per provider in the Keychain. All open questions settled; next come four spikes before v0.1 (VM manager, Agent SDK in a VM, runner connection, supernova image).
 - 2026-12-17: spike 1 done for Linux: Tart plus Softnet recommended; clones and resets under a second, boot under ten seconds, one folder shared; Softnet's @host exposes all host services, so orchyd will be reached through Softnet's WireGuard tunnel (spike 3).
+- 2026-12-17: Tart plus Softnet adopted as the VM manager.
