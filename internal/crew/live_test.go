@@ -1,0 +1,114 @@
+package crew
+
+import (
+	"context"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/model"
+)
+
+// How real models do at what only they can get right, on demand and for money:
+// ORCHY_LIVE=0.50 lets each test spend up to 50 cents on orchy's own key. Read
+// what they log; only the plain failures are caught here.
+func liveProvider(t *testing.T) (func(pb.Provider) (model.Provider, error), *pb.Money) {
+	usd, err := strconv.ParseFloat(os.Getenv("ORCHY_LIVE"), 64)
+	if err != nil {
+		t.Skip("set ORCHY_LIVE to the dollars each test may spend")
+	}
+	key, err := keys.Get("anthropic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := model.NewAnthropic(key, nil)
+	return func(pb.Provider) (model.Provider, error) { return p, nil }, micros(usd)
+}
+
+func (s *scene) liveFor(d time.Duration, begin func(context.Context) error) {
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	over := make(chan struct{})
+	s.ctx = ctx
+	go func() { begin(ctx); close(over) }()
+	s.stop = func() { cancel(); <-over }
+}
+
+func (s *scene) logTalk(from int64) {
+	for _, l := range fold(s.events()).talk {
+		if l.seq > from {
+			s.t.Log(l.text)
+		}
+	}
+	s.t.Logf("cost %s", dollars(fold(s.events()).spentSince(time.Time{}, "")))
+}
+
+func TestLiveMemory(t *testing.T) {
+	provider, most := liveProvider(t)
+	s := play(t, 1)
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, SummaryAfterMessages: 5, DigestHour: 1}}}})
+	post := func(who, text string) {
+		s.add(who, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: text}}})
+	}
+	for _, x := range [][2]string{
+		{person, "for the export, always use semicolons between columns. Our accountant's Excel is German and commas break it"},
+		{"kai", "The export writes one row per invoice. 14 tests pass."},
+		{"rowan", "Rounding is wrong on invoices with three or more VAT rates: each line is rounded before the sum."},
+		{"kai", "Cause: round() on each line. Fixed by summing in cents first. The total on invoice 2041 is now 1,190.35, as printed."},
+		{person, "nice. don't touch the PDF layout though, legal signed it off"},
+		{"kai", "Understood."},
+	} {
+		post(x[0], x[1])
+	}
+	for i := range recentTalk {
+		post("kai", "Progress on the import, step "+strconv.Itoa(i+1)+" of 30: parsed another bank's file format, tests pass.")
+	}
+	last := s.events()[len(s.events())-1].Seq
+	s.liveFor(3*time.Minute, New(s.r, provider).Run)
+	sum := s.until("a summary", 1, func(ev *pb.Event) bool { return ev.GetSummaryWritten() != nil }).GetSummaryWritten().Text
+	t.Logf("the summary:\n%s", sum)
+	s.write("what goes between the columns in the export, and why?")
+	got := s.until("Morgan", 1, func(ev *pb.Event) bool { return ev.ActorId == "morgan" && ev.GetMessagePosted() != nil }).GetMessagePosted().Text
+	if !strings.Contains(strings.ToLower(got), "semicolon") || !strings.Contains(sum, "PDF") {
+		t.Error("what mattered was lost")
+	}
+	s.stop()
+
+	c := New(s.r, provider)
+	c.now = fold(s.events())
+	c.digest(today0(time.Now()).Add(25 * time.Hour))
+	ctx := context.Background()
+	c.wake(ctx, ctx, "morgan", c.pending["morgan"])
+	s.logTalk(last)
+	if fold(s.events()).digested.IsZero() {
+		t.Error("no digest")
+	}
+}
+
+func TestLiveTechLead(t *testing.T) {
+	provider, most := liveProvider(t)
+	b := &bench{} // Kai never finishes
+	s := workshop(t, b, model.NewFake(), nil, 1)
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, FixAttempts: 2, PeerConsults: 2}}}})
+	s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: "quinn", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5", Effort: pb.Effort_EFFORT_HIGH}}}})
+	s.liveFor(5*time.Minute, func(ctx context.Context) error {
+		c := New(s.r, provider)
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation) Hands { b.office = o; return b }
+		return c.Run(ctx)
+	})
+	s.write("add a --json flag to `tool list`. it's in list.go, which prints one name a line today, with list_test.go beside it. nothing else there matters")
+	ev := s.until("a contract", 1, func(ev *pb.Event) bool { return ev.GetTaskContractSet() != nil })
+	s.until("Kai starting on it", 1, became(ev.GetTaskContractSet().TaskId, pb.TaskState_TASK_STATE_DOING))
+	s.until("Quinn's turn ending", 1, func(ev *pb.Event) bool { return ev.GetRunFinished() != nil && ev.ActorId == "quinn" })
+	s.stop()
+	t.Logf("%s wrote: %v", ev.ActorId, ev.GetTaskContractSet().Contract)
+	s.logTalk(0)
+	if ev.ActorId != "quinn" {
+		t.Error("the Director planned it itself")
+	}
+}

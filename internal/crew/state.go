@@ -390,8 +390,12 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_TaskContractSet:
 		if t := s.task(b.TaskContractSet.TaskId); t != nil {
+			again := ""
+			if len(t.contract.GetCriteria()) > 0 {
+				again = " again"
+			}
 			t.contract, t.planned = b.TaskContractSet.Contract, at
-			say(false, " planned %s again", t.id)
+			say(false, " planned %s%s", t.id, again)
 		}
 	case *pb.Event_TaskStateChanged:
 		if t := s.task(b.TaskStateChanged.TaskId); t != nil {
@@ -439,7 +443,7 @@ func (s *state) apply(ev *pb.Event) {
 		s.settle(b.NoticeDismissed.NoticeId)
 	case *pb.Event_EscalationRaised:
 		x := b.EscalationRaised.GetBrief()
-		say(true, " escalated to %s: %s. Cause: %s. Tried: %s. Options: %s. Recommends: %s", s.nameOf(b.EscalationRaised.ToId), x.GetFailed(), x.GetRootCause(),
+		say(true, " escalated to %s: %s\n  Cause: %s\n  Tried: %s\n  Options: %s\n  Recommends: %s", s.nameOf(b.EscalationRaised.ToId), x.GetFailed(), x.GetRootCause(),
 			strings.Join(x.GetTried(), "; "), strings.Join(x.GetOptions(), "; "), x.GetRecommendation())
 	case *pb.Event_TaskFileApproved:
 		if t := s.task(b.TaskFileApproved.TaskId); t != nil {

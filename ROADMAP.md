@@ -20,12 +20,12 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Daemon and storage**
 - [x] `orchyd` in Go, run by launchd (login agent, KeepAlive), installed by `orchy --install`; `orchy --help`
-- [ ] SQLite (WAL), one database file per room plus a rooms index (one room used in v0.1)
+- [x] SQLite (WAL), one database file per room (no index: the folder is the list)
 - [x] Append-only room event log; board, decisions and Noticed list built as views of it
 - [x] HTTP + WebSocket on 127.0.0.1; Protocol Buffers schema with generated Go and TypeScript types (Rust added in v0.2); resume from last sequence number; JSON debug mode
 - [x] Every turn logged: agent, model, tokens, cost, latency, cache hits (per turn; per call inside a turn comes with the Inspector)
 - [x] A dedicated API key per provider (named "orchy") in the macOS Keychain (Anthropic's is in use; OpenAI's isn't added yet), with a spending limit set in each provider's console
-- [ ] `orchy` CLI as a full client of the API: `orchy pause`, `orchy queue` (add, list, reorder, cancel), `orchy status`
+- [x] `orchy` CLI as a full client of the API: `orchy pause`, `orchy queue` (add, list, reorder, cancel), `orchy status`
 
 **Agents and models**
 - [x] Anthropic adapter on the official Go SDK, with tool use, prompt caching, per-model prices and a fallback to Opus 4.8 when a request is declined
@@ -37,25 +37,25 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [x] Event-driven wakes: @mention, assignment, change to an owned task; no polling
 - [x] Context per wake, built fresh: charter, role prompt and tools (cached); the repo's `AGENTS.md`; roster, decisions, board, Queue, notes, spend; recent messages within the role's cap; the wake reason. `search_history` for older detail
-- [ ] Running thread summaries by Opus 5.5 at medium effort past a size threshold, stored in the record
+- [x] Running thread summaries by Opus 5.5 at medium effort past a size threshold, stored in the record
 - [x] Prompt caching on the stable prefix for Anthropic, with cache hits logged
-- [ ] The same for OpenAI
+- [x] The same for OpenAI (not yet tried with a real key)
 - [x] Engineer on the Claude Agent SDK (TypeScript) inside the VM, started by `orchy-runner`: model calls via the proxy, room tools over MCP, writes kept to the task's checkout, Steer via `streamInput`, Stop via `interrupt`
-- [ ] Resume a cut-off run by session id (it now starts afresh from its checkout)
+- [x] A task's runs share one Agent SDK session, so a cut-off or sent-back run remembers what was tried
 - [x] Other roles on orchy's own Go agent loop; the Reviewer's checks run in the VM via the runner (OpenAI still to come)
 - [x] Runner treats the stream error after Stop as a normal end; every tool call is recorded as a step; golden images carry Node and the Agent SDK preinstalled
-- [ ] Record what a run cut off by `orchyd` stopping had cost, so the caps count it
+- [x] Record what a run cut off by `orchyd` stopping had cost, so the caps count it
 - [x] This month's spend per key, what is left of the limit, and when it resets
 - [ ] The same in the TUI
-- [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
+- [x] Add, remove and edit members live on the web; removing one keeps its messages and hands its tasks to the Director
 - [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 
 **Testing**
 - [ ] Model proxy record and replay mode, secrets scrubbed; stale recordings fail with a re-record message
 - [x] Fake provider with scripted replies (refusal, timeout, looping agent, limits)
-- [ ] Fake VM running commands in a temp folder; real-VM suite on demand
-- [ ] Whole-room scenario tests asserting the event log
-- [ ] On-demand paid evals with a spending cap
+- [x] Fake VM running commands in a temp folder; real-VM suite on demand
+- [x] Whole-room scenario tests asserting the event log
+- [x] On-demand paid evals with a spending cap (`ORCHY_LIVE`): memory, the digest, the Tech Lead; more to come
 
 **Isolation (VMs from day one)**
 - [x] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
@@ -65,7 +65,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] A VM per task for Linux rooms
 - [x] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack (WireGuard Go library plus gVisor netstack), UDP bound to loopback; `orchyd` closes its socket copies after handing them to Softnet and Tart
 - [x] Golden images start the runner at boot; code goes in and commits come out as git bundles, with no folder shared
-- [ ] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
+- [x] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
 - [x] macOS VM per room, reset between goals; a refused start (two-VM limit) is reported and blocks the task
 - [x] Base image for supernova: Homebrew, the Command Line Tools with the 26.5 SDK, Python 3.14, the runner's boot service; shut down from inside before cloning (provisioned by `design/spikes/04-supernova-image/`, then `images/build.sh macos`)
 - [x] Test a macOS VM under Softnet's lockdown with the Agent SDK running in it
@@ -78,26 +78,26 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] `orchyd`'s own bare copy of the repository per room, refreshed from your clone; the Director and Reviewer read code from it
 - [x] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
 - [x] Follow a PR after it opens: see its checks and merge, fix a failure by pushing more commits (behind your approval), and bring the merge back into the base branch
-- [ ] Answer review comments left on a PR
+- [x] Answer review comments left on a PR
 
 **The loop**
 - [ ] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
 - [x] Limits per problem: fix attempts (a task sent back that often goes to the Director)
-- [ ] Limits per problem: peer consults and a token budget each
-- [ ] Straight-to-you cases: gates, missing access, product decisions
+- [x] Limits per problem: peer consults (a task's token budget stands in for one per problem)
+- [x] Straight-to-you cases: gates, missing access, product decisions
 - [x] Cause-and-fix events written to the ledger
 - [x] Loop guards: hop limit per thread, a limit of 12 model calls a turn, "no reply needed" as a valid action
 - [x] Daily caps for the room and for each agent, checked before every model call; overrun stops and says so
 - [x] A budget per goal; reaching it raises a card, and approving that raises it
-- [ ] A budget per task
-- [ ] Human gates: PRs and pushes, spending past budget, outward-facing actions, deleting (opening a PR, with its push and auto-merge, and spending past a goal's budget work; the rest arrive with the work behind them)
+- [x] A budget per task
+- [x] Human gates: PRs and pushes, spending past a goal's budget, deleting a room (agents have no other way to act outside the VM)
 - [x] Kill switch: pause the room or one agent, stop a run (UIs; `orchy pause` comes with the CLI)
 
 **Talking to the room**
-- [ ] The room never blocks you; per-agent inboxes
+- [x] The room never blocks you; per-agent inboxes
 - [x] Director answers by default; @mention anyone
-- [ ] Ask, Queue and Steer, chosen by you or sorted by the Director; Steer read at the next safe point; stop pauses or cancels now
-- [ ] The Queue: add, reorder, edit, cancel; the Director replies to a Queue message with its place in line; next objective starts when the active one finishes; one active objective at a time
+- [x] Ask, Queue and Steer, chosen by you or sorted by the Director; Steer read at the next safe point; stop cancels now
+- [x] The Queue: add, reorder, edit, cancel; the Director replies to a Queue message with its place in line; next objective starts when the active one finishes; one active objective at a time
 
 **Status**
 - [ ] Milestone updates and a heartbeat (15 min default) in one fixed shape: done, doing, next, on track or behind, ETA
@@ -127,13 +127,13 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.2 Full crew and the TUI
 
-- [ ] Director's coordination duties in full (the merged Manager role): split goals into tasks, assign, chase blocked work, daily standup
-- [ ] Tech Lead: task contracts (criteria plus planned file list), estimates in time and tokens, unblocks the Engineer
-- [ ] Escalation split: Tech Lead for technical, Director for scope
-- [ ] Staying on task: blocker test, Noticed list (deduplicated, linked, promoted only by Director or you), blocker depth limit of one, files outside the plan need the Tech Lead's OK, Reviewer reviews the diff against criteria, overrun means re-scope
-- [ ] Urgent items preempt at a safe point (work in progress committed to the task branch), then resume
-- [ ] Director's digest on your schedule; Noticed list triaged after each task
-- [ ] Work-in-progress limit configurable
+- [x] Director's coordination duties: split goals into tasks, assign, chase blocked work, keep the Queue moving (the standup is the digest)
+- [x] Tech Lead: task contracts (criteria plus planned file list), estimates in time and tokens, unblocks the Engineer; not in a new room unless you add one in Crew
+- [x] Escalation split: Tech Lead for technical, Director for scope
+- [x] Staying on task: Noticed list (deduplicated, promoted only by the Director or you), files outside the plan need the Tech Lead's OK, Reviewer reviews the diff against criteria, overrun means a new plan
+- [x] Urgent items preempt at a safe point (work in progress committed to the task branch), then resume
+- [x] Director's digest at the hour you set; the Noticed list comes up in it
+- [x] One goal at a time, fixed (the setting was dropped: nothing could work on two)
 - [ ] A Steer that changes what's wanted goes to the Tech Lead to update the task contract
 - [x] TUI room view in Rust and Ratatui (design TUIStage, in `tui/`): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop (asks first), `tab` next run, footer keys (`P` pauses the room), `--no-motion` and `NO_COLOR`, 256-colour fallback for SSH, and layouts for 170, 100 and 80 columns
 - [ ] TUI: `i` inspector, `+` add member, crew and settings editing. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
@@ -142,15 +142,16 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## v0.3 Many rooms
 
-- [ ] Any number of rooms per `orchyd`, isolated; repo binding per room
+- [x] Any number of rooms per `orchyd`, isolated; repo binding per room
 - [ ] Fleet view, web (design Fleet): switcher with search and `⌘0`–`⌘9`, five fleet tiles, rooms by priority with progress, activity, crew, spend and state, rate-limit governor, needs-you inbox for every room, across-rooms feed
 - [x] Fleet view, TUI (design TUIFleet), first version: rooms table, tokens per provider key split by room, feed, inbox with `a`/`h`/`w`/`o`, `g` jump popup with search, `g0`–`g9`
 - [ ] Fleet view, TUI: governor limits once the governor exists, `J`/`K` priority, `⌥enter` split
 - [ ] Single-room views linked to the fleet: room tabs, switcher, fleet totals, "waiting in other rooms" line; TUI `g0`–`g9`
-- [ ] Global daily cap over room caps; rate-limit governor per provider key, shared by room priority you set
-- [ ] Crew templates: save a crew, start rooms from it; also a blank new room
-- [ ] Pause, archive (still searchable) and delete rooms independently; Pause all; show archived rooms (`z` in the TUI)
-- [ ] Governor queues macOS rooms beyond the two macOS VMs that can run at once
+- [x] Global daily cap over room caps; rate limits held per provider for every room (room priority is below)
+- [x] Start a room with another room's crew and settings
+- [x] Pause, archive, restore and delete rooms independently; Pause all
+- [ ] Search archived rooms without restoring them; `z` in the TUI shows them
+- [x] Governor queues macOS rooms beyond the two macOS VMs that can run at once
 - [ ] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
 - [ ] Fleet shows when the global cap will be hit at the current rate
 - [ ] Rooms searchable in the ⌘K palette
