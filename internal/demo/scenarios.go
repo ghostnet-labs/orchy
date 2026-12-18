@@ -128,6 +128,7 @@ var supernova = Scenario{
 		"~Re-running the full suite before handing back",
 		"$ ./setup.sh --test",
 	},
+	Why: map[string]string{"a1": "Review passed, all tests are green and the diff stays inside T-14's contract. It's waiting only because opening a PR is yours to allow."},
 	Approvals: map[string]func(bool) []*pb.Event{
 		"a1": func(ok bool) []*pb.Event {
 			if !ok {
@@ -202,6 +203,7 @@ var nova = Scenario{
 		"$ go test ./store/... -run MixedTypes",
 		"ok  \tnova/store\t0.31s",
 	},
+	Why: map[string]string{"n1": "In place is one PR with a simple rollback for about ten minutes of downtime. Dual-write avoids the downtime but is three PRs and a week of two stores to keep in step."},
 	Approvals: map[string]func(bool) []*pb.Event{
 		"n1": func(ok bool) []*pb.Event {
 			if !ok {
@@ -279,6 +281,7 @@ var swarm = Scenario{
 		"!not ok 3 - a tie between three jurors",
 		"~Asking Kai whether a tie should go back to the jurors",
 	},
+	Why: map[string]string{"s1": "T-8's tie rule took longer than its estimate, so $3 won't cover finishing and reviewing it. Stopping now ships T-7 without the tie rule."},
 	Approvals: map[string]func(bool) []*pb.Event{
 		"s1": func(ok bool) []*pb.Event {
 			if !ok {

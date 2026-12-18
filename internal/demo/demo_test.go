@@ -46,6 +46,15 @@ func TestScenariosPlayAndAnswer(t *testing.T) {
 			if sc.Approvals[approval] == nil {
 				t.Fatalf("no answer scripted for approval %s", approval)
 			}
+			// Asking why gets a reason, and the decision still waits on the person.
+			r.Append(ctx, &pb.Event{ActorId: you, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
+				ApprovalId: approval, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY}}})
+			waitFor(t, ctx, r, "the reason", func(ev *pb.Event) bool {
+				return sc.Why[approval] != "" && ev.GetMessagePosted().GetText() == sc.Why[approval]
+			})
+			if sum, _ := r.Summarize(ctx); sum.Needs != 1 {
+				t.Fatalf("after asking why, %d decisions wait; want 1", sum.Needs)
+			}
 			r.Append(ctx, &pb.Event{ActorId: you, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
 				ApprovalId: approval, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}})
 			waitFor(t, ctx, r, "the crew acting on the approval", func(ev *pb.Event) bool {

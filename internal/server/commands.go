@@ -101,7 +101,7 @@ func checkSettings(s *pb.RoomSettings) error {
 		return fmt.Errorf("no settings")
 	}
 	for _, c := range []struct {
-		name     string
+		name      string
 		v, lo, hi int64
 	}{
 		{"daily cap (micro-dollars)", s.GetDailyCap().GetMicros(), 0, 1_000_000_000},

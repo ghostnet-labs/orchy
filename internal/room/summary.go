@@ -41,7 +41,10 @@ func (r *Room) Summarize(ctx context.Context) (Summary, error) {
 		case *pb.Event_ApprovalRequested:
 			open[b.ApprovalRequested.ApprovalId] = true
 		case *pb.Event_ApprovalAnswered:
-			delete(open, b.ApprovalAnswered.ApprovalId)
+			// Asking why gets a reply; the decision still waits.
+			if b.ApprovalAnswered.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
+				delete(open, b.ApprovalAnswered.ApprovalId)
+			}
 		case *pb.Event_TaskBehind:
 			behind[b.TaskBehind.TaskId] = true
 		case *pb.Event_TaskStateChanged:

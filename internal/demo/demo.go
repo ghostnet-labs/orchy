@@ -37,6 +37,7 @@ type Scenario struct {
 	Idle              []string
 	// Answers to the person: per approval id, and per member for a chat.
 	Approvals map[string]func(approved bool) []*pb.Event
+	Why       map[string]string // the reason, per approval id, when asked why
 	Replies   map[string]string
 	Lead      string // who answers when no one is @mentioned
 }
@@ -180,7 +181,10 @@ func (p *player) answer(ctx context.Context, sub *room.Sub) {
 				reply = append(reply, chat(who, p.sc.Replies[who]))
 			}
 		case *pb.Event_ApprovalAnswered:
-			if f, ok := p.sc.Approvals[b.ApprovalAnswered.ApprovalId]; ok {
+			id := b.ApprovalAnswered.ApprovalId
+			if b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
+				reply = append(reply, chat(p.sc.Lead, p.sc.Why[id]))
+			} else if f, ok := p.sc.Approvals[id]; ok {
 				reply = f(b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE)
 			}
 		case *pb.Event_RoomPaused:

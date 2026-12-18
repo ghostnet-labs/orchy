@@ -201,7 +201,8 @@ export function applyEvent(ev: Event) {
       }
       case "approvalAnswered": {
         const a = r.approvals.find((x) => x.id === b.value.approvalId);
-        if (a) { a.answer = b.value.answer; a.answeredAt = at; }
+        // Asking why gets a reply; the decision still waits on you.
+        if (a && b.value.answer !== ApprovalAnswer.ASK_WHY) { a.answer = b.value.answer; a.answeredAt = at; }
         const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose an option for", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
         row(r, ev, "EVENT", `${verb}: ${a?.summary ?? b.value.approvalId}`);
         break;
