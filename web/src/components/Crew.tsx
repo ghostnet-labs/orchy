@@ -4,12 +4,14 @@ import { agents, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from
 import { clock, hueOf, money, roleName, shortModel, stateName } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
+import Graph from "./Graph";
 
 // Crew progress: bar, state and ETA per agent.
 export function CrewProgress() {
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Crew progress">
       <div class="pnl-head" style={{ "margin-bottom": "4px" }}><span class="lbl">Crew progress</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>task · eta</span></div>
+      <Graph />
       <For each={agents()}>{(m) => {
         const run = () => runOf(m.id);
         const task = () => (run() ? room.tasks[run()!.task] : undefined);

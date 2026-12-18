@@ -172,10 +172,11 @@ message MemberConfig {
   string model = 4;
   Effort effort = 5;
   string prompt_ref = 6;
-  repeated string tools = 7;
+  repeated string tools = 7; // the only room tools it may use; empty for all its role has
   Money budget = 8;
   int64 context_cap_tokens = 9;
   string parent_id = 10;
+  string instructions = 11; // the person's own words, added to its role's prompt
 }
 
 message MemberJoined {

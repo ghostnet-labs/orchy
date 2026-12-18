@@ -1,27 +1,16 @@
-//! Graphite and lime, the same tokens as web/src/styles.css.
+//! Graphite and lime, the same as the web page's.
 use std::sync::OnceLock;
 
 use ratatui::style::Color;
 
 use crate::pb::{MemberState, MessageKind, OutputStream, Role};
 
-pub const BG: u32 = 0x0A0B0D;
-pub const BAR: u32 = 0x111317;
-pub const TABS: u32 = 0x08090B;
-pub const SEL: u32 = 0x1E2228;
-pub const TERM: u32 = 0x07080A;
-pub const LINE: u32 = 0x2C3139;
-pub const FG: u32 = 0xC9CED6;
-pub const HI: u32 = 0xE6E8EB;
-pub const DIM: u32 = 0x838A95;
-pub const FAINT: u32 = 0x5E6570;
-pub const LIME: u32 = 0xD4FF3F;
-pub const AMBER: u32 = 0xFFB224;
-pub const BLUE: u32 = 0x5CC8FF;
-pub const GREEN: u32 = 0x4CE0B3;
-pub const RED: u32 = 0xFF8A80;
-pub const VIOLET: u32 = 0xB79CFF;
-pub const ORANGE: u32 = 0xFF8A4C;
+// One constant for each colour in design/theme.json, which the web page reads too.
+mod token {
+    include!(concat!(env!("OUT_DIR"), "/theme.rs"));
+}
+pub use token::{AMBER, BG, BLUE, FAINT, GREEN, LIME, ORANGE, RED, VIOLET};
+pub use token::{BG_BAR as TABS, BG_DEEP as TERM, FG as HI, FG_2 as FG, LINE as SEL, LINE_STRONG as LINE, MUTED as DIM, PANEL as BAR};
 
 /// Whether the terminal takes 24-bit colour. SSH often drops COLORTERM, so a
 /// terminal known to support it counts too; the rest get the 256 palette.
@@ -67,8 +56,8 @@ pub fn hue(r: Role) -> u32 {
         Role::Director => VIOLET,
         Role::TechLead => ORANGE,
         Role::Engineer => GREEN,
-        Role::Reviewer => 0xFF5C8A,
-        Role::Subagent => 0x8FE9CB,
+        Role::Reviewer => token::PINK,
+        Role::Subagent => token::MINT,
         Role::Person => HI,
         Role::Unspecified => DIM,
     }

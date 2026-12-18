@@ -1,10 +1,13 @@
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
+import theme from "../design/theme.json";
+
+const colours = `:root { ${Object.entries(theme).map(([k, v]) => `--${k}: ${v};`).join(" ")} }\n`;
 
 // In development, orchyd (go run ./cmd/orchyd --demo) serves the API; Vite
 // proxies to it so the page and the WebSocket share an origin.
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [solid(), { name: "theme", enforce: "pre", transform: (code, id) => (id.endsWith("/src/styles.css") ? colours + code : undefined) }],
   server: {
     port: 5173,
     host: "127.0.0.1",

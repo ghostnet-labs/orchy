@@ -13,7 +13,7 @@ import type { OutputChunk } from "../gen/orchy/v1/client_pb";
 
 export type Member = {
   id: string; name: string; role: Role; model: string; provider: Provider; effort: Effort;
-  state: MemberState; left: boolean; parent: string; budget: number; ctxCap: number;
+  state: MemberState; left: boolean; parent: string; budget: number; ctxCap: number; instructions: string; tools: string[];
 };
 export type Settings = {
   dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
@@ -122,7 +122,7 @@ export function applyEvent(ev: Event) {
         const c = b.value.config!;
         r.members[b.value.memberId] = {
           id: b.value.memberId, name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort,
-          state: MemberState.IDLE, left: false, parent: c.parentId, budget: usd(c.budget), ctxCap: num(c.contextCapTokens),
+          state: MemberState.IDLE, left: false, parent: c.parentId, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools],
         };
         if (!r.order.includes(b.value.memberId)) r.order.push(b.value.memberId);
         if (c.role !== Role.PERSON && r.loaded) row(r, ev, "EVENT", `added ${c.name} (${c.model}).`);
@@ -130,7 +130,7 @@ export function applyEvent(ev: Event) {
       }
       case "memberUpdated": {
         const m = r.members[b.value.memberId], c = b.value.config!;
-        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens) });
+        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools] });
         if (m && r.loaded) row(r, ev, "EVENT", `changed ${c.name}: ${c.model}, effort ${["", "low", "medium", "high", "xhigh", "max"][c.effort] ?? ""}.`);
         break;
       }
@@ -327,7 +327,7 @@ export function applyEvent(ev: Event) {
         const run = r.runs[ev.runId], f = b.value;
         if (!run) break;
         Object.assign(run, {
-          end: at, result: f.result, tokensIn: num(f.tokens?.input), tokensOut: num(f.tokens?.output), cacheRead: num(f.tokens?.cacheRead),
+          end: at, result: f.result, tokensIn: num(f.tokens?.input) + num(f.tokens?.cacheWrite), tokensOut: num(f.tokens?.output), cacheRead: num(f.tokens?.cacheRead),
           cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved,
         });
         break;

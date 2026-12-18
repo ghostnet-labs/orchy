@@ -119,6 +119,9 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if c := x.GetConfig(); c.GetRole() == pb.Role_ROLE_ENGINEER && c.GetProvider() == pb.Provider_PROVIDER_OPENAI {
 			return &pb.CommandResult{Message: "an Engineer runs on Claude: its coding tool is Anthropic's"}
 		}
+		if n := len(x.GetConfig().GetInstructions()); n > 8000 {
+			return &pb.CommandResult{Message: fmt.Sprintf("the instructions are %d characters; 8,000 is the most", n)}
+		}
 		exists, err := r.HasMember(ctx, x.MemberId)
 		if err != nil {
 			return &pb.CommandResult{Message: err.Error()}

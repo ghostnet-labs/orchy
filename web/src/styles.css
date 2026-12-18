@@ -1,9 +1,6 @@
 /* Graphite: the look of mission control D (design/mockups/MCStageLive.dc.html). */
+/* Colours come from design/theme.json, which the terminal app reads too (vite.config.ts). */
 :root {
-  --bg: #0A0B0D; --bg-deep: #07080A; --bg-bar: #08090B; --panel: #111317; --chip: #16191E;
-  --line: #1E2228; --line-soft: #181B20; --line-strong: #2C3139;
-  --fg: #E6E8EB; --fg-2: #C9CED6; --fg-3: #9BA1AB; --muted: #838A95; --faint: #5E6570;
-  --lime: #D4FF3F; --green: #4CE0B3; --amber: #FFB224; --red: #FF8A80; --blue: #5CC8FF; --violet: #B79CFF;
   --sans: "Geist Variable", system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, monospace;
   color-scheme: dark;
@@ -75,6 +72,10 @@ button { font: inherit; color: inherit; }
 .crew-name { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .crew-task { font-size: 11.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crew-bar { grid-column: 2 / span 2; height: 5px; }
+
+/* Who talks to whom */
+.graph { display: block; width: 100%; margin: 2px 0 4px; }
+.graph text { font: 700 10px var(--sans); fill: var(--bg); text-anchor: middle; }
 
 /* Task board */
 .board { display: grid; gap: 6px; }
@@ -232,6 +233,8 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .fields label, .setting { display: grid; gap: 5px; font-size: 11.5px; color: var(--fg-3); }
 .fields label.wide { grid-column: 1 / -1; }
+.fields textarea { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 7px; color: var(--fg); font: inherit; font-size: 12.5px; line-height: 1.5; padding: 7px 10px; resize: vertical; min-height: 52px; }
+.fields textarea:focus { border-color: #4A5260; outline: none; }
 .fields input, .fields select, .setting input { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 7px; color: var(--fg); font: inherit; font-size: 12.5px; height: 32px; padding: 0 10px; min-width: 0; }
 .fields input:focus, .fields select:focus, .setting input:focus { border-color: #4A5260; outline: none; }
 .fields input[aria-invalid="true"] { border-color: var(--red); }

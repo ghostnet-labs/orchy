@@ -30,9 +30,10 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 **Agents and models**
 - [x] Anthropic adapter on the official Go SDK, with tool use, prompt caching, per-model prices and a fallback to Opus 4.8 when a request is declined
 - [x] OpenAI adapter on the official Go SDK (Responses API), tested with stand-ins; not yet tried with a real key
-- [ ] Streaming replies for both
+- [x] Streaming replies for both
 - [x] Opus by default, with other Claude models to choose from in the Crew tab; `orchyd` refuses a model it has no price for
-- [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
+- [x] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, budget per member; `@name` and `@role` mentions; changed live, no restart; a room's crew and settings as a file with `orchy crew` (JSON, instead of `team.yaml`)
+- [x] Your own instructions for one member, added to its role's prompt, and a tool allowlist (in the crew file)
 - [x] Three agents: Director, Engineer, Reviewer, plus you (the Reviewer moves to another model family with the OpenAI adapter)
 - [x] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [x] Event-driven wakes: @mention, assignment, change to an owned task; no polling
@@ -46,12 +47,12 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Runner treats the stream error after Stop as a normal end; every tool call is recorded as a step; golden images carry Node and the Agent SDK preinstalled
 - [x] Record what a run cut off by `orchyd` stopping had cost, so the caps count it
 - [x] This month's spend per key, what is left of the limit, and when it resets
-- [ ] The same in the TUI
+- [x] The same in the TUI
 - [x] Add, remove and edit members live on the web; removing one keeps its messages and hands its tasks to the Director
-- [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
+- [x] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 
 **Testing**
-- [ ] Model proxy record and replay mode, secrets scrubbed; stale recordings fail with a re-record message
+- [x] Model calls recorded and replayed (`internal/cassette`), secrets scrubbed; stale recordings fail with a re-record message
 - [x] Fake provider with scripted replies (refusal, timeout, looping agent, limits)
 - [x] Fake VM running commands in a temp folder; real-VM suite on demand
 - [x] Whole-room scenario tests asserting the event log
@@ -62,7 +63,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM
 - [x] Room tools served by `orchyd` over MCP (streamable HTTP, official MCP Go SDK) on its tunnel address
 - [x] Tart for VMs: golden image per room type (`images/build.sh`), cloned per room, reset by delete and re-clone
-- [ ] A VM per task for Linux rooms
+- [x] A VM per task for Linux rooms
 - [x] Softnet driven over its control socket: block everything (`@host` included); `orchyd` reached only through Softnet's WireGuard tunnel to its own user-space network stack (WireGuard Go library plus gVisor netstack), UDP bound to loopback; `orchyd` closes its socket copies after handing them to Softnet and Tart
 - [x] Golden images start the runner at boot; code goes in and commits come out as git bundles, with no folder shared
 - [x] Registry proxy in `orchyd`, allowlisted by hostname per room, reached over the tunnel
@@ -70,7 +71,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Base image for supernova: Homebrew, the Command Line Tools with the 26.5 SDK, Python 3.14, the runner's boot service; shut down from inside before cloning (provisioned by `design/spikes/04-supernova-image/`, then `images/build.sh macos`)
 - [x] Test a macOS VM under Softnet's lockdown with the Agent SDK running in it
 - [x] Nothing on the Mac shared into the VM
-- [ ] Linux VM per task from a snapshot (for portable repos)
+- [x] Linux VM per task, cloned from the golden image in seconds
 
 **Work and git**
 - [x] Tasks with owner, state (todo, doing, review, blocked, done), acceptance criteria and a thread (the Director writes criteria until the Tech Lead arrives in v0.2)
@@ -81,7 +82,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Answer review comments left on a PR
 
 **The loop**
-- [ ] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
+- [x] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
 - [x] Limits per problem: fix attempts (a task sent back that often goes to the Director)
 - [x] Limits per problem: peer consults (a task's token budget stands in for one per problem)
 - [x] Straight-to-you cases: gates, missing access, product decisions
@@ -100,27 +101,27 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] The Queue: add, reorder, edit, cancel; the Director replies to a Queue message with its place in line; next objective starts when the active one finishes; one active objective at a time
 
 **Status**
-- [ ] Milestone updates and a heartbeat (15 min default) in one fixed shape: done, doing, next, on track or behind, ETA
+- [x] Milestone updates and a heartbeat (15 min default) in one fixed shape: done, doing, next, on track or behind, ETA
 - [x] "No change" heartbeats written by `orchyd` from events, no model call
 - [x] Behind measured against an estimate, not self-reported (estimates by the Director until v0.2)
-- [ ] Updates land in full in the task's thread and as one compact row in the room stream; heartbeat rows are muted and hidden by the Status filter; heartbeat interval set per room
-- [ ] Status by goal (goal progress, tasks, ETA) and by agent (crew progress)
+- [x] Updates land in full in the task's thread and as one compact row in the room stream; heartbeat rows are muted and hidden by the Status filter; heartbeat interval set per room
+- [x] Status by goal (goal progress, tasks, ETA) and by agent (crew progress)
 
 **Web UI (SolidJS, embedded in the binary): design D, core panels**
 - [x] Graphite look: tokens, Geist and Geist Mono, agent hues and letter tiles, states written out, Reduce Motion respected
-- [ ] Header: room, live clock, goal progress bar, tokens per minute, cap meter, ⌘K (basic: jump and actions), Pause
+- [x] Header: room, live clock, goal progress bar, tokens per minute, cap meter, ⌘K (basic: jump and actions), Pause
 - [x] Crew progress: bar, state and ETA per agent
 - [x] Flight recorder (live, 1 h window; Canvas): runs per lane, now line, overrun hatching; click a run to follow it
 - [x] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread
-- [ ] Task board (todo, doing, review, blocked, done) and each task's own thread
-- [ ] Rail: Mission control, Room, Settings (Task graph, Worktrees and diffs, Spend and Models arrive in v0.4)
+- [x] Task board (todo, doing, review, blocked, done) and each task's own thread
+- [x] The room's views as tabs: Mission control, Crew, Settings (in place of a rail)
 - [x] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit, effort and context caps per role, needs-you reminder; seeded with PLAN's Default numbers
 - [x] Mac notifications for needs-you, with a reminder, page open or not (phone in v0.5)
 - [x] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
 - [x] Making a room: name, repository and base branch, starting with you and Morgan
 - [x] Needs-you card with evidence, every option answerable, waiting timer and one-key answers (approve, hold, why)
 - [x] Live run panel: step trace against estimate and now, live elapsed, tokens and cost, streaming output, Steer, Ask a peer, Stop
-- [ ] Inspector (basic) for finished runs: tokens, cost, cache hit, tool calls, diff, check
+- [x] Inspector (basic) for finished runs: tokens, cost, cache hit, tool calls, diff, check
 - [x] Crew editor: add, remove and edit members live
 - [x] Spend: today against cap, burn rate
 - [x] Narrow screens stack the columns
@@ -134,27 +135,27 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Urgent items preempt at a safe point (work in progress committed to the task branch), then resume
 - [x] Director's digest at the hour you set; the Noticed list comes up in it
 - [x] One goal at a time, fixed (the setting was dropped: nothing could work on two)
-- [ ] A Steer that changes what's wanted goes to the Tech Lead to update the task contract
+- [x] A Steer that changes what's wanted goes to the Tech Lead to update the task contract
 - [x] TUI room view in Rust and Ratatui (design TUIStage, in `tui/`): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop (asks first), `tab` next run, footer keys (`P` pauses the room), `--no-motion` and `NO_COLOR`, 256-colour fallback for SSH, and layouts for 170, 100 and 80 columns
-- [ ] TUI: `i` inspector, `+` add member, crew and settings editing. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
-- [ ] Crew graph in the web UI's left column (Constellation's idea, as in design D)
-- [ ] Theme tokens file shared by the web CSS and the TUI colours
+- [x] TUI: `i` inspector, `C` crew editor with `+` to add a member; settings through `orchy crew`. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
+- [x] Crew graph on the web, under Crew progress once there are four agents
+- [x] Theme tokens file (`design/theme.json`) shared by the web CSS and the TUI colours
 
 ## v0.3 Many rooms
 
 - [x] Any number of rooms per `orchyd`, isolated; repo binding per room
-- [ ] Fleet view, web (design Fleet): switcher with search and `⌘0`–`⌘9`, five fleet tiles, rooms by priority with progress, activity, crew, spend and state, rate-limit governor, needs-you inbox for every room, across-rooms feed
+- [x] Fleet view, web: five tiles, rooms in your order with progress, activity, crew, spend and state, needs-you inbox for every room, each key's month; `⌘0`–`⌘9`. The across-rooms feed is only in the TUI
 - [x] Fleet view, TUI (design TUIFleet), first version: rooms table, tokens per provider key split by room, feed, inbox with `a`/`h`/`w`/`o`, `g` jump popup with search, `g0`–`g9`
-- [ ] Fleet view, TUI: governor limits once the governor exists, `J`/`K` priority, `⌥enter` split
-- [ ] Single-room views linked to the fleet: room tabs, switcher, fleet totals, "waiting in other rooms" line; TUI `g0`–`g9`
+- [x] Fleet view, TUI: `J`/`K` to put rooms in order, each key's month (no `⌥enter` split)
+- [x] Single-room views linked to the fleet: room tabs, switcher, fleet totals, "waiting in other rooms" line; TUI `g0`–`g9`
 - [x] Global daily cap over room caps; rate limits held per provider for every room (room priority is below)
 - [x] Start a room with another room's crew and settings
 - [x] Pause, archive, restore and delete rooms independently; Pause all
-- [ ] Search archived rooms without restoring them; `z` in the TUI shows them
+- [x] Archived rooms searched along with the rest, from ⌘K
 - [x] Governor queues macOS rooms beyond the two macOS VMs that can run at once
-- [ ] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
-- [ ] Fleet shows when the global cap will be hit at the current rate
-- [ ] Rooms searchable in the ⌘K palette
+- [x] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
+- [x] Fleet shows when the global cap will be hit at the current rate
+- [x] Rooms searchable in the ⌘K palette
 - [x] Notifications name their room
 
 ## v0.4 Deep tools

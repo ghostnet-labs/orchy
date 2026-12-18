@@ -1,14 +1,15 @@
 // The Graphite look's shared pieces: agent hues and letter tiles, and formats.
 import { MemberState, Role } from "../gen/orchy/v1/common_pb";
 import type { Member } from "./state";
+import theme from "../../../design/theme.json";
 
 export const hue: Record<number, string> = {
-  [Role.DIRECTOR]: "#B79CFF",
-  [Role.TECH_LEAD]: "#FF8A4C",
-  [Role.ENGINEER]: "#4CE0B3",
-  [Role.REVIEWER]: "#FF5C8A",
-  [Role.SUBAGENT]: "#8FE9CB",
-  [Role.PERSON]: "#E6E8EB",
+  [Role.DIRECTOR]: theme.violet,
+  [Role.TECH_LEAD]: theme.orange,
+  [Role.ENGINEER]: theme.green,
+  [Role.REVIEWER]: theme.pink,
+  [Role.SUBAGENT]: theme.mint,
+  [Role.PERSON]: theme.fg,
 };
 export const hueOf = (m?: Member) => (m ? hue[m.role] ?? "#9BA1AB" : "#838A95");
 export const roleName: Record<number, string> = {

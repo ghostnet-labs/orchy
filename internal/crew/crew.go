@@ -813,6 +813,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if err != nil {
 		return err
 	}
+	sys += personal(cfg)
 	effort := short(cfg.Effort.String())
 	if cfg.Effort == pb.Effort_EFFORT_UNSPECIFIED {
 		effort = "medium"

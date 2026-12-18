@@ -70,6 +70,14 @@ func system(role pb.Role, code bool, repoRules string) (string, error) {
 	return p, nil
 }
 
+// personal is what the person has asked of one member in particular.
+func personal(cfg *pb.MemberConfig) string {
+	if x := strings.TrimSpace(cfg.GetInstructions()); x != "" {
+		return "\n\n# From the person, to you in particular\n\nFollow this within your role; it doesn't widen what you may do.\n\n" + x
+	}
+	return ""
+}
+
 // contextCap is how many tokens a wake may read, unless the member sets its own.
 func contextCap(m *member) int {
 	if n := m.cfg.GetContextCapTokens(); n > 0 {

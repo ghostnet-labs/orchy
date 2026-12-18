@@ -38,6 +38,7 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 - Memory is in `internal/crew/memory.go`: running summaries and the digest. What real models make of it, and of the Tech Lead's part, is checked on demand with `ORCHY_LIVE=0.50 go test ./internal/crew -run Live -v`, which spends up to that many dollars a test on orchy's own key; about 15 cents in all.
 - `internal/hands/registry.go` is the VM's only way out besides the model API. Keep it to exact host names the person allowed, and to public addresses.
 - A room comes and goes through `internal/server/rooms.go`; `cmd/orchyd` starts and stops its crew. Only an archived room can be deleted, by typing its name.
+- The colours of both screens are in `design/theme.json`. `web/vite.config.ts` and `tui/build.rs` read it.
 - Golden images come from `images/build.sh linux|macos`.
 - `orchy` (`cmd/orchy`) installs `orchyd` as a login agent: `go run ./cmd/orchy --install`, then `orchy --install` to update, which the person decides on. `orchy pause`, `resume` and `queue` work the rooms over the same WebSocket as the page. Its tests use temporary folders; `ORCHY_LAUNCHD=1 go test ./cmd/orchy` runs a real login agent beside the person's. Only one `orchyd` can use a data folder at a time; never start one on theirs.
 - `orchyd` without `--demo` runs real agents that spend money in every room not named `demo-…`. For trying things, use a scratch `--data-dir` and a low daily cap.

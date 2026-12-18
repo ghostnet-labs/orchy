@@ -1984,10 +1984,11 @@ type MemberConfig struct {
 	Model            string                 `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
 	Effort           Effort                 `protobuf:"varint,5,opt,name=effort,proto3,enum=orchy.v1.Effort" json:"effort,omitempty"`
 	PromptRef        string                 `protobuf:"bytes,6,opt,name=prompt_ref,json=promptRef,proto3" json:"prompt_ref,omitempty"`
-	Tools            []string               `protobuf:"bytes,7,rep,name=tools,proto3" json:"tools,omitempty"`
+	Tools            []string               `protobuf:"bytes,7,rep,name=tools,proto3" json:"tools,omitempty"` // the only room tools it may use; empty for all its role has
 	Budget           *Money                 `protobuf:"bytes,8,opt,name=budget,proto3" json:"budget,omitempty"`
 	ContextCapTokens int64                  `protobuf:"varint,9,opt,name=context_cap_tokens,json=contextCapTokens,proto3" json:"context_cap_tokens,omitempty"`
 	ParentId         string                 `protobuf:"bytes,10,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Instructions     string                 `protobuf:"bytes,11,opt,name=instructions,proto3" json:"instructions,omitempty"` // the person's own words, added to its role's prompt
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -2088,6 +2089,13 @@ func (x *MemberConfig) GetContextCapTokens() int64 {
 func (x *MemberConfig) GetParentId() string {
 	if x != nil {
 		return x.ParentId
+	}
+	return ""
+}
+
+func (x *MemberConfig) GetInstructions() string {
+	if x != nil {
+		return x.Instructions
 	}
 	return ""
 }
@@ -5908,7 +5916,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\fRoomArchived\"\x0e\n" +
 	"\fRoomRestored\"-\n" +
 	"\x0fRoomPrioritySet\x12\x1a\n" +
-	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\xdf\x02\n" +
+	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\x83\x03\n" +
 	"\fMemberConfig\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x0e.orchy.v1.RoleR\x04role\x12.\n" +
@@ -5921,7 +5929,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x06budget\x18\b \x01(\v2\x0f.orchy.v1.MoneyR\x06budget\x12,\n" +
 	"\x12context_cap_tokens\x18\t \x01(\x03R\x10contextCapTokens\x12\x1b\n" +
 	"\tparent_id\x18\n" +
-	" \x01(\tR\bparentId\"[\n" +
+	" \x01(\tR\bparentId\x12\"\n" +
+	"\finstructions\x18\v \x01(\tR\finstructions\"[\n" +
 	"\fMemberJoined\x12\x1b\n" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12.\n" +
 	"\x06config\x18\x02 \x01(\v2\x16.orchy.v1.MemberConfigR\x06config\"\\\n" +

@@ -28,8 +28,8 @@ const preset: Record<number, { name: string; provider: Provider; model: string; 
   [Role.REVIEWER]: { name: "Rowan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 200_000, budget: 5 },
 };
 
-type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number };
-const draftOf = (m: Member): Draft => ({ id: m.id, name: m.name, role: m.role, provider: m.provider, model: m.model, effort: m.effort, budget: m.budget, ctxCap: m.ctxCap });
+type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number; instructions: string; tools: string[] };
+const draftOf = (m: Member): Draft => ({ id: m.id, name: m.name, role: m.role, provider: m.provider, model: m.model, effort: m.effort, budget: m.budget, ctxCap: m.ctxCap, instructions: m.instructions, tools: m.tools });
 
 // The crew editor: change anyone's name, role, model, effort, budget and
 // context cap, add someone, or remove them. Every change lands as an event,
@@ -44,7 +44,7 @@ export default function CrewEditor() {
     if (present()?.openai && (role === Role.TECH_LEAD || role === Role.REVIEWER)) Object.assign(p, { provider: Provider.OPENAI, model: first[Provider.OPENAI] });
     const taken = members().some((m) => m.id === p.name.toLowerCase());
     const name = taken ? `${roleName[role]} ${members().filter((m) => m.role === role).length + 1}` : p.name;
-    setAdding({ id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap });
+    setAdding({ id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap, instructions: "", tools: [] });
   };
 
   return (
@@ -91,6 +91,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
     const res = await command({ case: "upsertMember", value: { memberId: id, config: {
       name: x.name.trim(), role: x.role, provider: x.provider, model: x.model.trim(), effort: x.effort,
       budget: { micros: BigInt(Math.round(x.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(x.ctxCap)), parentId: "",
+      instructions: x.instructions.trim(), tools: x.tools,
     } } });
     setMsg({ ok: res.ok, text: res.ok ? "Saved. Their next call uses it." : res.message });
     if (res.ok) p.onDone?.();
@@ -149,6 +150,10 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         <label>Context cap
           <input type="number" min="0" step="1000" value={d().ctxCap} placeholder="session's own" onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
           <Show when={!d().ctxCap}><span class="hintline">0 = the coding session manages its own</span></Show>
+        </label>
+        <label class="wide">Your own instructions
+          <textarea rows="2" maxlength="8000" placeholder="Anything they in particular should always do" value={d().instructions} onInput={(e) => set("instructions", e.currentTarget.value)} />
+          <Show when={d().tools.length}><span class="hintline">Limited to these tools, by its crew file: {d().tools.join(", ")}.</span></Show>
         </label>
         <Show when={p.fresh}>
           <label class="wide">Handle (for @mentions)

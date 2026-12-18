@@ -231,6 +231,15 @@ func (s *state) director() *member { return s.find("director") }
 // lead is the Tech Lead, if the room has one.
 func (s *state) lead() *member { return s.find("tech lead") }
 
+// cleanFor reports whether a task needs a clean machine first: each goal starts
+// on one. Not while the last goal is only set aside, whose work is still there
+// and which wants it back.
+func (s *state) cleanFor(t *task) bool {
+	last := s.goals[s.vmGoal]
+	over := last == nil || last.state == pb.GoalState_GOAL_STATE_FINISHED || last.state == pb.GoalState_GOAL_STATE_DROPPED
+	return t.goal != s.vmGoal && over
+}
+
 // planner is who writes contracts and unblocks tasks.
 func (s *state) planner() *member {
 	if l := s.lead(); l != nil {

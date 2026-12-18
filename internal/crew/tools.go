@@ -516,6 +516,9 @@ func micros(usd float64) *pb.Money { return &pb.Money{Micros: int64(max(usd, 0)*
 
 // has reports whether a member may use a tool, in a coding run or a wake.
 func (t *tool) has(m *member, coding bool) bool {
+	if only := m.cfg.GetTools(); len(only) > 0 && t.name != noReply && t.name != "finish_task" && !slices.Contains(only, t.name) {
+		return false // it can always stop, and hand its work in
+	}
 	r := m.cfg.GetRole()
 	switch {
 	case t.coding && !coding:

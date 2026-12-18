@@ -160,3 +160,34 @@ func TestASteerGoesToWhoeverPlansTheTask(t *testing.T) {
 		t.Errorf("Quinn woke to:\n%s", got)
 	}
 }
+
+func TestAMembersOwnInstructionsAndTools(t *testing.T) {
+	s := play(t, 20, model.Calls("1", "notice", map[string]any{"what": "a", "where": "b"}), model.Says("Yes."))
+	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "morgan", Config: &pb.MemberConfig{Name: "Morgan", Role: pb.Role_ROLE_DIRECTOR,
+		Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5", Instructions: "Answer in French.", Tools: []string{"note"}}}}})
+	s.write("hello?")
+	s.until("Morgan", 1, said("morgan", "Yes."))
+	req := s.fake.Calls()[0]
+	if !strings.Contains(req.System, "Answer in French.") || len(req.Tools) != 2 {
+		t.Errorf("%d tools, and told: …%s", len(req.Tools), req.System[max(0, len(req.System)-200):])
+	}
+	if st := fold(s.events()); len(st.notices) != 0 {
+		t.Error("it used a tool it doesn't have")
+	}
+}
+
+func TestAGoalSetAsideKeepsItsMachine(t *testing.T) {
+	a, b, c := &goal{id: "a", state: pb.GoalState_GOAL_STATE_PAUSED}, &goal{id: "b"}, &goal{id: "c"}
+	s := &state{goals: map[string]*goal{"a": a, "b": b, "c": c}}
+	if !s.cleanFor(&task{goal: "a"}) {
+		t.Error("the first goal didn't start clean")
+	}
+	s.vmGoal = "a"
+	if s.cleanFor(&task{goal: "b"}) || s.cleanFor(&task{goal: "a"}) {
+		t.Error("urgent work, or going back, threw the first goal's machine away")
+	}
+	a.state = pb.GoalState_GOAL_STATE_FINISHED
+	if !s.cleanFor(&task{goal: "c"}) {
+		t.Error("the next goal didn't start clean")
+	}
+}
