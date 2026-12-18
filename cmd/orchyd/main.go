@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/crew"
@@ -106,14 +107,23 @@ func lock(dir string) error {
 // startCrews runs the agents of every real room, and of each room made later.
 func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sync.WaitGroup {
 	var wg sync.WaitGroup
+	now := time.Now()
+	spent, err := s.SpentSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+	if err != nil {
+		log.Fatal(err)
+	}
+	shared := crew.NewGovernor(spent, s.DailyCap)
 	start := func(r *room.Room) {
 		wg.Go(func() {
 			c := crew.New(r, provider)
+			c.Governor = shared
 			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation) crew.Hands {
 				return hands.New(hands.InVM(hands.Config{
 					Dir: filepath.Join(dataDir, "work", r.ID), From: repo.Url, Base: repo.BaseBranch,
 					Key: func() (string, error) { return keys.Get("anthropic") },
-				}, r.ID, kind), office)
+				}, r.ID, kind, func() {
+					c.Say(ctx, "Waiting for a VM: this Mac runs two macOS ones at most, and both are in use.")
+				}), office)
 			}
 			c.Notify = func(id, title, body string) {
 				if err := notify.Post(ctx, id, r.ID, title, body, "http://"+addr+"/?room="+r.ID); err != nil {

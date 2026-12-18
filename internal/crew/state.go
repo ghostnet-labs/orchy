@@ -35,7 +35,8 @@ type state struct {
 	notes              map[string][]string
 	talk               []line // what people and agents said and did, oldest first
 	spend              []spent
-	runGoal            map[string]string // the goal active when each open run began
+	running            map[string]*spent // runs that haven't ended, with what they are known to have cost
+	asked              map[string]int    // second opinions each member has had since their work last moved
 	vmGoal             string            // the goal the room's VM was last made clean for
 }
 
@@ -60,6 +61,7 @@ type task struct {
 	deps                   []string
 	sent                   int // times a review or its pull request's checks sent it back
 	pr                     pull
+	planned                time.Time // when its contract was last set
 }
 
 // pull is a task's pull request, once there is one.
@@ -173,13 +175,15 @@ type line struct {
 
 type spent struct {
 	who    string
+	task   string
 	goal   string
+	tokens int64 // without what was read from the cache
 	at     time.Time
 	micros int64
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, runGoal: map[string]string{}, goals: map[string]string{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, asked: map[string]int{}, goals: map[string]string{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -306,7 +310,7 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_TaskCreated:
 		x := b.TaskCreated
-		s.tasks = append(s.tasks, &task{id: x.TaskId, goal: x.GoalId, title: x.Title, owner: x.OwnerId, state: pb.TaskState_TASK_STATE_TODO, contract: x.Contract, deps: x.DependsOn})
+		s.tasks = append(s.tasks, &task{id: x.TaskId, goal: x.GoalId, title: x.Title, owner: x.OwnerId, state: pb.TaskState_TASK_STATE_TODO, contract: x.Contract, deps: x.DependsOn, planned: at})
 		say(false, " created %s for %s: %s", x.TaskId, s.nameOf(x.OwnerId), x.Title)
 	case *pb.Event_TaskAssigned:
 		if t := s.task(b.TaskAssigned.TaskId); t != nil {
@@ -315,13 +319,15 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_TaskContractSet:
 		if t := s.task(b.TaskContractSet.TaskId); t != nil {
-			t.contract = b.TaskContractSet.Contract
+			t.contract, t.planned = b.TaskContractSet.Contract, at
+			say(false, " planned %s again", t.id)
 		}
 	case *pb.Event_TaskStateChanged:
 		if t := s.task(b.TaskStateChanged.TaskId); t != nil {
 			if (t.state == pb.TaskState_TASK_STATE_REVIEW || (t.state == pb.TaskState_TASK_STATE_DONE && t.pr.settled)) && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {
 				t.sent++
 			}
+			clear(s.asked)
 			t.state, t.reason, t.detail = b.TaskStateChanged.State, b.TaskStateChanged.Reason, b.TaskStateChanged.Detail
 			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), withDetail(b.TaskStateChanged))
 		}
@@ -340,6 +346,7 @@ func (s *state) apply(ev *pb.Event) {
 		say(false, " reported on %s: done %s; doing %s; next %s; %s", ev.TaskId, x.Done, x.Doing, x.Next, track)
 	case *pb.Event_ConsultOpened:
 		x := b.ConsultOpened
+		s.asked[ev.ActorId]++
 		s.consults[x.ConsultId] = &consult{x.ConsultId, ev.ActorId, x.PeerId, x.Question}
 		say(true, " asked %s (consult %s): %s Evidence: %s", s.nameOf(x.PeerId), x.ConsultId, x.Question, x.Evidence)
 	case *pb.Event_ConsultReplied:
@@ -402,17 +409,55 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunStarted:
-		s.runGoal[ev.RunId] = s.goalNow()
-	case *pb.Event_RunFinished:
-		goal := s.runGoal[ev.RunId]
+		r := &spent{who: b.RunStarted.MemberId, task: ev.TaskId, goal: s.goalNow()}
 		if t := s.task(ev.TaskId); t != nil {
-			goal = t.goal
-		} else if goal == "" {
-			goal = s.goalNow() // the run that started it
+			r.goal = t.goal
 		}
-		delete(s.runGoal, ev.RunId)
-		s.spend = append(s.spend, spent{ev.ActorId, goal, at, b.RunFinished.GetCost().GetMicros()})
+		s.running[ev.RunId] = r
+	case *pb.Event_RunFinished:
+		s.ended(ev.RunId, ev.ActorId, ev.TaskId, at, b.RunFinished.Cost, b.RunFinished.Tokens)
+	case *pb.Event_RunCostRecorded:
+		if r := s.running[ev.RunId]; r != nil {
+			r.micros, r.tokens = b.RunCostRecorded.GetCost().GetMicros(), uncached(b.RunCostRecorded.Tokens)
+		}
+	case *pb.Event_RunInterrupted:
+		// Cut off by orchyd stopping: what is known of its cost is all there
+		// will be. One the person stops still finishes.
+		if r := s.running[ev.RunId]; r != nil && ev.ActorId == daemon {
+			r.at = at
+			s.spend = append(s.spend, *r)
+			delete(s.running, ev.RunId)
+		}
 	}
+}
+
+// ended settles what a run cost.
+func (s *state) ended(run, who, taskID string, at time.Time, cost *pb.Money, tokens *pb.TokenUsage) {
+	x := spent{who: who, task: taskID}
+	if r := s.running[run]; r != nil {
+		x.goal = r.goal
+	}
+	if t := s.task(taskID); t != nil {
+		x.goal = t.goal
+	} else if x.goal == "" {
+		x.goal = s.goalNow() // the run that started it
+	}
+	x.at, x.micros, x.tokens = at, cost.GetMicros(), uncached(tokens)
+	s.spend = append(s.spend, x)
+	delete(s.running, run)
+}
+
+func uncached(t *pb.TokenUsage) int64 { return t.GetInput() + t.GetOutput() + t.GetCacheWrite() }
+
+// taskBudget is how many tokens a task may use before it has to be planned
+// again, and how many it has used since it last was.
+func (s *state) taskBudget(t *task) (limit, used int64) {
+	for _, x := range s.spend {
+		if x.task == t.id && !x.at.Before(t.planned) {
+			used += x.tokens
+		}
+	}
+	return int64(s.settings.GetTaskBudgetFactor() * float64(t.contract.GetEstimate().GetTokens())), used
 }
 
 // withDetail is why a task moved, as the crew needs it.

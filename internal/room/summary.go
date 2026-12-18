@@ -26,14 +26,23 @@ func (r *Room) Spent(ctx context.Context, since time.Time) (map[pb.Provider]int6
 	if err != nil {
 		return nil, err
 	}
-	out, by := map[pb.Provider]int64{}, map[string]pb.Provider{}
+	out, by, sofar := map[pb.Provider]int64{}, map[string]pb.Provider{}, map[string]int64{}
 	for _, ev := range evs {
 		switch b := ev.Body.(type) {
 		case *pb.Event_RunStarted:
 			by[ev.RunId] = b.RunStarted.Provider
+		case *pb.Event_RunCostRecorded:
+			sofar[ev.RunId] = b.RunCostRecorded.GetCost().GetMicros()
 		case *pb.Event_RunFinished:
 			if !ev.At.AsTime().Before(since) {
 				out[by[ev.RunId]] += b.RunFinished.GetCost().GetMicros()
+			}
+			delete(sofar, ev.RunId)
+		case *pb.Event_RunInterrupted:
+			// Cut off by orchyd stopping, so it never finishes.
+			if micros, ok := sofar[ev.RunId]; ok && ev.ActorId == "orchyd" && !ev.At.AsTime().Before(since) {
+				out[by[ev.RunId]] += micros
+				delete(sofar, ev.RunId)
 			}
 		}
 	}

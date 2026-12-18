@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 type Role string
@@ -98,3 +99,11 @@ func CheckModel(id string) error {
 func BelowOpus(id string) bool {
 	return strings.HasPrefix(id, "claude-sonnet-") || strings.HasPrefix(id, "claude-haiku-")
 }
+
+// Busy is a provider's answer when it wants fewer calls for a while.
+type Busy struct {
+	After time.Duration // what it asked for, 0 if it didn't say
+	Why   string
+}
+
+func (b *Busy) Error() string { return b.Why }

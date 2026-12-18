@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,6 +30,7 @@ import (
 const (
 	maxOutput = 16_000           // tokens one call may write, thinking included
 	idleVM    = 10 * time.Minute // a VM unused this long gives its memory back
+	busyWait  = 10 * time.Second // after the first refusal for being busy, longer each time
 	maxCuts   = 3                // times orchyd may stop under one agent before it isn't woken again
 )
 
@@ -48,6 +51,9 @@ type Crew struct {
 	// Hands, if set, makes the place this room's code is worked on.
 	Hands func(Office, *pb.RepoBinding, pb.Isolation) Hands
 	hands Hands // nil without a repository
+
+	// Governor is shared with every other room.
+	Governor *Governor
 
 	// Notify, if set, tells the person about a decision waiting on them, and
 	// Settled that it no longer is. Both may take a while.
@@ -80,6 +86,7 @@ type Crew struct {
 type live struct {
 	who, task string
 	micros    int64
+	recorded  int64 // how much of it is in the record already, in case it never finishes
 	usage     model.Usage
 	capped    string // the cap that ended it
 	finished  bool   // its task was handed in
@@ -90,7 +97,7 @@ type live struct {
 // New makes a room's crew. providers returns the model provider for a member,
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
-	return &Crew{room: r, providers: providers, now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
+	return &Crew{room: r, providers: providers, Governor: NewGovernor(0, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
 		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
 }
 
@@ -179,6 +186,12 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 		case id := <-c.done:
 			delete(c.busy, id)
 		case <-tick.C:
+			c.liveMu.Lock()
+			runs := slices.Collect(maps.Keys(c.live))
+			c.liveMu.Unlock()
+			for _, run := range runs {
+				c.recordCost(run)
+			}
 			if c.hands != nil {
 				go c.hands.StopIdle(idleVM)
 			}
@@ -502,7 +515,18 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 			goal += l.micros
 		}
 	}
+	var now int64
+	if t != nil {
+		for _, l := range c.live {
+			if l.task == t.id {
+				now += l.usage.Input + l.usage.Output + l.usage.CacheWrite
+			}
+		}
+	}
 	c.liveMu.Unlock()
+	if limit, all := c.Governor.today(); limit > 0 && all >= limit {
+		return fmt.Sprintf("the %s daily cap across all rooms", dollars(limit)), limit, all
+	}
 	if limit = s.settings.GetDailyCap().GetMicros(); spent >= limit {
 		return fmt.Sprintf("the room's %s daily cap", dollars(limit)), limit, spent
 	}
@@ -513,6 +537,11 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 	}
 	if t != nil && s.goal != nil && s.goal.id == t.goal && s.goal.budget > 0 && goal >= s.goal.budget {
 		return fmt.Sprintf("the goal's %s budget", dollars(s.goal.budget)), s.goal.budget, goal
+	}
+	if t != nil && !t.pr.open {
+		if most, used := s.taskBudget(t); most > 0 && used+now >= most {
+			return taskBudget + t.id, most, used + now
+		}
 	}
 	return "", 0, 0
 }
@@ -532,11 +561,26 @@ func (c *Crew) overCap(ctx context.Context, s *state, id, taskID string) (bool, 
 		Scope: name, Budget: &pb.Money{Micros: limit}, Spent: &pb.Money{Micros: spent}}}}); err != nil {
 		return true, err
 	}
+	if strings.HasPrefix(name, taskBudget) {
+		return true, c.replan(ctx, s.task(taskID), limit, spent)
+	}
 	if strings.HasPrefix(name, "the goal's") {
 		c.told[key] = true
 		return true, c.askForBudget(ctx, s, limit, spent)
 	}
 	return true, c.tell(ctx, key, fmt.Sprintf("Today's spend reached %s (%s), so what's waiting is on hold. Raise it to go on now; otherwise it carries on after midnight.", name, dollars(spent)))
+}
+
+// taskBudget starts the name of a cap that is a task's own.
+const taskBudget = "the budget of "
+
+// replan stops a task that used more than it was planned to take: more effort
+// isn't the answer (PLAN: Staying on task).
+func (c *Crew) replan(ctx context.Context, t *task, limit, used int64) error {
+	_, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_BLOCKED,
+		Reason: "It took more work than planned, so it needs a new plan.",
+		Detail: fmt.Sprintf("It used %d tokens; its estimate allows %d. Don't just raise the estimate: split it, change the approach or narrow the criteria.", used, limit)}}})
+	return err
 }
 
 // tell posts a message from orchyd, once per key.
@@ -546,6 +590,13 @@ func (c *Crew) tell(ctx context.Context, key, text string) error {
 	}
 	c.told[key] = true
 	return c.say(ctx, daemon, "", text)
+}
+
+// Say posts something orchyd has to say to the room.
+func (c *Crew) Say(ctx context.Context, text string) {
+	if err := c.say(ctx, daemon, "", text); err != nil {
+		c.oops(err)
+	}
 }
 
 func (c *Crew) say(ctx context.Context, who, run, text string) error {
@@ -569,6 +620,7 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 	defer c.end(run)
 	err := c.turn(ctx, id, run, why, fin)
 	if life.Err() != nil {
+		c.recordCost(run)
 		return
 	}
 	var said string
@@ -660,7 +712,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 			return err
 		}
 		began := time.Now()
-		resp, err := provider.Complete(ctx, req)
+		resp, err := c.complete(ctx, cfg.Provider, provider, req)
 		took += time.Since(began)
 		fin.LatencyMs = took.Milliseconds() / int64(n)
 		if err != nil {
@@ -715,6 +767,22 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 }
 
+// complete makes one model call, waiting out the provider's rate limit, which
+// holds every room back and not just this one.
+func (c *Crew) complete(ctx context.Context, p pb.Provider, to model.Provider, req *model.Request) (*model.Response, error) {
+	for try := 1; ; try++ {
+		if err := c.Governor.wait(ctx, p); err != nil {
+			return nil, err
+		}
+		resp, err := to.Complete(ctx, req)
+		var busy *model.Busy
+		if !errors.As(err, &busy) || try == 5 {
+			return resp, err
+		}
+		c.Governor.hold(p, max(busy.After, time.Duration(try)*busyWait))
+	}
+}
+
 // begin, Spent, bill and end follow what a run costs while it is under way.
 func (c *Crew) begin(run, who, taskID string) {
 	c.liveMu.Lock()
@@ -730,6 +798,7 @@ func (c *Crew) end(run string) {
 
 // Spent adds one model call to a run.
 func (c *Crew) Spent(run string, u model.Usage, micros int64) {
+	c.Governor.add(micros)
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
 	if l := c.live[run]; l != nil {
@@ -741,6 +810,28 @@ func (c *Crew) Spent(run string, u model.Usage, micros int64) {
 	}
 }
 
+// recordCost puts what a run has cost so far in the record, so that orchyd
+// stopping in the middle of it doesn't lose the figure.
+func (c *Crew) recordCost(run string) {
+	c.liveMu.Lock()
+	l := c.live[run]
+	if l == nil || l.micros <= l.recorded {
+		c.liveMu.Unlock()
+		return
+	}
+	l.recorded = l.micros
+	ev := &pb.Event{ActorId: l.who, TaskId: l.task, RunId: run, Body: &pb.Event_RunCostRecorded{RunCostRecorded: &pb.RunCostRecorded{
+		Cost: &pb.Money{Micros: l.micros}, Tokens: tokens(l.usage)}}}
+	c.liveMu.Unlock()
+	if _, err := c.room.Append(context.Background(), ev); err != nil {
+		c.oops(err)
+	}
+}
+
+func tokens(u model.Usage) *pb.TokenUsage {
+	return &pb.TokenUsage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite}
+}
+
 // bill writes a run's total into its last event, and clears the running
 // figure so it isn't counted twice.
 func (c *Crew) bill(run string, fin *pb.RunFinished) {
@@ -748,7 +839,7 @@ func (c *Crew) bill(run string, fin *pb.RunFinished) {
 	defer c.liveMu.Unlock()
 	if l := c.live[run]; l != nil {
 		fin.Cost = &pb.Money{Micros: l.micros}
-		fin.Tokens = &pb.TokenUsage{Input: l.usage.Input, Output: l.usage.Output, CacheRead: l.usage.CacheRead, CacheWrite: l.usage.CacheWrite}
+		fin.Tokens = tokens(l.usage)
 		l.micros = 0
 	}
 }

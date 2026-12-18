@@ -160,7 +160,7 @@ func workshop(t *testing.T, b *bench, director, reviewer *model.Fake, budgetUSD 
 	s := &scene{t: t, r: r, fake: director}
 	t.Cleanup(func() { s.stop(); r.Close() })
 	s.add(person, &pb.Event{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "test", Repo: &pb.RepoBinding{Url: "/src", BaseBranch: "main"},
-		Settings: &pb.RoomSettings{DailyCap: micros(20), HopLimit: 8, FixAttempts: 2}}}})
+		Settings: &pb.RoomSettings{DailyCap: micros(20), HopLimit: 8, FixAttempts: 2, PeerConsults: 2}}}})
 	join := func(id string, role pb.Role, p pb.Provider) {
 		s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
 			Name: strings.ToUpper(id[:1]) + id[1:], Role: role, Provider: p, Model: "claude-opus-5-5"}}}})

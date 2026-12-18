@@ -220,6 +220,11 @@ export function applyEvent(ev: Event) {
         row(r, ev, "EVENT", `${verb}${option}: ${a?.summary ?? b.value.approvalId}`);
         break;
       }
+      case "runCostRecorded": {
+        const x = r.runs[ev.runId];
+        if (x) { x.cost = usd(b.value.cost); x.tokensIn = num(b.value.tokens?.input) + num(b.value.tokens?.cacheWrite); x.tokensOut = num(b.value.tokens?.output); }
+        break;
+      }
       case "pullRequestChanged": {
         const t = r.tasks[ev.taskId];
         const state = ({

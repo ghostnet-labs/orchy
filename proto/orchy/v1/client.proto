@@ -67,6 +67,12 @@ message Command {
     ArchiveRoom archive_room = 30;
     SetRoomPriority set_room_priority = 31;
     SetMonthlyLimit set_monthly_limit = 32; // for every room; room_id is empty
+    SetDailyCap set_daily_cap = 33; // for every room; room_id is empty
+    RestoreRoom restore_room = 34;
+    DeleteRoom delete_room = 35;
+    DismissNotice dismiss_notice = 36;
+    PauseAll pause_all = 37; // for every room; room_id is empty
+    ResumeAll resume_all = 38; // for every room; room_id is empty
   }
 }
 
@@ -162,10 +168,31 @@ message CreateRoom {
   string name = 1;
   RepoBinding repo = 2;
   Isolation isolation = 3;
-  string template_id = 4;
+  string template_id = 4; // a room whose crew and settings to start with
 }
 
 message ArchiveRoom {}
+
+message RestoreRoom {}
+
+// Deletes an archived room for good: its record, its work and its VM.
+message DeleteRoom {
+  string name = 1; // typed by the person, to be sure
+}
+
+message DismissNotice {
+  string notice_id = 1;
+  string reason = 2;
+}
+
+message PauseAll {}
+
+message ResumeAll {}
+
+// What all rooms together may spend in a day. Zero means no cap beyond theirs.
+message SetDailyCap {
+  Money limit = 1;
+}
 
 // The monthly spend limit the person set with a provider, so that orchy can
 // show what is left of it. Zero means none.

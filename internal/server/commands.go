@@ -25,6 +25,12 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		}
 		return &pb.CommandResult{Ok: true}
 	}
+	if x := cmd.GetSetDailyCap(); x != nil {
+		if err := s.saveLimit(dailyCap, x.GetLimit().GetMicros()); err != nil {
+			return &pb.CommandResult{Message: err.Error()}
+		}
+		return &pb.CommandResult{Ok: true}
+	}
 	if x := cmd.GetCreateRoom(); x != nil {
 		id, err := s.create(ctx, x)
 		if err != nil {

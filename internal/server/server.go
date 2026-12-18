@@ -127,6 +127,15 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, out)
 	})
+	mux.HandleFunc("GET /api/cap", func(w http.ResponseWriter, r *http.Request) {
+		now := time.Now()
+		spent, err := s.SpentSince(r.Context(), time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]float64{"limit": float64(s.DailyCap()) / 1e6, "spent": float64(spent) / 1e6})
+	})
 	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })
 	if s.ui != nil {
 		mux.Handle("GET /", spa(s.ui))

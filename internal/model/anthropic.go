@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -130,8 +133,12 @@ func readable(err error) error {
 	switch e.StatusCode {
 	case http.StatusUnauthorized:
 		return errors.New("Anthropic refused the key; check orchy's key in the Anthropic console and the Keychain")
-	case http.StatusTooManyRequests:
-		return errors.New("Anthropic's rate limit is reached; try again in a minute")
+	case http.StatusTooManyRequests, 529:
+		if strings.Contains(e.RawJSON(), "enforced_spend_limit_reached") {
+			break // not until next month; the message says when
+		}
+		after, _ := strconv.Atoi(e.Response.Header.Get("Retry-After"))
+		return &Busy{After: time.Duration(after) * time.Second, Why: "Anthropic is busy or its rate limit is reached; try again in a few minutes"}
 	}
 	var body struct {
 		Error struct{ Message string }

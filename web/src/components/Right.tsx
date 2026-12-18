@@ -106,8 +106,8 @@ export function LiveRun() {
           </div>
           <div class="figures m">
             <div><div class="lbl">Elapsed</div><div>{dur(elapsed())}</div></div>
-            <div><div class="lbl">Tokens</div><div>{r()!.end ? tokens(r()!.tokensIn + r()!.tokensOut) : "…"}</div></div>
-            <div><div class="lbl">Cost</div><div>{r()!.end ? money(r()!.cost) : "…"}</div></div>
+            <div><div class="lbl">Tokens</div><div>{r()!.end || r()!.cost ? tokens(r()!.tokensIn + r()!.tokensOut) : "…"}</div></div>
+            <div><div class="lbl">Cost</div><div>{r()!.end || r()!.cost ? money(r()!.cost) : "…"}</div></div>
           </div>
         </div>
         <div class="trace">

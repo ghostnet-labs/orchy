@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,27 +94,70 @@ func (s *Server) limits() (map[string]int64, error) {
 	return out, json.Unmarshal(b, &out)
 }
 
-func (s *Server) setLimit(x *pb.SetMonthlyLimit) error {
-	micros := x.GetLimit().GetMicros()
-	if micros < 0 || micros > 1_000_000_000_000 {
-		return errors.New("the monthly limit must be between $0 and $1,000,000")
+// dailyCap is the key in limits.json of what all rooms may spend in a day.
+const dailyCap = "daily"
+
+// DailyCap is what all rooms together may spend in a day, 0 for no cap.
+func (s *Server) DailyCap() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.limits()
+	if err != nil {
+		log.Printf("the daily cap can't be read, so nothing may be spent: %v", err)
+		return 1
 	}
-	for _, p := range providers {
-		if p.pb != x.Provider {
+	return all[dailyCap]
+}
+
+// SpentSince adds up what every real room has spent since a time.
+func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64, err error) {
+	ids, err := s.RoomIDs()
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		if strings.HasPrefix(id, DemoPrefix) {
 			continue
 		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		all, err := s.limits()
+		r, err := s.Room(id)
 		if err != nil {
-			return err
+			return 0, err
 		}
-		all[p.id] = micros
-		b, err := json.Marshal(all)
+		by, err := r.Spent(ctx, since)
 		if err != nil {
-			return err
+			return 0, err
 		}
-		return os.WriteFile(s.limitsFile(), b, 0o600)
+		for _, n := range by {
+			micros += n
+		}
+	}
+	return micros, nil
+}
+
+// saveLimit changes one entry of limits.json.
+func (s *Server) saveLimit(key string, micros int64) error {
+	if micros < 0 || micros > 1_000_000_000_000 {
+		return errors.New("the limit must be between $0 and $1,000,000")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.limits()
+	if err != nil {
+		return err
+	}
+	all[key] = micros
+	b, err := json.Marshal(all)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(s.limitsFile(), b, 0o600)
+}
+
+func (s *Server) setLimit(x *pb.SetMonthlyLimit) error {
+	for _, p := range providers {
+		if p.pb == x.Provider {
+			return s.saveLimit(p.id, x.GetLimit().GetMicros())
+		}
 	}
 	return fmt.Errorf("no provider %v", x.Provider)
 }

@@ -130,7 +130,13 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 
 	// Recent talk fills what is left of the cap, newest kept, at a safe three
 	// characters a token.
-	room := contextCap(me)*3 - b.Len() - len(end)
+	most := contextCap(me)
+	for _, w := range why {
+		if n := int(s.settings.GetConsultTokens()); n > 0 && strings.Contains(w, " opened consult ") {
+			most = min(most, n) // a second opinion is meant to be quick
+		}
+	}
+	room := most*3 - b.Len() - len(end)
 	var recent []string
 	from := len(s.talk)
 	for from > 0 && len(recent) < recentTalk {

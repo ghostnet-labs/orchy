@@ -142,6 +142,9 @@ var tools = []tool{
 			case m.id == c.me.id:
 				return "", errors.New("that is you; ask someone else")
 			}
+			if most := int(c.s.settings.GetPeerConsults()); c.s.asked[c.me.id] >= most {
+				return "", fmt.Errorf("you have had %s on this, which is the limit; decide with what you know, or say what you need and stop", plural(most, "second opinion"))
+			}
 			id := fmt.Sprintf("C-%d", len(c.s.consults)+1)
 			return id + " opened; you'll wake with the answer.", c.add(&pb.Event{ThreadId: id, Body: &pb.Event_ConsultOpened{ConsultOpened: &pb.ConsultOpened{
 				ConsultId: id, PeerId: m.id, Question: c.in.Question, Evidence: c.in.Evidence, Theory: c.in.Theory}}})

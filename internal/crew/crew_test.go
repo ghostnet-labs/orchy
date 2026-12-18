@@ -32,7 +32,7 @@ func play(t *testing.T, capUSD float64, steps ...model.Step) *scene {
 	}
 	s := &scene{t: t, r: r, fake: model.NewFake(steps...)}
 	t.Cleanup(func() { s.stop(); r.Close() })
-	s.add(person, &pb.Event{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "test", Settings: &pb.RoomSettings{DailyCap: micros(capUSD), HopLimit: 4}}}})
+	s.add(person, &pb.Event{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "test", Settings: &pb.RoomSettings{DailyCap: micros(capUSD), HopLimit: 4, PeerConsults: 2}}}})
 	for id, role := range map[string]pb.Role{"morgan": pb.Role_ROLE_DIRECTOR, "rowan": pb.Role_ROLE_REVIEWER, "kai": pb.Role_ROLE_ENGINEER} {
 		s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
 			Name: strings.ToUpper(id[:1]) + id[1:], Role: role, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5"}}}})

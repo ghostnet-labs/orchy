@@ -41,7 +41,7 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	}))
 	defer api.Close()
 	dir := t.TempDir()
-	h := New(InVM(Config{Upstream: api.URL, Dir: dir, From: src, Base: "main", Key: func() (string, error) { return "k", nil }}, "test-"+os.Getenv("ORCHY_VM"), kind), &office{})
+	h := New(InVM(Config{Upstream: api.URL, Dir: dir, From: src, Base: "main", Key: func() (string, error) { return "k", nil }}, "test-"+os.Getenv("ORCHY_VM"), kind, nil), &office{})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	defer func() {

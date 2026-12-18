@@ -24,6 +24,7 @@ message Event {
     RoomPaused room_paused = 22;
     RoomResumed room_resumed = 23;
     RoomArchived room_archived = 24;
+    RoomRestored room_restored = 25;
 
     // Members
     MemberJoined member_joined = 30;
@@ -77,6 +78,7 @@ message Event {
     ApprovalAnswered approval_answered = 93;
     GateExecuted gate_executed = 94;
     PullRequestChanged pull_request_changed = 95;
+    PullRequestCommented pull_request_commented = 96;
 
     // Runs
     RunStarted run_started = 100;
@@ -85,6 +87,7 @@ message Event {
     RunInterrupted run_interrupted = 103;
     RunFinished run_finished = 104;
     RunForked run_forked = 105;
+    RunCostRecorded run_cost_recorded = 106;
 
     // Spend and limits
     BudgetExceeded budget_exceeded = 110;
@@ -125,6 +128,10 @@ message RoomSettings {
   int32 needs_you_reminder_minutes = 9;
   int32 summary_after_messages = 10;
   int64 summary_after_tokens = 11;
+  // Package registries a VM may reach, by hostname. Empty means none.
+  repeated string registries = 12;
+  // The hour, local time, of the Director's daily digest: 1 to 24, 0 for none.
+  int32 digest_hour = 13;
 }
 
 message RoomCreated {
@@ -147,6 +154,8 @@ message RoomPaused {
 message RoomResumed {}
 
 message RoomArchived {}
+
+message RoomRestored {}
 
 // ---- Members ----
 
@@ -451,6 +460,15 @@ message GateExecuted {
   bool failed = 5;
 }
 
+// Someone who may write to the repository commented on a task's pull request.
+message PullRequestCommented {
+  string url = 1;
+  string comment_id = 2;
+  string author = 3;
+  string text = 4;
+  string path = 5; // the file it is on, if any
+}
+
 enum PullRequestState {
   PULL_REQUEST_STATE_UNSPECIFIED = 0;
   PULL_REQUEST_STATE_RETRYING = 1; // a check broke for no fault of the code and was started again
@@ -508,6 +526,13 @@ message RunFinished {
   string check = 6;
   int32 lines_added = 7;
   int32 lines_removed = 8;
+}
+
+// What a run under way has cost so far, all of it. It counts only if the run
+// never finishes: RunFinished has the whole figure.
+message RunCostRecorded {
+  Money cost = 1;
+  TokenUsage tokens = 2;
 }
 
 message RunForked {

@@ -120,6 +120,7 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 
 	end, err := c.harness(ctx, life, run, s, me, t, why, fin, add)
 	if life.Err() != nil {
+		c.recordCost(run)
 		return
 	}
 	c.liveMu.Lock()
@@ -156,7 +157,14 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	}
 	c.bill(run, fin)
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunFinished{RunFinished: fin}})
-	if blocked != "" && l.capped == "" {
+	if strings.HasPrefix(l.capped, taskBudget) {
+		if s, err := c.state(life); err == nil {
+			limit, used := s.taskBudget(s.task(t.id))
+			if err := c.replan(life, t, limit, used); err != nil {
+				c.oops(err)
+			}
+		}
+	} else if blocked != "" && l.capped == "" {
 		add(&pb.Event{ActorId: daemon, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_BLOCKED, Reason: blocked}}})
 	}
 	if s, err := c.state(life); err == nil {
