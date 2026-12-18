@@ -493,7 +493,7 @@ const where = `dir="$HOME/work/$1"`
 // Cancelling ctx stops it at its next step.
 func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error) {
 	var end Event
-	if err := h.repo.refresh(ctx); err != nil {
+	if err := h.Refresh(ctx); err != nil {
 		return end, err
 	}
 	branches := []string{h.repo.base}
@@ -512,10 +512,10 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 	// reset, is cloned and picks up any commits already collected.
 	name, email := h.repo.author(ctx, job.Author)
 	home, err := h.must(ctx, "getting the code", where+`
+		curl -sf "$ORCHYD/code.bundle" -o "/tmp/$1.bundle"
 		if [ ! -d "$dir/.git" ]; then
 			mkdir -p "$HOME/work"; rm -rf "$dir"
-			curl -sf "$ORCHYD/code.bundle" -o "/tmp/$1.bundle"
-			git clone -q -b "$2" "/tmp/$1.bundle" "$dir"; rm "/tmp/$1.bundle"
+			git clone -q -b "$2" "/tmp/$1.bundle" "$dir"
 			cd "$dir"
 			git config user.name "$5"; git config user.email "$6"
 			if git rev-parse -q --verify "refs/remotes/origin/$3" >/dev/null; then git checkout -q -B "$3" "origin/$3"
@@ -523,7 +523,9 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 			git branch -q --unset-upstream 2>/dev/null || true
 			if [ -d .githooks ]; then git config core.hooksPath .githooks; fi # the repository's own checks on commits
 		fi
-		cd "$dir"; pwd`, job.Task, h.repo.base, job.Branch, job.Start, name, email)
+		cd "$dir"
+		git fetch -q "/tmp/$1.bundle" "+refs/heads/$2:refs/remotes/origin/$2"; rm "/tmp/$1.bundle" # the base may have moved on
+		pwd`, job.Task, h.repo.base, job.Branch, job.Start, name, email)
 	if err != nil {
 		return end, err
 	}
@@ -649,8 +651,23 @@ func (h *Hands) Tree(ctx context.Context, branch string) (string, error) {
 	return git(ctx, h.repo.dir, "ls-tree", "-r", "--name-only", "refs/heads/"+branch)
 }
 
-// Refresh updates orchyd's copy of the base branch.
-func (h *Hands) Refresh(ctx context.Context) error { return h.repo.refresh(ctx) }
+// Refresh updates orchyd's copy of the base branch: from GitHub if the
+// repository is there, where finished work lands, and from the person's clone
+// if it isn't or has never been reached.
+func (h *Hands) Refresh(ctx context.Context) error {
+	if name := h.GitHub(ctx); name != "" {
+		if err := h.repo.open(ctx); err != nil {
+			return err
+		}
+		base := "refs/heads/" + h.repo.base
+		fctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		if _, err := git(fctx, h.repo.dir, append(asHelper, "fetch", "--quiet", "--no-tags", "--", h.address(name), "+"+base+":"+base)...); err == nil || h.repo.has(ctx, h.repo.base) {
+			return ctx.Err()
+		}
+	}
+	return h.repo.refresh(ctx)
+}
 
 // Change is what a branch holds compared with base.
 func (h *Hands) Change(ctx context.Context, base, branch string) (Change, error) {

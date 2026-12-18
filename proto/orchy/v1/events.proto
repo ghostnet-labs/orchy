@@ -76,6 +76,7 @@ message Event {
     ApprovalReminded approval_reminded = 92;
     ApprovalAnswered approval_answered = 93;
     GateExecuted gate_executed = 94;
+    PullRequestChanged pull_request_changed = 95;
 
     // Runs
     RunStarted run_started = 100;
@@ -416,6 +417,9 @@ message PullRequest {
   string commit = 4;
   string title = 5;
   string body = 6;
+  // For a fix to one already open: where it is, and the commit it replaces.
+  string url = 7;
+  string replaces = 8;
 }
 
 message ApprovalReminded {
@@ -444,6 +448,25 @@ message GateExecuted {
   string result = 3;
   string url = 4;
   bool failed = 5;
+}
+
+enum PullRequestState {
+  PULL_REQUEST_STATE_UNSPECIFIED = 0;
+  PULL_REQUEST_STATE_RETRYING = 1; // a check broke for no fault of the code and was started again
+  PULL_REQUEST_STATE_FAILED = 2;
+  PULL_REQUEST_STATE_PASSED = 3; // every check passed, and it isn't merging by itself
+  PULL_REQUEST_STATE_MERGED = 4;
+  PULL_REQUEST_STATE_CLOSED = 5; // without merging
+}
+
+// What orchyd saw happen to a task's pull request on GitHub.
+message PullRequestChanged {
+  string url = 1;
+  PullRequestState state = 2;
+  string commit = 3;
+  repeated string checks = 4; // the ones it is about
+  string text = 5; // in words, for the room
+  string log = 6; // the end of the failed checks' logs
 }
 
 // ---- Runs ----

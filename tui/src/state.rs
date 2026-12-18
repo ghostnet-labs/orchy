@@ -396,6 +396,7 @@ impl Room {
                 let gap = if what.starts_with('“') { " " } else { ": " };
                 self.row(at, Kind::Event, actor, format!("{verb}{gap}{what}"));
             }
+            Body::PullRequestChanged(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.text, b.url)),
             Body::GateExecuted(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.result, b.url).trim_end().to_string()),
             Body::RunStarted(b) => self.runs.push(Run {
                 id: ev.run_id,

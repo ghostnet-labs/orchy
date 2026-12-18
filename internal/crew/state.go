@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
 
@@ -22,7 +24,8 @@ type state struct {
 	paused             bool
 	members            map[string]*member
 	order              []string
-	goal               *goal
+	goal               *goal             // the latest
+	goals              map[string]string // every goal's title
 	tasks              []*task
 	queue              []*queueItem
 	decisions          []string
@@ -54,8 +57,19 @@ type task struct {
 	state                          pb.TaskState
 	contract                       *pb.Contract
 	deps                           []string
-	sent                           int    // times a review sent it back
-	pr                             string // its pull request, once opened
+	sent                           int // times a review or its pull request's checks sent it back
+	pr                             pull
+}
+
+// pull is a task's pull request, once there is one.
+type pull struct {
+	*pb.PullRequest // as last approved, with its url
+	since           time.Time
+	open, merged    bool // on GitHub
+	retries         int  // times its checks were started again at this commit
+	retried         time.Time
+	settled         bool   // this commit's checks have been dealt with
+	log             string // why they failed
 }
 
 var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
@@ -69,11 +83,11 @@ func (t *task) branch() string {
 	return "orchy/" + strings.Trim(strings.ToLower(t.id)+"-"+slug, "-")
 }
 
-// start is the branch a task begins from: the last task it depends on, whose
+// start is the branch a task begins from: the last task it depends on whose
 // work isn't in the base branch yet, or the base branch.
 func (s *state) start(t *task) string {
 	for i := len(t.deps) - 1; i >= 0; i-- {
-		if d := s.task(t.deps[i]); d != nil && d.state == pb.TaskState_TASK_STATE_DONE {
+		if d := s.task(t.deps[i]); d != nil && d.state == pb.TaskState_TASK_STATE_DONE && !d.pr.merged {
 			return d.branch()
 		}
 	}
@@ -81,15 +95,13 @@ func (s *state) start(t *task) string {
 }
 
 // ready is the next task an Engineer can work on: one already begun, else the
-// first whose dependencies are done.
+// first whose dependencies are done. It is one of the active goal's, or one
+// whose open pull request needs fixing, whatever became of its goal.
 func (s *state) ready(owner string) *task {
-	if s.goal == nil || s.goal.state != pb.GoalState_GOAL_STATE_ACTIVE {
-		return nil
-	}
 	for _, want := range []pb.TaskState{pb.TaskState_TASK_STATE_DOING, pb.TaskState_TASK_STATE_TODO} {
 	next:
 		for _, t := range s.tasks {
-			if t.owner != owner || t.goal != s.goal.id || t.state != want {
+			if t.owner != owner || t.state != want || (t.goal != s.goalNow() && !t.pr.open) {
 				continue
 			}
 			for _, id := range t.deps {
@@ -164,7 +176,7 @@ type spent struct {
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, runGoal: map[string]string{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, runGoal: map[string]string{}, goals: map[string]string{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -271,6 +283,7 @@ func (s *state) apply(ev *pb.Event) {
 				break
 			}
 		}
+		s.goals[x.GoalId] = x.Title
 		s.goal = &goal{x.GoalId, x.Title, x.GetBudget().GetMicros(), pb.GoalState_GOAL_STATE_ACTIVE}
 		say(false, " started the goal: %s", x.Title)
 	case *pb.Event_GoalStateChanged:
@@ -285,8 +298,8 @@ func (s *state) apply(ev *pb.Event) {
 			say(false, " raised the goal's budget to %s", dollars(s.goal.budget))
 		}
 	case *pb.Event_VmReset:
-		if s.goal != nil {
-			s.vmGoal = s.goal.id
+		if t := s.task(ev.TaskId); t != nil {
+			s.vmGoal = t.goal
 		}
 	case *pb.Event_TaskCreated:
 		x := b.TaskCreated
@@ -303,7 +316,7 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_TaskStateChanged:
 		if t := s.task(b.TaskStateChanged.TaskId); t != nil {
-			if t.state == pb.TaskState_TASK_STATE_REVIEW && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {
+			if (t.state == pb.TaskState_TASK_STATE_REVIEW || (t.state == pb.TaskState_TASK_STATE_DONE && t.pr.settled)) && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {
 				t.sent++
 			}
 			t.state, t.reason = b.TaskStateChanged.State, b.TaskStateChanged.Reason
@@ -358,12 +371,27 @@ func (s *state) apply(ev *pb.Event) {
 		for _, a := range s.approvals {
 			if a.id == x.ApprovalId {
 				a.done = true
-				if t := s.task(a.task); t != nil && x.Gate == pb.Gate_GATE_OPEN_PR && !x.Failed {
-					t.pr = x.Url
+				if t := s.task(a.task); t != nil && a.pr != nil && !x.Failed {
+					pr := proto.CloneOf(a.pr)
+					pr.Url = x.Url
+					t.pr = pull{PullRequest: pr, open: true, since: at}
 				}
 			}
 		}
 		say(false, " %s %s", x.Result, x.Url)
+	case *pb.Event_PullRequestChanged:
+		x := b.PullRequestChanged
+		if t := s.task(ev.TaskId); t != nil && t.pr.GetUrl() == x.Url {
+			switch x.State {
+			case pb.PullRequestState_PULL_REQUEST_STATE_RETRYING:
+				t.pr.retries, t.pr.retried = t.pr.retries+1, at
+			case pb.PullRequestState_PULL_REQUEST_STATE_FAILED, pb.PullRequestState_PULL_REQUEST_STATE_PASSED:
+				t.pr.settled, t.pr.log = true, x.Log
+			case pb.PullRequestState_PULL_REQUEST_STATE_MERGED, pb.PullRequestState_PULL_REQUEST_STATE_CLOSED:
+				t.pr.open, t.pr.merged = false, x.State == pb.PullRequestState_PULL_REQUEST_STATE_MERGED
+			}
+		}
+		say(false, " %s %s", x.Text, x.Url)
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunStarted:

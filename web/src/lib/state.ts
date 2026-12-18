@@ -4,7 +4,7 @@
 import { createStore, produce } from "solid-js/store";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Event } from "../gen/orchy/v1/events_pb";
-import { ApprovalAnswer, GoalState } from "../gen/orchy/v1/events_pb";
+import { ApprovalAnswer, GoalState, PullRequestState } from "../gen/orchy/v1/events_pb";
 import type { RoomSettings } from "../gen/orchy/v1/events_pb";
 import {
   Effort, Gate, MemberState, MessageKind, OutputStream, Provider, Role, RunKind, RunResult, TaskState,
@@ -23,6 +23,7 @@ export type Settings = {
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
   estMin: number; estTokens: number; files: string[]; behindMin: number; createdAt: number;
+  pr?: { url: string; state: "open" | "failing" | "merged" | "closed" };
 };
 export type Step = { index: number; tool: string; summary: string; at: number; ms: number; failed: boolean };
 export type Line = { seq: bigint; stream: OutputStream; text: string };
@@ -218,7 +219,19 @@ export function applyEvent(ev: Event) {
         row(r, ev, "EVENT", `${verb}${option}: ${a?.summary ?? b.value.approvalId}`);
         break;
       }
-      case "gateExecuted": row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
+      case "pullRequestChanged": {
+        const t = r.tasks[ev.taskId];
+        const state = ({
+          [PullRequestState.RETRYING]: "open", [PullRequestState.PASSED]: "open", [PullRequestState.FAILED]: "failing",
+          [PullRequestState.MERGED]: "merged", [PullRequestState.CLOSED]: "closed",
+        } as const)[b.value.state as number];
+        if (t && state) t.pr = { url: b.value.url, state };
+        row(r, ev, "EVENT", b.value.text, b.value.url.startsWith("https://") ? { link: b.value.url } : {});
+        break;
+      }
+      case "gateExecuted":
+        if (r.tasks[ev.taskId] && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: "open" };
+        row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
       case "runStarted": {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, kind: b.value.kind, model: b.value.model, effort: b.value.effort,

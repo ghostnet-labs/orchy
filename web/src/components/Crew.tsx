@@ -44,14 +44,19 @@ const columns: [TaskState, string][] = [
   [TaskState.DOING, "doing"], [TaskState.REVIEW, "review"], [TaskState.BLOCKED, "blocked"], [TaskState.TODO, "todo"], [TaskState.DONE, "done"],
 ];
 
-// Task board for the active goal.
+// Task board for the active goal, and older tasks whose pull request is still open.
 export function Board() {
+  const shown = () => {
+    const now = goalTasks();
+    const older = room.taskOrder.map((id) => room.tasks[id]).filter((t) => t && !now.includes(t) && (t.pr?.state === "open" || t.pr?.state === "failing"));
+    return [...older, ...now];
+  };
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Tasks">
       <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>{room.goal?.title ?? "no active goal"}</span></div>
       <div class="board">
         <For each={columns}>{([state, label]) => {
-          const tasks = () => goalTasks().filter((t) => t.state === state);
+          const tasks = () => shown().filter((t) => t.state === state);
           return (
             <Show when={tasks().length}>
               <div class="board-col">
@@ -62,6 +67,9 @@ export function Board() {
                       <span class="m">{t.id}</span>
                       <span style={{ color: state === TaskState.DONE ? "var(--muted)" : undefined }}>{t.title}</span>
                       <Show when={t.behindMin > 0}><span class="m" style={{ color: "var(--amber)" }}>+{t.behindMin}m</span></Show>
+                      <Show when={t.pr}>{(pr) => (
+                        <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer" title={`Pull request ${pr().state}`}>#{pr().url.split("/").pop()} {pr().state}</a>
+                      )}</Show>
                       <span class="m" style={{ "margin-left": "auto" }}>{room.members[t.owner]?.name ?? ""}</span>
                     </div>
                   )}</For>

@@ -24,8 +24,8 @@ const today = `# Working in this version of orchy
 `
 
 const withCode = `- An Engineer starts by itself on its next task whose dependencies are done, one at a time, in a VM with no internet. Nothing needs to tell it to begin; messages to it while it works reach it at its next step. So create tasks only when you mean them to start, in the order they should run, and put what it must know in the contract.
-- A finished task's commits stay on its branch in orchyd's copy of the repository. No agent can push. For a repository on GitHub, work lands by pull request: once a goal's work is done and reviewed, the Director proposes one with request_pr, after reading the repository's rules on pull requests and its template (read_file). The person's card shows it in full, so don't ask for it in chat as well. Merged or not, this version can't see what happens to a pull request after it opens, or push more commits to it; don't guess at either.
-- Finished work is usually not in the base branch yet: a task that needs it must name that task in depends_on, or it starts without it. Say so only when it matters.`
+- A finished task's commits stay on its branch in orchyd's copy of the repository. No agent can push. For a repository on GitHub, work lands by pull request: once a goal's work is done and reviewed, the Director proposes one with request_pr, after reading the repository's rules on pull requests and its template (read_file). The person's card shows it in full, so don't ask for it in chat as well. orchyd then follows it: it starts a check again when GitHub couldn't run it, sends the task back to its owner when a check really fails, and records the merge. A fix goes the same way as the first version: reviewed, then proposed with request_pr, which shows the person a card to push it. Don't start a goal or a task for that.
+- Finished work is in the base branch only once its pull request has merged. Until then, a task that needs it must name that task in depends_on, or it starts without it. Say so only when it matters.`
 
 const withoutCode = `- This room has no repository, so no Engineer can work in it and no task can be carried out. You can plan: queue work, start a goal, write tasks with contracts, ask for decisions. Say plainly that it can't run; never suggest it is under way.`
 
@@ -137,16 +137,20 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	return b.String() + end
 }
 
-func board(s *state) []string {
-	if s.goal == nil || s.goal.state != pb.GoalState_GOAL_STATE_ACTIVE {
-		return []string{"No active goal."}
+func board(s *state) (out []string) {
+	if s.goalNow() == "" {
+		out = append(out, "No active goal.")
+	} else {
+		out = append(out, fmt.Sprintf("Active goal: %s (%s of its %s budget spent)", s.goal.title, dollars(s.goalSpent(s.goal.id)), dollars(s.goal.budget)))
 	}
-	out := []string{fmt.Sprintf("Active goal: %s (%s of its %s budget spent)", s.goal.title, dollars(s.goalSpent(s.goal.id)), dollars(s.goal.budget))}
 	for _, t := range s.tasks {
-		if t.goal != s.goal.id {
+		if t.goal != s.goalNow() && !t.pr.open {
 			continue
 		}
 		l := fmt.Sprintf("- %s [%s] %s, owner %s", t.id, short(t.state.String()), t.title, s.nameOf(t.owner))
+		if t.goal != s.goalNow() {
+			l += ", from the goal " + s.goals[t.goal]
+		}
 		if len(t.deps) > 0 {
 			l += ", after " + strings.Join(t.deps, ", ")
 		}
@@ -154,8 +158,11 @@ func board(s *state) []string {
 			l += fmt.Sprintf("; estimate %d min, %d tokens; files: %s; done when: %s",
 				c.GetEstimate().GetMinutes(), c.GetEstimate().GetTokens(), strings.Join(c.Files, ", "), strings.Join(c.Criteria, " | "))
 		}
-		if t.pr != "" {
-			l += "; pull request: " + t.pr
+		switch {
+		case t.pr.merged:
+			l += "; merged: " + t.pr.Url
+		case t.pr.open:
+			l += "; open pull request: " + t.pr.Url
 		}
 		if t.reason != "" && t.reason != "started" {
 			l += "; last word: " + clip(t.reason, 300)

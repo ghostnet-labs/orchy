@@ -73,7 +73,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] One checkout and branch per task, in the VM; its commits kept in `orchyd`'s own copy
 - [x] `orchyd`'s own bare copy of the repository per room, refreshed from your clone; the Director and Reviewer read code from it
 - [x] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
-- [ ] Follow a PR after it opens: see its checks and merge, fix a failure by pushing more commits (behind your approval), and bring the merge back into the base branch
+- [x] Follow a PR after it opens: see its checks and merge, fix a failure by pushing more commits (behind your approval), and bring the merge back into the base branch
+- [ ] Answer review comments left on a PR
 
 **The loop**
 - [ ] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation

@@ -29,10 +29,46 @@ type bench struct {
 	checks []string
 	opened []string
 	open   func() (string, string, error)
+	pull   hands.Pull // how every pull request stands
+	why    map[string]hands.Failure
+	reruns []int64
+	same   bool // proposing again finds no new commit
+}
+
+// stands sets how the pull request looks on GitHub.
+func (b *bench) stands(p hands.Pull) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.pull = p
+}
+func (b *bench) Follow(context.Context, string) (hands.Pull, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.pull.State == "" {
+		return b.pull, errors.New("out of reach")
+	}
+	return b.pull, nil
+}
+func (b *bench) Explain(_ context.Context, _ string, f *hands.Failure) error {
+	why := b.why[f.Name]
+	f.Log, f.Broke = why.Log, why.Broke
+	return nil
+}
+func (b *bench) Rerun(_ context.Context, _ string, run int64) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.reruns = append(b.reruns, run)
+	return nil
 }
 
 func (b *bench) GitHub(context.Context) string { return b.github }
-func (b *bench) Propose(_ context.Context, branch string) (*pb.PullRequest, error) {
+func (b *bench) Propose(_ context.Context, branch string, was *pb.PullRequest) (*pb.PullRequest, error) {
+	if was != nil && b.same {
+		return &pb.PullRequest{Repo: b.github, Base: "main", Head: branch, Commit: was.Commit, Url: was.Url, Replaces: was.Commit}, nil
+	}
+	if was != nil {
+		return &pb.PullRequest{Repo: b.github, Base: "main", Head: branch, Commit: "def", Url: was.Url, Replaces: was.Commit}, nil
+	}
 	return &pb.PullRequest{Repo: b.github, Base: "main", Head: branch, Commit: "abc"}, nil
 }
 func (b *bench) Open(_ context.Context, pr *pb.PullRequest, merge bool) (string, string, error) {
@@ -153,6 +189,7 @@ func workshop(t *testing.T, b *bench, director, reviewer *model.Fake, budgetUSD 
 			return director, nil
 		})
 		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation) Hands { b.office = o; return b }
+		c.every = 5 * time.Millisecond
 		return c.Run(ctx)
 	}
 	s.start()

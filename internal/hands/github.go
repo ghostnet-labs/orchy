@@ -48,8 +48,8 @@ func (h *Hands) GitHub(ctx context.Context) string {
 
 // Propose works out the pull request a branch would make, and tries it as far
 // as it can without changing anything, so that the person is only asked about
-// one that can be opened.
-func (h *Hands) Propose(ctx context.Context, branch string) (*pb.PullRequest, error) {
+// one that can be opened. With was, it is a fix to that one, still open.
+func (h *Hands) Propose(ctx context.Context, branch string, was *pb.PullRequest) (*pb.PullRequest, error) {
 	pr := &pb.PullRequest{Repo: h.GitHub(ctx), Base: h.repo.base, Head: branch}
 	if pr.Repo == "" {
 		return nil, errors.New("this room's repository isn't on GitHub, so there is nowhere to open a pull request")
@@ -59,7 +59,9 @@ func (h *Hands) Propose(ctx context.Context, branch string) (*pb.PullRequest, er
 		return nil, fmt.Errorf("orchyd has no branch %s yet", branch)
 	}
 	pr.Commit = strings.TrimSpace(tip)
-	if open, err := h.openPR(ctx, pr); err != nil {
+	if was != nil {
+		pr.Url, pr.Replaces = was.Url, was.Commit
+	} else if open, err := h.openPR(ctx, pr); err != nil {
 		return nil, err
 	} else if open != nil {
 		return nil, fmt.Errorf("%s already has an open pull request: %s", branch, open.URL)
@@ -86,8 +88,22 @@ func (h *Hands) Propose(ctx context.Context, branch string) (*pb.PullRequest, er
 
 // Open pushes the approved commit and opens its pull request, which merges by
 // itself once its checks pass if merge is set. Doing it twice opens one. The
-// note says what didn't go as asked, though the pull request is open.
+// note says what didn't go as asked, though the pull request is open. A fix to
+// one already open replaces its commit, title and description instead.
 func (h *Hands) Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link, note string, err error) {
+	if pr.Url != "" {
+		at, err := pullPath(pr.Url)
+		if err != nil {
+			return "", "", err
+		}
+		if err := h.push(ctx, pr, false); err != nil {
+			return "", "", err
+		}
+		if err := h.gh(ctx, "PATCH", at, map[string]any{"title": pr.Title, "body": pr.Body}, nil); err != nil {
+			note = "its title and description are still the old ones: " + err.Error()
+		}
+		return pr.Url, note, nil
+	}
 	open, err := h.openPR(ctx, pr)
 	if err != nil {
 		return "", "", err
@@ -97,13 +113,13 @@ func (h *Hands) Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link,
 			return "", "", err
 		}
 		open = &opened{}
-		if err := h.gh(ctx, "repos/"+pr.Repo+"/pulls", map[string]any{"title": pr.Title, "body": pr.Body, "head": pr.Head, "base": pr.Base}, open); err != nil {
+		if err := h.gh(ctx, "POST", "repos/"+pr.Repo+"/pulls", map[string]any{"title": pr.Title, "body": pr.Body, "head": pr.Head, "base": pr.Base}, open); err != nil {
 			return "", "", fmt.Errorf("the branch is pushed, but the pull request didn't open: %w", err)
 		}
 	}
 	if merge {
 		// Not `gh pr merge --auto`: with no check to wait for, that merges at once.
-		err := h.gh(ctx, "graphql", map[string]any{
+		err := h.gh(ctx, "POST", "graphql", map[string]any{
 			"query":     `mutation($id:ID!,$commit:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:REBASE,expectedHeadOid:$commit}){clientMutationId}}`,
 			"variables": map[string]any{"id": open.ID, "commit": pr.Commit}}, nil)
 		if err != nil {
@@ -123,7 +139,7 @@ func (h *Hands) openPR(ctx context.Context, pr *pb.PullRequest) (*opened, error)
 	owner, _, _ := strings.Cut(pr.Repo, "/")
 	q := url.Values{"state": {"open"}, "head": {owner + ":" + pr.Head}, "base": {pr.Base}}
 	var found []*opened
-	if err := h.gh(ctx, "repos/"+pr.Repo+"/pulls?"+q.Encode(), nil, &found); err != nil || len(found) == 0 {
+	if err := h.gh(ctx, "GET", "repos/"+pr.Repo+"/pulls?"+q.Encode(), nil, &found); err != nil || len(found) == 0 {
 		return nil, err
 	}
 	return found[0], nil
@@ -131,8 +147,8 @@ func (h *Hands) openPR(ctx context.Context, pr *pb.PullRequest) (*opened, error)
 
 func (h *Hands) address(repo string) string { return h.cfg.GitHub + "/" + repo + ".git" }
 
-// push sends the commit to its branch on GitHub, never over anything else
-// there. It goes through the person's clone, so that the hooks they push with
+// push sends the commit to its branch on GitHub, never over anything there but
+// the commit of orchyd's own that it replaces. It goes through the person's clone, so that the hooks they push with
 // check it too, but reads the commits from orchyd's copy and changes nothing
 // in the clone. The hooks are the ones checked out there, not the branch's.
 func (h *Hands) push(ctx context.Context, pr *pb.PullRequest, try bool) error {
@@ -151,6 +167,9 @@ func (h *Hands) push(ctx context.Context, pr *pb.PullRequest, try bool) error {
 	if try {
 		args = append(args, "--dry-run")
 	}
+	if pr.Replaces != "" {
+		args = append(args, "--force-with-lease=refs/heads/"+pr.Head+":"+pr.Replaces)
+	}
 	args = append(args, "--", h.address(pr.Repo), pr.Commit+":refs/heads/"+pr.Head)
 	c := exec.CommandContext(ctx, "git", args...)
 	c.Env = append(gitEnv(), "GIT_ALTERNATE_OBJECT_DIRECTORIES="+objects)
@@ -161,17 +180,18 @@ func (h *Hands) push(ctx context.Context, pr *pb.PullRequest, try bool) error {
 	return nil
 }
 
-// gh calls GitHub's API through the gh command, and decodes the reply.
-func (h *Hands) gh(ctx context.Context, path string, body, into any) error {
+// gh calls GitHub's API through the gh command, and decodes the reply, or
+// keeps it as it is for a *[]byte.
+func (h *Hands) gh(ctx context.Context, method, path string, body, into any) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	args := []string{"api", path}
+	args := []string{"api", path, "--method", method}
 	var in bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&in).Encode(body); err != nil {
 			return err
 		}
-		args = append(args, "--method", "POST", "--input", "-")
+		args = append(args, "--input", "-")
 	}
 	c := exec.CommandContext(ctx, "gh", args...)
 	c.Stdin, c.Env = &in, append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1")
@@ -196,7 +216,11 @@ func (h *Hands) gh(ctx context.Context, path string, body, into any) error {
 		}
 		return fmt.Errorf("GitHub: %s", strings.TrimSpace(why.Message))
 	}
-	if into == nil {
+	switch into := into.(type) {
+	case nil:
+		return nil
+	case *[]byte:
+		*into = out.Bytes()
 		return nil
 	}
 	return json.Unmarshal(out.Bytes(), into)

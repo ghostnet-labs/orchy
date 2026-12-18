@@ -52,8 +52,8 @@ func (r *repo) author(ctx context.Context, agent string) (name, email string) {
 	return agent, strings.ReplaceAll(strings.ToLower(agent), " ", "-") + "@orchy.invalid"
 }
 
-// refresh brings the base branch up to date.
-func (r *repo) refresh(ctx context.Context) error {
+// open makes the copy if there is none yet.
+func (r *repo) open(ctx context.Context) error {
 	if r.from == "" {
 		return errors.New("this room has no repository")
 	}
@@ -64,6 +64,14 @@ func (r *repo) refresh(ctx context.Context) error {
 		if _, err := git(ctx, r.dir, "init", "--quiet", "--bare"); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// refresh brings the base branch up to date with the person's clone.
+func (r *repo) refresh(ctx context.Context) error {
+	if err := r.open(ctx); err != nil {
+		return err
 	}
 	_, err := git(ctx, r.dir, "fetch", "--quiet", "--no-tags", "--", r.from, "+refs/heads/"+r.base+":refs/heads/"+r.base)
 	return err

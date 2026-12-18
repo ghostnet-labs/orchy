@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -62,7 +63,10 @@ type Crew struct {
 	unanswered bool                   // the person wrote and there was no Director
 	answered   []*pb.ApprovalAnswered // cards to act on, if orchyd raised them
 	done       chan string            // agents whose wake has ended
-	opening    sync.WaitGroup         // pull requests being opened
+	errands    sync.WaitGroup         // pull requests being opened or looked at
+	following  atomic.Bool            // one look at them at a time
+	passed     map[string]time.Time   // when each commit's checks were first seen to have all passed
+	every      time.Duration          // between looks
 }
 
 // live is a run under way.
@@ -80,7 +84,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, done: make(chan string)}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -105,7 +109,7 @@ func (c *Crew) Run(ctx context.Context) error {
 		for len(c.busy) > 0 { // each ends by itself, at once if ctx did
 			delete(c.busy, <-c.done)
 		}
-		c.opening.Wait()
+		c.errands.Wait()
 		if c.hands != nil {
 			c.hands.Stop()
 		}
@@ -146,6 +150,9 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 	// The cap resets at midnight, with no event to say so.
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
+	look := time.NewTicker(c.every)
+	defer look.Stop()
+	c.lookAtPulls(ctx)
 	for {
 		if err := c.dispatch(ctx); err != nil && ctx.Err() == nil {
 			c.oops(err)
@@ -167,6 +174,8 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 			if c.hands != nil {
 				go c.hands.StopIdle(idleVM)
 			}
+		case <-look.C:
+			c.lookAtPulls(ctx)
 		}
 	}
 }
@@ -295,11 +304,15 @@ func (c *Crew) note(ev *pb.Event) {
 				wake(d.id, "%s handed in %s: %s\n  There is no Reviewer, so check it yourself: read_diff, run_check with the repository's own checks, then set it done, or back to todo with what is wrong.", from, x.TaskId, x.Reason)
 			}
 		case pb.TaskState_TASK_STATE_BLOCKED:
-			if d != nil {
+			if t := s.task(x.TaskId); d != nil && t != nil && t.pr.open {
+				wake(d.id, "%s is blocked, and its pull request is open: %s\n  What its checks printed, if anything:\n%s\n  Decide what happens: set it back to todo with what its owner should do, change the title or description with request_pr if those are what failed, or tell the person what only they can do.", x.TaskId, x.Reason, t.pr.log)
+			} else if d != nil {
 				wake(d.id, "%s is blocked: %s\n  Decide what happens: set it back to todo to try again, with what should be different in the reason, split it, or ask the person.", x.TaskId, x.Reason)
 			}
 		case pb.TaskState_TASK_STATE_DONE:
-			if d != nil {
+			if t := s.task(x.TaskId); d != nil && ev.ActorId != daemon && t != nil && t.pr.open {
+				wake(d.id, "%s passed %s, a fix to its open pull request: %s\n  Propose it with request_pr, with the title and description it should have now.", from, x.TaskId, x.Reason)
+			} else if d != nil && ev.ActorId != daemon {
 				wake(d.id, "%s passed %s: %s", from, x.TaskId, x.Reason)
 			}
 		}

@@ -53,6 +53,11 @@ orchyd had to be started by hand after every restart. A login agent needs no sud
 - ` + "`test_agent_starts`" + ` failed before PATH was set in the plist, and passes now
 - Not checked: macOS 26, which the room has no VM for`}
 
+func demoPull(st pb.PullRequestState, text string) *pb.Event {
+	return &pb.Event{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_PullRequestChanged{PullRequestChanged: &pb.PullRequestChanged{
+		Url: "https://github.com/ghostnet-labs/supernova/pull/212", State: st, Commit: demoPR.Commit, Text: text}}}
+}
+
 // supernova: a coding run with a failing test, a consult, the fix, a review
 // and a PR waiting on your approval; the next task falls behind.
 var supernova = Scenario{
@@ -152,6 +157,7 @@ var supernova = Scenario{
 					Result: "opened the pull request for T-14; it merges once its checks pass", Url: "https://github.com/ghostnet-labs/supernova/pull/212"}}},
 				state(morgan, pb.MemberState_MEMBER_STATE_IDLE),
 				chat(morgan, "PR #212 is open with rebase auto-merge. Kai stays on T-15."),
+				demoPull(pb.PullRequestState_PULL_REQUEST_STATE_RETRYING, "started “Test on macOS” again on the pull request for T-14 (1 of 3): GitHub couldn't run it, so it says nothing about the code"),
 			}
 		},
 	},

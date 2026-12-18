@@ -37,8 +37,11 @@ type Hands interface {
 	Stop()
 	Repo() string
 	GitHub(ctx context.Context) string
-	Propose(ctx context.Context, branch string) (*pb.PullRequest, error)
+	Propose(ctx context.Context, branch string, was *pb.PullRequest) (*pb.PullRequest, error)
 	Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link, note string, err error)
+	Follow(ctx context.Context, link string) (hands.Pull, error)
+	Explain(ctx context.Context, link string, f *hands.Failure) error
+	Rerun(ctx context.Context, link string, run int64) error
 }
 
 func isEngineer(m *member) bool { return m.cfg.GetRole() == pb.Role_ROLE_ENGINEER }
@@ -265,7 +268,7 @@ const inTheVM = `# Where you are working
 // assignment is the message a coding run starts from.
 func assignment(s *state, me *member, t *task, why []string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Your task is %s: %s\n\nThe goal it is part of: %s\n\n## Contract\n", t.id, t.title, s.goal.title)
+	fmt.Fprintf(&b, "Your task is %s: %s\n\nThe goal it is part of: %s\n\n## Contract\n", t.id, t.title, s.goals[t.goal])
 	for _, c := range t.contract.GetCriteria() {
 		fmt.Fprintf(&b, "- %s\n", c)
 	}
@@ -284,6 +287,12 @@ func assignment(s *state, me *member, t *task, why []string) string {
 	b.WriteString(" Start by looking at git log and git status: earlier work on this task may already be there. Read the repository's AGENTS.md or CLAUDE.md first and follow it.\n")
 	if t.reason != "" && t.reason != "started" {
 		fmt.Fprintf(&b, "\n## What was said when it came back to you\n%s\n", t.reason)
+	}
+	if t.pr.open {
+		fmt.Fprintf(&b, "\n## Its pull request\nThis task's work is already in an open pull request, %s, titled %q. What you hand in goes there once it is reviewed and the person approves, replacing what is there. Whether to amend the commits or add one is the repository's rule to make. If the failure isn't from this change, or can't be fixed in this repository, change nothing: say so in your last message and stop.\n", t.pr.Url, t.pr.Title)
+		if t.pr.log != "" {
+			fmt.Fprintf(&b, "\nThe end of what its failed checks printed:\n%s\n", t.pr.log)
+		}
 	}
 	if len(s.decisions) > 0 {
 		fmt.Fprintf(&b, "\n## The room's decisions\n%s\n", strings.Join(bullets(s.decisions), "\n"))

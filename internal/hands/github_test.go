@@ -24,6 +24,7 @@ func onGitHub(t *testing.T) (h *Hands, clone, remote, api string) {
 	os.WriteFile(filepath.Join(bin, "gh"), []byte(`#!/bin/bash
 		echo "$2" >> "`+api+`/log"
 		case "$*" in
+		*PATCH*) cat > "`+api+`/patched"; echo '{}';;
 		*graphql*) cat > "`+api+`/merge"; cat "`+api+`/merge-reply" 2>/dev/null || echo '{}'; [ ! -e "`+api+`/merge-reply" ];;
 		*POST*) cat > "`+api+`/created"; echo '[{"node_id":"N1","html_url":"https://x/pull/7"}]' > "`+api+`/open"; echo '{"node_id":"N1","html_url":"https://x/pull/7"}';;
 		*) cat "`+api+`/open";;
@@ -41,7 +42,7 @@ func onGitHub(t *testing.T) (h *Hands, clone, remote, api string) {
 func TestAPullRequestIsTriedThenOpenedOnceExactlyAsApproved(t *testing.T) {
 	h, clone, remote, api := onGitHub(t)
 	before := sh(t, clone, `git for-each-ref; git count-objects`)
-	pr, err := h.Propose(t.Context(), "orchy/t-1")
+	pr, err := h.Propose(t.Context(), "orchy/t-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +74,7 @@ func TestAPullRequestIsTriedThenOpenedOnceExactlyAsApproved(t *testing.T) {
 	if after := sh(t, clone, `git for-each-ref; git count-objects`); after != before {
 		t.Errorf("the person's clone changed:\n%s\n%s", before, after)
 	}
-	if _, err := h.Propose(t.Context(), "orchy/t-1"); err == nil || !strings.Contains(err.Error(), "already has an open pull request") {
+	if _, err := h.Propose(t.Context(), "orchy/t-1", nil); err == nil || !strings.Contains(err.Error(), "already has an open pull request") {
 		t.Errorf("a second one: %v", err)
 	}
 }
@@ -82,7 +83,7 @@ func TestNothingIsProposedThatCouldNotOrShouldNotGoOut(t *testing.T) {
 	h, clone, remote, api := onGitHub(t)
 	refused := func(why, want string) {
 		t.Helper()
-		if _, err := h.Propose(t.Context(), "orchy/t-1"); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := h.Propose(t.Context(), "orchy/t-1", nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", why, err)
 		}
 	}
@@ -112,7 +113,7 @@ func TestNothingIsProposedThatCouldNotOrShouldNotGoOut(t *testing.T) {
 func TestAutoMergeThatCannotBeSetIsSaid(t *testing.T) {
 	h, _, _, api := onGitHub(t)
 	os.WriteFile(filepath.Join(api, "merge-reply"), []byte(`{"errors":[{"message":"Auto merge is not allowed for this repository"}]}`), 0o600)
-	pr, err := h.Propose(t.Context(), "orchy/t-1")
+	pr, err := h.Propose(t.Context(), "orchy/t-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,5 +131,58 @@ func TestGitHubNames(t *testing.T) {
 		if got := New(Config{From: from}, nil).GitHub(t.Context()); got != want {
 			t.Errorf("%q: %q", from, got)
 		}
+	}
+}
+
+func TestAFixReplacesOnlyWhatOrchydPushed(t *testing.T) {
+	h, _, remote, api := onGitHub(t)
+	pr, err := h.Propose(t.Context(), "orchy/t-1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pr.Url, _, err = h.Open(t.Context(), pr, true); err != nil {
+		t.Fatal(err)
+	}
+	pr.Url = "https://github.com/o/r/pull/7"
+	// Amended, as repositories that want one commit per change ask.
+	sh(t, t.TempDir(), `git clone -q -b orchy/t-1 "`+h.Repo()+`" w; cd w; echo three > b.txt; git commit -qa --amend -m "feat: add b, fixed"; git push -qf`)
+	fix, err := h.Propose(t.Context(), "orchy/t-1", pr)
+	if err != nil || fix.Url != pr.Url || fix.Replaces != pr.Commit || fix.Commit == pr.Commit {
+		t.Fatalf("%v %v", fix, err)
+	}
+	fix.Title = "feat: add b, fixed"
+	for range 2 { // again after a restart changes nothing
+		if link, note, err := h.Open(t.Context(), fix, false); err != nil || note != "" || link != pr.Url {
+			t.Fatalf("%q %q %v", link, note, err)
+		}
+	}
+	if got := sh(t, remote, `git rev-parse orchy/t-1`); got != fix.Commit {
+		t.Errorf("GitHub has %s", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(api, "patched")); !strings.Contains(string(b), "feat: add b, fixed") {
+		t.Errorf("the title wasn't updated: %s", b)
+	}
+	// The person pushes to the branch: theirs is never replaced.
+	sh(t, t.TempDir(), `git clone -q -b orchy/t-1 "`+remote+`" w; cd w; git commit -q --allow-empty -m "fix: by hand"; git push -q`)
+	sh(t, t.TempDir(), `git clone -q -b orchy/t-1 "`+h.Repo()+`" w; cd w; git commit -q --allow-empty -m "feat: more"; git push -q`)
+	if _, err := h.Propose(t.Context(), "orchy/t-1", fix); err == nil || !strings.Contains(err.Error(), "push was refused") {
+		t.Errorf("over the person's commit: %v", err)
+	}
+}
+
+func TestTheBaseComesFromGitHub(t *testing.T) {
+	h, clone, remote, _ := onGitHub(t)
+	sh(t, t.TempDir(), `git clone -q "`+remote+`" w; cd w; git commit -q --allow-empty -m "feat: merged there"; git push -q`)
+	tip := func() string { return sh(t, h.Repo(), `git log -1 --format=%s main`) }
+	if err := h.Refresh(t.Context()); err != nil || tip() != "feat: merged there" {
+		t.Errorf("%v, at %q", err, tip())
+	}
+	sh(t, remote, `mv refs refs-gone`) // out of reach: what was fetched stays, though the clone is older
+	if err := h.Refresh(t.Context()); err != nil || tip() != "feat: merged there" {
+		t.Errorf("%v, at %q", err, tip())
+	}
+	fresh := New(Config{Dir: t.TempDir(), From: clone, Base: "main", GitHub: h.cfg.GitHub}, &office{})
+	if err := fresh.Refresh(t.Context()); err != nil || !fresh.repo.has(t.Context(), "main") {
+		t.Errorf("never reached: %v", err)
 	}
 }
