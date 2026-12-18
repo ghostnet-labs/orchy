@@ -1,0 +1,588 @@
+//! A room as the screen sees it, built only by folding the room's events and
+//! live output in order, the same way orchyd and the web UI build theirs.
+use std::collections::HashMap;
+
+use chrono::{Local, TimeZone};
+
+use crate::pb::{self, MemberState, OutputStream, Provider, Role, RunKind, RunResult, TaskState, event::Body};
+
+pub struct Member {
+    pub name: String,
+    pub role: Role,
+    pub model: String,
+    pub provider: Provider,
+    pub state: MemberState,
+    pub left: bool,
+    pub parent: String,
+}
+
+pub struct Task {
+    pub title: String,
+    pub owner: String,
+    pub goal: String,
+    pub state: TaskState,
+    pub est_min: i32,
+    pub behind_min: i32,
+}
+
+pub struct Step {
+    pub tool: String,
+    pub summary: String,
+    pub at: i64,
+    pub ms: i64,
+    pub failed: bool,
+}
+
+pub struct Run {
+    pub id: String,
+    pub member: String,
+    pub task: String,
+    pub kind: RunKind,
+    pub model: String,
+    pub effort: &'static str,
+    pub start: i64,
+    pub end: i64, // 0 while running
+    pub result: RunResult,
+    pub steps: Vec<Step>,
+    pub tokens: i64,
+    pub cost: f64,
+    pub latency: i64,
+    pub out: Vec<(OutputStream, String)>,
+    last_out: i64,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    Chat,
+    Ask,
+    Queue,
+    Steer,
+    Digest,
+    Status,
+    Heartbeat,
+    Event,
+    Consult,
+    Fixed,
+    Behind,
+    NeedsYou,
+    Decided,
+}
+
+pub struct Row {
+    pub at: i64,
+    pub kind: Kind,
+    pub actor: String,
+    pub to: String,
+    pub text: String,
+    thread: String,
+    pub replies: Vec<(String, String)>, // who, what
+    pub repeats: usize,
+    pub since: i64,
+}
+
+pub struct Approval {
+    pub id: String,
+    pub summary: String,
+    pub evidence: Vec<String>,
+    pub options: Vec<String>,
+    pub recommended: i32,
+    pub at: i64,
+    pub actor: String,
+    pub answered: bool,
+}
+
+pub struct Consult {
+    id: String,
+    pub from: String,
+    pub to: String,
+    pub open: bool,
+}
+
+pub struct Goal {
+    pub id: String,
+    pub title: String,
+    pub budget: f64,
+}
+
+#[derive(Default)]
+pub struct Room {
+    pub id: String,
+    pub name: String,
+    pub colour: u32,
+    pub repo: String,
+    pub branch: String,
+    pub cap: f64,
+    pub paused: bool,
+    pub goal: Option<Goal>,
+    pub members: HashMap<String, Member>,
+    pub order: Vec<String>,
+    pub tasks: HashMap<String, Task>,
+    pub task_order: Vec<String>,
+    pub runs: Vec<Run>,
+    pub rows: Vec<Row>,
+    pub approvals: Vec<Approval>,
+    pub consults: Vec<Consult>,
+    pub eta: HashMap<String, i64>, // member → ETA from their last status
+    pub queue: Vec<String>,
+    queue_ids: Vec<String>,
+    pub last_seq: i64,
+    pub loaded: bool,   // the replay is over; later events are news
+    pub picked: String, // the run picked to follow, if any
+}
+
+fn usd(m: &Option<pb::Money>) -> f64 {
+    m.as_ref().map_or(0.0, |m| m.micros as f64 / 1e6)
+}
+
+fn millis(t: &prost_types::Timestamp) -> i64 {
+    t.seconds * 1000 + t.nanos as i64 / 1_000_000
+}
+
+pub fn effort(e: pb::Effort) -> &'static str {
+    match e {
+        pb::Effort::Low => "low",
+        pb::Effort::Medium => "medium",
+        pb::Effort::High => "high",
+        pb::Effort::Xhigh => "xhigh",
+        pb::Effort::Max => "max",
+        pb::Effort::Unspecified => "default",
+    }
+}
+
+pub fn hhmm(ms: i64) -> String {
+    Local.timestamp_millis_opt(ms).single().map_or(String::new(), |t| t.format("%H:%M").to_string())
+}
+
+fn member(c: &pb::MemberConfig) -> Member {
+    Member {
+        name: c.name.clone(),
+        role: c.role(),
+        model: c.model.clone(),
+        provider: c.provider(),
+        state: MemberState::Idle,
+        left: false,
+        parent: c.parent_id.clone(),
+    }
+}
+
+impl Room {
+    pub fn new(id: &str, name: &str, colour: u32) -> Self {
+        Room { id: id.into(), name: name.into(), colour, ..Default::default() }
+    }
+
+    pub fn apply(&mut self, ev: pb::Event) {
+        if ev.seq <= self.last_seq {
+            return; // replays after a reconnect may overlap
+        }
+        self.last_seq = ev.seq;
+        let at = ev.at.as_ref().map_or_else(|| Local::now().timestamp_millis(), millis);
+        let actor = ev.actor_id.clone();
+        let Some(body) = ev.body else { return };
+        match body {
+            Body::RoomCreated(b) => {
+                if !b.colour.is_empty() {
+                    self.colour = crate::theme::hex(&b.colour);
+                }
+                self.name = b.name;
+                if let Some(r) = b.repo {
+                    (self.repo, self.branch) = (r.url, r.base_branch);
+                }
+                if let Some(s) = b.settings {
+                    self.cap = usd(&s.daily_cap);
+                }
+            }
+            Body::RoomSettingsChanged(b) => {
+                if let Some(s) = b.settings {
+                    self.cap = usd(&s.daily_cap);
+                }
+                self.news(at, actor, "changed the room's settings.".into());
+            }
+            Body::RoomPaused(b) => {
+                self.paused = true;
+                let why = if b.reason.is_empty() { String::new() } else { format!(": {}", b.reason) };
+                self.row(at, Kind::Event, actor, format!("paused the room{why}."));
+            }
+            Body::RoomResumed(_) => {
+                self.paused = false;
+                self.row(at, Kind::Event, actor, "resumed the room.".into());
+            }
+            Body::MemberJoined(b) => {
+                let Some(c) = b.config else { return };
+                if c.role() != Role::Person {
+                    self.news(at, actor, format!("added {} ({}).", c.name, c.model));
+                }
+                self.members.insert(b.member_id.clone(), member(&c));
+                if !self.order.contains(&b.member_id) {
+                    self.order.push(b.member_id);
+                }
+            }
+            Body::MemberUpdated(b) => {
+                let (Some(c), Some(m)) = (b.config, self.members.get_mut(&b.member_id)) else { return };
+                let state = m.state;
+                *m = Member { state, ..member(&c) };
+                self.news(at, actor, format!("changed {}: {}, effort {}.", c.name, c.model, effort(c.effort())));
+            }
+            Body::MemberLeft(b) => {
+                let Some(m) = self.members.get_mut(&b.member_id) else { return };
+                m.left = true;
+                let text = format!("removed {}; their messages stay.", m.name);
+                self.row(at, Kind::Event, actor, text);
+            }
+            Body::MemberStateChanged(b) => {
+                let s = b.state();
+                if let Some(m) = self.members.get_mut(&b.member_id) {
+                    m.state = s;
+                }
+            }
+            Body::QueueItemAdded(b) => {
+                self.queue_ids.push(b.item_id);
+                self.queue.push(b.text);
+            }
+            Body::GoalStarted(b) => {
+                if let Some(i) = self.queue_ids.iter().position(|q| *q == b.queue_item_id) {
+                    self.queue_ids.remove(i);
+                    self.queue.remove(i);
+                }
+                self.row(at, Kind::Event, actor, format!("started the goal “{}”.", b.title));
+                self.goal = Some(Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget) });
+            }
+            Body::TaskCreated(b) => {
+                let est = b.contract.and_then(|c| c.estimate).map_or(0, |e| e.minutes);
+                self.task_order.push(b.task_id.clone());
+                self.tasks.insert(
+                    b.task_id,
+                    Task { title: b.title, owner: b.owner_id, goal: b.goal_id, state: TaskState::Todo, est_min: est, behind_min: 0 },
+                );
+            }
+            Body::TaskAssigned(b) => {
+                if let Some(t) = self.tasks.get_mut(&b.task_id) {
+                    t.owner = b.owner_id;
+                }
+            }
+            Body::TaskStateChanged(b) => {
+                let s = b.state();
+                let Some(t) = self.tasks.get_mut(&b.task_id) else { return };
+                t.state = s;
+                if s == TaskState::Done {
+                    let why = if b.reason.is_empty() { String::new() } else { format!(" · {}", b.reason) };
+                    let text = format!("passed {} {}{why}.", b.task_id, t.title);
+                    self.news(at, actor, text);
+                }
+            }
+            Body::TaskBehind(b) => {
+                let est = b.estimate.map_or(0, |e| e.minutes);
+                let over = b.actual.map_or(0, |e| e.minutes) - est;
+                let mut who = actor;
+                if let Some(t) = self.tasks.get_mut(&b.task_id) {
+                    t.behind_min = over;
+                    who = t.owner.clone();
+                }
+                self.row(at, Kind::Behind, who, format!("{} is {over} min over its {est} min estimate.", b.task_id));
+            }
+            Body::MessagePosted(b) => {
+                let kind = match b.kind() {
+                    pb::MessageKind::Ask => Kind::Ask,
+                    pb::MessageKind::Queue => Kind::Queue,
+                    pb::MessageKind::Steer => Kind::Steer,
+                    pb::MessageKind::Digest => Kind::Digest,
+                    _ => Kind::Chat,
+                };
+                self.row(at, kind, actor, b.text);
+            }
+            Body::StatusPosted(s) => {
+                let eta = s.eta.as_ref().map_or(0, millis);
+                self.eta.insert(actor.clone(), eta);
+                let parts = [("Done", &s.done), ("doing", &s.doing), ("next", &s.next)]
+                    .iter()
+                    .filter(|(_, v)| !v.is_empty())
+                    .map(|(k, v)| format!("{k} {v}"))
+                    .collect::<Vec<_>>()
+                    .join(" · ");
+                let track = if s.on_track { "On track".into() } else { format!("Behind: {}", s.behind_why) };
+                let by = if eta > 0 { format!(", ETA {}", hhmm(eta)) } else { String::new() };
+                self.row(at, Kind::Status, actor, format!("{parts}. {track}{by}."));
+            }
+            Body::HeartbeatPosted(b) => {
+                // orchyd writes heartbeats for the agent on the task; show them as
+                // that agent's, and fold an unchanged one into the row before it.
+                let who = self.tasks.get(&ev.task_id).map_or(actor, |t| t.owner.clone());
+                match self.rows.last_mut() {
+                    Some(l) if l.kind == Kind::Heartbeat && l.actor == who && l.text == b.text => {
+                        if l.repeats == 1 {
+                            l.since = l.at;
+                        }
+                        l.repeats += 1;
+                        l.at = at;
+                    }
+                    _ => self.row(at, Kind::Heartbeat, who, b.text),
+                }
+            }
+            Body::ConsultOpened(b) => {
+                self.consults.push(Consult { id: b.consult_id.clone(), from: actor.clone(), to: b.peer_id.clone(), open: true });
+                self.row(at, Kind::Consult, actor, b.question);
+                let r = self.rows.last_mut().expect("just pushed");
+                (r.to, r.thread) = (b.peer_id, b.consult_id);
+            }
+            Body::ConsultReplied(b) => match self.rows.iter_mut().find(|r| r.kind == Kind::Consult && r.thread == b.consult_id) {
+                Some(r) => r.replies.push((actor, b.diagnosis)),
+                None => self.row(at, Kind::Consult, actor, b.diagnosis),
+            },
+            Body::ConsultClosed(b) => {
+                if let Some(c) = self.consults.iter_mut().find(|c| c.id == b.consult_id) {
+                    c.open = false;
+                }
+            }
+            Body::FixRecorded(b) => self.row(at, Kind::Fixed, actor, format!("{} → {}. {}", b.cause, b.fix, b.check)),
+            Body::DecisionMade(b) => self.row(at, Kind::Decided, actor, format!("{} ({}).", b.what, b.why)),
+            Body::ApprovalRequested(b) => {
+                self.row(at, Kind::NeedsYou, actor.clone(), b.summary.clone());
+                self.approvals.push(Approval {
+                    id: b.approval_id,
+                    summary: b.summary,
+                    evidence: b.evidence,
+                    options: b.options,
+                    recommended: b.recommended_option,
+                    at,
+                    actor,
+                    answered: false,
+                });
+            }
+            Body::ApprovalAnswered(b) => {
+                let verb = match b.answer() {
+                    pb::ApprovalAnswer::Approve => "approved",
+                    pb::ApprovalAnswer::Hold => "held",
+                    pb::ApprovalAnswer::AskWhy => "asked why about",
+                    pb::ApprovalAnswer::ChooseOption => "chose an option for",
+                    pb::ApprovalAnswer::Unspecified => "answered",
+                };
+                let mut what = b.approval_id.clone();
+                if let Some(a) = self.approvals.iter_mut().find(|a| a.id == b.approval_id) {
+                    // Asking why gets a reply; the decision still waits on you.
+                    a.answered |= b.answer() != pb::ApprovalAnswer::AskWhy;
+                    what = a.summary.clone();
+                }
+                self.row(at, Kind::Event, actor, format!("{verb}: {what}"));
+            }
+            Body::GateExecuted(b) => self.row(at, Kind::Event, actor, b.result),
+            Body::RunStarted(b) => self.runs.push(Run {
+                id: ev.run_id,
+                kind: b.kind(),
+                effort: effort(b.effort()),
+                member: if b.member_id.is_empty() { actor } else { b.member_id },
+                task: ev.task_id,
+                model: b.model,
+                start: at,
+                end: 0,
+                result: RunResult::Unspecified,
+                steps: vec![],
+                tokens: 0,
+                cost: 0.0,
+                latency: 0,
+                out: vec![],
+                last_out: 0,
+            }),
+            Body::RunStep(b) => {
+                if let Some(r) = self.run_mut(&ev.run_id) {
+                    let at = b.started.as_ref().map_or(at, millis);
+                    r.steps.push(Step { tool: b.tool, summary: b.summary, at, ms: b.duration_ms, failed: b.failed });
+                }
+            }
+            Body::RunSteered(b) => self.row(at, Kind::Steer, actor, b.text),
+            Body::RunInterrupted(b) => {
+                let mut what = ev.run_id.clone();
+                if let Some(r) = self.run_mut(&ev.run_id) {
+                    (r.end, r.result) = (at, RunResult::Interrupted);
+                    if !r.task.is_empty() {
+                        what = r.task.clone();
+                    }
+                }
+                let why = if b.reason.is_empty() { String::new() } else { format!(": {}", b.reason) };
+                self.row(at, Kind::Event, actor, format!("stopped {what}{why}."));
+            }
+            Body::RunFinished(b) => {
+                let result = b.result();
+                if let Some(r) = self.run_mut(&ev.run_id) {
+                    (r.end, r.result, r.cost, r.latency) = (at, result, usd(&b.cost), b.latency_ms);
+                    r.tokens = b.tokens.map_or(0, |t| t.input + t.output);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn output(&mut self, c: pb::OutputChunk) {
+        let stream = c.stream();
+        let Some(r) = self.run_mut(&c.run_id) else { return };
+        if c.seq <= r.last_out {
+            return; // the tail sent on subscribe can overlap live output
+        }
+        r.last_out = c.seq;
+        let text = String::from_utf8_lossy(&c.data);
+        r.out.extend(text.trim_end_matches('\n').split('\n').map(|l| (stream, plain(l))));
+        let extra = r.out.len().saturating_sub(400);
+        r.out.drain(..extra);
+    }
+
+    fn row(&mut self, at: i64, kind: Kind, actor: String, text: String) {
+        self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0 });
+    }
+
+    /// A row worth showing only when it happens live, not for the room's past.
+    fn news(&mut self, at: i64, actor: String, text: String) {
+        if self.loaded {
+            self.row(at, Kind::Event, actor, text);
+        }
+    }
+
+    fn run_mut(&mut self, id: &str) -> Option<&mut Run> {
+        self.runs.iter_mut().rev().find(|r| r.id == id)
+    }
+
+    // ---- Figures the panes share ----
+
+    pub fn name_of(&self, id: &str) -> String {
+        self.members.get(id).map_or_else(|| id.to_string(), |m| m.name.to_lowercase())
+    }
+
+    pub fn hue_of(&self, id: &str) -> u32 {
+        self.members.get(id).map_or(crate::theme::DIM, |m| crate::theme::hue(m.role))
+    }
+
+    pub fn agents(&self) -> impl Iterator<Item = (&String, &Member)> {
+        self.order.iter().filter_map(|id| self.members.get(id).map(|m| (id, m))).filter(|(_, m)| !m.left && m.role != Role::Person)
+    }
+
+    pub fn working(&self) -> usize {
+        self.agents().filter(|(_, m)| matches!(m.state, MemberState::Working | MemberState::Thinking)).count()
+    }
+
+    pub fn waiting(&self) -> impl Iterator<Item = &Approval> {
+        self.approvals.iter().filter(|a| !a.answered)
+    }
+
+    /// The run on the live pane: the one picked, else the newest coding run
+    /// still going, else the newest run still going, else the newest run.
+    pub fn followed(&self) -> Option<&Run> {
+        let live = || self.runs.iter().rev().filter(|r| r.end == 0);
+        self.runs
+            .iter()
+            .find(|r| !self.picked.is_empty() && r.id == self.picked)
+            .or_else(|| live().find(|r| r.kind == RunKind::Coding))
+            .or_else(|| live().next())
+            .or(self.runs.last())
+    }
+
+    pub fn run_of(&self, member: &str) -> Option<&Run> {
+        self.runs.iter().rev().find(|r| r.end == 0 && r.member == member)
+    }
+
+    pub fn goal_tasks(&self) -> Vec<(&String, &Task)> {
+        let goal = self.goal.as_ref().map_or("", |g| &g.id);
+        self.task_order
+            .iter()
+            .filter_map(|id| self.tasks.get(id).map(|t| (id, t)))
+            .filter(|(_, t)| t.goal == goal && t.state != TaskState::Dropped)
+            .collect()
+    }
+
+    pub fn behind(&self) -> i32 {
+        self.tasks.values().filter(|t| t.state != TaskState::Done && t.state != TaskState::Dropped).map(|t| t.behind_min).max().unwrap_or(0)
+    }
+
+    pub fn goal_eta(&self) -> i64 {
+        self.eta.values().copied().max().unwrap_or(0)
+    }
+
+    pub fn spent_since(&self, since: i64) -> f64 {
+        self.runs.iter().filter(|r| r.end >= since && r.end > 0).map(|r| r.cost).sum()
+    }
+
+    pub fn goal_spent(&self) -> f64 {
+        let Some(g) = &self.goal else { return 0.0 };
+        self.runs.iter().filter(|r| self.tasks.get(&r.task).is_some_and(|t| t.goal == g.id)).map(|r| r.cost).sum()
+    }
+
+    /// Tokens a minute over the last 15 minutes of finished runs.
+    pub fn tokens_per_min(&self, now: i64) -> f64 {
+        self.runs.iter().filter(|r| r.end > now - 900_000).map(|r| r.tokens).sum::<i64>() as f64 / 15.0
+    }
+
+    /// How far a member is through their task's estimate (0–1), and if they're over it.
+    pub fn progress(&self, id: &str, now: i64) -> (f64, bool) {
+        if self.members.get(id).is_some_and(|m| m.state == MemberState::WaitingOnYou) {
+            return (1.0, false);
+        }
+        let Some(run) = self.run_of(id) else { return (0.0, false) };
+        let Some(t) = self.tasks.get(&run.task).filter(|t| t.est_min > 0) else { return (0.0, false) };
+        let p = (now - run.start) as f64 / 60_000.0 / t.est_min as f64;
+        if t.behind_min > 0 || p > 1.0 { (1.0, true) } else { (p, false) }
+    }
+}
+
+/// Terminal output without its escape sequences, so it can't draw on our screen.
+fn plain(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(ch) = it.next() {
+        match ch {
+            '\x1b' => match it.next() {
+                Some('[') => while it.next().is_some_and(|c| !('@'..='~').contains(&c)) {},
+                Some(']') => while it.next().is_some_and(|c| c != '\x07' && c != '\x1b') {},
+                _ => {}
+            },
+            '\t' => out.push_str("    "),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    pub fn ev(seq: i64, actor: &str, body: Body) -> pb::Event {
+        pb::Event { seq, actor_id: actor.into(), room_id: "r".into(), body: Some(body), ..Default::default() }
+    }
+
+    fn ask(id: &str) -> Body {
+        Body::ApprovalRequested(pb::ApprovalRequested { approval_id: id.into(), summary: "Open the PR?".into(), ..Default::default() })
+    }
+
+    fn answer(id: &str, a: pb::ApprovalAnswer) -> Body {
+        Body::ApprovalAnswered(pb::ApprovalAnswered { approval_id: id.into(), answer: a as i32, ..Default::default() })
+    }
+
+    #[test]
+    fn asking_why_keeps_the_decision_waiting() {
+        let mut r = Room::new("r", "r", 0);
+        r.apply(ev(1, "morgan", ask("a1")));
+        r.apply(ev(2, "you", answer("a1", pb::ApprovalAnswer::AskWhy)));
+        assert_eq!(r.waiting().count(), 1);
+        r.apply(ev(3, "you", answer("a1", pb::ApprovalAnswer::Approve)));
+        assert_eq!(r.waiting().count(), 0);
+    }
+
+    #[test]
+    fn replayed_events_count_once() {
+        let mut r = Room::new("r", "r", 0);
+        r.apply(ev(1, "morgan", ask("a1")));
+        r.apply(ev(1, "morgan", ask("a1")));
+        assert_eq!((r.approvals.len(), r.rows.len()), (1, 1));
+    }
+
+    #[test]
+    fn unchanged_heartbeats_fold_into_one_row() {
+        let mut r = Room::new("r", "r", 0);
+        for seq in 1..=3 {
+            r.apply(ev(seq, "orchyd", Body::HeartbeatPosted(pb::HeartbeatPosted { text: "no change".into(), ..Default::default() })));
+        }
+        assert_eq!((r.rows.len(), r.rows[0].repeats), (1, 3));
+    }
+
+    #[test]
+    fn output_loses_escape_sequences() {
+        assert_eq!(plain("\x1b[31mred\x1b[0m\tx\x1b]0;title\x07y\x1b[2Jz\r"), "red    xyz");
+    }
+}

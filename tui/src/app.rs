@@ -1,0 +1,649 @@
+//! What the person is looking at and doing, and what each key does.
+use std::time::{Duration, Instant};
+
+use chrono::Local;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use tokio::sync::mpsc::UnboundedSender;
+
+use crate::net::Net;
+use crate::pb::{self, client_frame::Frame, command::Action, server_frame::Frame as Got};
+use crate::state::{Kind, Room};
+use crate::theme::{self, MODES};
+
+/// Which rows the room pane shows; the web UI has the same filters.
+pub const FILTERS: [(&str, &[Kind]); 6] = [
+    ("all", &[]),
+    ("chat", &[Kind::Chat, Kind::Ask, Kind::Queue, Kind::Steer, Kind::Digest]),
+    ("status", &[Kind::Status, Kind::Behind]),
+    ("consults", &[Kind::Consult]),
+    ("fixes", &[Kind::Fixed]),
+    ("decisions", &[Kind::Decided, Kind::NeedsYou]),
+];
+
+/// A card must be on screen this long before its keys work, so a key meant for
+/// the card before it can't answer one you haven't read.
+const CARD_GUARD: Duration = Duration::from_millis(500);
+
+#[derive(Default)]
+pub struct Input {
+    pub text: String,
+    pub at: usize, // byte offset of the cursor
+}
+
+impl Input {
+    fn set(&mut self, s: &str) {
+        (self.text, self.at) = (s.into(), s.len());
+    }
+    /// Editing keys; false if the key isn't one.
+    fn key(&mut self, k: &KeyEvent) -> bool {
+        let before = self.text[..self.at].char_indices().next_back().map(|(i, _)| i);
+        let after = self.text[self.at..].chars().next().map(|c| self.at + c.len_utf8());
+        match k.code {
+            KeyCode::Char('u') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.text.drain(..self.at);
+                self.at = 0;
+            }
+            KeyCode::Char('a') if k.modifiers.contains(KeyModifiers::CONTROL) => self.at = 0,
+            KeyCode::Char('e') if k.modifiers.contains(KeyModifiers::CONTROL) => self.at = self.text.len(),
+            KeyCode::Char('w') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+                let start = self.text[..self.at].trim_end().rfind(' ').map_or(0, |i| i + 1);
+                self.text.drain(start..self.at);
+                self.at = start;
+            }
+            KeyCode::Char(c) if !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {
+                self.text.insert(self.at, c);
+                self.at += c.len_utf8();
+            }
+            KeyCode::Backspace => {
+                if let Some(i) = before {
+                    self.text.remove(i);
+                    self.at = i;
+                }
+            }
+            KeyCode::Delete if after.is_some() => {
+                self.text.remove(self.at);
+            }
+            KeyCode::Left => self.at = before.unwrap_or(self.at),
+            KeyCode::Right => self.at = after.unwrap_or(self.at),
+            KeyCode::Home => self.at = 0,
+            KeyCode::End => self.at = self.text.len(),
+            _ => return false,
+        }
+        true
+    }
+}
+
+pub struct Jump {
+    pub query: Input,
+    pub sel: usize,
+}
+
+pub struct App {
+    out: UnboundedSender<pb::ClientFrame>,
+    pub online: bool,
+    pub ever_online: bool,
+    pub addr: String,
+    pub rooms: Vec<Room>,
+    pub cur: Option<usize>, // None is the fleet
+    wanted: Option<String>, // --room, until that room is listed
+    pub focus: u8,          // 1 crew graph, 2 crew progress, 3 recorder, 4 room, 5 live run
+    pub filter: usize,
+    pub threads: bool, // consult replies shown
+    pub scroll: usize, // lines up from the room's newest
+    pub out_scroll: usize,
+    pub scrub: Option<String>, // the run marked in the recorder
+    pub mode: usize,
+    pub composing: bool,
+    pub input: Input,
+    pub jump: Option<Jump>,
+    pub help: bool,
+    pub stopping: Option<(String, String)>, // room and run, awaiting y
+    pub sel: usize,                         // fleet: selected room
+    pub inbox: usize,                       // fleet: selected decision
+    card: Option<(String, Instant)>,        // the decision the answer keys act on
+    pub toast: Option<(String, bool, Instant)>,
+    pub tick: usize,
+    pub motion: bool,
+    pub quit: bool,
+    last_event: Instant,
+    next_id: u64,
+}
+
+impl App {
+    pub fn new(out: UnboundedSender<pb::ClientFrame>, addr: String, wanted: Option<String>, motion: bool) -> Self {
+        App {
+            out,
+            online: false,
+            ever_online: false,
+            addr,
+            rooms: vec![],
+            cur: None,
+            wanted,
+            focus: 4,
+            filter: 0,
+            threads: false,
+            scroll: 0,
+            out_scroll: 0,
+            scrub: None,
+            mode: 0,
+            composing: false,
+            input: Input::default(),
+            jump: None,
+            help: false,
+            stopping: None,
+            sel: 0,
+            inbox: 0,
+            card: None,
+            toast: None,
+            tick: 0,
+            motion,
+            quit: false,
+            last_event: Instant::now(),
+            next_id: 1,
+        }
+    }
+
+    pub fn room(&self) -> Option<&Room> {
+        self.rooms.get(self.cur?)
+    }
+
+    pub fn now(&self) -> i64 {
+        Local::now().timestamp_millis()
+    }
+
+    pub fn midnight(&self) -> i64 {
+        let now = Local::now();
+        let day = now.date_naive().and_hms_opt(0, 0, 0).and_then(|t| t.and_local_timezone(Local).earliest());
+        day.unwrap_or(now).timestamp_millis()
+    }
+
+    /// Every decision waiting, oldest first, with the index of its room.
+    pub fn decisions(&self) -> Vec<(usize, &crate::state::Approval)> {
+        let mut all: Vec<_> = self.rooms.iter().enumerate().flat_map(|(i, r)| r.waiting().map(move |a| (i, a))).collect();
+        all.sort_by_key(|(_, a)| a.at);
+        all
+    }
+
+    /// The decision the answer keys act on: this room's oldest, or the one
+    /// selected in the fleet's inbox.
+    pub fn card(&self) -> Option<(usize, &crate::state::Approval)> {
+        match self.cur {
+            Some(i) => self.rooms[i].waiting().next().map(|a| (i, a)),
+            None => {
+                let all = self.decisions();
+                all.get(self.inbox.min(all.len().saturating_sub(1))).copied()
+            }
+        }
+    }
+
+    // ---- From orchyd ----
+
+    pub fn net(&mut self, n: Net) {
+        match n {
+            Net::Online => {
+                (self.online, self.ever_online) = (true, true);
+                self.subscribe_all();
+            }
+            Net::Offline => self.online = false,
+            Net::Rooms(list) => {
+                for info in list {
+                    if self.rooms.iter().any(|r| r.id == info.id) {
+                        continue;
+                    }
+                    self.rooms.push(Room::new(&info.id, &info.name, theme::hex(&info.colour)));
+                    if self.online {
+                        self.subscribe(self.rooms.len() - 1);
+                    }
+                }
+                if let Some(w) = self.wanted.take() {
+                    match self.rooms.iter().position(|r| r.id == w || r.name == w) {
+                        Some(i) => self.open(i),
+                        None => self.say(format!("there's no room {w:?}; showing the fleet"), false),
+                    }
+                }
+            }
+            Net::Frame(f) => match f.frame {
+                Some(Got::Event(ev)) => {
+                    self.last_event = Instant::now();
+                    if let Some(r) = self.rooms.iter_mut().find(|r| r.id == ev.room_id) {
+                        r.apply(ev);
+                    }
+                }
+                Some(Got::Output(c)) => {
+                    if let Some(r) = self.rooms.iter_mut().find(|r| r.id == c.room_id) {
+                        r.output(c);
+                    }
+                }
+                Some(Got::Result(r)) if !r.ok => self.say(r.message, false),
+                // Dropped for reading too slowly: pick up where each room left off.
+                Some(Got::Error(e)) if e.code == "behind" => self.subscribe_all(),
+                Some(Got::Error(e)) => self.say(e.message, false),
+                _ => {}
+            },
+        }
+    }
+
+    fn subscribe_all(&mut self) {
+        for i in 0..self.rooms.len() {
+            self.subscribe(i);
+        }
+    }
+
+    fn subscribe(&mut self, i: usize) {
+        let r = &self.rooms[i];
+        let sub = pb::Subscribe { room_id: r.id.clone(), after_seq: r.last_seq, include_live_output: true };
+        self.send(Frame::Subscribe(sub));
+    }
+
+    fn send(&mut self, frame: Frame) {
+        let request_id = self.next_id.to_string();
+        self.next_id += 1;
+        let _ = self.out.send(pb::ClientFrame { request_id, frame: Some(frame) });
+    }
+
+    /// Sends one of the person's commands; false if orchyd is offline.
+    fn command(&mut self, room: usize, action: Action) -> bool {
+        if !self.online {
+            self.say("orchyd is offline; nothing was sent".into(), false);
+            return false;
+        }
+        let room_id = self.rooms[room].id.clone();
+        self.send(Frame::Command(pb::Command { room_id, action: Some(action) }));
+        true
+    }
+
+    pub fn say(&mut self, text: String, ok: bool) {
+        self.toast = Some((text, ok, Instant::now()));
+    }
+
+    /// Called on every frame: animation, expiring messages, and what depends on time.
+    pub fn on_tick(&mut self) {
+        if self.motion {
+            self.tick = self.tick.wrapping_add(1);
+        }
+        if self.toast.as_ref().is_some_and(|t| t.2.elapsed() > Duration::from_secs(5)) {
+            self.toast = None;
+        }
+        // The replay is over when events stop arriving for a moment.
+        if self.last_event.elapsed() > Duration::from_millis(250) {
+            for r in self.rooms.iter_mut().filter(|r| r.last_seq > 0) {
+                r.loaded = true;
+            }
+        }
+        let id = self.card().map(|(i, a)| format!("{i}/{}", a.id));
+        if self.card.as_ref().map(|c| &c.0) != id.as_ref() {
+            self.card = id.map(|id| (id, Instant::now()));
+        }
+    }
+
+    // ---- Keys ----
+
+    pub fn key(&mut self, k: KeyEvent) {
+        if k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL) {
+            self.quit = true;
+        } else if self.help {
+            self.help = false;
+        } else if let Some((room, run)) = self.stopping.take() {
+            if k.code == KeyCode::Char('y')
+                && let Some(i) = self.rooms.iter().position(|r| r.id == room)
+            {
+                self.command(i, Action::StopRun(pb::StopRun { run_id: run }));
+            }
+        } else if self.jump.is_some() {
+            self.jump_key(k);
+        } else if self.composing {
+            self.compose_key(k);
+        } else {
+            match (k.code, self.cur) {
+                (KeyCode::Char('q'), _) => self.quit = true,
+                (KeyCode::Char('?'), _) => self.help = true,
+                (KeyCode::Char('g'), _) => self.jump = Some(Jump { query: Input::default(), sel: 0 }),
+                (KeyCode::Char('a'), _) => self.answer(pb::ApprovalAnswer::Approve),
+                (KeyCode::Char('h'), _) => self.answer(pb::ApprovalAnswer::Hold),
+                (KeyCode::Char('w'), _) => self.answer(pb::ApprovalAnswer::AskWhy),
+                (_, Some(i)) => self.room_key(k, i),
+                (_, None) => self.fleet_key(k),
+            }
+        }
+    }
+
+    fn answer(&mut self, answer: pb::ApprovalAnswer) {
+        let Some((i, a)) = self.card() else { return };
+        let (id, chosen) = (a.id.clone(), a.recommended);
+        if self.card.as_ref().is_none_or(|c| c.0 != format!("{i}/{id}") || c.1.elapsed() < CARD_GUARD) {
+            return;
+        }
+        let x = pb::AnswerApproval { approval_id: id, answer: answer as i32, chosen_option: chosen, note: String::new() };
+        if self.command(i, Action::AnswerApproval(x)) {
+            self.card = None; // until the next frame sees which card is up
+        }
+    }
+
+    pub fn open(&mut self, i: usize) {
+        self.cur = Some(i);
+        (self.scroll, self.out_scroll, self.scrub) = (0, 0, None);
+        self.input.set("");
+    }
+
+    fn toggle_pause(&mut self, i: usize) {
+        let action = if self.rooms[i].paused { Action::ResumeRoom(pb::ResumeRoom {}) } else { Action::PauseRoom(pb::PauseRoom::default()) };
+        self.command(i, action);
+    }
+
+    fn fleet_key(&mut self, k: KeyEvent) {
+        let last = self.rooms.len().saturating_sub(1);
+        match k.code {
+            KeyCode::Down | KeyCode::Char('j') => self.sel = (self.sel + 1).min(last),
+            KeyCode::Up | KeyCode::Char('k') => self.sel = self.sel.saturating_sub(1),
+            KeyCode::Enter if !self.rooms.is_empty() => self.open(self.sel),
+            KeyCode::Tab => self.inbox = (self.inbox + 1) % self.decisions().len().max(1),
+            KeyCode::Char('o') => {
+                if let Some((i, _)) = self.card() {
+                    self.open(i);
+                }
+            }
+            KeyCode::Char('P') if !self.rooms.is_empty() => self.toggle_pause(self.sel),
+            _ => {}
+        }
+    }
+
+    fn room_key(&mut self, k: KeyEvent, i: usize) {
+        let followed = self.rooms[i].followed().map(|r| (r.id.clone(), r.end == 0));
+        match k.code {
+            KeyCode::Char(c @ '1'..='5') => self.focus = c as u8 - b'0',
+            KeyCode::Esc => {
+                (self.cur, self.sel) = (None, i);
+            }
+            KeyCode::Char('P') => self.toggle_pause(i),
+            KeyCode::Char('e') => self.threads = !self.threads,
+            KeyCode::Char('s') => self.compose(2, ""),
+            KeyCode::Char('p') => self.compose(0, "@"),
+            KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),
+            KeyCode::Char('x') => match followed {
+                Some((run, true)) => self.stopping = Some((self.rooms[i].id.clone(), run)),
+                _ => self.say("that run has already finished".into(), false),
+            },
+            KeyCode::Tab => {
+                // The next run still going, so you can check on each agent in turn.
+                let live: Vec<&String> = self.rooms[i].runs.iter().filter(|r| r.end == 0).map(|r| &r.id).collect();
+                let at = live.iter().position(|id| followed.as_ref().is_some_and(|f| f.0 == **id));
+                if let Some(id) = live.get(at.map_or(0, |a| a + 1) % live.len().max(1)) {
+                    let id = id.to_string();
+                    self.follow(i, id);
+                }
+            }
+            KeyCode::Enter if self.focus == 3 && self.scrub.is_some() => {
+                let id = self.scrub.take().unwrap_or_default();
+                self.follow(i, id);
+            }
+            KeyCode::Enter => self.compose(self.mode, ""),
+            KeyCode::Left | KeyCode::Right => {
+                let step = if k.code == KeyCode::Right { 1 } else { -1 };
+                if self.focus == 3 {
+                    self.move_scrub(i, step);
+                } else {
+                    self.filter = (self.filter as isize + step).rem_euclid(FILTERS.len() as isize) as usize;
+                    self.scroll = 0;
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => self.scroll_by(1),
+            KeyCode::Down | KeyCode::Char('j') => self.scroll_by(-1),
+            KeyCode::PageUp => self.scroll_by(10),
+            KeyCode::PageDown => self.scroll_by(-10),
+            KeyCode::End | KeyCode::Char('G') => (self.scroll, self.out_scroll) = (0, 0),
+            _ => {}
+        }
+    }
+
+    fn follow(&mut self, i: usize, run: String) {
+        self.rooms[i].picked = run;
+        self.out_scroll = 0;
+    }
+
+    fn scroll_by(&mut self, n: isize) {
+        let at = if self.focus == 5 { &mut self.out_scroll } else { &mut self.scroll };
+        *at = at.saturating_add_signed(n);
+    }
+
+    fn move_scrub(&mut self, i: usize, step: isize) {
+        let r = &self.rooms[i];
+        let Some(last) = r.runs.len().checked_sub(1) else { return };
+        let cur = self.scrub.as_ref().or(r.followed().map(|f| &f.id)).and_then(|id| r.runs.iter().position(|x| x.id == *id));
+        let at = cur.unwrap_or(last).saturating_add_signed(step).min(last);
+        self.scrub = Some(r.runs[at].id.clone());
+    }
+
+    // ---- The composer ----
+
+    fn compose(&mut self, mode: usize, text: &str) {
+        (self.mode, self.composing) = (mode, true);
+        if !text.is_empty() {
+            self.input.set(text);
+        }
+    }
+
+    /// Names that finish the @mention at the cursor.
+    pub fn mentions(&self) -> Vec<String> {
+        let typed = &self.input.text[..self.input.at];
+        let Some(at) = typed.rfind('@') else { return vec![] };
+        let part = typed[at + 1..].to_lowercase();
+        if part.contains(char::is_whitespace) || typed[..at].ends_with(|c: char| !c.is_whitespace()) {
+            return vec![];
+        }
+        let Some(r) = self.room() else { return vec![] };
+        r.agents().map(|(_, m)| m.name.to_lowercase()).filter(|n| n.starts_with(&part) && *n != part).take(5).collect()
+    }
+
+    fn compose_key(&mut self, k: KeyEvent) {
+        match k.code {
+            KeyCode::Esc => self.composing = false,
+            KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),
+            KeyCode::Tab => {
+                if let Some(name) = self.mentions().first() {
+                    let at = self.input.text[..self.input.at].rfind('@').unwrap_or(0);
+                    let rest = self.input.text.split_off(self.input.at);
+                    self.input.text.truncate(at);
+                    self.input.text.push_str(&format!("@{name} "));
+                    self.input.at = self.input.text.len();
+                    self.input.text.push_str(&rest);
+                }
+            }
+            KeyCode::Enter => self.submit(),
+            _ => {
+                self.input.key(&k);
+            }
+        }
+    }
+
+    fn submit(&mut self) {
+        let Some(i) = self.cur else { return };
+        let text = self.input.text.trim().to_string();
+        if text.is_empty() {
+            self.composing = false;
+            return;
+        }
+        let message = |kind: usize, text: &str| {
+            Action::SendMessage(pb::SendMessage { kind: MODES[kind].0 as i32, text: text.into(), thread_id: String::new() })
+        };
+        let action = match text.strip_prefix('/').map(|t| t.split_once(' ').unwrap_or((t, ""))) {
+            None => message(self.mode, &text),
+            Some(("pause", why)) => Action::PauseRoom(pb::PauseRoom { reason: why.trim().into() }),
+            Some(("resume", _)) => Action::ResumeRoom(pb::ResumeRoom {}),
+            Some(("queue", t)) => message(1, t),
+            Some(("steer", t)) => message(2, t),
+            Some((other, _)) => {
+                self.say(format!("/{other} isn't a command: try /pause, /resume, /queue or /steer"), false);
+                return;
+            }
+        };
+        if self.command(i, action) {
+            self.input.set("");
+            (self.composing, self.scroll) = (false, 0);
+        }
+    }
+
+    // ---- The jump popup ----
+
+    /// Rooms matching what's typed, best first; None is the fleet.
+    pub fn jump_list(&self) -> Vec<Option<usize>> {
+        let q = self.jump.as_ref().map_or(String::new(), |j| j.query.text.to_lowercase());
+        let mut hits: Vec<(usize, Option<usize>)> = self
+            .rooms
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| fuzzy(&q, &r.name.to_lowercase()).map(|s| (s, Some(i))))
+            .chain(fuzzy(&q, "fleet").map(|s| (s, None)))
+            .collect();
+        hits.sort_by_key(|h| h.0);
+        hits.into_iter().map(|h| h.1).collect()
+    }
+
+    fn jump_key(&mut self, k: KeyEvent) {
+        let list = self.jump_list();
+        let Some(j) = &mut self.jump else { return };
+        let go = match k.code {
+            KeyCode::Esc => {
+                self.jump = None;
+                return;
+            }
+            // g0 and g1 to g9 go straight there.
+            KeyCode::Char('0') if j.query.text.is_empty() => Some(None),
+            KeyCode::Char(c @ '1'..='9') if j.query.text.is_empty() => {
+                let i = c as usize - '1' as usize;
+                (i < self.rooms.len()).then_some(Some(i))
+            }
+            KeyCode::Enter => list.get(j.sel).copied(),
+            KeyCode::Down => {
+                j.sel = (j.sel + 1).min(list.len().saturating_sub(1));
+                None
+            }
+            KeyCode::Up => {
+                j.sel = j.sel.saturating_sub(1);
+                None
+            }
+            _ => {
+                j.query.key(&k);
+                j.sel = 0;
+                None
+            }
+        };
+        if let Some(to) = go {
+            self.jump = None;
+            match to {
+                Some(i) => self.open(i),
+                None => self.cur = None,
+            }
+        }
+    }
+}
+
+/// Matches q's letters in order; lower is better (tight and early matches).
+fn fuzzy(q: &str, name: &str) -> Option<usize> {
+    let (mut from, mut score) = (0, 0);
+    for c in q.chars() {
+        let i = name[from..].find(c)?;
+        score += i;
+        from += i + c.len_utf8();
+    }
+    Some(score)
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::pb::event::Body;
+    use crate::state::tests::ev;
+    use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+    pub fn press(app: &mut App, keys: &str) {
+        for c in keys.chars() {
+            let code = match c {
+                '\n' => KeyCode::Enter,
+                '\t' => KeyCode::Tab,
+                '\x1b' => KeyCode::Esc,
+                c => KeyCode::Char(c),
+            };
+            app.key(KeyEvent::new(code, KeyModifiers::NONE));
+        }
+    }
+
+    fn sent(rx: &mut UnboundedReceiver<pb::ClientFrame>) -> Vec<Action> {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .filter_map(|f| match f.frame {
+                Some(Frame::Command(c)) => c.action,
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn app() -> (App, UnboundedReceiver<pb::ClientFrame>) {
+        let (tx, rx) = unbounded_channel();
+        let mut a = App::new(tx, "test".into(), None, false);
+        a.online = true;
+        a.rooms = vec![Room::new("r", "supernova", 0), Room::new("s", "swarm-finder", 0)];
+        let rowan = pb::MemberConfig { name: "Rowan".into(), role: pb::Role::Reviewer as i32, ..Default::default() };
+        a.rooms[0].apply(ev(1, "you", Body::MemberJoined(pb::MemberJoined { member_id: "rowan".into(), config: Some(rowan) })));
+        (a, rx)
+    }
+
+    fn ask(app: &mut App, seq: i64, id: &str) {
+        let b = pb::ApprovalRequested { approval_id: id.into(), ..Default::default() };
+        app.rooms[0].apply(ev(seq, "morgan", Body::ApprovalRequested(b)));
+    }
+
+    #[test]
+    fn a_decision_you_have_not_seen_yet_cannot_be_answered() {
+        let (mut a, mut rx) = app();
+        ask(&mut a, 2, "a1");
+        a.on_tick();
+        press(&mut a, "a"); // the card only just appeared
+        assert!(sent(&mut rx).is_empty());
+        a.card.as_mut().unwrap().1 -= CARD_GUARD;
+        press(&mut a, "aa"); // the second press finds no card it has shown
+        let got = sent(&mut rx);
+        assert!(matches!(&got[..], [Action::AnswerApproval(x)] if x.approval_id == "a1"), "{got:?}");
+    }
+
+    #[test]
+    fn the_composer_completes_names_and_sends() {
+        let (mut a, mut rx) = app();
+        press(&mut a, "g1");
+        assert_eq!(a.cur, Some(0));
+        press(&mut a, "p");
+        press(&mut a, "ro\tis it ready?\n");
+        let got = sent(&mut rx);
+        assert!(matches!(&got[..], [Action::SendMessage(m)] if m.text == "@rowan is it ready?"), "{got:?}");
+    }
+
+    #[test]
+    fn a_message_is_kept_while_offline() {
+        let (mut a, mut rx) = app();
+        a.open(0);
+        a.online = false;
+        press(&mut a, "\nhello\n");
+        assert!(sent(&mut rx).is_empty());
+        assert_eq!(a.input.text, "hello");
+    }
+
+    #[test]
+    fn stopping_a_run_needs_a_yes() {
+        let (mut a, mut rx) = app();
+        let mut e = ev(2, "rowan", Body::RunStarted(pb::RunStarted::default()));
+        e.run_id = "run1".into();
+        a.rooms[0].apply(e);
+        a.open(0);
+        press(&mut a, "xn");
+        assert!(sent(&mut rx).is_empty());
+        press(&mut a, "xy");
+        assert!(matches!(&sent(&mut rx)[..], [Action::StopRun(s)] if s.run_id == "run1"));
+    }
+
+    #[test]
+    fn jump_finds_rooms_by_scattered_letters() {
+        let (mut a, _rx) = app();
+        press(&mut a, "gswf");
+        assert_eq!(a.jump_list(), vec![Some(1)]);
+        press(&mut a, "\n");
+        assert_eq!(a.cur, Some(1));
+    }
+}

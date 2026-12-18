@@ -1,4 +1,5 @@
-# Generates orchy's Go and TypeScript types from proto/ (Rust joins with the TUI).
+# Generates orchy's Go and TypeScript types from proto/. The TUI's Rust types are
+# built straight from proto/ by tui/build.rs.
 # Run: buf generate
 version: v2
 managed:
