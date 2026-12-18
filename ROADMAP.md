@@ -43,6 +43,13 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
 - [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 
+**Testing**
+- [ ] Model proxy record and replay mode, secrets scrubbed; stale recordings fail with a re-record message
+- [ ] Fake provider with scripted replies (refusal, timeout, looping agent, limits)
+- [ ] Fake VM running commands in a temp folder; real-VM suite on demand
+- [ ] Whole-room scenario tests asserting the event log
+- [ ] On-demand paid evals with a spending cap
+
 **Isolation (VMs from day one)**
 - [ ] `orchy-runner` inside each VM: one outbound connection to `orchyd`, commands in, output streamed out
 - [ ] Model proxy in `orchyd`: holds the keys, meters every call against budgets; no key enters a VM

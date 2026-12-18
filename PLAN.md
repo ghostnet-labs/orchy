@@ -334,6 +334,18 @@ Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStag
 - **Notifications (decided 2026-12-17):** in v0.1, needs-you cards raise macOS notifications through the web UI (browser notifications) while its tab is open; clicking one opens the card. In v0.5: Tailscale serves the web UI over HTTPS to your own devices only; on the iPhone you add it to the Home Screen, which lets iOS deliver Web Push, so needs-you cards arrive as real notifications that open the card. Approving from the phone needs Face ID through a passkey. Until then nothing reaches you with the tab closed; the v0.5 menu bar app covers the Mac. Tailscale is not yet installed on this Mac.
 - Later: a menu bar app like the other supernova apps, showing team status.
 
+## Testing (decided 2026-12-17)
+
+Every model call already passes through `orchyd`'s proxy, including the Engineer's Agent SDK calls from inside the VM, so tests use the proxy instead of spending tokens.
+
+- **Record and replay:** a scenario runs once against real models with the proxy recording each request and response (keys and secrets scrubbed); tests replay the recordings with no tokens and no network, and get the same result every time. A replay whose request no longer matches fails with a clear message to re-record.
+- **Fake provider** with scripted replies for exact cases: refusals, timeouts, an agent that loops, a limit being hit.
+- **Fake VM** that runs commands in a temporary folder, so most tests never boot a VM; a slower suite exercises the real VM path on demand.
+- **Whole-room scenarios:** goal in, tasks planned, change built, review, needs-you card; the test checks the room's event log for the right events in the right order.
+- **Paid evals only on demand:** a small set of real-model runs with a spending cap, to judge whether a prompt or model change made the crew better.
+
+Costs: recordings go stale when prompts or models change, and re-recording spends a little; the real-VM suite is slow.
+
 ## Observability
 
 - Every LLM call is logged with agent, model, tokens, cost and latency; live spend per agent and a daily cap.
@@ -381,7 +393,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 9. ~~**Default numbers.**~~ Decided 2026-12-17: see Default numbers.
 10. ~~**Data model and wire schema.**~~ Decided 2026-12-17: `design/data-model.md` and `proto/orchy/v1/`, compiled and linted with buf.
 11. ~~**Notifications and remote access.**~~ Decided 2026-12-17: browser notifications in v0.1; Tailscale, a Home Screen web app with Web Push and passkey approvals in v0.5 (see UI, Both).
-12. **Testing agents cheaply.** Recorded model responses and a fake provider, so tests don't spend tokens.
+12. ~~**Testing agents cheaply.**~~ Decided 2026-12-17: see Testing.
 13. **Small confirmations.** The exact OpenAI model id; keys in the Keychain versus a Console sign-in for the daemon.
 
 ## Log
@@ -427,3 +439,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: installed buf 1.76.0 (Homebrew core; Buf's own tap needs a source build, which the outdated Command Line Tools block); the schema builds and lints clean.
 - 2026-12-17: data model and schema approved as drafted.
 - 2026-12-17: notifications: browser notifications in v0.1; phone via Tailscale, a Home Screen web app, Web Push and Face ID approvals in v0.5.
+- 2026-12-17: testing through the model proxy: record and replay, a fake provider, a fake VM, whole-room scenarios from the event log, paid evals only on demand.
