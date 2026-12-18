@@ -66,6 +66,7 @@ message Command {
     CreateRoom create_room = 29;
     ArchiveRoom archive_room = 30;
     SetRoomPriority set_room_priority = 31;
+    SetMonthlyLimit set_monthly_limit = 32; // for every room; room_id is empty
   }
 }
 
@@ -165,6 +166,13 @@ message CreateRoom {
 }
 
 message ArchiveRoom {}
+
+// The monthly spend limit the person set with a provider, so that orchy can
+// show what is left of it. Zero means none.
+message SetMonthlyLimit {
+  Provider provider = 1;
+  Money limit = 2;
+}
 
 message SetRoomPriority {
   int32 priority = 1;

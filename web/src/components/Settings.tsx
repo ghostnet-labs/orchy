@@ -1,7 +1,8 @@
 import { For, Show, createEffect, createResource, createSignal, on } from "solid-js";
-import { Isolation } from "../gen/orchy/v1/common_pb";
+import { Isolation, Provider } from "../gen/orchy/v1/common_pb";
 import { command, keys } from "../lib/conn";
 import { room, type Settings } from "../lib/state";
+import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { setView } from "./Tabs";
 
 // PLAN's Default numbers.
@@ -28,7 +29,7 @@ const groups: { title: string; fields: Field[] }[] = [
     { key: "needsYouReminderMinutes", label: "Needs-you reminder", unit: "minutes", step: 5, min: 1, max: 1440, help: "A reminder for an unanswered decision. Nothing is ever approved for you." },
   ] },
   { title: "Memory", fields: [
-    { key: "summaryAfterMessages", label: "Summarize a thread after", unit: "messages", step: 5, min: 5, max: 500, help: "Running summaries by Opus at low effort." },
+    { key: "summaryAfterMessages", label: "Summarize a thread after", unit: "messages", step: 5, min: 5, max: 500, help: "Running summaries by Opus at medium effort." },
     { key: "summaryAfterTokens", label: "…or after", unit: "tokens", step: 1000, min: 1000, max: 500_000, help: "Whichever comes first." },
   ] },
 ];
@@ -54,6 +55,14 @@ export default function SettingsPage() {
       summaryAfterMessages: f.summaryAfterMessages, summaryAfterTokens: BigInt(f.summaryAfterTokens),
     } } });
     setMsg({ ok: res.ok, text: res.ok ? "Saved. The crew works to these from now on." : res.message });
+  }
+
+  const [limitMsg, setLimitMsg] = createSignal("");
+  async function saveLimit(provider: string, dollars: number) {
+    const res = await command({ case: "setMonthlyLimit", value: {
+      provider: provider === "openai" ? Provider.OPENAI : Provider.ANTHROPIC, limit: { micros: BigInt(Math.round((dollars || 0) * 1e6)) } } });
+    setLimitMsg(res.ok ? "Saved." : res.message);
+    refetchUsage();
   }
 
   return (
@@ -101,6 +110,20 @@ export default function SettingsPage() {
                 }><span class="m" style={{ color: "var(--green)" }}>✓ in Keychain (orchy-{id})</span></Show>
               </Show>
             </div>
+          )}</For>
+          <For each={keyUsage().filter((u) => u.installed)}>{(u) => (
+            <label class="setting">
+              <span class="setting-top">
+                <span>{providerName[u.provider]} monthly limit</span>
+                <span class="num">
+                  <input type="number" min="0" step="10" value={u.limit} onChange={(e) => saveLimit(u.provider, Number(e.currentTarget.value))} />
+                  <span class="m unit">$ a month</span>
+                </span>
+              </span>
+              <span class="hintline">For showing what's left; it doesn't stop anything. Copy it from{" "}
+                <a href="https://platform.claude.com/spending/spend-limits" target="_blank" rel="noreferrer">your spend limits</a> in Anthropic's Console. orchy can't read it, nor what else the account is used for. Saved as you leave the field, for every room.</span>
+              <Show when={limitMsg()}><span class={limitMsg() === "Saved." ? "okmsg" : "fielderr"}>{limitMsg()}</span></Show>
+            </label>
           )}</For>
           <Show when={present() && Object.values(present()!).some((v) => !v)}>
             <p class="hintline" style={{ margin: "8px 0 4px" }}>Add a missing key in Terminal; it prompts for the key, so it never lands in your shell history:</p>

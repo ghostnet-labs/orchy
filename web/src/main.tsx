@@ -4,6 +4,7 @@ import "./styles.css";
 import { Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 import { Board, CrewProgress, Queue, Spend } from "./components/Crew";
+import KeyUsage from "./components/KeyUsage";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
 import Recorder from "./components/Recorder";
@@ -27,7 +28,7 @@ function App() {
         <Match when={view() === "settings"}><SettingsPage /></Match>
         <Match when={view() === "mission"}>
           <main class="cols">
-            <div class="col"><CrewProgress /><Board /><Queue /><Spend /></div>
+            <div class="col"><CrewProgress /><Board /><Queue /><Spend /><KeyUsage /></div>
             <div class="col"><Recorder /><Stream /></div>
             <div class="col right"><NeedsYou /><LiveRun /></div>
           </main>

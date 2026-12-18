@@ -44,6 +44,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Other roles on orchy's own Go agent loop; the Reviewer's checks run in the VM via the runner (OpenAI still to come)
 - [x] Runner treats the stream error after Stop as a normal end; every tool call is recorded as a step; golden images carry Node and the Agent SDK preinstalled
 - [ ] Record what a run cut off by `orchyd` stopping had cost, so the caps count it
+- [x] This month's spend per key, what is left of the limit, and when it resets
+- [ ] The same in the TUI
 - [ ] Add, remove and edit members live (web and `orchy` CLI); removing one keeps its messages and hands its tasks back
 - [ ] Director rules: the only agent that messages you unprompted, never does long work itself, answers status questions cheaply from the board and ledger
 

@@ -26,8 +26,11 @@ const filters: [string, (r: Row) => boolean][] = [
 function Said(p: { text: string }) {
   const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x) =>
     x.startsWith("**") && x.length > 4 ? <b>{x.slice(2, -2)}</b> : x.startsWith("`") && x.length > 2 ? <code class="m">{x.slice(1, -1)}</code> : x);
-  const lines = () => p.text.split("\n").map((l) => l.trim()).filter(Boolean);
+  // A fenced block becomes one piece of code; everything else goes by line.
+  const lines = () => p.text.split(/^```.*$/m).flatMap((part, i) =>
+    i % 2 ? [`\0${part.replace(/^\n|\n$/g, "")}`] : part.split("\n").map((l) => l.trim()).filter(Boolean));
   return <For each={lines()}>{(l, i) => {
+    if (l[0] === "\0") return <pre class="block">{l.slice(1)}</pre>;
     const bullet = /^([-*•]|\d+\.)\s+/.exec(l);
     if (bullet) return <span class="li"><span>{/\d/.test(bullet[1]) ? bullet[1] : "•"}</span><span>{inline(l.slice(bullet[0].length))}</span></span>;
     return <span class="para" classList={{ first: i() === 0 }}>{inline(l)}</span>;

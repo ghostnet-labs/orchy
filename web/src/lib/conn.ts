@@ -123,5 +123,9 @@ export function createRoom(name: string, url: string, baseBranch: string, isolat
 export type ModelChoice = { id: string; name: string; provider: string; note: string; in: number; out: number };
 export const models = (): Promise<ModelChoice[]> => fetch("/api/models").then((r) => r.json());
 
+/** What each provider's key has cost this month, in dollars. */
+export type KeyUsage = { provider: string; installed: boolean; spent: number; limit: number; resets: string };
+export const usage = (): Promise<KeyUsage[]> => fetch("/api/usage").then((r) => r.json());
+
 /** Which providers have orchy's key in the Keychain (never the keys). */
 export const keys = (): Promise<Record<string, boolean>> => fetch("/api/keys").then((r) => r.json());

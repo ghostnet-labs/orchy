@@ -2,6 +2,7 @@ package room
 
 import (
 	"context"
+	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
@@ -17,6 +18,26 @@ type Summary struct {
 	Working int    `json:"working"` // agents working right now
 	Busy    int    `json:"busy"`    // those, and agents thinking: stopping orchyd cuts them off
 	Goal    string `json:"goal"`
+}
+
+// Spent adds up what runs ending since a time have cost, by provider.
+func (r *Room) Spent(ctx context.Context, since time.Time) (map[pb.Provider]int64, error) {
+	evs, err := r.Since(ctx, 0, -1)
+	if err != nil {
+		return nil, err
+	}
+	out, by := map[pb.Provider]int64{}, map[string]pb.Provider{}
+	for _, ev := range evs {
+		switch b := ev.Body.(type) {
+		case *pb.Event_RunStarted:
+			by[ev.RunId] = b.RunStarted.Provider
+		case *pb.Event_RunFinished:
+			if !ev.At.AsTime().Before(since) {
+				out[by[ev.RunId]] += b.RunFinished.GetCost().GetMicros()
+			}
+		}
+	}
+	return out, nil
 }
 
 // Summarize folds the room's log into its Summary.
