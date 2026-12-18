@@ -191,7 +191,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 		return hands.Event{}, err
 	}
 	job := hands.Job{Run: run, Task: t.id, Branch: t.branch(), Start: s.start(t), Model: me.cfg.Model, Effort: me.cfg.Effort,
-		Role: role + "\n\n" + inTheVM, Prompt: assignment(s, me, t, why), Author: me.cfg.Name}
+		Role: role + "\n\n" + inTheVM(s.settings.GetRegistries()), Prompt: assignment(s, me, t, why), Author: me.cfg.Name}
 
 	out := func(stream pb.OutputStream, text string) {
 		c.room.AppendOutput(life, run, stream, []byte(strings.TrimRight(text, "\n")+"\n"))
@@ -271,10 +271,18 @@ func plural(n int, what string) string {
 }
 
 // inTheVM is what the Engineer needs to know about the machine it works on.
-const inTheVM = `# Where you are working
+func inTheVM(registries []string) string {
+	reach := "The VM has no internet and no package registries, only the tools already installed."
+	if len(registries) > 0 {
+		reach = "The VM has no internet but these package registries, through a proxy that is set up already: " + strings.Join(registries, ", ") + ". Add a dependency only if the task needs it, and say so when you hand in."
+	}
+	return strings.Replace(theVM, "{reach}", reach, 1)
+}
+
+const theVM = `# Where you are working
 
 - You are in a VM made for this room, in the task's own checkout, on its branch. The machine is yours: run what you need.
-- The VM has no internet and no package registries, only the tools already installed. If the task needs something that isn't here, say exactly what, and stop.
+- {reach} If the task needs something that isn't here, say exactly what, and stop.
 - You can't push, and there is nothing to push to. orchyd collects your commits when you call finish_task, and only commits count: leave nothing uncommitted.
 - Your plain text goes to the live output, which the person may be watching; nobody is asked to reply to it. To tell the room something, use post_status, but not just before finish_task: that says it. To ask a peer, use ask_peer; their answer arrives as a message while you work.
 - When the criteria pass, commit and call finish_task. Then stop.`
@@ -320,6 +328,15 @@ func assignment(s *state, me *member, t *task, why []string) string {
 		fmt.Fprintf(&b, "\n## Said to you since\n%s\n", strings.Join(why, "\n"))
 	}
 	return b.String()
+}
+
+// Registries are the package registries the room's VM may reach.
+func (c *Crew) Registries() []string {
+	s, err := c.state(context.Background())
+	if err != nil {
+		return nil
+	}
+	return s.settings.GetRegistries()
 }
 
 // ---- What a coding run asks for ----

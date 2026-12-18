@@ -4,6 +4,7 @@
 //   TOOL <name> <json>   a room tool, over MCP as the SDK does it
 //   MODEL <json>         a model call through orchyd's proxy; prints the status
 //   STEER                waits for a steering message and says it
+//   SESSION              says which session this is, and whether it was taken up again
 //   HANG                 waits until it is interrupted
 import { execSync } from "node:child_process";
 
@@ -24,13 +25,15 @@ export function query({ prompt, options }) {
   async function* run() {
     const { session } = await rpc(null, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake", version: "1" } }, 1);
     await rpc(session, "notifications/initialized", {});
-    yield { type: "system", subtype: "init", session_id: "s1", mcp_servers: [{ name: "orchy", status: "connected" }] };
+    if (options.resume === "s-gone") throw new Error("No conversation found");
+    yield { type: "system", subtype: "init", session_id: options.resume ?? `s-${Math.random().toString(36).slice(2)}`, mcp_servers: [{ name: "orchy", status: "connected" }] };
     const script = (await input.next()).value.message.content;
     for (const line of script.split("\n")) {
-      const [, verb, rest] = /^(RUN|TOOL|MODEL|STEER|HANG)\b ?(.*)$/.exec(line.trim()) ?? [];
+      const [, verb, rest] = /^(RUN|TOOL|MODEL|STEER|HANG|SESSION)\b ?(.*)$/.exec(line.trim()) ?? [];
       if (!verb) continue;
       const id = `t${++n}`;
       let name = "Bash", args = { command: rest }, out = "", failed = false;
+      if (verb === "SESSION") { yield { type: "assistant", message: { content: [{ type: "text", text: options.resume ? "resumed" : "new" }] } }; continue; }
       if (verb === "HANG") { await stop; throw new Error("interrupted"); }
       if (verb === "STEER") { yield { type: "assistant", message: { content: [{ type: "text", text: `steered: ${(await input.next()).value.message.content}` }] } }; continue; }
       if (verb === "TOOL") [, name, args] = /^(\S+) (.*)$/.exec(rest).map((x, i) => (i === 2 ? JSON.parse(x) : x));

@@ -58,6 +58,15 @@ func (c *Crew) pullStands(ctx context.Context, s *state, t *task, p hands.Pull) 
 		_, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: st, Reason: reason}}})
 		return err
 	}
+	for _, x := range p.Comments {
+		if s.heard[x.ID] {
+			continue
+		}
+		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_PullRequestCommented{PullRequestCommented: &pb.PullRequestCommented{
+			Url: t.pr.Url, CommentId: x.ID, Author: x.Author, Text: clip(x.Text, 8000), Path: x.Path}}}); err != nil {
+			return err
+		}
+	}
 	switch p.State {
 	case "MERGED":
 		if err := changed(pb.PullRequestState_PULL_REQUEST_STATE_MERGED, "saw the pull request for "+t.id+" merge", ""); err != nil {

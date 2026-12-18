@@ -141,7 +141,7 @@ func TestOpenAIErrorsArePlain(t *testing.T) {
 		code, want string
 	}{
 		{401, "invalid_api_key", "OpenAI refused the key; check orchy's key in the OpenAI console and the Keychain"},
-		{429, "rate_limit_exceeded", "OpenAI's rate limit is reached; try again in a minute"},
+		{429, "rate_limit_exceeded", "OpenAI is busy or its rate limit is reached; try again in a few minutes"},
 		{429, "credit_balance_exhausted", "the OpenAI account has no credit left; add some in the OpenAI console"},
 		{429, "api_key_spend_limit_exceeded", "a spending limit set at OpenAI is reached; raise it in the OpenAI console"},
 		{400, "invalid_value", "OpenAI answered 400: the detail"},

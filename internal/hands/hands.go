@@ -58,9 +58,12 @@ type Config struct {
 	Key      func() (string, error)
 	Start    func(ctx context.Context, logs io.Writer) (Machine, error)
 	Reset    func(ctx context.Context) error
-	Upstream string            // the model API; "" for Anthropic's
-	GitHub   string            // "" for https://github.com
-	Network  http.RoundTripper // nil for the real one
+	Upstream string // the model API; "" for Anthropic's
+	GitHub   string // "" for https://github.com
+	// Registries are the package registries the VM may reach, by host name.
+	Registries func() []string
+	Dial       func(ctx context.Context, network, address string) (net.Conn, error) // nil for the real network
+	Network    http.RoundTripper                                                    // nil for the real one
 }
 
 // Golden is the image each kind of room's VM is cloned from.
@@ -194,7 +197,14 @@ func (h *Hands) up(ctx context.Context) error {
 		h.mu.Lock()
 		h.machine, h.ready = m, ready
 		h.mu.Unlock()
-		srv := &http.Server{Handler: h.gateway()}
+		gateway := h.gateway()
+		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodConnect { // a mux has no path to send it by
+				h.connect(w, r)
+				return
+			}
+			gateway.ServeHTTP(w, r)
+		})}
 		go srv.Serve(l)
 		go func() {
 			<-m.Gone()
@@ -260,6 +270,7 @@ func (h *Hands) gateway() http.Handler {
 		w.Write(runnerJS)
 	})
 	mux.HandleFunc("GET /runner", h.serveRunner)
+	mux.HandleFunc("GET /registries", h.serveRegistries)
 	mux.Handle("/v1/", &proxy{
 		upstream: h.cfg.Upstream, key: h.cfg.Key, client: h.cfg.Network,
 		model: func() string {

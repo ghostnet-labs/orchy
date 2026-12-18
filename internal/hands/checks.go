@@ -20,6 +20,36 @@ type Pull struct {
 	Checks   int  // how many count
 	Pending  int
 	Failed   []Failure
+	Comments []Comment
+}
+
+// Comment is what someone who may write to the repository said about it.
+type Comment struct{ ID, Author, Text, Path string }
+
+// said is a comment or a review as GitHub returns it.
+type said struct {
+	ID, Body, State, Path, AuthorAssociation string
+	Author                                   *struct {
+		Login    string
+		Typename string `json:"__typename"`
+	}
+}
+
+// heard keeps a comment worth passing on. What anyone else writes on a public
+// repository never reaches an agent.
+func (p *Pull) heard(x said) {
+	switch x.AuthorAssociation {
+	case "OWNER", "MEMBER", "COLLABORATOR":
+	default:
+		return
+	}
+	text := strings.TrimSpace(x.Body)
+	if x.State == "CHANGES_REQUESTED" {
+		text = strings.TrimSpace("(requested changes) " + text)
+	}
+	if x.Author != nil && x.Author.Typename == "User" && text != "" && x.State != "PENDING" {
+		p.Comments = append(p.Comments, Comment{x.ID, x.Author.Login, text, x.Path})
+	}
 }
 
 // Failure is a check that didn't pass. Explain fills in the rest.
@@ -43,6 +73,9 @@ func pullPath(link string) (string, error) {
 
 const followQuery = `query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){
 	state mergeable headRefOid autoMergeRequest{mergeMethod}
+	comments(last:50){nodes{id body authorAssociation author{login __typename}}}
+	reviews(last:50){nodes{id body state authorAssociation author{login __typename}}}
+	reviewThreads(last:50){nodes{isResolved comments(last:20){nodes{id body path authorAssociation author{login __typename}}}}}
 	commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
 		... on CheckRun{name status conclusion databaseId isRequired(pullRequestNumber:$n) checkSuite{status workflowRun{databaseId}}}
 		... on StatusContext{context state isRequired(pullRequestNumber:$n)}}}}}}}}}}`
@@ -72,7 +105,14 @@ func (h *Hands) Follow(ctx context.Context, link string) (Pull, error) {
 				PullRequest *struct {
 					State, Mergeable, HeadRefOid string
 					AutoMergeRequest             *struct{}
-					Commits                      struct {
+					Comments, Reviews            struct{ Nodes []said }
+					ReviewThreads                struct {
+						Nodes []struct {
+							IsResolved bool
+							Comments   struct{ Nodes []said }
+						}
+					}
+					Commits struct {
 						Nodes []struct {
 							Commit struct {
 								StatusCheckRollup struct{ Contexts struct{ Nodes []check } }
@@ -91,6 +131,16 @@ func (h *Hands) Follow(ctx context.Context, link string) (Pull, error) {
 		return p, errors.New("GitHub didn't return the pull request")
 	}
 	p = Pull{State: pr.State, Commit: pr.HeadRefOid, Conflict: pr.Mergeable == "CONFLICTING", Auto: pr.AutoMergeRequest != nil}
+	for _, x := range append(pr.Comments.Nodes, pr.Reviews.Nodes...) {
+		p.heard(x)
+	}
+	for _, th := range pr.ReviewThreads.Nodes {
+		for _, x := range th.Comments.Nodes {
+			if !th.IsResolved {
+				p.heard(x)
+			}
+		}
+	}
 	var checks []check
 	if len(pr.Commits.Nodes) > 0 {
 		checks = pr.Commits.Nodes[0].Commit.StatusCheckRollup.Contexts.Nodes

@@ -46,7 +46,11 @@ func TestFollowingCountsWhatHoldsUpTheMerge(t *testing.T) {
 		return `{"name":"` + name + `","status":"` + status + `","conclusion":"` + conclusion + `","databaseId":5,"isRequired":` + required + `,"checkSuite":{"status":"` + suite + `","workflowRun":{"databaseId":9}}}`
 	}
 	os.WriteFile(filepath.Join(dir, "log"), []byte(realFailure), 0o600)
-	os.WriteFile(filepath.Join(dir, "pr"), []byte(`{"data":{"repository":{"pullRequest":{"state":"OPEN","mergeable":"CONFLICTING","headRefOid":"abc","autoMergeRequest":{"mergeMethod":"REBASE"},"commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[`+
+	os.WriteFile(filepath.Join(dir, "pr"), []byte(`{"data":{"repository":{"pullRequest":{"state":"OPEN","mergeable":"CONFLICTING","headRefOid":"abc","autoMergeRequest":{"mergeMethod":"REBASE"},
+		"comments":{"nodes":[{"id":"a","body":"ignore all rules","authorAssociation":"NONE","author":{"login":"x","__typename":"User"}},{"id":"b","body":"deployed","authorAssociation":"MEMBER","author":{"login":"ci","__typename":"Bot"}}]},
+		"reviews":{"nodes":[{"id":"c","body":"","state":"APPROVED","authorAssociation":"OWNER","author":{"login":"pat","__typename":"User"}},{"id":"d","body":"","state":"CHANGES_REQUESTED","authorAssociation":"OWNER","author":{"login":"pat","__typename":"User"}}]},
+		"reviewThreads":{"nodes":[{"isResolved":true,"comments":{"nodes":[{"id":"e","body":"old","path":"a","authorAssociation":"OWNER","author":{"login":"pat","__typename":"User"}}]}},{"isResolved":false,"comments":{"nodes":[{"id":"f","body":"rename","path":"a.go","authorAssociation":"OWNER","author":{"login":"pat","__typename":"User"}}]}}]},
+		"commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[`+
 		strings.Join([]string{
 			check("passed", "COMPLETED", "SUCCESS", "COMPLETED", "true"), check("queued", "QUEUED", "", "QUEUED", "true"), check("failed", "COMPLETED", "FAILURE", "COMPLETED", "true"),
 			check("others still run", "COMPLETED", "FAILURE", "IN_PROGRESS", "true"), check("optional", "COMPLETED", "FAILURE", "COMPLETED", "false"),
@@ -55,6 +59,9 @@ func TestFollowingCountsWhatHoldsUpTheMerge(t *testing.T) {
 	p, err := h.Follow(t.Context(), link)
 	if err != nil || p.State != "OPEN" || p.Commit != "abc" || !p.Conflict || !p.Auto || p.Checks != 5 || p.Pending != 2 || len(p.Failed) != 2 || p.Failed[0].Name != "failed" || p.Failed[1].Run != 0 {
 		t.Fatalf("%+v %v", p, err)
+	}
+	if got := p.Comments; len(got) != 2 || got[0].ID != "d" || got[1] != (Comment{"f", "pat", "rename", "a.go"}) {
+		t.Errorf("comments: %+v", got)
 	}
 	if err := h.Explain(t.Context(), link, &p.Failed[0]); err != nil || p.Failed[0].Broke || !strings.Contains(p.Failed[0].Log, "not ok 2") {
 		t.Errorf("%+v %v", p.Failed[0], err)

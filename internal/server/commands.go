@@ -17,6 +17,8 @@ const Person = "you"
 
 var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
 
+var hostname = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
+
 // command turns one of the person's commands into an event in the room.
 func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult {
 	if x := cmd.GetSetMonthlyLimit(); x != nil {
@@ -157,10 +159,16 @@ func checkSettings(s *pb.RoomSettings) error {
 		{"consult tokens", s.ConsultTokens, 0, 1_000_000},
 		{"needs-you reminder minutes", int64(s.NeedsYouReminderMinutes), 1, 24 * 60},
 		{"summary after messages", int64(s.SummaryAfterMessages), 5, 500},
+		{"digest hour", int64(s.DigestHour), 0, 24},
 		{"summary after tokens", s.SummaryAfterTokens, 1_000, 500_000},
 	} {
 		if c.v < c.lo || c.v > c.hi {
 			return fmt.Errorf("%s must be between %d and %d", c.name, c.lo, c.hi)
+		}
+	}
+	for _, h := range s.Registries {
+		if !hostname.MatchString(h) {
+			return fmt.Errorf("%q isn't a host name, such as registry.npmjs.org", h)
 		}
 	}
 	if s.TaskBudgetFactor < 1 || s.TaskBudgetFactor > 5 {

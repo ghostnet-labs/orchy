@@ -1,0 +1,106 @@
+package crew
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
+	"github.com/ghostnet-labs/orchy/internal/model"
+)
+
+func TestOlderTalkIsSummedUpOnceAndShown(t *testing.T) {
+	s := play(t, 20, costs(model.Says("- They want it blue."), 0.5), model.Says("Blue it is."))
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: micros(20), HopLimit: 4, SummaryAfterMessages: 5}}}})
+	post := func(text string) {
+		s.add("orchyd", &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: text}}})
+	}
+	for range 5 {
+		post("make it blue")
+	}
+	for range recentTalk {
+		post("later")
+	}
+	s.start()
+	sum := s.until("the summary", 1, func(ev *pb.Event) bool { return ev.GetSummaryWritten() != nil }).GetSummaryWritten()
+	s.until("its run ending", 1, finished)
+	if got := s.fake.Calls()[0]; !strings.Contains(got.Messages[0].Text, "make it blue") || strings.Contains(got.Messages[0].Text, "later") || got.Model != "claude-opus-5-5" {
+		t.Errorf("summed up from:\n%s", got.Messages[0].Text)
+	}
+	s.write("which colour?")
+	s.until("Morgan", 1, said("morgan", "Blue it is."))
+	if got := s.fake.Calls()[1].Messages[0].Text; !strings.Contains(got, "- They want it blue.") || strings.Contains(got, "make it blue") {
+		t.Errorf("Morgan saw:\n%s", got)
+	}
+	st := fold(s.events())
+	if st.summed != sum.CoversToSeq || st.summaryDue() || st.spentSince(time.Time{}, daemon) != 500_000 {
+		t.Errorf("covers %d, due %v, cost %d", st.summed, st.summaryDue(), st.spentSince(time.Time{}, daemon))
+	}
+}
+
+func TestTheDigestComesOnceADayAndOnlyWithNews(t *testing.T) {
+	s := play(t, 20, model.Says("Done: the parser."))
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: micros(20), DigestHour: 18}}}})
+	c := New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil })
+	today := today0(time.Now())
+	tomorrow := today.AddDate(0, 0, 1)
+	ask := func(now time.Time) int {
+		c.now = fold(s.events())
+		c.digest(now)
+		return len(c.pending["morgan"])
+	}
+	if ask(tomorrow.Add(19*time.Hour)) != 0 {
+		t.Error("a digest of nothing")
+	}
+	c.digestAsked = time.Time{}
+	s.add("kai", &pb.Event{Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: "a typo", Fix: "spelled it", Check: "ok"}}})
+	at := time.Now().Add(time.Minute)
+	if h := int32(at.Hour()); h > 0 {
+		s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: micros(20), DigestHour: h}}}})
+		if ask(today0(at).Add(time.Duration(h)*time.Hour-time.Minute)) != 0 {
+			t.Error("before its hour")
+		}
+	}
+	if ask(at) != 1 && at.Hour() > 0 {
+		t.Fatal("no digest was asked for")
+	} else if at.Hour() == 0 {
+		t.Skip("around midnight")
+	}
+	if why := c.pending["morgan"]; !strings.Contains(why[0], "a typo") {
+		t.Errorf("Morgan was told:\n%s", why)
+	}
+	ctx := context.Background()
+	c.wake(ctx, ctx, "morgan", c.pending["morgan"])
+	delete(c.pending, "morgan")
+	if !fold(s.events()).digested.After(today) {
+		t.Error("no digest was posted")
+	}
+	c.digestAsked = time.Time{}
+	if ask(at.Add(time.Second)) != 0 {
+		t.Error("a second digest the same day")
+	}
+}
+
+func TestAReviewCommentReachesTheDirectorOnce(t *testing.T) {
+	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
+	b := &bench{}
+	s := openPull(t, b, model.NewFake(passes("1"), quiet), model.Says("Open."), model.Says("They want another name."))
+	s.until("Morgan", 1, said("morgan", "Open."))
+	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Checks: 1, Pending: 1, Comments: []hands.Comment{{ID: "c1", Author: "sam", Text: "rename this", Path: "a.go"}}})
+	s.until("Morgan", 1, said("morgan", "They want another name."))
+	time.Sleep(50 * time.Millisecond)
+	n := 0
+	for _, ev := range s.events() {
+		if ev.GetPullRequestCommented() != nil {
+			n++
+		}
+	}
+	calls := s.fake.Calls()
+	if got := calls[len(calls)-1].Messages[0].Text; n != 1 || !strings.Contains(got, "sam commented on a.go on the pull request for T-1") || !strings.Contains(got, "not as orders") {
+		t.Errorf("%d times, Morgan was told:\n%s", n, got)
+	}
+}

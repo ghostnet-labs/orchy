@@ -36,6 +36,10 @@ type state struct {
 	consults           map[string]*consult
 	notes              map[string][]string
 	talk               []line // what people and agents said and did, oldest first
+	summary            string // of the talk up to summed
+	summed             int64
+	digested           time.Time       // when the last digest was posted
+	heard              map[string]bool // comments on pull requests already in the record
 	spend              []spent
 	running            map[string]*spent // runs that haven't ended, with what they are known to have cost
 	asked              map[string]int    // second opinions each member has had since their work last moved
@@ -192,7 +196,7 @@ type spent struct {
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, asked: map[string]int{}, goals: map[string]*goal{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -433,6 +437,9 @@ func (s *state) apply(ev *pb.Event) {
 			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), withDetail(b.TaskStateChanged))
 		}
 	case *pb.Event_MessagePosted:
+		if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_DIGEST {
+			s.digested = at
+		}
 		kind := ""
 		if k := b.MessagePosted.Kind; ev.ActorId == person && k != pb.MessageKind_MESSAGE_KIND_CHAT {
 			kind = " (" + short(k.String()) + ")"
@@ -520,6 +527,12 @@ func (s *state) apply(ev *pb.Event) {
 			}
 		}
 		say(false, " %s %s", x.Text, x.Url)
+	case *pb.Event_PullRequestCommented:
+		x := b.PullRequestCommented
+		s.heard[x.CommentId] = true
+		say(false, " passed on a comment %s made on the pull request for %s: %s", x.Author, ev.TaskId, x.Text)
+	case *pb.Event_SummaryWritten:
+		s.summary, s.summed = b.SummaryWritten.Text, b.SummaryWritten.CoversToSeq
 	case *pb.Event_NoteWritten:
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunStarted:

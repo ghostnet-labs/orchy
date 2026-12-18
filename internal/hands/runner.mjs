@@ -5,8 +5,9 @@
 // VM; orchyd decides what to believe. Frames are orchy.v1 RunnerFrame and
 // OrchydFrame as JSON (proto/orchy/v1/runner.proto).
 import { execFileSync, spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 const ORCHYD = process.env.ORCHYD ?? "http://10.77.0.1";
 if (ORCHYD === "http://10.77.0.1") useOrchydsDNS();
@@ -42,14 +43,22 @@ function useOrchydsDNS() {
 // ---- Commands ----
 
 const env = { ...process.env, ORCHYD, NO_COLOR: "1", GIT_TERMINAL_PROMPT: "0" };
+// The way to the package registries the person allowed, if any: through orchyd.
+async function proxied() {
+  const list = await fetch(`${ORCHYD}/registries`).then((r) => r.json()).catch(() => []);
+  if (!list.length) return {};
+  const direct = "10.77.0.1,localhost,127.0.0.1";
+  return { HTTPS_PROXY: ORCHYD, https_proxy: ORCHYD, NO_PROXY: direct, no_proxy: direct };
+}
 const kill = (child) => { try { child && process.kill(-child.pid, "SIGKILL"); } catch {} };
 
-function exec({ execId, argv, worktree, timeoutSeconds }) {
+async function exec({ execId, argv, worktree, timeoutSeconds }) {
+  const net = await proxied();
   const t0 = Date.now();
   const output = (stream) => (data) => send({ execOutput: { execId, stream, data: data.toString("base64") } });
   let child;
   try {
-    child = spawn(argv[0], argv.slice(1), { cwd: worktree || homedir(), env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    child = spawn(argv[0], argv.slice(1), { cwd: worktree || homedir(), env: { ...env, ...net }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) { // such as a command too long to run
     output("OUTPUT_STREAM_STDERR")(Buffer.from(`${e.message}\n`));
     return send({ execExited: { execId, exitCode: 126, durationMs: "0" } });
@@ -78,8 +87,16 @@ const about = (name, input = {}) =>
 const textOf = (content) =>
   typeof content === "string" ? content : (content ?? []).map((c) => c.text ?? "").join("\n");
 
-async function harness(job) {
+// A task's runs share one session, so that work picked up again remembers what
+// was tried. Where each checkout's is kept survives a restart of the VM.
+const SESSIONS = join(homedir(), ".orchy-sessions.json");
+const sessions = () => { try { return JSON.parse(readFileSync(SESSIONS, "utf8")); } catch { return {}; } };
+const remember = (worktree, id) => { try { writeFileSync(SESSIONS, JSON.stringify({ ...sessions(), [worktree]: id })); } catch {} };
+
+async function harness(job, fresh = false) {
   const { runId, worktree } = job;
+  const before = fresh ? undefined : sessions()[worktree];
+  const net = await proxied();
   const emit = (type, body = {}) => send({ harnessEvent: { runId, type, json: Buffer.from(JSON.stringify(body)).toString("base64") } });
 
   // Messages go in through a queue that stays open, so the run can be steered.
@@ -108,6 +125,7 @@ async function harness(job) {
         model,
         effort: (job.effort ?? "EFFORT_MEDIUM").replace("EFFORT_", "").toLowerCase(), // unset fields are left out of the frame
         cwd: worktree,
+        ...(before && { resume: before }),
         systemPrompt: { type: "preset", preset: "claude_code", append: job.systemPrompt ?? "" },
         settingSources: ["project"],
         tools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
@@ -121,7 +139,7 @@ async function harness(job) {
         },
         maxTurns: 200,
         env: {
-          ...env,
+          ...env, ...net,
           ANTHROPIC_BASE_URL: ORCHYD,
           ANTHROPIC_API_KEY: "orchyd-holds-the-real-key",
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
@@ -142,10 +160,13 @@ async function harness(job) {
   say(job.taskPrompt);
 
   let result = { ok: false, text: "the harness ended without a result" };
+  let began = false;
   try {
     for await (const m of q) {
       if (m.type === "system" && m.subtype === "init") {
         const orchy = m.mcp_servers?.find((s) => s.name === "orchy");
+        began = true;
+        remember(worktree, m.session_id);
         emit("ready", { session: m.session_id, tools: orchy?.status ?? "missing" });
       } else if (m.type === "assistant") {
         for (const b of m.message.content) {
@@ -174,5 +195,6 @@ async function harness(job) {
     if (!stopped && !result.ok) result = { ok: false, text: String(e?.message ?? e).split("\n")[0] };
   }
   runs.delete(runId);
+  if (before && !began && !stopped) return harness(job, true); // that session is gone
   emit("end", { ...result, stopped });
 }

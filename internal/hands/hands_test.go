@@ -276,3 +276,83 @@ func TestLookupsAreAnsweredNoSuchName(t *testing.T) {
 		}
 	}
 }
+
+func TestAVMReachesOnlyTheRegistriesItWasGiven(t *testing.T) {
+	registry, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registry.Close()
+	go func() {
+		for {
+			c, err := registry.Accept()
+			if err != nil {
+				return
+			}
+			go func() { io.Copy(c, c); c.Close() }()
+		}
+	}()
+	var dialled string
+	h := New(Config{Dir: t.TempDir(), Registries: func() []string { return []string{"registry.npmjs.org"} },
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			dialled = address
+			return net.Dial("tcp", registry.Addr().String())
+		}}, &office{})
+	srv := httptest.NewServer(http.HandlerFunc(h.connect))
+	defer srv.Close()
+	ask := func(host string) (string, net.Conn) {
+		c, err := net.Dial("tcp", srv.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(c, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", host, host)
+		b := make([]byte, 12)
+		io.ReadFull(c, b)
+		return string(b), c
+	}
+	for _, host := range []string{"example.com:443", "registry.npmjs.org:80", "evil.registry.npmjs.org:443", "127.0.0.1:443"} {
+		if got, c := ask(host); got != "HTTP/1.1 403" {
+			t.Errorf("%s: %s", host, got)
+		} else {
+			c.Close()
+		}
+	}
+	got, c := ask("registry.npmjs.org:443")
+	defer c.Close()
+	fmt.Fprint(c, "hello")
+	rest := make([]byte, 0, 64)
+	for buf := make([]byte, 64); !strings.HasSuffix(string(rest), "hello"); {
+		c.SetReadDeadline(time.Now().Add(5 * time.Second))
+		n, err := c.Read(buf)
+		if rest = append(rest, buf[:n]...); err != nil {
+			t.Fatalf("%q: %v", rest, err)
+		}
+	}
+	if got != "HTTP/1.1 200" || dialled != "registry.npmjs.org:443" {
+		t.Errorf("%s, dialled %s", got, dialled)
+	}
+	for addr, ok := range map[string]bool{"104.16.0.1:443": true, "192.168.1.1:443": false, "127.0.0.1:443": false, "10.77.0.1:443": false, "[::1]:443": false, "100.64.1.1:443": false, "169.254.1.1:443": false} {
+		if err := publicOnly("tcp", addr, nil); (err == nil) != ok {
+			t.Errorf("%s: %v", addr, err)
+		}
+	}
+}
+
+func TestATasksNextRunCarriesOnItsSession(t *testing.T) {
+	h, _, _ := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	say := func(run string) (said string) {
+		if _, err := h.Code(ctx, job(run, "SESSION"), func(ev Event) {
+			if ev.Type == "text" {
+				said = ev.Text
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return said
+	}
+	if a, b := say("r1"), say("r2"); a != "new" || b != "resumed" {
+		t.Errorf("%q, then %q", a, b)
+	}
+}

@@ -47,6 +47,9 @@ const withoutCode = `- This room has no repository, so no Engineer can work in i
 // Default numbers); older detail comes from search_history.
 const recentTalk = 30
 
+// talkClip is how much of one entry is shown.
+const talkClip = 6000
+
 // system is everything about an agent that stays the same from wake to wake,
 // so that it is cached: its charter and role, how this version works, and the
 // repository's own rules.
@@ -110,6 +113,9 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	}
 	section("The room", crew...)
 	section("Decisions so far", bullets(s.decisions)...)
+	if s.summary != "" {
+		section("The room's earlier talk, summed up", s.summary)
+	}
 	section("Board", board(s)...)
 	var queue []string
 	for i, q := range s.queue {
@@ -156,9 +162,13 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	room := most*3 - b.Len() - len(end)
 	var recent []string
 	from := len(s.talk)
-	for from > 0 && len(recent) < recentTalk {
+	for from > 0 {
 		l := s.talk[from-1]
-		text := fmt.Sprintf("[%s] %s", l.at.Format("2 Jan 15:04"), clip(l.text, 6000))
+		// Past that, only what the summary doesn't cover yet.
+		if len(recent) >= recentTalk && (l.seq <= s.summed || len(recent) >= recentTalk+int(s.settings.GetSummaryAfterMessages())) {
+			break
+		}
+		text := fmt.Sprintf("[%s] %s", l.at.Format("2 Jan 15:04"), clip(l.text, talkClip))
 		if room -= len(text); room < 0 {
 			break
 		}

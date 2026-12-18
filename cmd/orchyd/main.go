@@ -120,7 +120,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation) crew.Hands {
 				return hands.New(hands.InVM(hands.Config{
 					Dir: filepath.Join(dataDir, "work", r.ID), From: repo.Url, Base: repo.BaseBranch,
-					Key: func() (string, error) { return keys.Get("anthropic") },
+					Key: func() (string, error) { return keys.Get("anthropic") }, Registries: c.Registries,
 				}, r.ID, kind, func() {
 					c.Say(ctx, "Waiting for a VM: this Mac runs two macOS ones at most, and both are in use.")
 				}), office)
