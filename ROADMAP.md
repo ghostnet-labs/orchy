@@ -121,7 +121,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Director's digest on your schedule; Noticed list triaged after each task
 - [ ] Work-in-progress limit configurable
 - [ ] A Steer that changes what's wanted goes to the Tech Lead to update the task contract
-- [ ] TUI room view in Rust and Ratatui (design TUIStage): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop, `i` inspector, `tab` next run, footer keys (`P` pauses the room, so `p` stays ask-a-peer), `--no-motion` and `NO_COLOR`, works over SSH. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
+- [x] TUI room view in Rust and Ratatui (design TUIStage, in `tui/`): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop (asks first), `tab` next run, footer keys (`P` pauses the room), `--no-motion` and `NO_COLOR`, 256-colour fallback for SSH, and layouts for 170, 100 and 80 columns
+- [ ] TUI: `i` inspector, `+` add member, crew and settings editing. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
 - [ ] Crew graph in the web UI's left column (Constellation's idea, as in design D)
 - [ ] Theme tokens file shared by the web CSS and the TUI colours
 
@@ -129,7 +130,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 - [ ] Any number of rooms per `orchyd`, isolated; repo binding per room
 - [ ] Fleet view, web (design Fleet): switcher with search and `⌘0`–`⌘9`, five fleet tiles, rooms by priority with progress, activity, crew, spend and state, rate-limit governor, needs-you inbox for every room, across-rooms feed
-- [ ] Fleet view, TUI (design TUIFleet): rooms table, governor bars, feed, inbox with `a`/`h`/`w`/`o`, `g` jump popup with search, `⌥enter` split
+- [x] Fleet view, TUI (design TUIFleet), first version: rooms table, tokens per provider key split by room, feed, inbox with `a`/`h`/`w`/`o`, `g` jump popup with search, `g0`–`g9`
+- [ ] Fleet view, TUI: governor limits once the governor exists, `J`/`K` priority, `⌥enter` split
 - [ ] Single-room views linked to the fleet: room tabs, switcher, fleet totals, "waiting in other rooms" line; TUI `g0`–`g9`
 - [ ] Global daily cap over room caps; rate-limit governor per provider key, shared by room priority you set
 - [ ] Crew templates: save a crew, start rooms from it; also a blank new room
