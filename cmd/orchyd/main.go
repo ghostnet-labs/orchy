@@ -22,6 +22,7 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
+	"github.com/ghostnet-labs/orchy/internal/notify"
 	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/server"
 	"github.com/ghostnet-labs/orchy/web"
@@ -65,7 +66,7 @@ Options:
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
-	crews := startCrews(ctx, s, *dataDir)
+	crews := startCrews(ctx, s, *dataDir, *addr)
 	defer crews.Wait() // runs before s.Close, so wakes end while rooms are open
 	if *demoRooms {
 		for _, sc := range demo.Scenarios {
@@ -103,7 +104,7 @@ func lock(dir string) error {
 }
 
 // startCrews runs the agents of every real room, and of each room made later.
-func startCrews(ctx context.Context, s *server.Server, dataDir string) *sync.WaitGroup {
+func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sync.WaitGroup {
 	var wg sync.WaitGroup
 	start := func(r *room.Room) {
 		wg.Go(func() {
@@ -113,6 +114,16 @@ func startCrews(ctx context.Context, s *server.Server, dataDir string) *sync.Wai
 					Dir: filepath.Join(dataDir, "work", r.ID), From: repo.Url, Base: repo.BaseBranch,
 					Key: func() (string, error) { return keys.Get("anthropic") },
 				}, r.ID, kind), office)
+			}
+			c.Notify = func(id, title, body string) {
+				if err := notify.Post(ctx, id, r.ID, title, body, "http://"+addr+"/?room="+r.ID); err != nil {
+					log.Printf("room %s: %v", r.ID, err)
+				}
+			}
+			c.Settled = func(id string) {
+				if err := notify.Remove(ctx, id); err != nil {
+					log.Printf("room %s: %v", r.ID, err)
+				}
 			}
 			if err := c.Run(ctx); err != nil && ctx.Err() == nil {
 				log.Printf("room %s: its crew stopped: %v", r.ID, err)

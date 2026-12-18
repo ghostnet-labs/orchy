@@ -112,7 +112,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Task board (todo, doing, review, blocked, done) and each task's own thread
 - [ ] Rail: Mission control, Room, Settings (Task graph, Worktrees and diffs, Spend and Models arrive in v0.4)
 - [x] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit, effort and context caps per role, needs-you reminder; seeded with PLAN's Default numbers
-- [ ] Desktop and browser notifications for needs-you (phone in v0.5)
+- [x] Mac notifications for needs-you, with a reminder, page open or not (phone in v0.5)
 - [x] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
 - [x] Making a room: name, repository and base branch, starting with you and Morgan
 - [x] Needs-you card with evidence, every option answerable, waiting timer and one-key answers (approve, hold, why)
@@ -151,7 +151,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
 - [ ] Fleet shows when the global cap will be hit at the current rate
 - [ ] Rooms searchable in the ⌘K palette
-- [ ] Notifications name their room
+- [x] Notifications name their room
 
 ## v0.4 Deep tools
 

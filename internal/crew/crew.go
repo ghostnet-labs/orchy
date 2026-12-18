@@ -49,6 +49,11 @@ type Crew struct {
 	Hands func(Office, *pb.RepoBinding, pb.Isolation) Hands
 	hands Hands // nil without a repository
 
+	// Notify, if set, tells the person about a decision waiting on them, and
+	// Settled that it no longer is. Both may take a while.
+	Notify  func(id, title, body string)
+	Settled func(id string)
+
 	toolMu sync.Mutex // one room tool at a time
 
 	liveMu sync.Mutex
@@ -68,6 +73,7 @@ type Crew struct {
 	following  atomic.Bool            // one look at them at a time
 	passed     map[string]time.Time   // when each commit's checks were first seen to have all passed
 	every      time.Duration          // between looks
+	caughtUp   bool                   // past the record, so what is noted is happening now
 }
 
 // live is a run under way.
@@ -123,6 +129,7 @@ func (c *Crew) Run(ctx context.Context) error {
 		}
 		if first {
 			err = c.recover(ctx, past)
+			c.caughtUp = true
 			if s := c.now; s.repo != "" && c.Hands != nil {
 				c.hands = c.Hands(c, &pb.RepoBinding{Url: s.repo, BaseBranch: s.branch}, s.isolation)
 			}
@@ -177,8 +184,38 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 			}
 		case <-look.C:
 			c.lookAtPulls(ctx)
+			if err := c.remind(ctx); err != nil && ctx.Err() == nil {
+				c.oops(err)
+			}
 		}
 	}
+}
+
+// tellPerson puts a decision on their screen, if it has just come up.
+func (c *Crew) tellPerson(approval, what string) {
+	if !c.caughtUp || c.Notify == nil {
+		return
+	}
+	for _, a := range c.now.approvals {
+		if a.id == approval {
+			go c.Notify(a.id, c.now.name+what, a.summary)
+		}
+	}
+}
+
+// remind brings up each decision that has waited too long, once.
+func (c *Crew) remind(ctx context.Context) error {
+	after := time.Duration(c.now.settings.GetNeedsYouReminderMinutes()) * time.Minute
+	for _, a := range c.now.approvals {
+		if !a.open || a.reminded || after == 0 || time.Since(a.at) < after {
+			continue
+		}
+		a.reminded = true
+		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_ApprovalReminded{ApprovalReminded: &pb.ApprovalReminded{ApprovalId: a.id}}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // recover works out, from the record, what each agent still has to wake for.
@@ -272,7 +309,14 @@ func (c *Crew) note(ev *pb.Event) {
 			}
 			wake(d.id, "The person wrote%s: %s", sentAs(b.MessagePosted.Kind), text)
 		}
+	case *pb.Event_ApprovalRequested:
+		c.tellPerson(b.ApprovalRequested.ApprovalId, " needs you")
+	case *pb.Event_ApprovalReminded:
+		c.tellPerson(b.ApprovalReminded.ApprovalId, " is still waiting on you")
 	case *pb.Event_ApprovalAnswered:
+		if c.caughtUp && c.Settled != nil && b.ApprovalAnswered.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
+			go c.Settled(b.ApprovalAnswered.ApprovalId)
+		}
 		for _, a := range s.approvals {
 			if a.id == b.ApprovalAnswered.ApprovalId && !(a.pr != nil && opens(a, b.ApprovalAnswered)) { // orchyd opens it first
 				wake(a.by, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)

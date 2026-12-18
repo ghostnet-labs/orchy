@@ -25,7 +25,8 @@ Description:
 
 Options:
   --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui
-                 in ~/.local/bin, and start orchyd as a login agent. Run it
+                 in ~/.local/bin, the app that shows its notifications in
+                 ~/Applications, and start orchyd as a login agent. Run it
                  again after a git pull to update. It won't interrupt agents
                  that are working.
   --now          With --install, update even while agents are working. What they

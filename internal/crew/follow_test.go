@@ -87,10 +87,9 @@ func TestACheckThatReallyFailsIsFixedReviewedAndPushed(t *testing.T) {
 
 func TestACheckGitHubCouldNotRunIsStartedAgain(t *testing.T) {
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
-	b := &bench{why: map[string]hands.Failure{"tests": {Log: "Failed to connect", Broke: true}}}
+	b := &bench{why: map[string]hands.Failure{"tests": {Log: "Failed to connect", Broke: true}, "lint": {Log: "Failed to connect", Broke: true}}}
 	s := openPull(t, b, model.NewFake(passes("1"), quiet), model.Says("Open."))
 	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Auto: true, Checks: 2, Pending: 1, Failed: []hands.Failure{{Name: "tests", Run: 9}, {Name: "lint", Run: 9}}})
-	b.why["lint"] = b.why["tests"]
 	s.until("the retry", 1, saw(pb.PullRequestState_PULL_REQUEST_STATE_RETRYING))
 	time.Sleep(50 * time.Millisecond) // it stays failed on GitHub for a moment
 	b.mu.Lock()

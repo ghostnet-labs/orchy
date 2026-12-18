@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/notify"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
@@ -25,6 +27,7 @@ type setup struct {
 	label string // the login agent's
 	addr  string
 	bin   string   // where the programs go
+	app   string   // the app that shows notifications
 	plist string   // the login agent's file
 	log   string   // what orchyd prints
 	args  []string // orchyd's, beyond the defaults
@@ -40,7 +43,7 @@ func standard() (*setup, error) {
 		return nil, err
 	}
 	const label = "com.ghostnet.orchyd"
-	s := &setup{label: label, addr: "127.0.0.1:7477", bin: filepath.Join(home, ".local", "bin"), out: os.Stdout,
+	s := &setup{label: label, addr: "127.0.0.1:7477", bin: filepath.Join(home, ".local", "bin"), app: notify.App(), out: os.Stdout,
 		plist: filepath.Join(home, "Library", "LaunchAgents", label+".plist"), log: filepath.Join(home, "Library", "Logs", "orchy", "orchyd.log")}
 	s.build = s.fromCheckout
 	return s, nil
@@ -100,6 +103,28 @@ func (s *setup) fromCheckout(to string) error {
 	}
 	if err := run("", "go", "build", "-ldflags", "-X 'main.source="+src+"'", "-o", filepath.Join(to, "orchy"), "./cmd/orchy"); err != nil {
 		return err
+	}
+	if _, err := exec.LookPath("swiftc"); err != nil {
+		s.say("  Skipped the notifications: they need Apple's Command Line Tools (xcode-select --install).")
+	} else {
+		app := filepath.Join(to, "app")
+		for _, dir := range []string{"MacOS", "Resources"} {
+			if err := os.MkdirAll(filepath.Join(app, "Contents", dir), 0o755); err != nil {
+				return err
+			}
+		}
+		if err := run("mac", "swiftc", "-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify"), "main.swift"); err != nil {
+			return err
+		}
+		if err := run("mac", "cp", "Info.plist", filepath.Join(app, "Contents")); err != nil {
+			return err
+		}
+		if err := run("mac", "cp", "orchy.icns", filepath.Join(app, "Contents", "Resources")); err != nil {
+			return err
+		}
+		if err := run("mac", "codesign", "--force", "--sign", "-", app); err != nil {
+			return err
+		}
 	}
 	// Homebrew's rustup doesn't put cargo on PATH.
 	os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/opt/rustup/bin")
@@ -240,7 +265,7 @@ func (s *setup) install(now bool) error {
 			return fmt.Errorf("something is already using %s, perhaps an orchyd started by hand. Stop it first: lsof -nP -iTCP:%s -sTCP:LISTEN", s.addr, s.addr[strings.LastIndex(s.addr, ":")+1:])
 		}
 	}
-	for _, dir := range []string{s.bin, filepath.Dir(s.plist), filepath.Dir(s.log)} {
+	for _, dir := range []string{s.bin, filepath.Dir(s.app), filepath.Dir(s.plist), filepath.Dir(s.log)} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
@@ -263,6 +288,15 @@ func (s *setup) install(now bool) error {
 			return err
 		}
 	}
+	app := filepath.Join(fresh, "app")
+	if _, err := os.Stat(app); err == nil {
+		if err := os.RemoveAll(s.app); err != nil {
+			return err
+		}
+		if err := os.Rename(app, s.app); err != nil {
+			return err
+		}
+	}
 	if err := os.WriteFile(s.plist, s.agentFile(), 0o644); err != nil {
 		return err
 	}
@@ -273,11 +307,23 @@ func (s *setup) install(now bool) error {
 		if _, err := s.rooms(); err == nil {
 			s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
 			s.missing()
+			s.allowNotifications()
 			return nil
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 	return fmt.Errorf("orchyd was installed but doesn't answer at %s. What it printed is in %s", s.addr, s.log)
+}
+
+// allowNotifications has macOS ask the person, which it does only once.
+func (s *setup) allowNotifications() {
+	if _, err := os.Stat(s.app); err != nil {
+		return
+	}
+	s.say("Decisions waiting on you show as notifications. If macOS asks whether orchy may send them, choose Allow.")
+	if err := notify.Ask(context.Background(), s.app); err != nil {
+		s.say("  They aren't on yet. Choose Allow on that request if it is still there, or turn them on in System Settings, Notifications, orchy.")
+	}
 }
 
 // missing names what rooms need and this Mac lacks. orchyd runs without them.
@@ -302,6 +348,9 @@ func (s *setup) uninstall() error {
 		if err := os.Remove(filepath.Join(s.bin, name)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
+	}
+	if err := os.RemoveAll(s.app); err != nil {
+		return err
 	}
 	if err := os.Remove(s.plist); err != nil && !os.IsNotExist(err) {
 		return err

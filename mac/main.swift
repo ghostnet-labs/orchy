@@ -1,0 +1,79 @@
+// orchy's Mac app: it puts orchyd's notifications on screen, and opens the
+// page a clicked one is about. orchyd runs it for each one and it ends at
+// once; macOS starts it again for a click. It has no window of its own.
+import AppKit
+import UserNotifications
+
+let home = URL(string: "http://127.0.0.1:7477/")!
+let center = UNUserNotificationCenter.current()
+
+func end(_ problem: String? = nil) -> Never {
+    if let problem { FileHandle.standardError.write(Data((problem + "\n").utf8)) }
+    exit(problem == nil ? 0 : 1)
+}
+
+/// Only orchyd's own pages, whatever a notification says.
+func page(_ text: String?) -> URL {
+    guard let text, let url = URL(string: text), url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host ?? "") else { return home }
+    return url
+}
+
+final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationWillFinishLaunching(_: Notification) { center.delegate = self }
+
+    func applicationDidFinishLaunching(_: Notification) {
+        let args = Array(CommandLine.arguments.dropFirst())
+        switch (args.first, args.count) {
+        case ("--ask", 1):
+            center.requestAuthorization(options: [.alert, .sound]) { ok, problem in end(ok ? nil : "notifications are off for orchy" + (problem.map { " (\($0.localizedDescription))" } ?? "")) }
+        case ("--post", 6):
+            post(id: args[1], room: args[2], title: args[3], body: args[4], link: args[5])
+        case ("--remove", 2):
+            center.removeDeliveredNotifications(withIdentifiers: [args[1]])
+            // Removing has no reply; asking for what is left waits until it is done.
+            center.getDeliveredNotifications { _ in end() }
+        case (nil, _):
+            // Started by a click, which arrives in a moment, or opened by hand.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(home) }
+        default:
+            end("this is run by orchyd")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { end("macOS didn't answer") }
+    }
+
+    func post(id: String, room: String, title: String, body: String, link: String) {
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized else { end("notifications are off for orchy") }
+            let content = UNMutableNotificationContent()
+            (content.title, content.body, content.sound) = (title, body, .default)
+            content.threadIdentifier = room
+            content.userInfo = ["link": link]
+            center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { end($0.map { "\($0)" }) }
+        }
+    }
+
+    func open(_ url: URL) {
+        NSWorkspace.shared.open(url)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { end() }
+    }
+
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        done()
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            open(page(response.notification.request.content.userInfo["link"] as? String))
+        } else {
+            end()
+        }
+    }
+
+    func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
+        show([.banner, .list, .sound])
+    }
+}
+
+let app = App()
+NSApplication.shared.delegate = app
+// Not .prohibited: macOS refuses notifications from such an app without asking,
+// and then remembers that for its bundle identifier.
+NSApplication.shared.setActivationPolicy(.accessory)
+NSApplication.shared.run()

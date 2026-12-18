@@ -154,6 +154,8 @@ type approval struct {
 	options         []string
 	recommended     int32
 	open            bool
+	at              time.Time
+	reminded        bool
 	task            string
 	pr              *pb.PullRequest // what it asks to open, if it does
 	done            bool            // orchyd carried out the answer, or tried to
@@ -356,7 +358,7 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_ApprovalRequested:
 		x := b.ApprovalRequested
 		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
-			open: true, task: ev.TaskId, pr: x.PullRequest})
+			open: true, at: at, task: ev.TaskId, pr: x.PullRequest})
 		say(false, " asked the person to decide: %s", x.Summary)
 	case *pb.Event_ApprovalAnswered:
 		x := b.ApprovalAnswered
@@ -365,6 +367,10 @@ func (s *state) apply(ev *pb.Event) {
 				a.open = a.open && x.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY
 				say(false, " %s: %s", answerText(a, x), a.summary)
 			}
+		}
+	case *pb.Event_ApprovalReminded:
+		for _, a := range s.approvals {
+			a.reminded = a.reminded || a.id == b.ApprovalReminded.ApprovalId
 		}
 	case *pb.Event_GateExecuted:
 		x := b.GateExecuted
