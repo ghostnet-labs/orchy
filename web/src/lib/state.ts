@@ -203,8 +203,10 @@ export function applyEvent(ev: Event) {
         const a = r.approvals.find((x) => x.id === b.value.approvalId);
         // Asking why gets a reply; the decision still waits on you.
         if (a && b.value.answer !== ApprovalAnswer.ASK_WHY) { a.answer = b.value.answer; a.answeredAt = at; }
-        const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose an option for", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
-        row(r, ev, "EVENT", `${verb}: ${a?.summary ?? b.value.approvalId}`);
+        const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
+        const pick = b.value.answer === ApprovalAnswer.APPROVE ? a?.recommended : b.value.answer === ApprovalAnswer.CHOOSE_OPTION ? b.value.chosenOption : undefined;
+        const option = pick !== undefined && a?.options[pick] ? ` “${a.options[pick]}” for` : "";
+        row(r, ev, "EVENT", `${verb}${option}: ${a?.summary ?? b.value.approvalId}`);
         break;
       }
       case "gateExecuted": row(r, ev, "EVENT", b.value.result); break;

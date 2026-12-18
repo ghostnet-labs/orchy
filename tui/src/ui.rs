@@ -486,8 +486,9 @@ fn state_of(r: &Room) -> (&'static str, u32) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 20] = [
+    const KEYS: [(&str, &str); 21] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
+        ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("g", "jump to a room: g0 fleet, g1 to g9 rooms, or type a name"),
         ("esc", "back to the fleet"),
         ("1 to 5", "focus a pane"),

@@ -17,7 +17,9 @@ const typing = () => {
 // it has waited, and one-key answers (A approve, H hold, W why).
 export function NeedsYou() {
   const a = () => waiting()[0];
-  const answer = (answer: ApprovalAnswer) => a() && command({ case: "answerApproval", value: { approvalId: a()!.id, answer } });
+  const answer = (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) =>
+    a() && command({ case: "answerApproval", value: { approvalId: a()!.id, answer, chosenOption } });
+  const others = () => a()!.options.map((text, i) => ({ text, i })).filter((o) => o.i !== a()!.recommended);
   onMount(() => {
     const key = (e: KeyboardEvent) => {
       if (typing() || e.metaKey || e.ctrlKey || e.altKey || !a()) return;
@@ -41,6 +43,11 @@ export function NeedsYou() {
         </div>
         <h2>{a()!.summary}</h2>
         <div class="evidence m"><For each={a()!.evidence}>{(e) => <span>{e}</span>}</For></div>
+        <Show when={others().length}>
+          <div class="others">
+            <For each={others()}>{(o) => <button class="chip" onClick={() => answer(ApprovalAnswer.CHOOSE_OPTION, o.i)}>{o.text}</button>}</For>
+          </div>
+        </Show>
         <div class="answers">
           <button class="approve" onClick={() => answer(ApprovalAnswer.APPROVE)}>{a()!.options[a()!.recommended] || "Approve"}<kbd>A</kbd></button>
           <button class="chip" onClick={() => answer(ApprovalAnswer.HOLD)}>Hold<kbd>H</kbd></button>
@@ -79,13 +86,13 @@ export function LiveRun() {
       <Show when={r()} fallback={<><div class="pnl-head"><span class="lbl">Live run</span></div><p style={{ color: "var(--fg-3)" }}>No runs yet.</p></>}>
         <div class="pnl-head">
           <span class="lbl">Live run</span>
-          <span class="m" style={{ "font-size": "11px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id} · following</span>
+          <span class="m" style={{ "font-size": "11px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
           <span class="m badge" style={{ color: badge().c }}>{badge().t}</span>
         </div>
         <div style={{ display: "flex", "align-items": "flex-end", gap: "12px" }}>
           <div style={{ flex: 1, "min-width": 0 }}>
             <div style={{ "font-size": "16px", "font-weight": 600, color: hueOf(member()) }}>
-              {member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · {task() ? `${task()!.id} ${task()!.title}` : "run"}</span>
+              {member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · {task() ? `${task()!.id} ${task()!.title}` : "turn"}</span>
             </div>
             <div class="m" style={{ "font-size": "11px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}</div>
           </div>

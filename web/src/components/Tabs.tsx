@@ -2,7 +2,7 @@ import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
 
-export type View = "mission" | "crew" | "settings";
+export type View = "mission" | "crew" | "settings" | "new";
 export const [view, setView] = createSignal<View>("mission");
 
 const views: [View, string][] = [["mission", "Mission control"], ["crew", "Crew"], ["settings", "Settings"]];
@@ -15,7 +15,7 @@ export default function Tabs() {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       const n = Number(e.key);
       const target = rooms()[n - 1];
-      if (n >= 1 && n <= 9 && target) { e.preventDefault(); switchRoom(target.id); }
+      if (n >= 1 && n <= 9 && target) { e.preventDefault(); switchRoom(target.id); if (view() === "new") setView("mission"); }
     };
     addEventListener("keydown", key);
     onCleanup(() => removeEventListener("keydown", key));
@@ -25,7 +25,7 @@ export default function Tabs() {
     <nav class="tabs" aria-label="Rooms and views">
       <div class="roomtabs" role="tablist" aria-label="Rooms">
         <For each={rooms()}>{(r, i) => (
-          <button role="tab" aria-selected={r.id === room.id} class="roomtab" onClick={() => switchRoom(r.id)}
+          <button role="tab" aria-selected={r.id === room.id} class="roomtab" onClick={() => { switchRoom(r.id); if (view() === "new") setView("mission"); }}
             style={{ "border-top-color": r.id === room.id ? r.colour : "transparent", opacity: r.paused ? 0.55 : 1 }}
             title={r.goal ? `${r.name}: ${r.goal}` : r.name}>
             <span class="swatch" style={{ background: r.colour }} />
@@ -36,6 +36,7 @@ export default function Tabs() {
             <span class="m key">⌘{i() + 1}</span>
           </button>
         )}</For>
+        <button class="roomtab" aria-pressed={view() === "new"} onClick={() => setView(view() === "new" ? "mission" : "new")} title="Make a new room">+ New room</button>
       </div>
       <Show when={elsewhere()}>
         <span class="m elsewhere">{elsewhere()} waiting in other rooms</span>

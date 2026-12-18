@@ -394,7 +394,19 @@ fn said(head: Spans, who: Spans, text: &str, rgb: u32, w: usize) -> Vec<Line<'st
     let indent: usize = head.iter().map(Span::width).sum();
     let name: usize = who.iter().map(Span::width).sum::<usize>() + 1;
     let rest = w.saturating_sub(indent).max(8);
-    let mut parts = wrap(text, rest.saturating_sub(name), rest).into_iter();
+    // Each line an agent wrote starts a new one here; **bold** marks are dropped.
+    let text = text.replace("**", "");
+    let mut written = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let mut parts = wrap(written.next().unwrap_or(""), rest.saturating_sub(name), rest);
+    for l in written {
+        match l.strip_prefix("- ") {
+            Some(item) => {
+                parts.extend(wrap(item, rest - 2, rest - 2).into_iter().enumerate().map(|(i, p)| format!("{}{p}", if i == 0 { "• " } else { "  " })))
+            }
+            None => parts.extend(wrap(l, rest, rest)),
+        }
+    }
+    let mut parts = parts.into_iter();
     let mut first = head;
     first.extend(who);
     first.push(s(format!(" {}", parts.next().unwrap_or_default()), rgb));
@@ -496,26 +508,27 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
 
 // ---- needs you ----
 
-fn card_lines(r: &Room, w: usize) -> Vec<Line<'static>> {
+fn card_lines(app: &App, r: &Room, w: usize) -> Vec<Line<'static>> {
     let Some(a) = r.waiting().next() else {
         return vec![Line::from(s("Nothing is waiting on you.", DIM))];
     };
-    decision(a, w, true)
+    decision(a, w, Some(app.other))
 }
 
 /// A decision as a card: the question, its evidence, and the keys that answer it.
-pub fn decision(a: &crate::state::Approval, w: usize, active: bool) -> Vec<Line<'static>> {
+pub fn decision(a: &crate::state::Approval, w: usize, active: Option<usize>) -> Vec<Line<'static>> {
     let mut l: Vec<Line> = wrap(&a.summary, w, w).into_iter().map(|t| Line::from(b(t, HI))).collect();
     l.extend(wrap(&a.evidence.join("  ·  "), w, w).into_iter().filter(|t| !t.is_empty()).map(|t| Line::from(s(t, DIM))));
-    if active {
-        let yes = a.options.get(a.recommended as usize).filter(|o| !o.is_empty()).map_or("approve".into(), |o| o.to_lowercase());
-        l.push(Line::from(vec![
-            badge(format!("a {}", fit(&yes, yes.width().min(w.saturating_sub(24)))), LIME),
-            s("  h", LIME),
-            s(" hold", FG),
-            s("  w", LIME),
-            s(" why?", FG),
-        ]));
+    if let Some(steps) = active {
+        let yes = a.options.get(a.option(steps) as usize).filter(|o| !o.is_empty()).map_or("approve".into(), |o| o.to_lowercase());
+        let mut keys = vec![s("  h", LIME), s(" hold", FG), s("  w", LIME), s(" why?", FG)];
+        if a.options.len() > 1 {
+            keys.extend([s("  ]", LIME), s(format!(" {} more", a.options.len() - 1), FG)]);
+        }
+        let used: usize = keys.iter().map(Span::width).sum();
+        let mut row = vec![badge(format!("a {}", fit(&yes, yes.width().min(w.saturating_sub(used + 4)))), if steps == 0 { LIME } else { AMBER })];
+        row.extend(keys);
+        l.push(Line::from(row));
     }
     l
 }
@@ -536,7 +549,7 @@ fn elsewhere(app: &App) -> Option<Line<'static>> {
 
 fn needs_height(app: &App, r: &Room, width: u16) -> u16 {
     let w = width.saturating_sub(4) as usize;
-    card_lines(r, w).len() as u16 + 2 + u16::from(elsewhere(app).is_some())
+    card_lines(app, r, w).len() as u16 + 2 + u16::from(elsewhere(app).is_some())
 }
 
 fn needs_you(f: &mut Frame, app: &App, area: Rect) {
@@ -554,7 +567,7 @@ fn needs_you(f: &mut Frame, app: &App, area: Rect) {
         }
     };
     let inner = pane(f, area, t, n > 0);
-    let mut l = card_lines(r, inner.width as usize);
+    let mut l = card_lines(app, r, inner.width as usize);
     // On a short pane the question gives way before the keys do.
     let room = (inner.height as usize).saturating_sub(usize::from(elsewhere(app).is_some()));
     if l.len() > room && room > 0 {
@@ -567,6 +580,11 @@ fn needs_you(f: &mut Frame, app: &App, area: Rect) {
 }
 
 // ---- 5 live run ----
+
+/// A run's id is a ULID; its last letters are enough to tell runs apart.
+fn short_id(id: &str) -> String {
+    if id.len() == 26 { id[20..].to_lowercase() } else { id.to_string() }
+}
 
 fn step_look(tool: &str, failed: bool) -> (&'static str, u32) {
     match (failed, tool) {
@@ -584,7 +602,7 @@ fn live_run(f: &mut Frame, app: &mut App, area: Rect) {
         let inner = pane(f, area, title(5, "live run", ""), app.focus == 5);
         return lines(f, inner, vec![Line::from(s("No runs yet.", DIM))]);
     };
-    let inner = pane(f, area, title(5, "live run", &format!("· following {}", run.id)), app.focus == 5);
+    let inner = pane(f, area, title(5, "live run", &format!("· following {}", short_id(&run.id))), app.focus == 5);
     let (w, h, now) = (inner.width as usize, inner.height as usize, app.now());
     let task = r.tasks.get(&run.task);
     let (badge_text, rgb) = match (run.end, run.result, task.map_or(0, |t| t.behind_min)) {
@@ -597,7 +615,7 @@ fn live_run(f: &mut Frame, app: &mut App, area: Rect) {
         _ => ("✗ FAILED".into(), RED),
     };
     let who = r.name_of(&run.member);
-    let what = task.map_or("run".into(), |t| format!(" · {} {}", run.task, t.title));
+    let what = task.map_or(" · turn".into(), |t| format!(" · {} {}", run.task, t.title));
     let gap = w.saturating_sub(who.width() + badge_text.width() + 1);
     let mut l = vec![Line::from(vec![b(who, r.hue_of(&run.member)), b(fit(&what, gap), HI), s(" ", FG), b(badge_text, rgb)])];
     let lead = r.members.get(&run.member).filter(|m| !m.parent.is_empty()).map_or(String::new(), |m| format!(" · led by {}", r.name_of(&m.parent)));

@@ -33,7 +33,7 @@ export async function connect() {
   const list = await refreshRooms();
   setInterval(refreshRooms, 3000);
   const wanted = new URLSearchParams(location.search).get("room");
-  roomId = list.find((r) => r.id === wanted)?.id ?? list[0]?.id ?? "demo";
+  roomId = list.find((r) => r.id === wanted)?.id ?? list[0]?.id ?? "";
   resetRoom(roomId);
   open(0);
 }
@@ -41,7 +41,7 @@ export async function connect() {
 /** Shows another room: drops this one's subscription and replays that one. */
 export function switchRoom(id: string) {
   if (id === roomId) return;
-  send({ case: "unsubscribe", value: { roomId } });
+  if (roomId) send({ case: "unsubscribe", value: { roomId } });
   roomId = id;
   setPicked("");
   clearTimeout(quiet);
@@ -52,7 +52,7 @@ export function switchRoom(id: string) {
   subscribe();
 }
 
-const subscribe = () => send({ case: "subscribe", value: { roomId, afterSeq: room.lastSeq, includeLiveOutput: true } });
+const subscribe = () => roomId !== "" && send({ case: "subscribe", value: { roomId, afterSeq: room.lastSeq, includeLiveOutput: true } });
 
 function open(attempt: number) {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
@@ -102,6 +102,19 @@ export function command(action: Action): Promise<CommandResult> {
     pending.set(requestId, (r) => { resolve(r); refreshRooms(); });
     const sent = send({ case: "command", value: { roomId, action } }, requestId);
     if (!sent) { pending.delete(requestId); resolve({ ok: false, message: "orchyd is offline" } as CommandResult); }
+  });
+}
+
+/** Makes a room with you and a Director in it, and shows it. Returns what went wrong, or "". */
+export function createRoom(name: string, url: string, baseBranch: string): Promise<string> {
+  const requestId = String(nextId++);
+  return new Promise((resolve) => {
+    pending.set(requestId, async (r) => {
+      if (r.ok) { await refreshRooms(); switchRoom(r.message); }
+      resolve(r.ok ? "" : r.message);
+    });
+    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch } } } } }, requestId);
+    if (!sent) { pending.delete(requestId); resolve("orchyd is offline"); }
   });
 }
 

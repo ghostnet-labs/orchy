@@ -91,6 +91,13 @@ pub struct Approval {
     pub answered: bool,
 }
 
+impl Approval {
+    /// The option `steps` past the recommended one, wrapping around.
+    pub fn option(&self, steps: usize) -> i32 {
+        (self.recommended + (steps % self.options.len().max(1)) as i32) % self.options.len().max(1) as i32
+    }
+}
+
 pub struct Consult {
     id: String,
     pub from: String,
@@ -352,16 +359,22 @@ impl Room {
                     pb::ApprovalAnswer::Approve => "approved",
                     pb::ApprovalAnswer::Hold => "held",
                     pb::ApprovalAnswer::AskWhy => "asked why about",
-                    pb::ApprovalAnswer::ChooseOption => "chose an option for",
+                    pb::ApprovalAnswer::ChooseOption => "chose",
                     pb::ApprovalAnswer::Unspecified => "answered",
                 };
                 let mut what = b.approval_id.clone();
                 if let Some(a) = self.approvals.iter_mut().find(|a| a.id == b.approval_id) {
                     // Asking why gets a reply; the decision still waits on you.
                     a.answered |= b.answer() != pb::ApprovalAnswer::AskWhy;
-                    what = a.summary.clone();
+                    let pick = match b.answer() {
+                        pb::ApprovalAnswer::Approve => a.options.get(a.recommended as usize),
+                        pb::ApprovalAnswer::ChooseOption => a.options.get(b.chosen_option as usize),
+                        _ => None,
+                    };
+                    what = pick.map_or(a.summary.clone(), |o| format!("“{o}” for: {}", a.summary));
                 }
-                self.row(at, Kind::Event, actor, format!("{verb}: {what}"));
+                let gap = if what.starts_with('“') { " " } else { ": " };
+                self.row(at, Kind::Event, actor, format!("{verb}{gap}{what}"));
             }
             Body::GateExecuted(b) => self.row(at, Kind::Event, actor, b.result),
             Body::RunStarted(b) => self.runs.push(Run {

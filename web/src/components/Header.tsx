@@ -25,11 +25,11 @@ export default function Header() {
         </svg>
         orchy
       </div>
-      <div class="roomchip chip" title={room.repo}>
+      <Show when={room.id}><div class="roomchip chip" title={room.repo}>
         <span class="swatch" style={{ background: room.colour }} />
         <b style={{ "font-weight": 600 }}>{room.name}</b>
         <Show when={room.branch}><span class="m" style={{ color: "var(--muted)", "font-size": "11.5px" }}>{room.branch}</span></Show>
-      </div>
+      </div></Show>
       <div class={`live m ${online() ? "" : "off"}`} role="status">
         <span class={`dot ${online() && !room.paused ? "pulse" : ""}`} />
         {!online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
@@ -57,10 +57,10 @@ export default function Header() {
           <b>{money(spentToday())}/{money(cap())}</b>
         </span>
       </div>
-      <button class={`chip ${room.paused ? "" : "danger"}`} onClick={() =>
+      <Show when={room.id}><button class={`chip ${room.paused ? "" : "danger"}`} onClick={() =>
         command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } })}>
         {room.paused ? "Resume room" : "Pause room"}
-      </button>
+      </button></Show>
     </header>
   );
 }

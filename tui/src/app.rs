@@ -100,6 +100,7 @@ pub struct App {
     pub stopping: Option<(String, String)>, // room and run, awaiting y
     pub sel: usize,                         // fleet: selected room
     pub inbox: usize,                       // fleet: selected decision
+    pub other: usize,                       // options stepped past the recommended one on the card
     card: Option<(String, Instant)>,        // the decision the answer keys act on
     pub toast: Option<(String, bool, Instant)>,
     pub tick: usize,
@@ -133,6 +134,7 @@ impl App {
             stopping: None,
             sel: 0,
             inbox: 0,
+            other: 0,
             card: None,
             toast: None,
             tick: 0,
@@ -273,6 +275,7 @@ impl App {
         let id = self.card().map(|(i, a)| format!("{i}/{}", a.id));
         if self.card.as_ref().map(|c| &c.0) != id.as_ref() {
             self.card = id.map(|id| (id, Instant::now()));
+            self.other = 0;
         }
     }
 
@@ -301,6 +304,8 @@ impl App {
                 (KeyCode::Char('a'), _) => self.answer(pb::ApprovalAnswer::Approve),
                 (KeyCode::Char('h'), _) => self.answer(pb::ApprovalAnswer::Hold),
                 (KeyCode::Char('w'), _) => self.answer(pb::ApprovalAnswer::AskWhy),
+                (KeyCode::Char(']'), _) => self.other += 1,
+                (KeyCode::Char('['), _) => self.other = self.other.saturating_sub(1),
                 (_, Some(i)) => self.room_key(k, i),
                 (_, None) => self.fleet_key(k),
             }
@@ -309,7 +314,9 @@ impl App {
 
     fn answer(&mut self, answer: pb::ApprovalAnswer) {
         let Some((i, a)) = self.card() else { return };
-        let (id, chosen) = (a.id.clone(), a.recommended);
+        let (id, chosen) = (a.id.clone(), a.option(self.other));
+        // `a` takes the option shown, which `]` can move off the recommended one.
+        let answer = if answer == pb::ApprovalAnswer::Approve && chosen != a.recommended { pb::ApprovalAnswer::ChooseOption } else { answer };
         if self.card.as_ref().is_none_or(|c| c.0 != format!("{i}/{id}") || c.1.elapsed() < CARD_GUARD) {
             return;
         }
@@ -602,6 +609,22 @@ pub mod tests {
         press(&mut a, "aa"); // the second press finds no card it has shown
         let got = sent(&mut rx);
         assert!(matches!(&got[..], [Action::AnswerApproval(x)] if x.approval_id == "a1"), "{got:?}");
+    }
+
+    #[test]
+    fn another_option_can_be_chosen() {
+        let (mut a, mut rx) = app();
+        let b = pb::ApprovalRequested {
+            approval_id: "a1".into(),
+            options: vec!["A".into(), "B".into(), "C".into()],
+            recommended_option: 2,
+            ..Default::default()
+        };
+        a.rooms[0].apply(ev(2, "morgan", Body::ApprovalRequested(b)));
+        a.on_tick();
+        a.card.as_mut().unwrap().1 -= CARD_GUARD;
+        press(&mut a, "]]a"); // past C, round to A, then B
+        assert!(matches!(&sent(&mut rx)[..], [Action::AnswerApproval(x)] if x.chosen_option == 1 && x.answer() == pb::ApprovalAnswer::ChooseOption));
     }
 
     #[test]

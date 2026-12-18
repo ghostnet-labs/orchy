@@ -198,7 +198,7 @@ fn inbox_lines(app: &App, w: usize) -> (Vec<Line<'static>>, usize, usize) {
             b(format!("■ {}", r.name), r.colour),
             s(format!(" · {} · waiting {}", r.name_of(&a.actor), dur(app.now() - a.at)), DIM),
         ]));
-        l.extend(room::decision(a, w.saturating_sub(2), n == sel).into_iter().map(|mut x| {
+        l.extend(room::decision(a, w.saturating_sub(2), (n == sel).then_some(app.other)).into_iter().map(|mut x| {
             x.spans.insert(0, Span::raw("  "));
             x
         }));

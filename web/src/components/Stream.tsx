@@ -21,6 +21,19 @@ const filters: [string, (r: Row) => boolean][] = [
   ["Decisions", (r) => r.kind === "DECIDED" || r.kind === "NEEDS YOU"],
 ];
 
+// The little markdown agents write: paragraphs, - bullets, **bold** and `code`.
+// Built as text nodes, so nothing an agent writes can become markup.
+function Said(p: { text: string }) {
+  const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x) =>
+    x.startsWith("**") && x.length > 4 ? <b>{x.slice(2, -2)}</b> : x.startsWith("`") && x.length > 2 ? <code class="m">{x.slice(1, -1)}</code> : x);
+  const lines = () => p.text.split("\n").map((l) => l.trim()).filter(Boolean);
+  return <For each={lines()}>{(l, i) => {
+    const bullet = /^([-*•]|\d+\.)\s+/.exec(l);
+    if (bullet) return <span class="li"><span>{/\d/.test(bullet[1]) ? bullet[1] : "•"}</span><span>{inline(l.slice(bullet[0].length))}</span></span>;
+    return i() === 0 ? inline(l) : <span class="para">{inline(l)}</span>;
+  }}</For>;
+}
+
 function Who(p: { id: string }) {
   return <b style={{ color: p.id === "you" ? "#E6E8EB" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)}</b>;
 }
@@ -53,14 +66,14 @@ export function Stream() {
               <Who id={r.actor} />
               <Show when={r.repeats}><span class="m" style={{ color: "var(--faint)", "font-size": "11px" }}> ×{r.repeats} since {clock(r.since!)}</span></Show>
               <Show when={r.to}> → <Who id={r.to!} /></Show>{" "}
-              {r.text}
+              <Said text={r.text} />
               <Show when={r.replies?.length}>
                 <button class="expand" aria-expanded={!!open()[r.thread!]} onClick={() => setOpen({ ...open(), [r.thread!]: !open()[r.thread!] })}>
                   {open()[r.thread!] ? "hide" : `${r.replies!.length} ${r.replies!.length === 1 ? "reply" : "replies"} ▸`}
                 </button>
                 <Show when={open()[r.thread!]}>
                   <div class="replies">
-                    <For each={r.replies}>{(x) => <div><Who id={x.actor} /> {x.text}</div>}</For>
+                    <For each={r.replies}>{(x) => <div><Who id={x.actor} /> <Said text={x.text} /></div>}</For>
                   </div>
                 </Show>
               </Show>

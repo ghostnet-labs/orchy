@@ -7,11 +7,12 @@ import { Board, CrewProgress, Queue, Spend } from "./components/Crew";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
 import Recorder from "./components/Recorder";
+import NewRoom from "./components/NewRoom";
 import { LiveRun, NeedsYou } from "./components/Right";
 import SettingsPage from "./components/Settings";
 import { Stream } from "./components/Stream";
 import Tabs, { view } from "./components/Tabs";
-import { connect, online } from "./lib/conn";
+import { connect, online, rooms } from "./lib/conn";
 import { room } from "./lib/state";
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
       <Tabs />
       <Switch>
+        <Match when={view() === "new" || (online() && !rooms().length)}><NewRoom /></Match>
         <Match when={view() === "crew"}><CrewEditor /></Match>
         <Match when={view() === "settings"}><SettingsPage /></Match>
         <Match when={view() === "mission"}>
