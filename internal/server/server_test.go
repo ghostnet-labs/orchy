@@ -22,9 +22,24 @@ func start(t *testing.T) (*Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.CreateRoom("demo"); err != nil {
+		t.Fatal(err)
+	}
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { ts.Close(); s.Close() })
 	return s, ts.URL
+}
+
+func TestUnknownRoomsAreNotCreatedBySubscribing(t *testing.T) {
+	s, url := start(t)
+	c := dial(t, url)
+	c.send(&pb.ClientFrame{RequestId: "x", Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "nope"}}})
+	if e := c.next().GetError(); e == nil || !strings.Contains(e.Message, "no room") {
+		t.Fatalf("got %v", e)
+	}
+	if ids, _ := s.RoomIDs(); len(ids) != 1 {
+		t.Fatalf("rooms on disk: %v", ids)
+	}
 }
 
 type client struct {

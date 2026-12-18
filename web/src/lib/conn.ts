@@ -1,29 +1,58 @@
-// One WebSocket to orchyd: subscribe from the last seen seq, fold what arrives
-// into the store, reconnect from where it left off, and send commands.
+// One WebSocket to orchyd: subscribe to the room on screen from the last seen
+// seq, fold what arrives into the store, reconnect from where it left off,
+// switch rooms, and send commands.
 import { create, fromBinary, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import { createSignal } from "solid-js";
 import {
   ClientFrameSchema, ServerFrameSchema, type CommandResult, type CommandSchema,
 } from "../gen/orchy/v1/client_pb";
+import { setPicked } from "./derive";
+import { applyEvent, applyOutput, markLoaded, resetRoom, room } from "./state";
 
 type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
-import { applyEvent, applyOutput, markLoaded, resetRoom, room } from "./state";
+
+/** What the room tabs show about each room (from /api/rooms). */
+export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string };
 
 export const [online, setOnline] = createSignal(false);
+export const [rooms, setRooms] = createSignal<RoomSummary[]>([]);
 let ws: WebSocket | undefined;
 let roomId = "";
 let nextId = 1;
 let quiet: number | undefined;
 const pending = new Map<string, (r: CommandResult) => void>();
 
+async function refreshRooms() {
+  const list: RoomSummary[] = await fetch("/api/rooms").then((r) => r.json()).catch(() => rooms());
+  setRooms(list);
+  return list;
+}
+
 export async function connect() {
-  const ids: string[] = await fetch("/api/rooms").then((r) => r.json()).catch(() => []);
+  const list = await refreshRooms();
+  setInterval(refreshRooms, 3000);
   const wanted = new URLSearchParams(location.search).get("room");
-  roomId = wanted ?? ids[0] ?? "demo";
+  roomId = list.find((r) => r.id === wanted)?.id ?? list[0]?.id ?? "demo";
   resetRoom(roomId);
   open(0);
 }
+
+/** Shows another room: drops this one's subscription and replays that one. */
+export function switchRoom(id: string) {
+  if (id === roomId) return;
+  send({ case: "unsubscribe", value: { roomId } });
+  roomId = id;
+  setPicked("");
+  clearTimeout(quiet);
+  resetRoom(id);
+  const url = new URL(location.href);
+  url.searchParams.set("room", id);
+  history.replaceState(null, "", url);
+  subscribe();
+}
+
+const subscribe = () => send({ case: "subscribe", value: { roomId, afterSeq: room.lastSeq, includeLiveOutput: true } });
 
 function open(attempt: number) {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
@@ -31,23 +60,27 @@ function open(attempt: number) {
   ws.onopen = () => {
     setOnline(true);
     attempt = 0;
-    send({ case: "subscribe", value: { roomId, afterSeq: room.lastSeq, includeLiveOutput: true } });
+    subscribe();
   };
   ws.onmessage = (m) => {
     const f = fromBinary(ServerFrameSchema, new Uint8Array(m.data as ArrayBuffer));
     switch (f.frame.case) {
       case "event":
+        if (f.frame.value.roomId !== roomId) return; // still in flight from the room just left
         applyEvent(f.frame.value);
         // The replay ends when frames stop arriving for a moment; from then on
         // new events are news (the stream marks them, notifications fire).
         clearTimeout(quiet);
         if (!room.loaded) quiet = window.setTimeout(markLoaded, 250);
         break;
-      case "output": applyOutput(f.frame.value); break;
+      case "output": if (f.frame.value.roomId === roomId) applyOutput(f.frame.value); break;
       case "result": pending.get(f.frame.value.requestId)?.(f.frame.value); pending.delete(f.frame.value.requestId); break;
       case "error":
         if (f.frame.value.code === "behind") ws?.close(); // resubscribe from lastSeq
-        else console.warn("orchyd:", f.frame.value.message);
+        else if (f.frame.value.message.startsWith("no room")) { // gone, or a stale link
+          const first = rooms().find((r) => r.id !== roomId);
+          if (first) switchRoom(first.id);
+        } else console.warn("orchyd:", f.frame.value.message);
     }
   };
   ws.onclose = () => {
@@ -62,12 +95,15 @@ function send(frame: Frame, requestId = "") {
   return true;
 }
 
-/** Sends one of the person's commands to the current room. */
+/** Sends one of the person's commands to the room on screen. */
 export function command(action: Action): Promise<CommandResult> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
-    pending.set(requestId, resolve);
+    pending.set(requestId, (r) => { resolve(r); refreshRooms(); });
     const sent = send({ case: "command", value: { roomId, action } }, requestId);
     if (!sent) { pending.delete(requestId); resolve({ ok: false, message: "orchyd is offline" } as CommandResult); }
   });
 }
+
+/** Which providers have orchy's key in the Keychain (never the keys). */
+export const keys = (): Promise<Record<string, boolean>> => fetch("/api/keys").then((r) => r.json());

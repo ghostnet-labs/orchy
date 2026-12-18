@@ -48,7 +48,7 @@ Options:
 	}
 	if *demoRooms {
 		for _, sc := range demo.Scenarios {
-			r, err := s.Room(sc.ID)
+			r, err := s.CreateRoom(sc.ID)
 			if err != nil {
 				log.Fatal(err)
 			}

@@ -5,6 +5,7 @@ import { createStore, produce } from "solid-js/store";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Event } from "../gen/orchy/v1/events_pb";
 import { ApprovalAnswer, GoalState } from "../gen/orchy/v1/events_pb";
+import type { RoomSettings } from "../gen/orchy/v1/events_pb";
 import {
   Effort, Gate, MemberState, MessageKind, OutputStream, Provider, Role, RunKind, RunResult, TaskState,
 } from "../gen/orchy/v1/common_pb";
@@ -12,7 +13,12 @@ import type { OutputChunk } from "../gen/orchy/v1/client_pb";
 
 export type Member = {
   id: string; name: string; role: Role; model: string; provider: Provider; effort: Effort;
-  state: MemberState; left: boolean; parent: string;
+  state: MemberState; left: boolean; parent: string; budget: number; ctxCap: number;
+};
+export type Settings = {
+  dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
+  peerConsults: number; consultTokens: number; taskBudgetFactor: number; needsYouReminderMinutes: number;
+  summaryAfterMessages: number; summaryAfterTokens: number;
 };
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
@@ -36,6 +42,7 @@ export type Status = { at: number; done: string; doing: string; next: string; on
 
 export type Room = {
   id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; paused: boolean;
+  isolation: number; settings: Settings | null;
   goal: { id: string; title: string; budget: number; state: GoalState } | null;
   members: Record<string, Member>; order: string[];
   tasks: Record<string, Task>; taskOrder: string[];
@@ -46,7 +53,7 @@ export type Room = {
 };
 
 const empty = (id: string): Room => ({
-  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null,
+  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, isolation: 0, settings: null,
   members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [],
   lastSeq: 0n, loaded: false, loadedSeq: 0,
 });
@@ -57,6 +64,15 @@ export const resetRoom = (id: string) => setRoom(empty(id));
 const num = (b: bigint | undefined) => Number(b ?? 0n);
 const usd = (m?: { micros: bigint }) => num(m?.micros) / 1e6;
 export const nameOf = (r: Room, id: string) => (id === "orchyd" ? "orchyd" : r.members[id]?.name ?? id);
+
+function setSettings(r: Room, s: RoomSettings) {
+  r.capMicros = num(s.dailyCap?.micros);
+  r.settings = {
+    dailyCap: usd(s.dailyCap), heartbeatMinutes: s.heartbeatMinutes, activeGoalLimit: s.activeGoalLimit, hopLimit: s.hopLimit,
+    fixAttempts: s.fixAttempts, peerConsults: s.peerConsults, consultTokens: num(s.consultTokens), taskBudgetFactor: s.taskBudgetFactor,
+    needsYouReminderMinutes: s.needsYouReminderMinutes, summaryAfterMessages: s.summaryAfterMessages, summaryAfterTokens: num(s.summaryAfterTokens),
+  };
+}
 
 const kindName: Record<number, Kind> = {
   [MessageKind.CHAT]: "CHAT", [MessageKind.ASK]: "ASK", [MessageKind.QUEUE]: "QUEUE",
@@ -79,16 +95,21 @@ export function applyEvent(ev: Event) {
       case "roomCreated": {
         r.name = b.value.name; r.colour = b.value.colour || r.colour;
         r.repo = b.value.repo?.url ?? ""; r.branch = b.value.repo?.baseBranch ?? "";
-        r.capMicros = num(b.value.settings?.dailyCap?.micros);
+        r.isolation = b.value.isolation;
+        if (b.value.settings) setSettings(r, b.value.settings);
         break;
       }
+      case "roomSettingsChanged":
+        if (b.value.settings) setSettings(r, b.value.settings);
+        if (r.loaded) row(r, ev, "EVENT", "changed the room's settings.");
+        break;
       case "roomPaused": r.paused = true; row(r, ev, "EVENT", `paused the room${b.value.reason ? `: ${b.value.reason}` : ""}.`); break;
       case "roomResumed": r.paused = false; row(r, ev, "EVENT", "resumed the room."); break;
       case "memberJoined": {
         const c = b.value.config!;
         r.members[b.value.memberId] = {
           id: b.value.memberId, name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort,
-          state: MemberState.IDLE, left: false, parent: c.parentId,
+          state: MemberState.IDLE, left: false, parent: c.parentId, budget: usd(c.budget), ctxCap: num(c.contextCapTokens),
         };
         if (!r.order.includes(b.value.memberId)) r.order.push(b.value.memberId);
         if (c.role !== Role.PERSON && r.loaded) row(r, ev, "EVENT", `added ${c.name} (${c.model}).`);
@@ -96,7 +117,8 @@ export function applyEvent(ev: Event) {
       }
       case "memberUpdated": {
         const m = r.members[b.value.memberId], c = b.value.config!;
-        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort });
+        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens) });
+        if (m && r.loaded) row(r, ev, "EVENT", `changed ${c.name}: ${c.model}, effort ${["", "low", "medium", "high", "xhigh", "max"][c.effort] ?? ""}.`);
         break;
       }
       case "memberLeft": {

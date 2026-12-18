@@ -40,8 +40,13 @@ func New(dataDir string, ui fs.FS) (*Server, error) {
 
 var roomID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
-// Room opens a room's database, creating it if needed.
-func (s *Server) Room(id string) (*room.Room, error) {
+// Room opens an existing room's database.
+func (s *Server) Room(id string) (*room.Room, error) { return s.open(id, false) }
+
+// CreateRoom opens a room's database, creating it if needed.
+func (s *Server) CreateRoom(id string) (*room.Room, error) { return s.open(id, true) }
+
+func (s *Server) open(id string, create bool) (*room.Room, error) {
 	if !roomID.MatchString(id) {
 		return nil, fmt.Errorf("room id %q: use lowercase letters, numbers and hyphens", id)
 	}
@@ -50,7 +55,11 @@ func (s *Server) Room(id string) (*room.Room, error) {
 	if r, ok := s.rooms[id]; ok {
 		return r, nil
 	}
-	r, err := room.Open(filepath.Join(s.dataDir, "rooms", id+".sqlite"), id)
+	path := filepath.Join(s.dataDir, "rooms", id+".sqlite")
+	if _, err := os.Stat(path); !create && err != nil {
+		return nil, fmt.Errorf("no room %q", id)
+	}
+	r, err := room.Open(path, id)
 	if err != nil {
 		return nil, err
 	}
