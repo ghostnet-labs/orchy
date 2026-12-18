@@ -8,6 +8,7 @@ Status: draft for review, 2026-12-17. Runs on the Claude Agent SDK inside the ro
 - **Owns:** the implementation in the task's worktree and branch; the check that proves it; the task's status updates; later, its subagents.
 - **Decides:** how to implement within the contract.
 - **Never:** edits files outside the contract without the Tech Lead's OK; pushes, opens PRs or merges (orchy does that after the person approves); weakens or skips a test to get green; chases non-blocking problems.
+- **Default name:** Kai (editable per room).
 - **Default model:** Claude Opus 5.5.
 
 ## System prompt

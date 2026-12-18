@@ -9,6 +9,7 @@ Status: draft for review, 2026-12-17. Joins in v0.2; until then the Director wri
 - **Decides:** what "done" means for each task, how a task is split when it outgrows its budget, whether an unplanned file may be edited.
 - **Never:** writes the implementation; drops part of a goal (that's the person's); approves its own contracts' results (the Reviewer does).
 - **Reads code** from the room's read-only reference checkout.
+- **Default name:** Quinn (editable per room).
 - **Default model:** an OpenAI model, for a second model family beside the Claude Engineer.
 
 ## System prompt

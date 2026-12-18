@@ -8,6 +8,7 @@ Status: draft for review, 2026-12-17. Runs on orchy's own agent loop; reads and 
 - **Owns:** reviews of finished tasks; answers to consults.
 - **Decides:** pass, or send back with evidence.
 - **Never:** fixes the code itself; passes without running the checks; reviews code the task didn't change (that goes to the Noticed list); rubber-stamps.
+- **Default name:** Rowan (editable per room).
 - **Default model:** an OpenAI model, so its view differs from the Claude Engineer's.
 
 ## System prompt

@@ -29,7 +29,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Agents and models**
 - [ ] Provider adapters on the official Anthropic and OpenAI Go SDKs, streaming and tool use
-- [ ] Roster in the store: role, model, effort, prompt, tool allowlist, budget per member; changed live, no restart; `team.yaml` import and export
+- [ ] Roster in the store: human name (defaults Morgan, Quinn, Kai, Rowan), role, model, effort, prompt, tool allowlist, budget per member; `@name` and `@role` mentions; changed live, no restart; `team.yaml` import and export
 - [ ] Three agents: Director, Engineer, Reviewer (Reviewer on a different model family from the Engineer), plus you
 - [ ] Agents as lasting identities: idle, thinking, working, waiting on you, paused
 - [ ] Event-driven wakes: @mention, assignment, change to an owned task; no polling

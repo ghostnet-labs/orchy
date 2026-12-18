@@ -26,7 +26,7 @@ orchy's own repo stays private on GitHub's free plan, which gives private repos 
 - **Store: SQLite (WAL), one database file per room** plus a small index of rooms. Per room: members, channels, messages, tasks, task events, runs (one row per LLM call: agent, model, tokens, cost, latency) and decisions. A file per room keeps rooms isolated and easy to archive, move or delete.
 - **API: HTTP + WebSocket on 127.0.0.1.** The web UI and the `orchy` CLI are both clients; neither has to be open for the team to work.
 - **Provider adapters:** a thin layer per provider (official Anthropic and OpenAI SDKs) behind one interface: messages and tools in, reply, tool calls and usage out.
-- **Roster lives in the store.** Per member: role, model id, effort, prompt, tool allowlist, budget. The web UI, TUI and CLI change it live through the API; the next call an agent makes uses its new settings. `team.yaml` is only an import and export, so a team can be versioned or copied to a new room.
+- **Roster lives in the store.** Per member: a human name, role, model id, effort, prompt, tool allowlist, budget. The web UI, TUI and CLI change it live through the API; the next call an agent makes uses its new settings. `team.yaml` is only an import and export, so a team can be versioned or copied to a new room.
 - Considered: Claude Managed Agents (Anthropic hosts the loop and sandbox, with multi-agent support). Ruled out for the core because the team mixes providers, but it could run the Engineer later.
 
 ## Agent lifecycle
@@ -49,6 +49,8 @@ orchy's own repo stays private on GitHub's free plan, which gives private repos 
 | You | Member: @mention anyone, answer questions, approve gates | - |
 
 A reviewer from a different model family than the engineer catches different mistakes; that is a real payoff of per-agent models.
+
+**Names (decided 2026-12-17):** every agent has a human name, set per room and editable any time; crew templates carry names to new rooms. Defaults, with distinct initials so the tiles stay distinct: **Morgan** (Director), **Quinn** (Tech Lead), **Kai** (Engineer), **Rowan** (Reviewer). `@kai` and `@engineer` both work. Subagents take their lead's name with a number: Kai·1, Kai·2.
 
 **Four roles (decided 2026-12-17):** the Manager merged into the Director. The Tech Lead took contracts and estimates and `orchyd` writes routine status, so a separate Manager would mostly echo the Director. One coordinator means less echo, less cost and one head for coordination. If the Director ever gets slow to answer you, a Manager can return as a separate role.
 
@@ -229,7 +231,7 @@ Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission
 
 - **Graphite and one signal colour.** Near-black ground (#0A0B0D), panels a step lighter with hairline borders, one acid-lime signal (#D4FF3F) kept for what is live: the now line, the live dot, needs-you, the primary action. Amber means behind, red means stopped or failing.
 - **Type:** Geist for words, Geist Mono with tabular numbers for every id, model, time, count and cost. Small mono capitals label each panel.
-- **Agent identities:** each agent has a hue and a letter tile (Director violet, Tech Lead orange, Engineer mint, Reviewer rose; sky is free for a future role), used on its lane, its name and its rows. States are always written out as well.
+- **Agent identities:** each agent has a human name, a hue and a letter tile showing the name's initial (Director violet, Tech Lead orange, Engineer mint, Reviewer rose; sky is free for a future role), used on its lane, its name and its rows. The UI shows name and role together ("Kai · Engineer"). States are always written out as well.
 - **Density over decoration:** no gradients, glows only on live elements, no emoji. Every number that matters is on screen without a click.
 - **Theme tokens** in one file that builds both the web CSS and the TUI's colours, in the same shape as Agent Workspace's palettes, so the theme switcher can grow to cover both.
 
@@ -388,3 +390,4 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - 2026-12-17: decision rights settled: the crew decides how, you decide what, how much, and anything leaving the room.
 - 2026-12-17: orchy's repo stays private and changes go straight to main; local hooks scan for secrets and check commit messages. Agents follow each room repo's own standards (templates, commit format, checks).
 - 2026-12-17: drafted roles/: a shared team charter plus charter and system prompt for Director, Tech Lead, Engineer and Reviewer.
+- 2026-12-17: team charter approved as drafted. Agents get human names (defaults Morgan, Quinn, Kai, Rowan), editable per room; subagents are Kai·1, Kai·2.
