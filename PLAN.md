@@ -367,7 +367,7 @@ Any language is allowed; each part gets the one that makes it fastest where it m
 - **Coding harness (decided 2026-12-17): the Claude Agent SDK (TypeScript) for the Engineer,** run inside the VM by `orchy-runner`. It is the only option checked that has everything the runner boundary needs: model calls through the proxy (`ANTHROPIC_BASE_URL`), room tools over MCP (`mcpServers`), a per-call permission decision in code (`canUseTool`, `PreToolUse` hooks) to enforce each role's allowlist, mid-run steering (`streamInput`) and Stop (`interrupt`), streamed steps, and resume by session id. The VM image therefore carries Node, and v0.1's Engineer is a Claude model.
 - **Other roles (Director, Reviewer, and from v0.2 the Tech Lead) run on orchy's own agent loop in Go** on either provider; their file reads and test runs execute in the VM through the runner. The Reviewer can stay on an OpenAI model for a second model family.
 - **Codex as an Engineer comes later:** `codex exec` documents no per-call permission decision and no mid-run steering or interrupt (only resume after a run ends), and a custom provider must speak OpenAI's Responses API.
-- **To verify in a spike before relying on it:** how the SDK's own sandbox behaves switched off inside a VM, and the request format it sends through the proxy.
+- **Verified in spike 2:** the SDK's own sandbox is off by default and nothing needed it inside the VM; requests are streamed `POST /v1/messages?beta=true` with the placeholder key in `x-api-key`, a session id header for attributing spend, and usage in the stream. After Stop the SDK's stream throws, which the runner treats as a normal end; `canUseTool` fires only for gated calls, so `orchyd` also logs every call through a `PreToolUse` hook.
 - **Later, a menu bar app in Swift,** like the other supernova apps.
 
 Cost of this choice: three languages and toolchains (Go, Rust, Node for the web build), so three build and test setups, and CI needs all of them. That is why orchy has its own repository. An all-Rust daemon was the alternative: one language shared with the TUI, but no official provider SDKs, so the API clients would be ours to keep current.
@@ -404,7 +404,7 @@ All thirteen are settled. What remains is found by building; see Next: spikes be
 Short, throwaway experiments that answer what the docs couldn't, before v0.1's real code:
 
 1. ~~**VM manager.**~~ Done 2026-12-17: Tart plus Softnet (`design/spikes/01-vm-manager.md`).
-2. **Agent SDK in the VM:** the Claude Agent SDK running inside a VM with its own sandbox off, calling the model through a proxy on the host, with room tools over MCP, `canUseTool`, `streamInput` and `interrupt` all working; record the exact request format the proxy sees.
+2. ~~**Agent SDK in the VM.**~~ Done 2026-12-17 (`design/spikes/02-agent-sdk.md`): proxy, MCP room tool, permission check, Steer (`priority: "next"`), Stop and resume all work; about $0.29 spent.
 3. **The runner connection:** `orchy-runner` reaching `orchyd` only through Softnet's WireGuard tunnel (everything else blocked, `@host` included), running commands, and carrying the model proxy, room tools and a registry proxy.
 4. **A supernova image:** a macOS Tart image that can run supernova's `./setup.sh --test`, and how long it takes to boot and reset; needs about 6 GB of RAM free beyond the host's reserve, so one of supernova's Lima CI VMs stops during the test.
 
@@ -458,3 +458,4 @@ Note: this Mac's Xcode Command Line Tools are older than macOS 27, which blocks 
 - 2026-12-17: dedicated API keys per provider in the Keychain. All open questions settled; next come four spikes before v0.1 (VM manager, Agent SDK in a VM, runner connection, supernova image).
 - 2026-12-17: spike 1 done for Linux: Tart plus Softnet recommended; clones and resets under a second, boot under ten seconds, one folder shared; Softnet's @host exposes all host services, so orchyd will be reached through Softnet's WireGuard tunnel (spike 3).
 - 2026-12-17: Tart plus Softnet adopted as the VM manager.
+- 2026-12-17: spike 2 done: the Agent SDK runs in a Tart VM with no key, model calls through a host proxy, room tools over MCP, permission denials, Steer, Stop and resume all working (~$0.29).
