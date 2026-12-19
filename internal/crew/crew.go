@@ -117,6 +117,7 @@ type live struct {
 	forked    string // how it carries on instead, as the person asked
 	saw       []byte // its latest model request
 	setAside  bool   // its goal gave way to something urgent
+	handed    string // who the person gave its task to
 	recorded  int64  // how much of it is in the record already, in case it never finishes
 	usage     model.Usage
 	capped    string // the cap that ended it
@@ -496,6 +497,9 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(m.id, "%s gave you %s: %s", from, b.TaskCreated.TaskId, b.TaskCreated.Title)
 		}
 	case *pb.Event_TaskAssigned:
+		if m := s.members[b.TaskAssigned.OwnerId]; m != nil && fromPerson {
+			c.handed(b.TaskAssigned.TaskId, m)
+		}
 		if m := s.members[b.TaskAssigned.OwnerId]; m != nil && !fromBoard(m) {
 			wake(m.id, "%s gave you %s", from, b.TaskAssigned.TaskId)
 		}

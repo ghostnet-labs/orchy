@@ -493,6 +493,11 @@ func (s *state) apply(ev *pb.Event) {
 			t.contract, t.planned = b.TaskContractSet.Contract, at
 			say(false, " planned %s%s", t.id, again)
 		}
+	case *pb.Event_TaskEstimateChanged:
+		if t := s.task(b.TaskEstimateChanged.TaskId); t != nil {
+			t.contract = reestimated(t.contract, b.TaskEstimateChanged.Estimate)
+			say(false, " gave %s %s in all", t.id, plural(int(b.TaskEstimateChanged.Estimate.GetMinutes()), "minute"))
+		}
 	case *pb.Event_TaskStateChanged:
 		if t := s.task(b.TaskStateChanged.TaskId); t != nil {
 			if (t.state == pb.TaskState_TASK_STATE_REVIEW || (t.state == pb.TaskState_TASK_STATE_DONE && t.pr.settled)) && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {

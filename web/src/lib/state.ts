@@ -268,7 +268,20 @@ function fold(r: Room, ev: Event) {
         break;
       }
       case "taskFileApproved": { const t = r.tasks[b.value.taskId]; if (t) t.files.push(b.value.path); break; }
-      case "taskAssigned": { const t = r.tasks[b.value.taskId]; if (t) t.owner = b.value.ownerId; break; }
+      case "taskAssigned": {
+        const t = r.tasks[b.value.taskId];
+        if (!t) break;
+        t.owner = b.value.ownerId;
+        row(r, ev, "EVENT", "", { lead: `gave ${t.id} to ${nameOf(r, t.owner)}`, about: t.title, task: t.id });
+        break;
+      }
+      case "taskEstimateChanged": {
+        const t = r.tasks[b.value.taskId], e = b.value.estimate;
+        if (!t) break;
+        Object.assign(t, { estMin: e?.minutes ?? 0, estTokens: num(e?.tokens), behindMin: 0 });
+        row(r, ev, "EVENT", "", { lead: `gave ${t.id} ${t.estMin} minutes in all`, about: t.title, task: t.id });
+        break;
+      }
       case "taskStateChanged": {
         const t = r.tasks[b.value.taskId];
         if (!t) break;

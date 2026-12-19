@@ -223,3 +223,48 @@ func TestAQueueItemWaitsForAnotherRoomsGoal(t *testing.T) {
 		t.Errorf("goal %v, queue %v", st.goal, st.queue)
 	}
 }
+
+func TestAPersonHandsATaskOverAndGivesItTime(t *testing.T) {
+	stopped := make(chan struct{})
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(ctx context.Context, _ *bench, _ hands.Job) (hands.Event, error) {
+			<-ctx.Done()
+			close(stopped)
+			return hands.Event{Stopped: true}, nil
+		}, handsIn}}
+	s := workshop(t, b, model.NewFake(model.Says("T-1 is in.")), nil, 5, "kai: parse")
+	s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: "zed", Config: &pb.MemberConfig{
+		Name: "Zed", Role: pb.Role_ROLE_ENGINEER, Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-5"}}}})
+	b.count(s.ctx, 1)
+	if _, err := HandOver(s.events(), "T-1", "morgan"); err == nil {
+		t.Error("a Director took an Engineer's task")
+	}
+	do := func(evs []*pb.Event, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ev := range evs {
+			s.add(ev.ActorId, ev)
+		}
+	}
+	do(GiveTime(s.events(), "T-1", 45))
+	if st := fold(s.events()); st.tasks[0].contract.Estimate.Minutes != 45 || len(st.tasks[0].contract.Criteria) != 1 {
+		t.Errorf("after more time: %v", st.tasks[0].contract)
+	}
+	do(HandOver(s.events(), "T-1", "zed"))
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Kai kept working")
+	}
+	if ev := s.until("T-1 back on the board", 1, became("T-1", pb.TaskState_TASK_STATE_TODO)); !strings.Contains(ev.GetTaskStateChanged().Reason, "Zed") {
+		t.Errorf("%v", ev)
+	}
+	if ev := s.until("T-1 handed in", 1, became("T-1", pb.TaskState_TASK_STATE_REVIEW)); ev.ActorId != "zed" {
+		t.Errorf("%s handed it in", ev.ActorId)
+	}
+	if _, err := GiveTime(s.events(), "T-1", 60); err == nil {
+		t.Error("time for work that is over")
+	}
+}

@@ -350,6 +350,13 @@ impl Room {
                     t.est_min = est;
                 }
             }
+            Body::TaskEstimateChanged(b) => {
+                let est = b.estimate.map_or(0, |e| e.minutes);
+                if let Some(t) = self.tasks.get_mut(&b.task_id) {
+                    (t.est_min, t.behind_min) = (est, 0);
+                    self.row(at, Kind::Event, actor, format!("gave {} {est} minutes in all.", b.task_id));
+                }
+            }
             Body::GoalBudgetChanged(b) => {
                 let to = usd(&b.budget);
                 for g in self.goal.iter_mut().chain(self.goals.get_mut(&b.goal_id)).filter(|g| g.id == b.goal_id) {

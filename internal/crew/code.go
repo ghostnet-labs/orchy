@@ -97,6 +97,8 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_INTERRUPTED, "carries on another way, as you asked"
 	case l.setAside: // for something urgent; it carries on afterwards
 		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_INTERRUPTED, "set aside for something urgent"
+	case l.handed != "":
+		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_INTERRUPTED, "handed to "+l.handed
 	case l.capped != "": // the task waits on the board until the cap is raised
 		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED, l.capped+" is reached"
 	case ctx.Err() != nil:
@@ -133,6 +135,9 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	} else if l.setAside {
 		add(&pb.Event{ActorId: daemon, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_TODO,
 			Reason: "Set aside for something urgent.", Detail: "What was done is on the branch; a \"wip\" commit on top holds what wasn't committed. Carry on from there, and fold it in."}}})
+	} else if l.handed != "" {
+		add(&pb.Event{ActorId: daemon, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_TODO,
+			Reason: "Handed to " + l.handed + ".", Detail: "What was done is on the branch; a \"wip\" commit on top holds what wasn't committed. Carry on from there, and fold it in."}}})
 	} else if strings.HasPrefix(l.capped, taskBudget) {
 		if s, err := c.state(life); err == nil {
 			limit, used := s.taskBudget(s.task(t.id))
@@ -220,6 +225,11 @@ func (c *Crew) heartbeat(ctx context.Context, s *state, t *task, began time.Time
 			return
 		case now := <-tick.C:
 			spent := int32(now.Sub(began).Minutes())
+			if s, err := c.state(ctx); err == nil { // the person may have given it more time
+				if m := s.task(t.id).contract.GetEstimate().GetMinutes(); m != estimate {
+					estimate, behind = m, false
+				}
+			}
 			if estimate > 0 && spent > estimate && !behind {
 				behind = true
 				add(&pb.Event{ActorId: daemon, Body: &pb.Event_TaskBehind{TaskBehind: &pb.TaskBehind{TaskId: t.id,

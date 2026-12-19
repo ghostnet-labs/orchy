@@ -56,6 +56,7 @@ message Event {
     TaskFileApproved task_file_approved = 54;
     TaskRescoped task_rescoped = 55;
     TaskBehind task_behind = 56;
+    TaskEstimateChanged task_estimate_changed = 57;
 
     // Messages and status
     MessagePosted message_posted = 60;
@@ -343,6 +344,12 @@ message TaskRescoped {
   string change = 2;
   Contract contract = 3;
   repeated string new_task_ids = 4;
+}
+
+// The person gave a task more time, or less.
+message TaskEstimateChanged {
+  string task_id = 1;
+  Estimate estimate = 2;
 }
 
 message TaskBehind {

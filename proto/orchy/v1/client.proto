@@ -78,6 +78,8 @@ message Command {
     QueueHold queue_hold = 41;
     TakeBrowser take_browser = 42;
     HandBackBrowser hand_back_browser = 43;
+    HandOverTask hand_over_task = 44;
+    GiveTaskTime give_task_time = 45;
   }
 }
 
@@ -85,6 +87,18 @@ message Command {
 message TakeBrowser {}
 
 message HandBackBrowser {}
+
+// Gives a task to another member who does the same kind of work.
+message HandOverTask {
+  string task_id = 1;
+  string member_id = 2;
+}
+
+// Sets how long a task should take.
+message GiveTaskTime {
+  string task_id = 1;
+  int32 minutes = 2;
+}
 
 message SendMessage {
   MessageKind kind = 1;

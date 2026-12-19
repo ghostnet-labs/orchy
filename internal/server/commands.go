@@ -9,6 +9,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/crew"
 	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/model"
 )
@@ -87,6 +88,23 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 	}
 	if sum.Archived {
 		return &pb.CommandResult{Message: "this room is archived; restore it first"}
+	}
+	if h, g := cmd.GetHandOverTask(), cmd.GetGiveTaskTime(); h != nil || g != nil {
+		evs, err := r.Since(ctx, 0, -1)
+		if err != nil {
+			return done(err)
+		}
+		if h != nil {
+			evs, err = crew.HandOver(evs, h.TaskId, h.MemberId)
+		} else {
+			evs, err = crew.GiveTime(evs, g.TaskId, g.Minutes)
+		}
+		for _, ev := range evs {
+			if err == nil {
+				_, err = r.Append(ctx, ev)
+			}
+		}
+		return done(err)
 	}
 	ev := &pb.Event{ActorId: Person}
 	switch a := cmd.Action.(type) {
