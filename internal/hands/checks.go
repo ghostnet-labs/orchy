@@ -146,13 +146,17 @@ func (h *Hands) Follow(ctx context.Context, link string) (Pull, error) {
 		checks = pr.Commits.Nodes[0].Commit.StatusCheckRollup.Contexts.Nodes
 	}
 	// Where some checks are required, only those hold up the merge.
-	required := false
+	required, newest := false, map[string]int64{}
 	for _, c := range checks {
 		required = required || c.IsRequired
+		newest[c.Name] = max(newest[c.Name], c.DatabaseID)
 	}
 	for _, c := range checks {
 		if required && !c.IsRequired {
 			continue
+		}
+		if c.Conclusion == "CANCELLED" && c.DatabaseID < newest[c.Name] {
+			continue // GitHub stopped it for a newer run of the same check
 		}
 		p.Checks++
 		f := Failure{Name: c.Name, Run: c.CheckSuite.WorkflowRun.DatabaseID, Job: c.DatabaseID, Stopped: c.Conclusion == "CANCELLED"}

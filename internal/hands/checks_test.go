@@ -52,6 +52,7 @@ func TestFollowingCountsWhatHoldsUpTheMerge(t *testing.T) {
 		"reviewThreads":{"nodes":[{"isResolved":true,"comments":{"nodes":[{"id":"e","body":"old","path":"a","authorAssociation":"OWNER","author":{"login":"pat","__typename":"User"}}]}},{"isResolved":false,"comments":{"nodes":[{"id":"f","body":"rename","path":"a.go","authorAssociation":"OWNER","author":{"login":"pat","__typename":"User"}}]}}]},
 		"commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[`+
 		strings.Join([]string{
+			strings.Replace(check("passed", "COMPLETED", "CANCELLED", "COMPLETED", "true"), `"databaseId":5`, `"databaseId":4`, 1), // a newer run took its place
 			check("passed", "COMPLETED", "SUCCESS", "COMPLETED", "true"), check("queued", "QUEUED", "", "QUEUED", "true"), check("failed", "COMPLETED", "FAILURE", "COMPLETED", "true"),
 			check("others still run", "COMPLETED", "FAILURE", "IN_PROGRESS", "true"), check("optional", "COMPLETED", "FAILURE", "COMPLETED", "false"),
 			`{"context":"external","state":"ERROR","isRequired":true}`}, ",")+`]}}}}]}}}}}`), 0o600)
