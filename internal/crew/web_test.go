@@ -82,7 +82,9 @@ func calls(tool, input string) model.Step { return model.Calls(tool, tool, json.
 
 const ask = `{"ref":7,"total":"$42.10","facts":["Milk, 2 litres, $3.10"]}`
 
+// results is what the tools answered, once the crew has stopped.
 func results(s *scene) (out string) {
+	s.stop()
 	for _, c := range s.fake.Calls() {
 		for _, m := range c.Messages {
 			for _, r := range m.ToolResults {
