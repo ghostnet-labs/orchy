@@ -69,6 +69,9 @@ type Config struct {
 	Registries func() []string
 	Dial       func(ctx context.Context, network, address string) (net.Conn, error) // nil for the real network
 	Network    http.RoundTripper                                                    // nil for the real one
+	// Sites are the websites a room's browser may open, by host name.
+	Sites   func() []string
+	browser bool // it is a browser's machine, not one for code
 }
 
 // Golden is the image each kind of room's VM is cloned from.
@@ -93,9 +96,17 @@ var (
 
 func vmName(room string) string { return "orchy-room-" + room }
 
+// webName is the VM of a room's browser, apart from the others so that a new
+// goal's clean machine doesn't take the person's sign-ins with it.
+func webName(room string) string { return "orchy-web-" + room }
+
 // DeleteVM deletes a room's VMs, if it has any.
 func DeleteVM(ctx context.Context, room string) error {
-	all, _, err := vm.Named(ctx, vmName(room))
+	return errors.Join(deleteVMs(ctx, vmName(room)), deleteVMs(ctx, webName(room)))
+}
+
+func deleteVMs(ctx context.Context, base string) error {
+	all, _, err := vm.Named(ctx, base)
 	for _, name := range all {
 		err = errors.Join(err, vm.Reset(ctx, name))
 	}
@@ -108,8 +119,17 @@ func DeleteVM(ctx context.Context, room string) error {
 // waiting, if set, is called when it has to wait for another room's to stop.
 func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 	c.PerTask = kind != pb.Isolation_ISOLATION_MACOS_VM
+	return inVM(c, vmName(room), kind, waiting)
+}
+
+// InBrowserVM does the same for a room's browser, which keeps one Linux VM.
+func InBrowserVM(c Config, room string, waiting func()) Config {
+	return inVM(c, webName(room), pb.Isolation_ISOLATION_LINUX_VM, waiting)
+}
+
+func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 	c.Start = func(ctx context.Context, task string, logs io.Writer) (Machine, error) {
-		name := vmName(room)
+		name := base
 		if c.PerTask && task != "" {
 			name += "." + strings.ToLower(task)
 		}
@@ -119,7 +139,7 @@ func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 		if mine != nil {
 			mine.Stop()
 		}
-		if _, left, err := vm.Named(ctx, vmName(room)); err == nil {
+		if _, left, err := vm.Named(ctx, base); err == nil {
 			for _, other := range left {
 				heldMu.Lock()
 				known := held[other] != nil
@@ -165,7 +185,7 @@ func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 		}()
 		return v, nil
 	}
-	c.Reset = func(ctx context.Context) error { return DeleteVM(ctx, room) }
+	c.Reset = func(ctx context.Context) error { return deleteVMs(ctx, base) }
 	return c
 }
 
@@ -190,6 +210,11 @@ type Hands struct {
 	execs   map[string]*command
 	used    time.Time
 	task    string // whose machine it is, where each has its own
+
+	// A browser's: what it was asked, who is watching, and what they saw last.
+	browsing map[string]chan *pb.Browsed
+	watchers map[chan *pb.Screen]bool
+	screen   *pb.Screen
 }
 
 func New(c Config, office Office) *Hands {
@@ -260,6 +285,9 @@ func (h *Hands) up(ctx context.Context) error {
 		h.machine, h.ready = m, ready
 		h.mu.Unlock()
 		gateway := h.gateway()
+		if h.cfg.browser {
+			gateway = h.browserGateway()
+		}
 		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodConnect { // a mux has no path to send it by
 				h.connect(w, r)
@@ -300,7 +328,11 @@ func (h *Hands) Stop() {
 	h.mu.Unlock()
 	if up { // a VM that doesn't shut down in time is switched off, with what it hadn't written yet
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		h.exec(ctx, "", "sync", 8*time.Second)
+		if h.cfg.browser { // it writes its sign-ins down as it closes
+			(&Browser{h}).send(ctx, "close", struct{}{}, nil)
+		} else {
+			h.exec(ctx, "", "sync", 8*time.Second)
+		}
 		cancel()
 	}
 	h.boot.Lock()
@@ -433,6 +465,9 @@ func (h *Hands) serveRunner(w http.ResponseWriter, r *http.Request) {
 				close(h.ready)
 			}
 			h.mu.Unlock()
+			if h.cfg.browser {
+				h.watch(nil)
+			}
 			continue
 		}
 		h.handle(f)
@@ -443,8 +478,12 @@ func (h *Hands) serveRunner(w http.ResponseWriter, r *http.Request) {
 	if h.conn != ws {
 		return
 	}
-	h.conn = nil
+	h.conn, h.screen = nil, nil
 	h.ready = make(chan struct{})
+	for id, c := range h.browsing {
+		c <- nil
+		delete(h.browsing, id)
+	}
 	for id, c := range h.execs {
 		c.code = -1
 		close(c.done)
@@ -460,6 +499,16 @@ func (h *Hands) handle(f *pb.RunnerFrame) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	switch f := f.Frame.(type) {
+	case *pb.RunnerFrame_Browsed:
+		if c := h.browsing[f.Browsed.BrowseId]; c != nil {
+			c <- f.Browsed
+			delete(h.browsing, f.Browsed.BrowseId)
+		}
+	case *pb.RunnerFrame_Screen:
+		h.screen = f.Screen
+		for c := range h.watchers {
+			offer(c, f.Screen)
+		}
 	case *pb.RunnerFrame_ExecOutput:
 		if c := h.execs[f.ExecOutput.ExecId]; c != nil {
 			c.write(f.ExecOutput.Data)

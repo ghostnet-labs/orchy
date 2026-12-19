@@ -19,6 +19,8 @@ message RunnerFrame {
     ExecOutput exec_output = 11;
     ExecExited exec_exited = 12;
     HarnessEvent harness_event = 13;
+    Browsed browsed = 16;
+    Screen screen = 17;
   }
   reserved 14, 15;
 }
@@ -52,6 +54,20 @@ message HarnessEvent {
   bytes json = 3;
 }
 
+// What came of a Browse: JSON, or what went wrong.
+message Browsed {
+  string browse_id = 1;
+  bytes json = 2;
+  string error = 3;
+}
+
+// One picture of the room's browser, while someone watches it.
+message Screen {
+  bytes jpeg = 1;
+  int32 width = 2; // of the page, which the pointer's positions are in
+  int32 height = 3;
+}
+
 // ---- orchyd to orchy-runner ----
 
 message OrchydFrame {
@@ -61,6 +77,7 @@ message OrchydFrame {
     InterruptHarness interrupt_harness = 12;
     Exec exec = 13;
     KillExec kill_exec = 14;
+    Browse browse = 18;
   }
   reserved 15, 16, 17;
 }
@@ -105,4 +122,11 @@ message Exec {
 
 message KillExec {
   string exec_id = 1;
+}
+
+// One thing to do in the room's browser (internal/hands/browser.mjs).
+message Browse {
+  string browse_id = 1;
+  string action = 2;
+  bytes json = 3;
 }

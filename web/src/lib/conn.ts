@@ -121,14 +121,14 @@ export function command(action: Action, to = roomId): Promise<CommandResult> {
 }
 
 /** Makes a room, with the usual crew or another room's, and shows it. Returns what went wrong, or "". */
-export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation, templateId: string): Promise<string> {
+export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation, templateId: string, sites: string[]): Promise<string> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
     pending.set(requestId, async (r) => {
       if (r.ok) { await refreshRooms(); switchRoom(r.message); }
       resolve(r.ok ? "" : r.message);
     });
-    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation, templateId } } } }, requestId);
+    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation, templateId, sites } } } }, requestId);
     if (!sent) { pending.delete(requestId); resolve("orchyd is offline"); }
   });
 }

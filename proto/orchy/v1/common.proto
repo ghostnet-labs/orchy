@@ -30,6 +30,7 @@ enum Role {
   ROLE_ENGINEER = 4;
   ROLE_REVIEWER = 5;
   ROLE_SUBAGENT = 6;
+  ROLE_OPERATOR = 7; // uses websites, in a browser of the room's own
 }
 
 enum MemberState {

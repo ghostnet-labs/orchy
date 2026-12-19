@@ -7,6 +7,7 @@ import { Detail } from "./components/Detail";
 import Fleet from "./components/Fleet";
 import Palette from "./components/Palette";
 import { PhoneSetup } from "./components/Phone";
+import BrowserView, { hasBrowser } from "./components/Browser";
 import Brief, { keepSeen } from "./components/Brief";
 import Columns from "./components/Columns";
 import Customize from "./components/Customize";
@@ -34,13 +35,14 @@ function App() {
       <Switch>
         <Match when={view() === "new" || (online() && !rooms().length)}><NewRoom /></Match>
         <Match when={view() === "fleet"}><Fleet /></Match>
+        <Match when={view() === "web" && hasBrowser()}><BrowserView /></Match>
         <Match when={view() === "work"}><Work /></Match>
         <Match when={view() === "costs"}><Costs /></Match>
         <Match when={view() === "focus"}><Focus /></Match>
         <Match when={view() === "cockpit"}><Cockpit /></Match>
         <Match when={view() === "crew"}><CrewEditor /></Match>
         <Match when={view() === "settings"}><SettingsPage /></Match>
-        <Match when={view() === "mission"}>
+        <Match when={view() === "mission" || view() === "web"}>
           <Columns />
         </Match>
       </Switch>

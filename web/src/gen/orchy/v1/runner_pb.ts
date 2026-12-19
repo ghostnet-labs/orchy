@@ -20,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orchy/v1/runner.proto.
  */
 export const file_orchy_v1_runner: GenFile = /*@__PURE__*/
-  fileDesc("ChVvcmNoeS92MS9ydW5uZXIucHJvdG8SCG9yY2h5LnYxItUBCgtSdW5uZXJGcmFtZRImCgVoZWxsbxgKIAEoCzIVLm9yY2h5LnYxLlJ1bm5lckhlbGxvSAASKwoLZXhlY19vdXRwdXQYCyABKAsyFC5vcmNoeS52MS5FeGVjT3V0cHV0SAASKwoLZXhlY19leGl0ZWQYDCABKAsyFC5vcmNoeS52MS5FeGVjRXhpdGVkSAASLwoNaGFybmVzc19ldmVudBgNIAEoCzIWLm9yY2h5LnYxLkhhcm5lc3NFdmVudEgAQgcKBWZyYW1lSgQIDhAPSgQIDxAQIlQKC1J1bm5lckhlbGxvEg0KBXZtX2lkGAEgASgJEg8KB3Jvb21faWQYAiABKAkSDQoFdG9rZW4YAyABKAkSFgoOcnVubmVyX3ZlcnNpb24YBCABKAkiUwoKRXhlY091dHB1dBIPCgdleGVjX2lkGAEgASgJEiYKBnN0cmVhbRgCIAEoDjIWLm9yY2h5LnYxLk91dHB1dFN0cmVhbRIMCgRkYXRhGAMgASgMIkUKCkV4ZWNFeGl0ZWQSDwoHZXhlY19pZBgBIAEoCRIRCglleGl0X2NvZGUYAiABKAUSEwoLZHVyYXRpb25fbXMYAyABKAMiOgoMSGFybmVzc0V2ZW50Eg4KBnJ1bl9pZBgBIAEoCRIMCgR0eXBlGAIgASgJEgwKBGpzb24YAyABKAwijAIKC09yY2h5ZEZyYW1lEi8KDXN0YXJ0X2hhcm5lc3MYCiABKAsyFi5vcmNoeS52MS5TdGFydEhhcm5lc3NIABIvCg1zdGVlcl9oYXJuZXNzGAsgASgLMhYub3JjaHkudjEuU3RlZXJIYXJuZXNzSAASNwoRaW50ZXJydXB0X2hhcm5lc3MYDCABKAsyGi5vcmNoeS52MS5JbnRlcnJ1cHRIYXJuZXNzSAASHgoEZXhlYxgNIAEoCzIOLm9yY2h5LnYxLkV4ZWNIABInCglraWxsX2V4ZWMYDiABKAsyEi5vcmNoeS52MS5LaWxsRXhlY0gAQgcKBWZyYW1lSgQIDxAQSgQIEBARSgQIERASIoICCgxTdGFydEhhcm5lc3MSDgoGcnVuX2lkGAEgASgJEhAKCHdvcmt0cmVlGAIgASgJEg0KBW1vZGVsGAMgASgJEiAKBmVmZm9ydBgEIAEoDjIQLm9yY2h5LnYxLkVmZm9ydBIVCg1zeXN0ZW1fcHJvbXB0GAUgASgJEhMKC3Rhc2tfcHJvbXB0GAYgASgJEhUKDWFsbG93ZWRfdG9vbHMYByADKAkSFgoOd3JpdGFibGVfcGF0aHMYCCADKAkSGQoRcmVzdW1lX3Nlc3Npb25faWQYCSABKAkSEwoLYmFja190b19ydW4YCiABKAkSFAoMYmFja190b19zdGVwGAsgASgFIiwKDFN0ZWVySGFybmVzcxIOCgZydW5faWQYASABKAkSDAoEdGV4dBgCIAEoCSIiChBJbnRlcnJ1cHRIYXJuZXNzEg4KBnJ1bl9pZBgBIAEoCSJjCgRFeGVjEg8KB2V4ZWNfaWQYASABKAkSEAoId29ya3RyZWUYAiABKAkSDAoEYXJndhgDIAMoCRIRCglyZWFkX29ubHkYBCABKAgSFwoPdGltZW91dF9zZWNvbmRzGAUgASgFIhsKCEtpbGxFeGVjEg8KB2V4ZWNfaWQYASABKAlClAEKDGNvbS5vcmNoeS52MUILUnVubmVyUHJvdG9QAVo2Z2l0aHViLmNvbS9naG9zdG5ldC1sYWJzL29yY2h5L2dlbi9nby9vcmNoeS92MTtvcmNoeXYxogIDT1hYqgIIT3JjaHkuVjHKAghPcmNoeVxWMeICFE9yY2h5XFYxXEdQQk1ldGFkYXRh6gIJT3JjaHk6OlYxYgZwcm90bzM", [file_orchy_v1_common]);
+  fileDesc("ChVvcmNoeS92MS9ydW5uZXIucHJvdG8SCG9yY2h5LnYxIp8CCgtSdW5uZXJGcmFtZRImCgVoZWxsbxgKIAEoCzIVLm9yY2h5LnYxLlJ1bm5lckhlbGxvSAASKwoLZXhlY19vdXRwdXQYCyABKAsyFC5vcmNoeS52MS5FeGVjT3V0cHV0SAASKwoLZXhlY19leGl0ZWQYDCABKAsyFC5vcmNoeS52MS5FeGVjRXhpdGVkSAASLwoNaGFybmVzc19ldmVudBgNIAEoCzIWLm9yY2h5LnYxLkhhcm5lc3NFdmVudEgAEiQKB2Jyb3dzZWQYECABKAsyES5vcmNoeS52MS5Ccm93c2VkSAASIgoGc2NyZWVuGBEgASgLMhAub3JjaHkudjEuU2NyZWVuSABCBwoFZnJhbWVKBAgOEA9KBAgPEBAiVAoLUnVubmVySGVsbG8SDQoFdm1faWQYASABKAkSDwoHcm9vbV9pZBgCIAEoCRINCgV0b2tlbhgDIAEoCRIWCg5ydW5uZXJfdmVyc2lvbhgEIAEoCSJTCgpFeGVjT3V0cHV0Eg8KB2V4ZWNfaWQYASABKAkSJgoGc3RyZWFtGAIgASgOMhYub3JjaHkudjEuT3V0cHV0U3RyZWFtEgwKBGRhdGEYAyABKAwiRQoKRXhlY0V4aXRlZBIPCgdleGVjX2lkGAEgASgJEhEKCWV4aXRfY29kZRgCIAEoBRITCgtkdXJhdGlvbl9tcxgDIAEoAyI6CgxIYXJuZXNzRXZlbnQSDgoGcnVuX2lkGAEgASgJEgwKBHR5cGUYAiABKAkSDAoEanNvbhgDIAEoDCI5CgdCcm93c2VkEhEKCWJyb3dzZV9pZBgBIAEoCRIMCgRqc29uGAIgASgMEg0KBWVycm9yGAMgASgJIjUKBlNjcmVlbhIMCgRqcGVnGAEgASgMEg0KBXdpZHRoGAIgASgFEg4KBmhlaWdodBgDIAEoBSKwAgoLT3JjaHlkRnJhbWUSLwoNc3RhcnRfaGFybmVzcxgKIAEoCzIWLm9yY2h5LnYxLlN0YXJ0SGFybmVzc0gAEi8KDXN0ZWVyX2hhcm5lc3MYCyABKAsyFi5vcmNoeS52MS5TdGVlckhhcm5lc3NIABI3ChFpbnRlcnJ1cHRfaGFybmVzcxgMIAEoCzIaLm9yY2h5LnYxLkludGVycnVwdEhhcm5lc3NIABIeCgRleGVjGA0gASgLMg4ub3JjaHkudjEuRXhlY0gAEicKCWtpbGxfZXhlYxgOIAEoCzISLm9yY2h5LnYxLktpbGxFeGVjSAASIgoGYnJvd3NlGBIgASgLMhAub3JjaHkudjEuQnJvd3NlSABCBwoFZnJhbWVKBAgPEBBKBAgQEBFKBAgREBIiggIKDFN0YXJ0SGFybmVzcxIOCgZydW5faWQYASABKAkSEAoId29ya3RyZWUYAiABKAkSDQoFbW9kZWwYAyABKAkSIAoGZWZmb3J0GAQgASgOMhAub3JjaHkudjEuRWZmb3J0EhUKDXN5c3RlbV9wcm9tcHQYBSABKAkSEwoLdGFza19wcm9tcHQYBiABKAkSFQoNYWxsb3dlZF90b29scxgHIAMoCRIWCg53cml0YWJsZV9wYXRocxgIIAMoCRIZChFyZXN1bWVfc2Vzc2lvbl9pZBgJIAEoCRITCgtiYWNrX3RvX3J1bhgKIAEoCRIUCgxiYWNrX3RvX3N0ZXAYCyABKAUiLAoMU3RlZXJIYXJuZXNzEg4KBnJ1bl9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJIiIKEEludGVycnVwdEhhcm5lc3MSDgoGcnVuX2lkGAEgASgJImMKBEV4ZWMSDwoHZXhlY19pZBgBIAEoCRIQCgh3b3JrdHJlZRgCIAEoCRIMCgRhcmd2GAMgAygJEhEKCXJlYWRfb25seRgEIAEoCBIXCg90aW1lb3V0X3NlY29uZHMYBSABKAUiGwoIS2lsbEV4ZWMSDwoHZXhlY19pZBgBIAEoCSI5CgZCcm93c2USEQoJYnJvd3NlX2lkGAEgASgJEg4KBmFjdGlvbhgCIAEoCRIMCgRqc29uGAMgASgMQpQBCgxjb20ub3JjaHkudjFCC1J1bm5lclByb3RvUAFaNmdpdGh1Yi5jb20vZ2hvc3RuZXQtbGFicy9vcmNoeS9nZW4vZ28vb3JjaHkvdjE7b3JjaHl2MaICA09YWKoCCE9yY2h5LlYxygIIT3JjaHlcVjHiAhRPcmNoeVxWMVxHUEJNZXRhZGF0YeoCCU9yY2h5OjpWMWIGcHJvdG8z", [file_orchy_v1_common]);
 
 /**
  * @generated from message orchy.v1.RunnerFrame
@@ -53,6 +53,18 @@ export type RunnerFrame = Message<"orchy.v1.RunnerFrame"> & {
      */
     value: HarnessEvent;
     case: "harnessEvent";
+  } | {
+    /**
+     * @generated from field: orchy.v1.Browsed browsed = 16;
+     */
+    value: Browsed;
+    case: "browsed";
+  } | {
+    /**
+     * @generated from field: orchy.v1.Screen screen = 17;
+     */
+    value: Screen;
+    case: "screen";
   } | { case: undefined; value?: undefined };
 };
 
@@ -183,6 +195,66 @@ export const HarnessEventSchema: GenMessage<HarnessEvent> = /*@__PURE__*/
   messageDesc(file_orchy_v1_runner, 4);
 
 /**
+ * What came of a Browse: JSON, or what went wrong.
+ *
+ * @generated from message orchy.v1.Browsed
+ */
+export type Browsed = Message<"orchy.v1.Browsed"> & {
+  /**
+   * @generated from field: string browse_id = 1;
+   */
+  browseId: string;
+
+  /**
+   * @generated from field: bytes json = 2;
+   */
+  json: Uint8Array;
+
+  /**
+   * @generated from field: string error = 3;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message orchy.v1.Browsed.
+ * Use `create(BrowsedSchema)` to create a new message.
+ */
+export const BrowsedSchema: GenMessage<Browsed> = /*@__PURE__*/
+  messageDesc(file_orchy_v1_runner, 5);
+
+/**
+ * One picture of the room's browser, while someone watches it.
+ *
+ * @generated from message orchy.v1.Screen
+ */
+export type Screen = Message<"orchy.v1.Screen"> & {
+  /**
+   * @generated from field: bytes jpeg = 1;
+   */
+  jpeg: Uint8Array;
+
+  /**
+   * of the page, which the pointer's positions are in
+   *
+   * @generated from field: int32 width = 2;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 3;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message orchy.v1.Screen.
+ * Use `create(ScreenSchema)` to create a new message.
+ */
+export const ScreenSchema: GenMessage<Screen> = /*@__PURE__*/
+  messageDesc(file_orchy_v1_runner, 6);
+
+/**
  * @generated from message orchy.v1.OrchydFrame
  */
 export type OrchydFrame = Message<"orchy.v1.OrchydFrame"> & {
@@ -219,6 +291,12 @@ export type OrchydFrame = Message<"orchy.v1.OrchydFrame"> & {
      */
     value: KillExec;
     case: "killExec";
+  } | {
+    /**
+     * @generated from field: orchy.v1.Browse browse = 18;
+     */
+    value: Browse;
+    case: "browse";
   } | { case: undefined; value?: undefined };
 };
 
@@ -227,7 +305,7 @@ export type OrchydFrame = Message<"orchy.v1.OrchydFrame"> & {
  * Use `create(OrchydFrameSchema)` to create a new message.
  */
 export const OrchydFrameSchema: GenMessage<OrchydFrame> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_runner, 5);
+  messageDesc(file_orchy_v1_runner, 7);
 
 /**
  * Start a coding run in a task's worktree.
@@ -303,7 +381,7 @@ export type StartHarness = Message<"orchy.v1.StartHarness"> & {
  * Use `create(StartHarnessSchema)` to create a new message.
  */
 export const StartHarnessSchema: GenMessage<StartHarness> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_runner, 6);
+  messageDesc(file_orchy_v1_runner, 8);
 
 /**
  * @generated from message orchy.v1.SteerHarness
@@ -325,7 +403,7 @@ export type SteerHarness = Message<"orchy.v1.SteerHarness"> & {
  * Use `create(SteerHarnessSchema)` to create a new message.
  */
 export const SteerHarnessSchema: GenMessage<SteerHarness> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_runner, 7);
+  messageDesc(file_orchy_v1_runner, 9);
 
 /**
  * @generated from message orchy.v1.InterruptHarness
@@ -342,7 +420,7 @@ export type InterruptHarness = Message<"orchy.v1.InterruptHarness"> & {
  * Use `create(InterruptHarnessSchema)` to create a new message.
  */
 export const InterruptHarnessSchema: GenMessage<InterruptHarness> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_runner, 8);
+  messageDesc(file_orchy_v1_runner, 10);
 
 /**
  * Run one command in a worktree, for the Reviewer's checks and other roles'
@@ -382,7 +460,7 @@ export type Exec = Message<"orchy.v1.Exec"> & {
  * Use `create(ExecSchema)` to create a new message.
  */
 export const ExecSchema: GenMessage<Exec> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_runner, 9);
+  messageDesc(file_orchy_v1_runner, 11);
 
 /**
  * @generated from message orchy.v1.KillExec
@@ -399,5 +477,34 @@ export type KillExec = Message<"orchy.v1.KillExec"> & {
  * Use `create(KillExecSchema)` to create a new message.
  */
 export const KillExecSchema: GenMessage<KillExec> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_runner, 10);
+  messageDesc(file_orchy_v1_runner, 12);
+
+/**
+ * One thing to do in the room's browser (internal/hands/browser.mjs).
+ *
+ * @generated from message orchy.v1.Browse
+ */
+export type Browse = Message<"orchy.v1.Browse"> & {
+  /**
+   * @generated from field: string browse_id = 1;
+   */
+  browseId: string;
+
+  /**
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * @generated from field: bytes json = 3;
+   */
+  json: Uint8Array;
+};
+
+/**
+ * Describes the message orchy.v1.Browse.
+ * Use `create(BrowseSchema)` to create a new message.
+ */
+export const BrowseSchema: GenMessage<Browse> = /*@__PURE__*/
+  messageDesc(file_orchy_v1_runner, 13);
 

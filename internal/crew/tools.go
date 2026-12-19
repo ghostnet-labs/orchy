@@ -28,7 +28,10 @@ type args struct {
 	Cause, Fix, Check, Path          string
 	Command, Result, Notes, Body     string
 	Notice, Failed, Recommendation   string
-	Change                           string
+	Change, Site, Option, Way, Total string
+	URL                              string
+	Ref, Part                        int32
+	Submit                           bool
 	Tried                            []string
 	BehindWhy                        string   `json:"behind_why"`
 	OnTrack                          bool     `json:"on_track"`

@@ -4,14 +4,14 @@ import type { Member } from "./state";
 import { colours } from "./theme";
 
 const roleColour: Record<number, string> = {
-  [Role.DIRECTOR]: "violet", [Role.TECH_LEAD]: "orange", [Role.ENGINEER]: "green", [Role.REVIEWER]: "pink", [Role.SUBAGENT]: "mint", [Role.PERSON]: "fg",
+  [Role.DIRECTOR]: "violet", [Role.TECH_LEAD]: "orange", [Role.ENGINEER]: "green", [Role.REVIEWER]: "pink", [Role.SUBAGENT]: "mint", [Role.OPERATOR]: "blue", [Role.PERSON]: "fg",
 };
 /** An agent's colour in the theme on screen, by role. */
 export const hue = (role: Role) => colours()[roleColour[role]] ?? colours()["fg-3"];
 export const hueOf = (m?: Member) => (m ? hue(m.role) : colours().muted);
 export const roleName: Record<number, string> = {
   [Role.DIRECTOR]: "Director", [Role.TECH_LEAD]: "Tech Lead", [Role.ENGINEER]: "Engineer",
-  [Role.REVIEWER]: "Reviewer", [Role.SUBAGENT]: "Subagent", [Role.PERSON]: "You",
+  [Role.REVIEWER]: "Reviewer", [Role.SUBAGENT]: "Subagent", [Role.OPERATOR]: "Operator", [Role.PERSON]: "You",
 };
 // What each role answers for and what it never does, from its charter in roles/.
 export const duty: Record<number, { does: string; never: string }> = {
@@ -30,6 +30,10 @@ export const duty: Record<number, { does: string; never: string }> = {
   [Role.REVIEWER]: {
     does: "Checks finished work against its task, runs the tests itself, and passes it or sends it back with evidence. Gives the others a second opinion.",
     never: "fixes the code itself, or passes work it hasn't checked",
+  },
+  [Role.OPERATOR]: {
+    does: "Uses the websites you allow, in a browser of the room's own: looks things up, fills in forms, fills a cart. You can watch it and take over.",
+    never: "orders, pays, sends or signs in; it brings you a card for each",
   },
 };
 export const stateName: Record<number, string> = {

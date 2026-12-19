@@ -13,13 +13,14 @@ export default function NewRoom() {
   const [present] = createResource(keys);
   const [mac, setMac] = createSignal(false);
   const [like, setLike] = createSignal("");
-  let name!: HTMLInputElement, repo!: HTMLInputElement, branch!: HTMLInputElement;
+  let name!: HTMLInputElement, repo!: HTMLInputElement, branch!: HTMLInputElement, sites!: HTMLInputElement;
 
   async function submit(e: Event) {
     e.preventDefault();
     if (busy()) return;
     setBusy(true);
-    const failed = await createRoom(name.value.trim(), repo.value.trim(), branch.value.trim(), mac() ? Isolation.MACOS_VM : Isolation.LINUX_VM, like());
+    const failed = await createRoom(name.value.trim(), repo.value.trim(), branch.value.trim(), mac() ? Isolation.MACOS_VM : Isolation.LINUX_VM, like(),
+      sites.value.toLowerCase().split(/[\s,]+/).map((s) => s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean));
     setBusy(false);
     setError(failed);
     if (!failed) { setView("mission"); queueMicrotask(() => focusComposer()); }
@@ -30,12 +31,13 @@ export default function NewRoom() {
       <section class="pnl" style={{ "max-width": "620px", padding: "20px 22px" }} aria-labelledby="new-room">
         <h1 id="new-room" style={{ margin: "0 0 4px", "font-size": "18px" }}>New room</h1>
         <p style={{ margin: "0 0 16px", color: "var(--fg-3)" }}>
-          Morgan plans, Kai writes the code in a VM, Rowan checks it{present()?.openai ? ". Rowan runs on OpenAI, the others on Claude Opus 5.5" : ", all on Claude Opus 5.5"}. Without a repository it's just you and Morgan.
+          Morgan plans, Kai writes the code in a VM, Rowan checks it{present()?.openai ? ". Rowan runs on OpenAI, the others on Claude Opus 5.5" : ", all on Claude Opus 5.5"}. Without a repository it's just you and Morgan. Name a website or more, and Wren can use them for you in a browser of its own.
         </p>
         <form onSubmit={submit} class="newroom">
           <label><span>Name</span><input ref={name} required maxlength="63" autocomplete="off" placeholder="supernova" autofocus /></label>
           <label><span>Repository</span><input ref={repo} autocomplete="off" placeholder="~/dev/supernova (optional)" class="m" /></label>
           <label><span>Base branch</span><input ref={branch} autocomplete="off" placeholder="main" class="m" /></label>
+          <label><span>Websites</span><input ref={sites} autocomplete="off" placeholder="example.com (optional)" class="m" /></label>
           <Show when={rooms().length}>
             <label><span>Crew and settings</span>
               <select value={like()} onChange={(e) => setLike(e.currentTarget.value)}>

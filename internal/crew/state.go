@@ -47,6 +47,7 @@ type state struct {
 	ran                map[string]ran    // every run there has been
 	asked              map[string]int    // second opinions each member has had since their work last moved
 	vmGoal             string            // the goal the room's VM was last made clean for
+	held               bool              // the person has the room's browser
 }
 
 type ran struct {
@@ -199,6 +200,7 @@ type approval struct {
 	reminded        bool
 	task            string
 	pr              *pb.PullRequest // what it asks to open, if it does
+	press           *pb.Press       // what it asks to press in the browser, if it does
 	done            bool            // orchyd carried out the answer, or tried to
 }
 
@@ -529,13 +531,16 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_ApprovalRequested:
 		x := b.ApprovalRequested
 		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
-			open: true, at: at, task: ev.TaskId, pr: x.PullRequest})
+			open: true, at: at, task: ev.TaskId, pr: x.PullRequest, press: x.Press})
 		say(false, " asked the person to decide: %s", x.Summary)
 	case *pb.Event_ApprovalAnswered:
 		x := b.ApprovalAnswered
 		for _, a := range s.approvals {
 			if a.id == x.ApprovalId {
 				a.open = a.open && x.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY
+				if !a.open && strings.HasPrefix(a.id, handOver) {
+					s.held = false
+				}
 				say(false, " %s: %s", answerText(a, x), a.summary)
 			}
 		}
@@ -583,6 +588,14 @@ func (s *state) apply(ev *pb.Event) {
 			}
 			say(false, " had %s carry on%s with %s", t.id, at, x.Model)
 		}
+	case *pb.Event_BrowserHandover:
+		s.held = true
+		if ev.ActorId == person {
+			say(false, " took the room's browser over")
+		}
+	case *pb.Event_BrowserHandback:
+		s.held = false
+		say(false, " handed the room's browser back")
 	case *pb.Event_SummaryWritten:
 		s.summary, s.summed = b.SummaryWritten.Text, b.SummaryWritten.CoversToSeq
 	case *pb.Event_NoteWritten:

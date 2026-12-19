@@ -37,6 +37,8 @@ type RunnerFrame struct {
 	//	*RunnerFrame_ExecOutput
 	//	*RunnerFrame_ExecExited
 	//	*RunnerFrame_HarnessEvent
+	//	*RunnerFrame_Browsed
+	//	*RunnerFrame_Screen
 	Frame         isRunnerFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -115,6 +117,24 @@ func (x *RunnerFrame) GetHarnessEvent() *HarnessEvent {
 	return nil
 }
 
+func (x *RunnerFrame) GetBrowsed() *Browsed {
+	if x != nil {
+		if x, ok := x.Frame.(*RunnerFrame_Browsed); ok {
+			return x.Browsed
+		}
+	}
+	return nil
+}
+
+func (x *RunnerFrame) GetScreen() *Screen {
+	if x != nil {
+		if x, ok := x.Frame.(*RunnerFrame_Screen); ok {
+			return x.Screen
+		}
+	}
+	return nil
+}
+
 type isRunnerFrame_Frame interface {
 	isRunnerFrame_Frame()
 }
@@ -135,6 +155,14 @@ type RunnerFrame_HarnessEvent struct {
 	HarnessEvent *HarnessEvent `protobuf:"bytes,13,opt,name=harness_event,json=harnessEvent,proto3,oneof"`
 }
 
+type RunnerFrame_Browsed struct {
+	Browsed *Browsed `protobuf:"bytes,16,opt,name=browsed,proto3,oneof"`
+}
+
+type RunnerFrame_Screen struct {
+	Screen *Screen `protobuf:"bytes,17,opt,name=screen,proto3,oneof"`
+}
+
 func (*RunnerFrame_Hello) isRunnerFrame_Frame() {}
 
 func (*RunnerFrame_ExecOutput) isRunnerFrame_Frame() {}
@@ -142,6 +170,10 @@ func (*RunnerFrame_ExecOutput) isRunnerFrame_Frame() {}
 func (*RunnerFrame_ExecExited) isRunnerFrame_Frame() {}
 
 func (*RunnerFrame_HarnessEvent) isRunnerFrame_Frame() {}
+
+func (*RunnerFrame_Browsed) isRunnerFrame_Frame() {}
+
+func (*RunnerFrame_Screen) isRunnerFrame_Frame() {}
 
 // First frame: which VM and room this runner serves. The token is a
 // short-lived one orchyd gave the VM when it started it, never a provider key.
@@ -395,6 +427,128 @@ func (x *HarnessEvent) GetJson() []byte {
 	return nil
 }
 
+// What came of a Browse: JSON, or what went wrong.
+type Browsed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BrowseId      string                 `protobuf:"bytes,1,opt,name=browse_id,json=browseId,proto3" json:"browse_id,omitempty"`
+	Json          []byte                 `protobuf:"bytes,2,opt,name=json,proto3" json:"json,omitempty"`
+	Error         string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Browsed) Reset() {
+	*x = Browsed{}
+	mi := &file_orchy_v1_runner_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Browsed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Browsed) ProtoMessage() {}
+
+func (x *Browsed) ProtoReflect() protoreflect.Message {
+	mi := &file_orchy_v1_runner_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Browsed.ProtoReflect.Descriptor instead.
+func (*Browsed) Descriptor() ([]byte, []int) {
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Browsed) GetBrowseId() string {
+	if x != nil {
+		return x.BrowseId
+	}
+	return ""
+}
+
+func (x *Browsed) GetJson() []byte {
+	if x != nil {
+		return x.Json
+	}
+	return nil
+}
+
+func (x *Browsed) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+// One picture of the room's browser, while someone watches it.
+type Screen struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Jpeg          []byte                 `protobuf:"bytes,1,opt,name=jpeg,proto3" json:"jpeg,omitempty"`
+	Width         int32                  `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"` // of the page, which the pointer's positions are in
+	Height        int32                  `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Screen) Reset() {
+	*x = Screen{}
+	mi := &file_orchy_v1_runner_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Screen) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Screen) ProtoMessage() {}
+
+func (x *Screen) ProtoReflect() protoreflect.Message {
+	mi := &file_orchy_v1_runner_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Screen.ProtoReflect.Descriptor instead.
+func (*Screen) Descriptor() ([]byte, []int) {
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Screen) GetJpeg() []byte {
+	if x != nil {
+		return x.Jpeg
+	}
+	return nil
+}
+
+func (x *Screen) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *Screen) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
 type OrchydFrame struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Frame:
@@ -404,6 +558,7 @@ type OrchydFrame struct {
 	//	*OrchydFrame_InterruptHarness
 	//	*OrchydFrame_Exec
 	//	*OrchydFrame_KillExec
+	//	*OrchydFrame_Browse
 	Frame         isOrchydFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -411,7 +566,7 @@ type OrchydFrame struct {
 
 func (x *OrchydFrame) Reset() {
 	*x = OrchydFrame{}
-	mi := &file_orchy_v1_runner_proto_msgTypes[5]
+	mi := &file_orchy_v1_runner_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +578,7 @@ func (x *OrchydFrame) String() string {
 func (*OrchydFrame) ProtoMessage() {}
 
 func (x *OrchydFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_runner_proto_msgTypes[5]
+	mi := &file_orchy_v1_runner_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +591,7 @@ func (x *OrchydFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrchydFrame.ProtoReflect.Descriptor instead.
 func (*OrchydFrame) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{5}
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *OrchydFrame) GetFrame() isOrchydFrame_Frame {
@@ -491,6 +646,15 @@ func (x *OrchydFrame) GetKillExec() *KillExec {
 	return nil
 }
 
+func (x *OrchydFrame) GetBrowse() *Browse {
+	if x != nil {
+		if x, ok := x.Frame.(*OrchydFrame_Browse); ok {
+			return x.Browse
+		}
+	}
+	return nil
+}
+
 type isOrchydFrame_Frame interface {
 	isOrchydFrame_Frame()
 }
@@ -515,6 +679,10 @@ type OrchydFrame_KillExec struct {
 	KillExec *KillExec `protobuf:"bytes,14,opt,name=kill_exec,json=killExec,proto3,oneof"`
 }
 
+type OrchydFrame_Browse struct {
+	Browse *Browse `protobuf:"bytes,18,opt,name=browse,proto3,oneof"`
+}
+
 func (*OrchydFrame_StartHarness) isOrchydFrame_Frame() {}
 
 func (*OrchydFrame_SteerHarness) isOrchydFrame_Frame() {}
@@ -524,6 +692,8 @@ func (*OrchydFrame_InterruptHarness) isOrchydFrame_Frame() {}
 func (*OrchydFrame_Exec) isOrchydFrame_Frame() {}
 
 func (*OrchydFrame_KillExec) isOrchydFrame_Frame() {}
+
+func (*OrchydFrame_Browse) isOrchydFrame_Frame() {}
 
 // Start a coding run in a task's worktree.
 type StartHarness struct {
@@ -549,7 +719,7 @@ type StartHarness struct {
 
 func (x *StartHarness) Reset() {
 	*x = StartHarness{}
-	mi := &file_orchy_v1_runner_proto_msgTypes[6]
+	mi := &file_orchy_v1_runner_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +731,7 @@ func (x *StartHarness) String() string {
 func (*StartHarness) ProtoMessage() {}
 
 func (x *StartHarness) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_runner_proto_msgTypes[6]
+	mi := &file_orchy_v1_runner_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +744,7 @@ func (x *StartHarness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartHarness.ProtoReflect.Descriptor instead.
 func (*StartHarness) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{6}
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *StartHarness) GetRunId() string {
@@ -664,7 +834,7 @@ type SteerHarness struct {
 
 func (x *SteerHarness) Reset() {
 	*x = SteerHarness{}
-	mi := &file_orchy_v1_runner_proto_msgTypes[7]
+	mi := &file_orchy_v1_runner_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +846,7 @@ func (x *SteerHarness) String() string {
 func (*SteerHarness) ProtoMessage() {}
 
 func (x *SteerHarness) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_runner_proto_msgTypes[7]
+	mi := &file_orchy_v1_runner_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +859,7 @@ func (x *SteerHarness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SteerHarness.ProtoReflect.Descriptor instead.
 func (*SteerHarness) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{7}
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SteerHarness) GetRunId() string {
@@ -715,7 +885,7 @@ type InterruptHarness struct {
 
 func (x *InterruptHarness) Reset() {
 	*x = InterruptHarness{}
-	mi := &file_orchy_v1_runner_proto_msgTypes[8]
+	mi := &file_orchy_v1_runner_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +897,7 @@ func (x *InterruptHarness) String() string {
 func (*InterruptHarness) ProtoMessage() {}
 
 func (x *InterruptHarness) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_runner_proto_msgTypes[8]
+	mi := &file_orchy_v1_runner_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +910,7 @@ func (x *InterruptHarness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptHarness.ProtoReflect.Descriptor instead.
 func (*InterruptHarness) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{8}
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *InterruptHarness) GetRunId() string {
@@ -765,7 +935,7 @@ type Exec struct {
 
 func (x *Exec) Reset() {
 	*x = Exec{}
-	mi := &file_orchy_v1_runner_proto_msgTypes[9]
+	mi := &file_orchy_v1_runner_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +947,7 @@ func (x *Exec) String() string {
 func (*Exec) ProtoMessage() {}
 
 func (x *Exec) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_runner_proto_msgTypes[9]
+	mi := &file_orchy_v1_runner_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +960,7 @@ func (x *Exec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Exec.ProtoReflect.Descriptor instead.
 func (*Exec) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{9}
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Exec) GetExecId() string {
@@ -837,7 +1007,7 @@ type KillExec struct {
 
 func (x *KillExec) Reset() {
 	*x = KillExec{}
-	mi := &file_orchy_v1_runner_proto_msgTypes[10]
+	mi := &file_orchy_v1_runner_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +1019,7 @@ func (x *KillExec) String() string {
 func (*KillExec) ProtoMessage() {}
 
 func (x *KillExec) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_runner_proto_msgTypes[10]
+	mi := &file_orchy_v1_runner_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +1032,7 @@ func (x *KillExec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillExec.ProtoReflect.Descriptor instead.
 func (*KillExec) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{10}
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *KillExec) GetExecId() string {
@@ -872,11 +1042,72 @@ func (x *KillExec) GetExecId() string {
 	return ""
 }
 
+// One thing to do in the room's browser (internal/hands/browser.mjs).
+type Browse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BrowseId      string                 `protobuf:"bytes,1,opt,name=browse_id,json=browseId,proto3" json:"browse_id,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	Json          []byte                 `protobuf:"bytes,3,opt,name=json,proto3" json:"json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Browse) Reset() {
+	*x = Browse{}
+	mi := &file_orchy_v1_runner_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Browse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Browse) ProtoMessage() {}
+
+func (x *Browse) ProtoReflect() protoreflect.Message {
+	mi := &file_orchy_v1_runner_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Browse.ProtoReflect.Descriptor instead.
+func (*Browse) Descriptor() ([]byte, []int) {
+	return file_orchy_v1_runner_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *Browse) GetBrowseId() string {
+	if x != nil {
+		return x.BrowseId
+	}
+	return ""
+}
+
+func (x *Browse) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *Browse) GetJson() []byte {
+	if x != nil {
+		return x.Json
+	}
+	return nil
+}
+
 var File_orchy_v1_runner_proto protoreflect.FileDescriptor
 
 const file_orchy_v1_runner_proto_rawDesc = "" +
 	"\n" +
-	"\x15orchy/v1/runner.proto\x12\borchy.v1\x1a\x15orchy/v1/common.proto\"\x82\x02\n" +
+	"\x15orchy/v1/runner.proto\x12\borchy.v1\x1a\x15orchy/v1/common.proto\"\xdd\x02\n" +
 	"\vRunnerFrame\x12-\n" +
 	"\x05hello\x18\n" +
 	" \x01(\v2\x15.orchy.v1.RunnerHelloH\x00R\x05hello\x127\n" +
@@ -884,7 +1115,9 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"execOutput\x127\n" +
 	"\vexec_exited\x18\f \x01(\v2\x14.orchy.v1.ExecExitedH\x00R\n" +
 	"execExited\x12=\n" +
-	"\rharness_event\x18\r \x01(\v2\x16.orchy.v1.HarnessEventH\x00R\fharnessEventB\a\n" +
+	"\rharness_event\x18\r \x01(\v2\x16.orchy.v1.HarnessEventH\x00R\fharnessEvent\x12-\n" +
+	"\abrowsed\x18\x10 \x01(\v2\x11.orchy.v1.BrowsedH\x00R\abrowsed\x12*\n" +
+	"\x06screen\x18\x11 \x01(\v2\x10.orchy.v1.ScreenH\x00R\x06screenB\a\n" +
 	"\x05frameJ\x04\b\x0e\x10\x0fJ\x04\b\x0f\x10\x10\"x\n" +
 	"\vRunnerHello\x12\x13\n" +
 	"\x05vm_id\x18\x01 \x01(\tR\x04vmId\x12\x17\n" +
@@ -905,14 +1138,23 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"\fHarnessEvent\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n" +
-	"\x04json\x18\x03 \x01(\fR\x04json\"\xca\x02\n" +
+	"\x04json\x18\x03 \x01(\fR\x04json\"P\n" +
+	"\aBrowsed\x12\x1b\n" +
+	"\tbrowse_id\x18\x01 \x01(\tR\bbrowseId\x12\x12\n" +
+	"\x04json\x18\x02 \x01(\fR\x04json\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"J\n" +
+	"\x06Screen\x12\x12\n" +
+	"\x04jpeg\x18\x01 \x01(\fR\x04jpeg\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\x05R\x06height\"\xf6\x02\n" +
 	"\vOrchydFrame\x12=\n" +
 	"\rstart_harness\x18\n" +
 	" \x01(\v2\x16.orchy.v1.StartHarnessH\x00R\fstartHarness\x12=\n" +
 	"\rsteer_harness\x18\v \x01(\v2\x16.orchy.v1.SteerHarnessH\x00R\fsteerHarness\x12I\n" +
 	"\x11interrupt_harness\x18\f \x01(\v2\x1a.orchy.v1.InterruptHarnessH\x00R\x10interruptHarness\x12$\n" +
 	"\x04exec\x18\r \x01(\v2\x0e.orchy.v1.ExecH\x00R\x04exec\x121\n" +
-	"\tkill_exec\x18\x0e \x01(\v2\x12.orchy.v1.KillExecH\x00R\bkillExecB\a\n" +
+	"\tkill_exec\x18\x0e \x01(\v2\x12.orchy.v1.KillExecH\x00R\bkillExec\x12*\n" +
+	"\x06browse\x18\x12 \x01(\v2\x10.orchy.v1.BrowseH\x00R\x06browseB\a\n" +
 	"\x05frameJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x11\x10\x12\"\x81\x03\n" +
 	"\fStartHarness\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
@@ -941,7 +1183,11 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"\tread_only\x18\x04 \x01(\bR\breadOnly\x12'\n" +
 	"\x0ftimeout_seconds\x18\x05 \x01(\x05R\x0etimeoutSeconds\"#\n" +
 	"\bKillExec\x12\x17\n" +
-	"\aexec_id\x18\x01 \x01(\tR\x06execIdB\x94\x01\n" +
+	"\aexec_id\x18\x01 \x01(\tR\x06execId\"Q\n" +
+	"\x06Browse\x12\x1b\n" +
+	"\tbrowse_id\x18\x01 \x01(\tR\bbrowseId\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x12\n" +
+	"\x04json\x18\x03 \x01(\fR\x04jsonB\x94\x01\n" +
 	"\fcom.orchy.v1B\vRunnerProtoP\x01Z6github.com/ghostnet-labs/orchy/gen/go/orchy/v1;orchyv1\xa2\x02\x03OXX\xaa\x02\bOrchy.V1\xca\x02\bOrchy\\V1\xe2\x02\x14Orchy\\V1\\GPBMetadata\xea\x02\tOrchy::V1b\x06proto3"
 
 var (
@@ -956,39 +1202,45 @@ func file_orchy_v1_runner_proto_rawDescGZIP() []byte {
 	return file_orchy_v1_runner_proto_rawDescData
 }
 
-var file_orchy_v1_runner_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_orchy_v1_runner_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_orchy_v1_runner_proto_goTypes = []any{
 	(*RunnerFrame)(nil),      // 0: orchy.v1.RunnerFrame
 	(*RunnerHello)(nil),      // 1: orchy.v1.RunnerHello
 	(*ExecOutput)(nil),       // 2: orchy.v1.ExecOutput
 	(*ExecExited)(nil),       // 3: orchy.v1.ExecExited
 	(*HarnessEvent)(nil),     // 4: orchy.v1.HarnessEvent
-	(*OrchydFrame)(nil),      // 5: orchy.v1.OrchydFrame
-	(*StartHarness)(nil),     // 6: orchy.v1.StartHarness
-	(*SteerHarness)(nil),     // 7: orchy.v1.SteerHarness
-	(*InterruptHarness)(nil), // 8: orchy.v1.InterruptHarness
-	(*Exec)(nil),             // 9: orchy.v1.Exec
-	(*KillExec)(nil),         // 10: orchy.v1.KillExec
-	(OutputStream)(0),        // 11: orchy.v1.OutputStream
-	(Effort)(0),              // 12: orchy.v1.Effort
+	(*Browsed)(nil),          // 5: orchy.v1.Browsed
+	(*Screen)(nil),           // 6: orchy.v1.Screen
+	(*OrchydFrame)(nil),      // 7: orchy.v1.OrchydFrame
+	(*StartHarness)(nil),     // 8: orchy.v1.StartHarness
+	(*SteerHarness)(nil),     // 9: orchy.v1.SteerHarness
+	(*InterruptHarness)(nil), // 10: orchy.v1.InterruptHarness
+	(*Exec)(nil),             // 11: orchy.v1.Exec
+	(*KillExec)(nil),         // 12: orchy.v1.KillExec
+	(*Browse)(nil),           // 13: orchy.v1.Browse
+	(OutputStream)(0),        // 14: orchy.v1.OutputStream
+	(Effort)(0),              // 15: orchy.v1.Effort
 }
 var file_orchy_v1_runner_proto_depIdxs = []int32{
 	1,  // 0: orchy.v1.RunnerFrame.hello:type_name -> orchy.v1.RunnerHello
 	2,  // 1: orchy.v1.RunnerFrame.exec_output:type_name -> orchy.v1.ExecOutput
 	3,  // 2: orchy.v1.RunnerFrame.exec_exited:type_name -> orchy.v1.ExecExited
 	4,  // 3: orchy.v1.RunnerFrame.harness_event:type_name -> orchy.v1.HarnessEvent
-	11, // 4: orchy.v1.ExecOutput.stream:type_name -> orchy.v1.OutputStream
-	6,  // 5: orchy.v1.OrchydFrame.start_harness:type_name -> orchy.v1.StartHarness
-	7,  // 6: orchy.v1.OrchydFrame.steer_harness:type_name -> orchy.v1.SteerHarness
-	8,  // 7: orchy.v1.OrchydFrame.interrupt_harness:type_name -> orchy.v1.InterruptHarness
-	9,  // 8: orchy.v1.OrchydFrame.exec:type_name -> orchy.v1.Exec
-	10, // 9: orchy.v1.OrchydFrame.kill_exec:type_name -> orchy.v1.KillExec
-	12, // 10: orchy.v1.StartHarness.effort:type_name -> orchy.v1.Effort
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	5,  // 4: orchy.v1.RunnerFrame.browsed:type_name -> orchy.v1.Browsed
+	6,  // 5: orchy.v1.RunnerFrame.screen:type_name -> orchy.v1.Screen
+	14, // 6: orchy.v1.ExecOutput.stream:type_name -> orchy.v1.OutputStream
+	8,  // 7: orchy.v1.OrchydFrame.start_harness:type_name -> orchy.v1.StartHarness
+	9,  // 8: orchy.v1.OrchydFrame.steer_harness:type_name -> orchy.v1.SteerHarness
+	10, // 9: orchy.v1.OrchydFrame.interrupt_harness:type_name -> orchy.v1.InterruptHarness
+	11, // 10: orchy.v1.OrchydFrame.exec:type_name -> orchy.v1.Exec
+	12, // 11: orchy.v1.OrchydFrame.kill_exec:type_name -> orchy.v1.KillExec
+	13, // 12: orchy.v1.OrchydFrame.browse:type_name -> orchy.v1.Browse
+	15, // 13: orchy.v1.StartHarness.effort:type_name -> orchy.v1.Effort
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_orchy_v1_runner_proto_init() }
@@ -1002,13 +1254,16 @@ func file_orchy_v1_runner_proto_init() {
 		(*RunnerFrame_ExecOutput)(nil),
 		(*RunnerFrame_ExecExited)(nil),
 		(*RunnerFrame_HarnessEvent)(nil),
+		(*RunnerFrame_Browsed)(nil),
+		(*RunnerFrame_Screen)(nil),
 	}
-	file_orchy_v1_runner_proto_msgTypes[5].OneofWrappers = []any{
+	file_orchy_v1_runner_proto_msgTypes[7].OneofWrappers = []any{
 		(*OrchydFrame_StartHarness)(nil),
 		(*OrchydFrame_SteerHarness)(nil),
 		(*OrchydFrame_InterruptHarness)(nil),
 		(*OrchydFrame_Exec)(nil),
 		(*OrchydFrame_KillExec)(nil),
+		(*OrchydFrame_Browse)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1016,7 +1271,7 @@ func file_orchy_v1_runner_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchy_v1_runner_proto_rawDesc), len(file_orchy_v1_runner_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -76,8 +76,15 @@ message Command {
     BriefMe brief_me = 39;
     SetMenuBar set_menu_bar = 40; // for this Mac; room_id is empty
     QueueHold queue_hold = 41;
+    TakeBrowser take_browser = 42;
+    HandBackBrowser hand_back_browser = 43;
   }
 }
+
+// Takes the room's browser over from its agents, until it is handed back.
+message TakeBrowser {}
+
+message HandBackBrowser {}
 
 message SendMessage {
   MessageKind kind = 1;
@@ -179,6 +186,8 @@ message CreateRoom {
   RepoBinding repo = 2;
   Isolation isolation = 3;
   string template_id = 4; // a room whose crew and settings to start with
+  // Websites for it to use. Any gives it an Operator with a browser.
+  repeated string sites = 5;
 }
 
 message ArchiveRoom {}

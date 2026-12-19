@@ -177,3 +177,40 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 		t.Error("the registry wasn't reached only once it was allowed")
 	}
 }
+
+// TestRealBrowserVM opens a real site in the browser's own VM.
+func TestRealBrowserVM(t *testing.T) {
+	if os.Getenv("ORCHY_VM") != "linux" {
+		t.Skip("set ORCHY_VM=linux")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	room := "browsertest"
+	t.Cleanup(func() { DeleteVM(context.Background(), room) })
+	sites := []string{"example.com"}
+	b := NewBrowser(InBrowserVM(Config{Dir: t.TempDir(), Sites: func() []string { return sites }}, room, nil))
+	defer b.Stop()
+	began := time.Now()
+	p, err := b.Do(ctx, "open", in{"url": "https://example.com/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("open after %s:\n%s", time.Since(began).Round(time.Second), p.Text)
+	if !strings.Contains(p.Text, "use in documentation examples") {
+		t.Error("that isn't the page")
+	}
+	if p, err := b.Do(ctx, "open", in{"url": "https://wikipedia.org/"}); err == nil {
+		t.Errorf("opened a site nobody allowed: %s", p.Text)
+	}
+	// What it keeps is still there after the VM has been off.
+	if _, err := b.Do(ctx, "open", in{"url": "https://example.com/"}); err != nil {
+		t.Fatal(err)
+	}
+	b.Stop()
+	if err := b.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := b.Do(ctx, "open", in{"url": "https://example.com/"}); err != nil || !strings.Contains(p.Text, "use in documentation examples") {
+		t.Errorf("after a restart: %v\n%s", err, p.Text)
+	}
+}

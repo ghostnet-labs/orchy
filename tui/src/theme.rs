@@ -90,6 +90,7 @@ pub fn hue(r: Role) -> u32 {
         Role::Engineer => GREEN,
         Role::Reviewer => token::PINK,
         Role::Subagent => token::MINT,
+        Role::Operator => token::BLUE,
         Role::Person => HI,
         Role::Unspecified => DIM,
     }

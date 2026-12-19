@@ -138,6 +138,9 @@ message RoomSettings {
   int32 digest_hour = 13;
   // How many helpers an Engineer or Reviewer may have at once, 0 for none.
   int32 helpers = 14;
+  // Websites the room's browser may open, by host name, each with the names
+  // under it. Empty means none.
+  repeated string sites = 15;
 }
 
 message RoomCreated {
@@ -452,6 +455,15 @@ message ApprovalRequested {
   int32 recommended_option = 6;
   Money cost = 7;
   PullRequest pull_request = 8; // with GATE_OPEN_PR
+  Press press = 9; // with GATE_PURCHASE or GATE_OUTWARD_FACING
+}
+
+// The button orchyd presses in the room's browser if the person says so, and
+// what must still be on the page then.
+message Press {
+  string site = 1;
+  string button = 2;
+  string total = 3; // as the page shows it; empty when nothing is paid
 }
 
 // Exactly what orchyd opens if the person says so: nothing about it changes
@@ -641,6 +653,8 @@ enum HandoverReason {
   HANDOVER_REASON_SIGN_IN = 1;
   HANDOVER_REASON_CAPTCHA = 2;
   HANDOVER_REASON_ONE_TIME_CODE = 3;
+  HANDOVER_REASON_PAYMENT = 4; // card details, which only the person enters
+  HANDOVER_REASON_TAKEN = 5; // the person took it over themselves
 }
 
 message BrowserHandover {

@@ -33,6 +33,7 @@ const (
 	Role_ROLE_ENGINEER    Role = 4
 	Role_ROLE_REVIEWER    Role = 5
 	Role_ROLE_SUBAGENT    Role = 6
+	Role_ROLE_OPERATOR    Role = 7 // uses websites, in a browser of the room's own
 )
 
 // Enum value maps for Role.
@@ -45,6 +46,7 @@ var (
 		4: "ROLE_ENGINEER",
 		5: "ROLE_REVIEWER",
 		6: "ROLE_SUBAGENT",
+		7: "ROLE_OPERATOR",
 	}
 	Role_value = map[string]int32{
 		"ROLE_UNSPECIFIED": 0,
@@ -54,6 +56,7 @@ var (
 		"ROLE_ENGINEER":    4,
 		"ROLE_REVIEWER":    5,
 		"ROLE_SUBAGENT":    6,
+		"ROLE_OPERATOR":    7,
 	}
 )
 
@@ -838,7 +841,7 @@ const file_orchy_v1_common_proto_rawDesc = "" +
 	"cacheWrite\"<\n" +
 	"\bEstimate\x12\x18\n" +
 	"\aminutes\x18\x01 \x01(\x05R\aminutes\x12\x16\n" +
-	"\x06tokens\x18\x02 \x01(\x03R\x06tokens*\x8d\x01\n" +
+	"\x06tokens\x18\x02 \x01(\x03R\x06tokens*\xa0\x01\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vROLE_PERSON\x10\x01\x12\x11\n" +
@@ -846,7 +849,8 @@ const file_orchy_v1_common_proto_rawDesc = "" +
 	"\x0eROLE_TECH_LEAD\x10\x03\x12\x11\n" +
 	"\rROLE_ENGINEER\x10\x04\x12\x11\n" +
 	"\rROLE_REVIEWER\x10\x05\x12\x11\n" +
-	"\rROLE_SUBAGENT\x10\x06*\xb1\x01\n" +
+	"\rROLE_SUBAGENT\x10\x06\x12\x11\n" +
+	"\rROLE_OPERATOR\x10\a*\xb1\x01\n" +
 	"\vMemberState\x12\x1c\n" +
 	"\x18MEMBER_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11MEMBER_STATE_IDLE\x10\x01\x12\x19\n" +

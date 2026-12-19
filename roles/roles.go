@@ -9,7 +9,7 @@ import (
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
 
-//go:embed charter.md director.md tech-lead.md engineer.md reviewer.md
+//go:embed charter.md director.md tech-lead.md engineer.md reviewer.md operator.md
 var files embed.FS
 
 var byRole = map[pb.Role]string{
@@ -17,6 +17,7 @@ var byRole = map[pb.Role]string{
 	pb.Role_ROLE_TECH_LEAD: "tech-lead.md",
 	pb.Role_ROLE_ENGINEER:  "engineer.md",
 	pb.Role_ROLE_REVIEWER:  "reviewer.md",
+	pb.Role_ROLE_OPERATOR:  "operator.md",
 }
 
 // Prompt is what a role's agent is told: the charter, then the role's system

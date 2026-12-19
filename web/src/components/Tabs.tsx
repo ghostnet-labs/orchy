@@ -1,14 +1,15 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { command, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
+import { browserWaits, hasBrowser } from "./Browser";
 import { openCustomize } from "./Customize";
 
-export type View = "fleet" | "mission" | "focus" | "cockpit" | "work" | "costs" | "crew" | "settings" | "new";
+export type View = "fleet" | "mission" | "focus" | "cockpit" | "web" | "work" | "costs" | "crew" | "settings" | "new";
 export const [view, setView] = createSignal<View>("mission");
 // On a page that isn't about one room.
 const away = () => view() === "new" || view() === "fleet";
 
-const views: [View, string][] = [["mission", "Mission control"], ["work", "Work"], ["costs", "Spend and models"], ["crew", "Crew"], ["settings", "Settings"]];
+const views: [View, string][] = [["mission", "Mission control"], ["web", "Browser"], ["work", "Work"], ["costs", "Spend and models"], ["crew", "Crew"], ["settings", "Settings"]];
 
 const layouts: [View, string][] = [["mission", "all"], ["focus", "focus"], ["cockpit", "cockpit"]];
 
@@ -57,8 +58,8 @@ export default function Tabs() {
         <div class="layouts m" role="radiogroup" aria-label="Layout"><For each={layouts}>{([v, label]) => <button role="radio" aria-checked={view() === v} onClick={() => setView(v)}>{label}</button>}</For></div>
       </Show>
       <div class="views" role="tablist" aria-label="Views">
-        <For each={views}>{([v, label]) => (
-          <button role="tab" aria-selected={view() === v || (v === "mission" && (view() === "focus" || view() === "cockpit"))} onClick={() => setView(v)}>{label}</button>
+        <For each={views.filter(([v]) => v !== "web" || hasBrowser())}>{([v, label]) => (
+          <button role="tab" aria-selected={view() === v || (v === "mission" && (view() === "focus" || view() === "cockpit"))} onClick={() => setView(v)}>{label}<Show when={v === "web" && browserWaits()}><span class="webdot" style={{ background: "var(--lime)", "margin-left": "6px" }} title="You have it" /></Show></button>
         )}</For>
         <button class="tune" aria-label="Customize" title="Theme, text size and cards" onClick={openCustomize}>◐</button>
       </div>

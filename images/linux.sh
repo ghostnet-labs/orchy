@@ -8,7 +8,8 @@ step() { printf '\n== %s (%s)\n' "$1" "$(date +%T)"; }
 step "Debian packages"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl xz-utils ca-certificates build-essential \
-  python3 python3-venv python3-pytest ripgrep jq shellcheck sqlite3 >/dev/null
+  python3 python3-venv python3-pytest ripgrep jq shellcheck sqlite3 \
+  chromium fonts-liberation fonts-noto-color-emoji >/dev/null
 
 step "Node $NODE"
 tmp=$(mktemp -d); cd "$tmp"
@@ -48,7 +49,7 @@ U
 sudo systemctl enable -q orchy-runner
 
 step "Check"
-node --version; go version; git --version; python3 -m pytest --version; rg --version | head -1
+node --version; go version; git --version; python3 -m pytest --version; rg --version | head -1; chromium --version
 node -e 'import("@anthropic-ai/claude-agent-sdk").then(m => console.log("sdk", typeof m.query))'
 df -h / | tail -1
 echo orchy-image-ok

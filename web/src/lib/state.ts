@@ -19,7 +19,7 @@ export type Member = {
 export type Settings = {
   dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
   peerConsults: number; consultTokens: number; taskBudgetFactor: number; needsYouReminderMinutes: number;
-  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number; helpers: number;
+  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number; helpers: number; sites: string[];
 };
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
@@ -52,7 +52,8 @@ export type Goal = { id: string; title: string; budget: number; state: GoalState
 
 export type Room = {
   id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; paused: boolean;
-  isolation: number; settings: Settings | null;
+  isolation: number; settings: Settings | null; settingsMsg: RoomSettings | null; // as orchyd sent them
+  held: { on: boolean; reason: number; site: string }; // the person has the room's browser
   goal: Goal | null; goals: Record<string, Goal>;
   members: Record<string, Member>; order: string[];
   tasks: Record<string, Task>; taskOrder: string[];
@@ -65,7 +66,7 @@ export type Room = {
 };
 
 const empty = (id: string): Room => ({
-  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, goals: {}, isolation: 0, settings: null,
+  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, goals: {}, isolation: 0, settings: null, settingsMsg: null, held: { on: false, reason: 0, site: "" },
   members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], notices: [], decisions: [],
   lastSeq: 0n, loaded: false, loadedSeq: 0,
 });
@@ -102,11 +103,12 @@ export const nameOf = (r: Room, id: string) => (id === "orchyd" ? "orchyd" : r.m
 
 function setSettings(r: Room, s: RoomSettings) {
   r.capMicros = num(s.dailyCap?.micros);
+  r.settingsMsg = s;
   r.settings = {
     dailyCap: usd(s.dailyCap), heartbeatMinutes: s.heartbeatMinutes, activeGoalLimit: s.activeGoalLimit, hopLimit: s.hopLimit,
     fixAttempts: s.fixAttempts, peerConsults: s.peerConsults, consultTokens: num(s.consultTokens), taskBudgetFactor: s.taskBudgetFactor,
     needsYouReminderMinutes: s.needsYouReminderMinutes, summaryAfterMessages: s.summaryAfterMessages, summaryAfterTokens: num(s.summaryAfterTokens),
-    registries: [...s.registries], digestHour: s.digestHour, helpers: s.helpers,
+    registries: [...s.registries], digestHour: s.digestHour, helpers: s.helpers, sites: [...s.sites],
   };
 }
 
@@ -144,6 +146,11 @@ function fold(r: Room, ev: Event) {
         if (b.value.settings) setSettings(r, b.value.settings);
         if (r.loaded) row(r, ev, "EVENT", "changed the room's settings.");
         break;
+      case "browserHandover":
+        r.held = { on: true, reason: b.value.reason, site: b.value.site };
+        if (ev.actorId === "you") row(r, ev, "EVENT", "took the browser over.");
+        break;
+      case "browserHandback": r.held = { on: false, reason: 0, site: "" }; row(r, ev, "EVENT", "handed the browser back."); break;
       case "roomArchived": row(r, ev, "EVENT", "archived the room."); break;
       case "roomRestored": row(r, ev, "EVENT", "restored the room."); break;
       case "roomPaused": r.paused = true; row(r, ev, "EVENT", `paused the room${b.value.reason ? `: ${b.value.reason}` : ""}.`); break;
@@ -268,7 +275,7 @@ function fold(r: Room, ev: Event) {
         t.state = b.value.state;
         t.moves.push(at);
         // With a reason it is worth keeping in the room; without one, only as news.
-        const verb = { [TaskState.DONE]: "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
+        const verb = { [TaskState.DONE]: r.tasks[b.value.taskId]?.owner === ev.actorId ? "finished" : "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
         if (verb && (b.value.reason || (r.loaded && b.value.state === TaskState.DONE)))
           row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title, task: t.id, detail: b.value.detail || undefined });
         break;
@@ -327,7 +334,7 @@ function fold(r: Room, ev: Event) {
       case "approvalAnswered": {
         const a = r.approvals.find((x) => x.id === b.value.approvalId);
         // Asking why gets a reply; the decision still waits on you.
-        if (a && b.value.answer !== ApprovalAnswer.ASK_WHY) { a.answer = b.value.answer; a.answeredAt = at; }
+        if (a && b.value.answer !== ApprovalAnswer.ASK_WHY) { a.answer = b.value.answer; a.answeredAt = at; if (a.id.startsWith("browser:")) r.held = { on: false, reason: 0, site: "" }; }
         const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
         const pick = b.value.answer === ApprovalAnswer.APPROVE ? a?.recommended : b.value.answer === ApprovalAnswer.CHOOSE_OPTION ? b.value.chosenOption : undefined;
         const option = pick !== undefined && a?.options[pick] ? ` “${a.options[pick]}” for` : "";
@@ -353,7 +360,7 @@ function fold(r: Room, ev: Event) {
         row(r, ev, "EVENT", `passed on what ${b.value.author} wrote on the pull request for ${ev.taskId}: ${b.value.text}`, b.value.url.startsWith("https://") ? { link: b.value.url } : {});
         break;
       case "gateExecuted":
-        if (r.tasks[ev.taskId] && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: "open" };
+        if (r.tasks[ev.taskId] && b.value.gate !== Gate.PURCHASE && b.value.gate !== Gate.OUTWARD_FACING && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: "open" };
         row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
       case "runStarted": {
         r.runs[ev.runId] = {

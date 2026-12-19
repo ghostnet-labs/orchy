@@ -80,7 +80,6 @@ An agent's final text is its message, posted to the room as it ends its wake, so
 ## Later
 
 - **Subagents (v0.4):** `start_subagent(task, model?)` for the Engineer, Reviewer and Tech Lead, within their caps and budget.
-- **Browser rooms (v0.6):** `browse`, `click`, `type`, `read_page` in the VM's browser, with checkout and sign-in steps always ending in `request_approval` or a hand-over to you.
 
 ## Built so far (2026-12-18)
 
@@ -88,4 +87,6 @@ Everyone: `no_reply`, `search_history`, `note`, `notice`, `ask_peer`, `answer_co
 
 The Tech Lead, or the Director without one: `write_contract`, `approve_file`. The Tech Lead also has `set_task_state`, `create_task`, `read_diff`, `read_file` and `run_check`. Everyone but the Director also has `escalate`, the Engineer `request_file` when there is a Tech Lead, and the Director `dismiss_notice`.
 
-They are in `internal/crew/tools.go`, and reach a coding run over MCP. The rest arrive with the features that need them.
+The Operator: `browse`, `read_page`, `click`, `type_text`, `choose`, `scroll`, `go_back`, `hand_over` (gives the person the browser to sign in, answer a CAPTCHA or enter a code or payment details), `request_press` (proposes a final button, which `orchyd` presses if you approve), `request_site` and `finish_errand`. Passwords, codes and card fields are refused to it, and so is any button that looks like it orders, pays, sends, agrees or deletes.
+
+They are in `internal/crew/tools.go` and `web.go`, and reach a coding run over MCP. The rest arrive with the features that need them.

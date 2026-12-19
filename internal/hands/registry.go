@@ -26,7 +26,7 @@ var Registries = []string{
 // public: a name that points back into this Mac or its network goes nowhere.
 func (h *Hands) connect(w http.ResponseWriter, r *http.Request) {
 	host, port, err := net.SplitHostPort(r.Host)
-	if err != nil || port != "443" || !slices.Contains(h.registries(), strings.ToLower(host)) {
+	if err != nil || port != "443" || !h.mayReach(strings.ToLower(host)) {
 		http.Error(w, "orchy: this room's VM may not reach "+r.Host, http.StatusForbidden)
 		return
 	}
@@ -53,6 +53,14 @@ func (h *Hands) connect(w http.ResponseWriter, r *http.Request) {
 	go func() { io.Copy(there, buffered); done <- struct{}{} }()
 	go func() { io.Copy(here, there); done <- struct{}{} }()
 	<-done
+}
+
+// mayReach reports whether the person allowed a host for the room.
+func (h *Hands) mayReach(host string) bool {
+	if !h.cfg.browser {
+		return slices.Contains(h.registries(), host)
+	}
+	return h.cfg.Sites != nil && Within(h.cfg.Sites(), host)
 }
 
 // publicOnly refuses an address that isn't on the internet.

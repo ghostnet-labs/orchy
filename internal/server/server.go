@@ -40,6 +40,8 @@ type Server struct {
 	OnMenuBar func(bool)
 	// Diff, if set, is what a room's task has changed.
 	Diff func(ctx context.Context, room, task string) (string, error)
+	// Browser, if set, finds a room's browser, and whether the person has it.
+	Browser func(room string) (b Browser, held func() bool)
 
 	mu    sync.Mutex
 	rooms map[string]*room.Room
@@ -118,6 +120,7 @@ func (s *Server) Close() {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", s.serveWS)
+	mux.HandleFunc("GET /api/browser", s.serveBrowser)
 	mux.HandleFunc("GET /api/rooms", func(w http.ResponseWriter, r *http.Request) {
 		ids, err := s.RoomIDs()
 		if err != nil {

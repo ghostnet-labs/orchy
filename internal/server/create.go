@@ -7,7 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/keys"
@@ -57,6 +60,13 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if len(x.Sites) > 0 {
+		settings = proto.CloneOf(settings)
+		settings.Sites = x.Sites
+	}
+	if err := checkSettings(settings); err != nil {
+		return "", err
+	}
 	r, err := s.CreateRoom(id)
 	if err != nil {
 		return "", err
@@ -84,6 +94,9 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	if repo != "" && x.TemplateId == "" { // someone to write the code, and someone to check it
 		evs = append(evs, join("kai", "Kai", pb.Role_ROLE_ENGINEER, pb.Effort_EFFORT_HIGH, 12, 0),
 			join("rowan", "Rowan", pb.Role_ROLE_REVIEWER, pb.Effort_EFFORT_HIGH, 5, 200_000))
+	}
+	if len(x.Sites) > 0 && !slices.ContainsFunc(crew, func(ev *pb.Event) bool { return ev.GetMemberJoined().GetConfig().GetRole() == pb.Role_ROLE_OPERATOR }) {
+		evs = append(evs, join("wren", "Wren", pb.Role_ROLE_OPERATOR, pb.Effort_EFFORT_MEDIUM, 5, 200_000))
 	}
 	for _, ev := range evs {
 		ev.ActorId = Person

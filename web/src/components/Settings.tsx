@@ -11,10 +11,10 @@ import { setView } from "./Tabs";
 const defaults: Settings = {
   dailyCap: 20, heartbeatMinutes: 15, activeGoalLimit: 1, hopLimit: 8, fixAttempts: 3, peerConsults: 2,
   consultTokens: 50_000, taskBudgetFactor: 1.5, needsYouReminderMinutes: 30, summaryAfterMessages: 30, summaryAfterTokens: 20_000,
-  registries: [], digestHour: 0, helpers: 2,
+  registries: [], digestHour: 0, helpers: 2, sites: [],
 };
 
-type Field = { key: Exclude<keyof Settings, "registries">; label: string; unit: string; step: number; min: number; max: number; help: string };
+type Field = { key: Exclude<keyof Settings, "registries" | "sites">; label: string; unit: string; step: number; min: number; max: number; help: string };
 const groups: { title: string; fields: Field[] }[] = [
   { title: "Spending", fields: [
     { key: "dailyCap", label: "Daily cap", unit: "$", step: 1, min: 0, max: 1000, help: "The room stops and asks you when today's spend reaches this." },
@@ -66,7 +66,7 @@ export default function SettingsPage() {
       hopLimit: f.hopLimit, fixAttempts: f.fixAttempts, peerConsults: f.peerConsults, consultTokens: BigInt(f.consultTokens),
       taskBudgetFactor: f.taskBudgetFactor, needsYouReminderMinutes: f.needsYouReminderMinutes,
       summaryAfterMessages: f.summaryAfterMessages, summaryAfterTokens: BigInt(f.summaryAfterTokens),
-      registries: f.registries, digestHour: f.digestHour, helpers: f.helpers,
+      registries: f.registries, digestHour: f.digestHour, helpers: f.helpers, sites: f.sites,
     } } });
     setMsg({ ok: res.ok, text: res.ok ? "Saved. The crew works to these from now on." : res.message });
   }
@@ -105,7 +105,7 @@ export default function SettingsPage() {
         </div>
         <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
           <Show when={msg()}><span class={msg()!.ok ? "okmsg" : "fielderr"} role={msg()!.ok ? "status" : "alert"}>{msg()!.text}</span></Show>
-          <button class="chip" onClick={() => { setForm({ ...defaults }); setMsg(null); }}>Defaults</button>
+          <button class="chip" onClick={() => { setForm({ ...defaults, registries: form().registries, sites: form().sites }); setMsg(null); }}>Defaults</button>
           <button class="approve small" disabled={!dirty()} onClick={save}>Save</button>
         </div>
       </header>

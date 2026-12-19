@@ -368,6 +368,7 @@ impl Room {
                 let Some(t) = self.tasks.get_mut(&b.task_id) else { return };
                 t.state = s;
                 let verb = match s {
+                    TaskState::Done if t.owner == actor => "finished",
                     TaskState::Done => "passed",
                     TaskState::Review => "handed in",
                     TaskState::Blocked => "stopped",

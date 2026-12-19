@@ -144,6 +144,11 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 					c.Say(ctx, "Waiting for a VM: as many are running as this Mac has room for.")
 				}), office)
 			}
+			c.Web = func() crew.Web {
+				return hands.NewBrowser(hands.InBrowserVM(hands.Config{Dir: filepath.Join(dataDir, "work", r.ID, "browser"), Sites: c.Sites}, r.ID, func() {
+					c.Say(ctx, "Waiting for a VM: as many are running as this Mac has room for.")
+				}))
+			}
 			c.Notify = func(id, title, body string) {
 				go func() {
 					if err := s.Push(ctx, r.ID, title, body); err != nil {
@@ -183,6 +188,19 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 			return "", errors.New("the room isn't being worked")
 		}
 		return c.crew.Diff(ctx, task)
+	}
+	s.Browser = func(id string) (server.Browser, func() bool) {
+		mu.Lock()
+		c, ok := crews[id]
+		mu.Unlock()
+		if !ok {
+			return nil, nil
+		}
+		b := c.crew.Browser()
+		if b == nil {
+			return nil, nil
+		}
+		return b, c.crew.Held
 	}
 	s.OnDelete = func(ctx context.Context, id string) error {
 		if err := hands.DeleteVM(ctx, id); err != nil {

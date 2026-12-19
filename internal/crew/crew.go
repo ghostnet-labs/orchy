@@ -39,8 +39,11 @@ const (
 // maxSteps is how many model calls one wake may take; one that needs more is
 // stuck. A review reads a diff and runs checks, so it gets more.
 func maxSteps(m *member) int {
-	if m.cfg.GetRole() == pb.Role_ROLE_REVIEWER {
+	switch m.cfg.GetRole() {
+	case pb.Role_ROLE_REVIEWER:
 		return 40
+	case pb.Role_ROLE_OPERATOR: // a step is one click
+		return 100
 	}
 	return 12
 }
@@ -58,6 +61,13 @@ type Crew struct {
 	ready   chan struct{}
 	handsMu sync.Mutex
 	workers map[string]Hands
+
+	// Web, if set, makes the room's browser. It starts when it is first used.
+	Web   func() Web
+	web   Web // set once, before ready closes
+	sites atomic.Pointer[[]string]
+	held  atomic.Bool
+	late  map[string]bool // presses approved before orchyd last stopped, with no word of what came of them
 
 	// Governor is shared with every other room.
 	Governor *Governor
@@ -118,7 +128,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -146,6 +156,9 @@ func (c *Crew) Run(ctx context.Context) error {
 		c.errands.Wait()
 		c.Governor.gone(c.room.ID)
 		c.stopVMs()
+		if c.web != nil {
+			c.web.Stop()
+		}
 	}()
 	var last int64
 	for first := true; ctx.Err() == nil; first = false {
@@ -154,6 +167,9 @@ func (c *Crew) Run(ctx context.Context) error {
 			return err
 		}
 		if first {
+			if c.Web != nil {
+				c.web = c.Web()
+			}
 			err = c.recover(ctx, past)
 			c.caughtUp = true
 			if s := c.now; s.repo != "" && c.Hands != nil {
@@ -235,6 +251,9 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 				go h.StopIdle(idleVM)
 			}
 			c.handsMu.Unlock()
+			if c.web != nil && !c.now.held && c.now.pressing() == nil { // a page waiting on the person stays
+				go c.web.StopIdle(idleVM)
+			}
 			c.digest(time.Now())
 		case <-look.C:
 			c.lookAtPulls(ctx)
@@ -370,6 +389,9 @@ var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
 func (c *Crew) note(ev *pb.Event) {
 	c.now.apply(ev)
 	s := c.now
+	sites := s.settings.GetSites()
+	c.sites.Store(&sites)
+	c.held.Store(s.held)
 	c.Governor.set(c.room.ID, s.name, s.priority)
 	from := s.nameOf(ev.ActorId)
 	wake := func(id, format string, args ...any) {
@@ -419,11 +441,20 @@ func (c *Crew) note(ev *pb.Event) {
 			go c.Settled(b.ApprovalAnswered.ApprovalId)
 		}
 		for _, a := range s.approvals {
-			if a.id == b.ApprovalAnswered.ApprovalId && !(a.pr != nil && opens(a, b.ApprovalAnswered)) { // orchyd opens it first
+			if a.id == b.ApprovalAnswered.ApprovalId && !((a.pr != nil || a.press != nil) && opens(a, b.ApprovalAnswered)) { // orchyd does it first
 				wake(a.by, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)
 			}
 		}
 		c.answered = append(c.answered, b.ApprovalAnswered)
+		if !c.caughtUp {
+			c.late[b.ApprovalAnswered.ApprovalId] = true
+		}
+	case *pb.Event_BrowserHandback:
+		for _, t := range s.tasks {
+			if t.state == pb.TaskState_TASK_STATE_DOING && s.members[t.owner] != nil && isOperator(s.members[t.owner]) {
+				wake(t.owner, "The person handed the browser back. Read the page and carry on with %s.", t.id)
+			}
+		}
 	case *pb.Event_GateExecuted:
 		x := b.GateExecuted
 		for _, a := range s.approvals {
@@ -460,11 +491,11 @@ func (c *Crew) note(ev *pb.Event) {
 		if l := s.lead(); l != nil && len(b.TaskCreated.GetContract().GetCriteria()) == 0 {
 			wake(l.id, "%s created %s, %q, for %s. Write its contract with write_contract; it can't start without one.", from, b.TaskCreated.TaskId, b.TaskCreated.Title, s.nameOf(b.TaskCreated.OwnerId))
 		}
-		if m := s.members[b.TaskCreated.OwnerId]; m != nil && !isEngineer(m) { // an Engineer's work starts from the board
+		if m := s.members[b.TaskCreated.OwnerId]; m != nil && !fromBoard(m) {
 			wake(m.id, "%s gave you %s: %s", from, b.TaskCreated.TaskId, b.TaskCreated.Title)
 		}
 	case *pb.Event_TaskAssigned:
-		if m := s.members[b.TaskAssigned.OwnerId]; m != nil && !isEngineer(m) {
+		if m := s.members[b.TaskAssigned.OwnerId]; m != nil && !fromBoard(m) {
 			wake(m.id, "%s gave you %s", from, b.TaskAssigned.TaskId)
 		}
 	case *pb.Event_TaskStateChanged:
@@ -490,7 +521,11 @@ func (c *Crew) note(ev *pb.Event) {
 			if t := s.task(x.TaskId); d != nil && ev.ActorId != daemon && t != nil && t.pr.open {
 				wake(d.id, "%s passed %s, a fix to its open pull request: %s\n  Propose it with request_pr, with the title and description it should have now.", from, x.TaskId, withDetail(x))
 			} else if d != nil && ev.ActorId != daemon {
-				wake(d.id, "%s passed %s: %s", from, x.TaskId, withDetail(x))
+				passed := "passed"
+				if t != nil && t.owner == ev.ActorId {
+					passed = "finished"
+				}
+				wake(d.id, "%s %s %s: %s", from, passed, x.TaskId, withDetail(x))
 			}
 		}
 	case *pb.Event_MemberLeft:
@@ -628,6 +663,9 @@ func (c *Crew) dispatch(ctx context.Context) error {
 		return err
 	}
 	c.openApproved(ctx, answers)
+	if err := c.carryOut(ctx, answers); err != nil {
+		return err
+	}
 	if g := s.waitingGoal(); g != nil && s.goalNow() == "" {
 		g.state, s.goal = pb.GoalState_GOAL_STATE_ACTIVE, g // before the event comes back
 		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{
@@ -643,6 +681,11 @@ func (c *Crew) dispatch(ctx context.Context) error {
 	}
 	for _, m := range s.withRole(pb.Role_ROLE_ENGINEER) {
 		if err := c.dispatchEngineer(ctx, m); err != nil {
+			return err
+		}
+	}
+	for _, m := range s.withRole(pb.Role_ROLE_OPERATOR) {
+		if err := c.startErrand(ctx, m); err != nil {
 			return err
 		}
 	}
@@ -854,6 +897,7 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 		}
 		said = err.Error()
 	}
+	stopped := ctx.Err() != nil
 	ctx = life
 	s, serr := c.state(ctx)
 	if serr != nil {
@@ -869,6 +913,11 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 	c.bill(run, fin)
 	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunFinished{RunFinished: fin}}); err != nil {
 		c.oops(err)
+	}
+	if stopped {
+		c.dropped(ctx, s, id, "the person stopped the run")
+	} else if said != "" {
+		c.dropped(ctx, s, id, said)
 	}
 	c.rest(ctx, s, id)
 }
@@ -909,7 +958,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if err != nil {
 		return err
 	}
-	sys, err := system(cfg.Role, c.hands != nil, rules(ctx, s.repo, s.branch))
+	sys, err := system(s, cfg.Role, c.hands != nil, rules(ctx, s.repo, s.branch))
 	if err != nil {
 		return err
 	}
@@ -1152,6 +1201,9 @@ func (c *Crew) Allow(ctx context.Context, run string) error {
 
 func stepEvent(id, run string, n int32, tc model.ToolCall, out string, began time.Time, failed bool) *pb.Event {
 	what := inWords(tc.Input)
+	if first, _, _ := strings.Cut(out, "\n"); what == "" && strings.HasPrefix(first, youDid) {
+		what = strings.TrimPrefix(first, youDid)
+	}
 	if failed {
 		what = out
 	}
@@ -1166,7 +1218,7 @@ func inWords(input json.RawMessage) string {
 		return ""
 	}
 	var parts []string
-	for _, x := range []string{in.Consult, in.Peer, in.Task, in.Agent, in.State, in.Title, in.Question, in.Diagnosis, in.Query, in.Text, in.What, in.Owner, in.Reason, in.Why} {
+	for _, x := range []string{in.Consult, in.Peer, in.Task, in.Agent, in.State, in.Title, in.Question, in.Diagnosis, in.Query, in.Text, in.What, in.Owner, in.URL, in.Site, in.Reason, in.Why} {
 		if x != "" {
 			parts = append(parts, x)
 		}

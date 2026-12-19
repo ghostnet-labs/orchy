@@ -1,14 +1,16 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
-import { OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
+import { Gate, OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room } from "../lib/state";
+import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
 import { focusComposer } from "./Stream";
+import { view } from "./Tabs";
 
 const typing = () => {
   const el = document.activeElement;
@@ -59,6 +61,7 @@ export function NeedsYou() {
         </Show>
         <div class="answers">
           <button class="approve" onClick={() => answer(ApprovalAnswer.APPROVE)}>{a()!.options[a()!.recommended] || "Approve"}<kbd>A</kbd></button>
+          <Show when={a()!.id.startsWith("browser:") || a()!.gate === Gate.PURCHASE || a()!.gate === Gate.OUTWARD_FACING}><Show when={view() !== "web"}><OpenBrowser /></Show></Show>
           <button class="chip" onClick={() => answer(ApprovalAnswer.HOLD)}>Hold<kbd>H</kbd></button>
           <button class="chip" onClick={() => answer(ApprovalAnswer.ASK_WHY)}>Why?<kbd>W</kbd></button>
         </div>

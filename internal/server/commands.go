@@ -9,6 +9,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/model"
 )
 
@@ -18,8 +19,6 @@ const Person = "you"
 var mention = regexp.MustCompile(`@([A-Za-z][\w-]*)`)
 
 const notQueued = "that isn't on the Queue any more"
-
-var hostname = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
 
 // command turns one of the person's commands into an event in the room.
 func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult {
@@ -146,6 +145,17 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if n := len(x.GetConfig().GetInstructions()); n > 8000 {
 			return &pb.CommandResult{Message: fmt.Sprintf("the instructions are %d characters; 8,000 is the most", n)}
 		}
+		if x.GetConfig().GetRole() == pb.Role_ROLE_OPERATOR {
+			_, crew, err := s.template(ctx, r.ID)
+			if err != nil {
+				return done(err)
+			}
+			for _, ev := range crew {
+				if m := ev.GetMemberJoined(); m.MemberId != x.MemberId && m.Config.Role == pb.Role_ROLE_OPERATOR {
+					return &pb.CommandResult{Message: fmt.Sprintf("%s is this room's Operator already, and it has one browser", m.Config.Name)}
+				}
+			}
+		}
 		exists, err := r.HasMember(ctx, x.MemberId)
 		if err != nil {
 			return &pb.CommandResult{Message: err.Error()}
@@ -225,6 +235,10 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		}
 		ev.RunId = x.RunId
 		ev.Body = &pb.Event_RunForked{RunForked: &pb.RunForked{NewRunId: ulid.Make().String(), Model: x.Model, Steer: strings.TrimSpace(x.Steer), FromStep: x.FromStep}}
+	case *pb.Command_TakeBrowser:
+		ev.Body = &pb.Event_BrowserHandover{BrowserHandover: &pb.BrowserHandover{Reason: pb.HandoverReason_HANDOVER_REASON_TAKEN}}
+	case *pb.Command_HandBackBrowser:
+		ev.Body = &pb.Event_BrowserHandback{BrowserHandback: &pb.BrowserHandback{}}
 	case *pb.Command_SetRoomPriority:
 		if a.SetRoomPriority.Priority < 0 {
 			return &pb.CommandResult{Message: "a room's place is 1 or more, or 0 for none"}
@@ -271,8 +285,13 @@ func checkSettings(s *pb.RoomSettings) error {
 		}
 	}
 	for _, h := range s.Registries {
-		if !hostname.MatchString(h) {
+		if !hands.IsSite(h) {
 			return fmt.Errorf("%q isn't a host name, such as registry.npmjs.org", h)
+		}
+	}
+	for _, h := range s.Sites {
+		if !hands.IsSite(h) {
+			return fmt.Errorf("%q isn't a site's host name, such as example.com", h)
 		}
 	}
 	if s.TaskBudgetFactor < 1 || s.TaskBudgetFactor > 5 {
