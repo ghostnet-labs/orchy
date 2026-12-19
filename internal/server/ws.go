@@ -20,6 +20,7 @@ type conn struct {
 	s    *Server
 	ws   *websocket.Conn
 	json bool
+	away bool // it is the person's phone
 
 	wmu  sync.Mutex
 	mu   sync.Mutex
@@ -28,12 +29,16 @@ type conn struct {
 
 func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	// websocket.Accept refuses cross-origin pages by default.
-	ws, err := websocket.Accept(w, r, nil)
+	var from []string
+	if p, err := s.phone(); err == nil && isPhone(r.Context()) {
+		from = []string{p.Host} // whatever Host it was passed on with
+	}
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: from})
 	if err != nil {
 		return
 	}
 	ws.SetReadLimit(1 << 20)
-	c := &conn{s: s, ws: ws, json: r.URL.Query().Get("json") == "1", subs: map[string]context.CancelFunc{}}
+	c := &conn{s: s, ws: ws, json: r.URL.Query().Get("json") == "1", away: isPhone(r.Context()), subs: map[string]context.CancelFunc{}}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer func() {
 		cancel()
@@ -96,7 +101,12 @@ func (c *conn) handle(ctx context.Context, f *pb.ClientFrame) {
 		}
 		c.mu.Unlock()
 	case *pb.ClientFrame_Command:
-		res := c.s.command(ctx, x.Command)
+		var res *pb.CommandResult
+		if why := fromAway(x.Command); c.away && why != "" {
+			res = &pb.CommandResult{Message: why}
+		} else {
+			res = c.s.command(ctx, x.Command)
+		}
 		res.RequestId = f.RequestId
 		c.send(ctx, &pb.ServerFrame{Frame: &pb.ServerFrame_Result{Result: res}})
 	default:

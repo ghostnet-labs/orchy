@@ -27,6 +27,7 @@ const help = `Usage:
   orchy queue <room> cancel <number>
   orchy crew <room>
   orchy crew <room> set <file>
+  orchy phone on|off
   orchy -h | --help
 
 Description:
@@ -47,6 +48,8 @@ Commands:
   crew           Print a room's settings and crew as JSON, to keep or edit, or
                  give a room the ones in such a file. Members the file doesn't
                  name stay.
+  phone          Let your iPhone reach orchy over your own Tailscale network, or
+                 no more. It asks before it makes this Mac's name there public.
 
 Options:
   --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui

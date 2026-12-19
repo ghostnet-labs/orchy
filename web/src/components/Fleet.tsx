@@ -4,6 +4,7 @@ import { MemberState } from "../gen/orchy/v1/common_pb";
 import { cap, command, rooms, switchRoom, type RoomSummary } from "../lib/conn";
 import { now } from "../lib/derive";
 import { dur, hue, money, stateName } from "../lib/look";
+import { answerCard } from "../lib/phone";
 import KeyUsage from "./KeyUsage";
 import { setView } from "./Tabs";
 
@@ -39,7 +40,8 @@ export default function Fleet() {
     for (const [i, x] of ids.entries()) if (rooms().find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
   }
   const inbox = () => rooms().flatMap((r) => r.waiting.map((c) => ({ ...c, room: r }))).sort((a, b) => a.at.localeCompare(b.at));
-  const answer = (c: ReturnType<typeof inbox>[number], a: ApprovalAnswer, chosenOption = c.recommended) => command({ case: "answerApproval", value: { approvalId: c.id, answer: a, chosenOption } }, c.room.id);
+  const [wrong, setWrong] = createSignal("");
+  const answer = async (c: ReturnType<typeof inbox>[number], a: ApprovalAnswer, chosenOption = c.recommended) => setWrong(await answerCard(c.room.id, c.id, a, chosenOption));
   return (
     <main class="fleet">
       <div class="tiles"><For each={tiles()}>{(t) => (
@@ -88,6 +90,7 @@ export default function Fleet() {
                 </div>
               </article>
             )}</For>
+            <Show when={wrong()}><p class="fielderr" role="alert">{wrong()}</p></Show>
           </section>
           <KeyUsage />
         </div>

@@ -76,6 +76,8 @@ func (s *setup) work(args []string) error {
 			}
 			s.say("%d. %s%s", i+1, q.Text, urgent)
 		}
+	case args[0] == "phone" && len(args) == 2 && (name == "on" || name == "off"):
+		return s.phone(name, os.Stdin)
 	case args[0] == "crew" && len(args) == 2:
 		r, err := s.room(name)
 		if err != nil {

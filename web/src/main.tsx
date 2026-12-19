@@ -6,6 +6,7 @@ import { render } from "solid-js/web";
 import { Detail } from "./components/Detail";
 import Fleet from "./components/Fleet";
 import Palette from "./components/Palette";
+import { PhoneSetup } from "./components/Phone";
 import Brief, { keepSeen } from "./components/Brief";
 import Columns from "./components/Columns";
 import Customize from "./components/Customize";
@@ -28,6 +29,7 @@ function App() {
     <div class="app" classList={{ looking: looking() > 0 }}>
       <Header />
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
+      <PhoneSetup />
       <Tabs />
       <Switch>
         <Match when={view() === "new" || (online() && !rooms().length)}><NewRoom /></Match>

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -18,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	webpush "github.com/SherClockHolmes/webpush-go"
 
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
@@ -40,6 +43,13 @@ type Server struct {
 
 	mu    sync.Mutex
 	rooms map[string]*room.Room
+
+	phoneMu    sync.Mutex // guards phone.json and the rest
+	ceremonies map[string]ceremony
+	code       string // lets one phone add a passkey
+	codeUntil  time.Time
+	codeLeft   int
+	pushClient webpush.HTTPClient // nil for the network
 }
 
 // New serves the rooms under dataDir/rooms and the web UI's built files in ui
@@ -207,7 +217,8 @@ func (s *Server) Handler() http.Handler {
 	if s.ui != nil {
 		mux.Handle("GET /", spa(s.ui))
 	}
-	return loopbackOnly(mux)
+	s.phoneRoutes(mux)
+	return s.onlyMine(mux)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -215,25 +226,9 @@ func writeJSON(w http.ResponseWriter, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-// loopbackOnly refuses requests whose Host isn't this machine, so a web page
-// can't reach orchyd through DNS rebinding.
-func loopbackOnly(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host, _, err := net.SplitHostPort(r.Host)
-		if err != nil {
-			host = r.Host
-		}
-		ip := net.ParseIP(strings.Trim(host, "[]"))
-		if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-			http.Error(w, "orchyd answers only on this machine", http.StatusForbidden)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // spa serves the UI's files, falling back to index.html for client routes.
 func spa(ui fs.FS) http.Handler {
+	mime.AddExtensionType(".webmanifest", "application/manifest+json")
 	files := http.FileServerFS(ui)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")

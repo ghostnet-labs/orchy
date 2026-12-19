@@ -145,6 +145,11 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 				}), office)
 			}
 			c.Notify = func(id, title, body string) {
+				go func() {
+					if err := s.Push(ctx, r.ID, title, body); err != nil {
+						log.Printf("room %s: the phone wasn't notified: %v", r.ID, err)
+					}
+				}()
 				if err := notify.Post(ctx, id, r.ID, title, body, "http://"+addr+"/?room="+r.ID); err != nil {
 					log.Printf("room %s: %v", r.ID, err)
 				}

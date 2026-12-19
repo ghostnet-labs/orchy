@@ -1,0 +1,61 @@
+// orchy on the person's phone: whether this page is on it, Face ID for
+// approving, and notifications.
+import { createResource } from "solid-js";
+import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
+import { command } from "./conn";
+
+export type Phone = { here: boolean; host: string; passkeys: number; notified: number; push: string };
+export const [phone, { refetch: refetchPhone }] = createResource<Phone>(() => fetch("/api/phone").then((r) => r.json()));
+
+async function post<T>(path: string, body: unknown = {}): Promise<T> {
+  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  return r.json();
+}
+export const phoneDo = (what: "code" | "forget" | "off" | "push/try") => post<{ code: string; minutes: number }>(`/api/phone/${what}`);
+
+// What went wrong, as a person would want it. Cancelling Face ID isn't an error
+// worth its browser's words.
+const plain = (e: unknown) => (e instanceof DOMException && e.name === "NotAllowedError" ? "Face ID didn't go through, so nothing was sent." : e instanceof Error ? e.message : String(e));
+
+/** Makes this phone's passkey, with the code the Mac shows. Returns what went wrong, or "". */
+export async function addPasskey(code: string): Promise<string> {
+  try {
+    const { id, options } = await post<{ id: string; options: PublicKeyCredentialCreationOptionsJSON }>("/api/phone/passkey", { code });
+    const made = (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })) as PublicKeyCredential;
+    await post(`/api/phone/passkey/done?id=${id}`, JSON.stringify(made.toJSON()));
+    await refetchPhone();
+    return "";
+  } catch (e) { return plain(e); }
+}
+
+/** Answers a card: from the phone, approving it takes Face ID. Returns what went wrong, or "". */
+export async function answerCard(room: string, approval: string, answer: ApprovalAnswer, option: number): Promise<string> {
+  const approving = answer === ApprovalAnswer.APPROVE || answer === ApprovalAnswer.CHOOSE_OPTION;
+  if (!phone()?.here || !approving) {
+    const r = await command({ case: "answerApproval", value: { approvalId: approval, answer, chosenOption: option } }, room);
+    return r.ok ? "" : r.message;
+  }
+  try {
+    const { id, options } = await post<{ id: string; options: PublicKeyCredentialRequestOptionsJSON }>("/api/phone/answer", { room, approval, option, choose: answer === ApprovalAnswer.CHOOSE_OPTION });
+    const signed = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })) as PublicKeyCredential;
+    await post(`/api/phone/answer/done?id=${id}`, JSON.stringify(signed.toJSON()));
+    return "";
+  } catch (e) { return plain(e); }
+}
+
+/** Whether notifications can work here: on an iPhone, only from the Home Screen. */
+export const canNotify = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+export const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+
+export async function notifyMe(): Promise<string> {
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return "Notifications are off for orchy. Turn them on in your phone's settings.";
+    const worker = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const sub = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: phone()!.push });
+    await post("/api/phone/push", JSON.stringify(sub.toJSON()));
+    await refetchPhone();
+    return "";
+  } catch (e) { return plain(e); }
+}

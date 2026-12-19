@@ -40,6 +40,7 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 - `internal/hands/registry.go` is the VM's only way out besides the model API. Keep it to exact host names the person allowed, and to public addresses.
 - A room comes and goes through `internal/server/rooms.go`; `cmd/orchyd` starts and stops its crew. Only an archived room can be deleted, by typing its name.
 - The colours of both screens are in `design/themes.json`. `web/vite.config.ts` and `tui/build.rs` read it.
+- The phone's way in is `internal/server/phone.go`: `onlyMine` decides who gets in, and `fromAway` what they may do; a new command is refused from the phone until it is listed there. Keep both closed by default. `orchy phone on` (`cmd/orchy/phone.go`) sets up Tailscale. Try the page at phone size against a stand-in that adds `Tailscale-User-Login`, never against the person's own network.
 - Golden images come from `images/build.sh linux|macos`.
 - `orchy` (`cmd/orchy`) installs `orchyd` as a login agent: `go run ./cmd/orchy --install`, then `orchy --install` to update, which the person decides on. `orchy pause`, `resume` and `queue` work the rooms over the same WebSocket as the page. Its tests use temporary folders; `ORCHY_LAUNCHD=1 go test ./cmd/orchy` runs a real login agent beside the person's. Only one `orchyd` can use a data folder at a time; never start one on theirs.
 - `orchyd` without `--demo` runs real agents that spend money in every room not named `demo-…`. For trying things, use a scratch `--data-dir` and a low daily cap.

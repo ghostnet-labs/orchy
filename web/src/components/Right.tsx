@@ -1,7 +1,8 @@
-import { For, Show, createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
+import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
@@ -18,8 +19,8 @@ const typing = () => {
 // it has waited, and one-key answers (A approve, H hold, W why).
 export function NeedsYou() {
   const a = () => waiting()[0];
-  const answer = (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) =>
-    a() && command({ case: "answerApproval", value: { approvalId: a()!.id, answer, chosenOption } });
+  const [wrong, setWrong] = createSignal("");
+  const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => { if (a()) setWrong(await answerCard(room.id, a()!.id, answer, chosenOption)); };
   const others = () => a()!.options.map((text, i) => ({ text, i })).filter((o) => o.i !== a()!.recommended);
   onMount(() => {
     const key = (e: KeyboardEvent) => {
@@ -61,6 +62,7 @@ export function NeedsYou() {
           <button class="chip" onClick={() => answer(ApprovalAnswer.HOLD)}>Hold<kbd>H</kbd></button>
           <button class="chip" onClick={() => answer(ApprovalAnswer.ASK_WHY)}>Why?<kbd>W</kbd></button>
         </div>
+        <Show when={wrong()}><p class="fielderr" role="alert" style={{ margin: "8px 0 0" }}>{wrong()}</p></Show>
       </section>
     </Show>
   );

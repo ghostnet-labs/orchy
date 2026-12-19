@@ -4,6 +4,7 @@ import { cap, command, keys, menuBar } from "../lib/conn";
 import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
+import { PhoneCard } from "./Phone";
 import { setView } from "./Tabs";
 
 // PLAN's Default numbers.
@@ -196,6 +197,7 @@ export default function SettingsPage() {
             )}</For>
           </Show>
         </section>
+        <PhoneCard />
         <PutAway />
       </div>
     </div>
