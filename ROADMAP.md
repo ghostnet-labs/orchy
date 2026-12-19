@@ -79,7 +79,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] `orchyd`'s own bare copy of the repository per room, refreshed from your clone; the Director and Reviewer read code from it
 - [x] Nothing pushes to `main`; PRs only, with rebase auto-merge, behind your approval
 - [x] Follow a PR after it opens: see its checks and merge, fix a failure by pushing more commits (behind your approval), and bring the merge back into the base branch
-- [x] Answer review comments left on a PR
+- [x] Answer review comments left on a PR (tested with made-up comments; a live one means posting on the person's GitHub, so it waits for their OK)
 
 **The loop**
 - [x] Fix-first ladder: diagnose, fix with a check that failed before and passes now, second opinion with `ask_peer` (symptoms before theory, other model family), escalate to the Director, then you with a brief and a recommendation
@@ -193,14 +193,14 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Website sessions kept per room inside its VM; never copied from your Mac
 - [x] Purchases and other spending stop before the final step as a needs-you card (items, substitutions, slot, total)
 - [x] CAPTCHAs, one-time codes and sign-ins handed to you in the live view
-- [ ] First such room: groceries, on sites whose terms allow automated shopping
+- [ ] First such room: groceries, on sites whose terms allow automated shopping (tried 2026-12-18: Walmart and Smith's refuse automated browsers; the person chooses between Kroger's API for Smith's and another browser. The Operator's prompt also waits for their OK)
 
 ## Later
 
 - [x] Cross-room dependencies: a Queue item waits for the goal another room is on, linked by you (page, `orchy queue … after`) or the Director when you ask
 - [ ] Claude Managed Agents as an option for running the Engineer (the code would be worked on at Anthropic, not in a VM here: the person's decision)
 - [ ] Codex (or another OpenAI coding tool) as an Engineer, once mid-run steering and per-call permissions are possible, or via orchy's own loop with coding tools (either needs an OpenAI key)
-- [ ] Ideas parked from the other concepts (mockups in `design/mockups/`):
+- [ ] Ideas parked from the other concepts (mockups in `design/mockups/`; the person picks which, if any, get built):
   - Constellation: lenses that re-weight the crew graph by flow, cost, load or health
   - Score: per-agent mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a run to extend its time or hand the task to another agent
   - Briefing: a full front-page catch-up screen
