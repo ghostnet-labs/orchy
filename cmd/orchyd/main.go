@@ -171,6 +171,25 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		})
 	}
 	s.OnRoom = start
+	wg.Go(func() {
+		for {
+			if err := s.WatchMonth(orchyd, time.Now(), func(id, title, body string) {
+				if err := s.Push(orchyd, "", title, body); err != nil {
+					log.Printf("the phone wasn't notified: %v", err)
+				}
+				if err := notify.Post(orchyd, id, "", title, body, "http://"+addr+"/"); err != nil {
+					log.Print(err)
+				}
+			}); err != nil && orchyd.Err() == nil {
+				log.Printf("this month's spend can't be read: %v", err)
+			}
+			select {
+			case <-orchyd.Done():
+				return
+			case <-time.After(5 * time.Minute):
+			}
+		}
+	})
 	s.OnGone = func(id string) {
 		mu.Lock()
 		c, ok := crews[id]

@@ -177,6 +177,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Work (graph, and each task's pull request, files and cost; its diff and checks in its thread) and Spend and models, as tabs
 - [x] Burn and forecast: cost per goal against budget, cap-hit time
 - [x] Spending limits that speak up: a notification at 80% of any cap or budget (all rooms, a room, an agent, a goal), and at the limit a card to raise it, for today or for good, on the Mac or the phone
+- [x] A provider's month starts over on the day you set, for credits that come with a Claude plan, with a notification at 80% of it and at the end
 - [x] Models panel: per agent p50 latency, tokens, cost, cache hit, refusals and fallbacks; swap live and compare before and after
 - [x] Brief me: catch-up since you last looked, linked into the recorder, including decisions made without you with Undo and Discuss (from the Briefing concept)
 - [x] ⌘K full: every action and object, full-text search over room history

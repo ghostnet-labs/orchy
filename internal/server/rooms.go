@@ -104,17 +104,16 @@ func (s *Server) remove(ctx context.Context, r *room.Room, typed string) error {
 	return nil
 }
 
-func goneDay(t time.Time) string             { return "gone:" + t.Format(time.DateOnly) }
-func goneMonth(t time.Time, p string) string { return "gone:" + t.UTC().Format("2006-01") + ":" + p }
+func goneDay(t time.Time) string { return "gone:" + t.Format(time.DateOnly) }
+
+// goneMonth is for the month that began then.
+func goneMonth(from time.Time, p string) string {
+	return "gone:" + from.Format(time.DateOnly) + ":" + p
+}
 
 // keepSpend adds what a room has cost lately to the totals kept for deleted
 // rooms, beside the limits.
 func (s *Server) keepSpend(ctx context.Context, r *room.Room, now time.Time) error {
-	from, _ := month(now)
-	by, err := r.Spent(ctx, from)
-	if err != nil {
-		return err
-	}
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	today, err := r.Spent(ctx, day)
 	if err != nil {
@@ -127,8 +126,13 @@ func (s *Server) keepSpend(ctx context.Context, r *room.Room, now time.Time) err
 		return err
 	}
 	for _, p := range providers {
+		from, _ := month(now, int(all[resetDay(p.id)]))
+		by, err := r.Spent(ctx, from)
+		if err != nil {
+			return err
+		}
 		if by[p.pb] > 0 {
-			if err := s.saveLimit(goneMonth(now, p.id), all[goneMonth(now, p.id)]+by[p.pb]); err != nil {
+			if err := s.saveLimit(goneMonth(from, p.id), all[goneMonth(from, p.id)]+by[p.pb]); err != nil {
 				return err
 			}
 		}

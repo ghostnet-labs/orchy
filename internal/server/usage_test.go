@@ -45,15 +45,46 @@ func TestUsageAddsUpTheMonthAcrossRealRooms(t *testing.T) {
 	if next, err := s.Usage(ctx, got[0].Resets); err != nil || next[0].Spent != 0 || next[0].Limit != 100 {
 		t.Errorf("after the reset: %+v %v", next, err)
 	}
+	var told []string
+	watch := func() {
+		if err := s.WatchMonth(ctx, time.Now(), func(_, title, _ string) { told = append(told, title) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, usd := range []int64{100, 100, 2, 2} { // far from it, then all of it
+		if err := s.setLimit(&pb.SetMonthlyLimit{Provider: pb.Provider_PROVIDER_ANTHROPIC, Limit: &pb.Money{Micros: usd * 1_000_000}}); err != nil {
+			t.Fatal(err)
+		}
+		watch()
+	}
+	if len(told) != 1 || told[0] != "Your monthly Anthropic limit is used up" {
+		t.Errorf("told %q", told)
+	}
+	if s.setLimit(&pb.SetMonthlyLimit{Provider: pb.Provider_PROVIDER_ANTHROPIC, Day: 32}) == nil {
+		t.Error("the 32nd was taken")
+	}
 	if s.setLimit(&pb.SetMonthlyLimit{Provider: pb.Provider_PROVIDER_ANTHROPIC, Limit: &pb.Money{Micros: -1}}) == nil {
 		t.Error("a negative limit was taken")
 	}
 }
 
-func TestTheMonthIsCountedInUTC(t *testing.T) {
-	// 5:30 pm on the 31st in Denver is already the next month.
-	from, to := month(time.Date(2026, 12, 31, 17, 30, 0, 0, time.FixedZone("MST", -7*3600)))
-	if from != time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC) || to != time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC) {
-		t.Errorf("%v to %v", from, to)
+func TestAMonthStartsOverOnItsDay(t *testing.T) {
+	at := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+	for _, x := range []struct {
+		now      time.Time
+		day      int
+		from, to time.Time
+	}{
+		// 5:30 pm on the 31st in Denver is already the next month.
+		{time.Date(2026, 12, 31, 17, 30, 0, 0, time.FixedZone("MST", -7*3600)), 1, at(2027, 1, 1), at(2027, 2, 1)},
+		{at(2026, 12, 19), 8, at(2026, 12, 8), at(2027, 1, 8)},
+		{at(2027, 1, 7), 8, at(2026, 12, 8), at(2027, 1, 8)},
+		{at(2027, 1, 8), 8, at(2027, 1, 8), at(2027, 2, 8)},
+		{at(2027, 3, 1), 31, at(2027, 2, 28), at(2027, 3, 31)},
+		{at(2026, 12, 19), 0, at(2026, 12, 1), at(2027, 1, 1)},
+	} {
+		if from, to := month(x.now, x.day); from != x.from || to != x.to {
+			t.Errorf("on %v from day %d: %v to %v", x.now, x.day, from, to)
+		}
 	}
 }

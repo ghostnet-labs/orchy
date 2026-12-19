@@ -242,6 +242,7 @@ message SetDailyCap {
 message SetMonthlyLimit {
   Provider provider = 1;
   Money limit = 2;
+  int32 day = 3; // of the month it starts over on; 0 leaves that as it is
 }
 
 message SetRoomPriority {

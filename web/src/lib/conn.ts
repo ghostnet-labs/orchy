@@ -138,7 +138,7 @@ export type ModelChoice = { id: string; name: string; provider: string; note: st
 export const models = (): Promise<ModelChoice[]> => fetch("/api/models").then((r) => r.json());
 
 /** What each provider's key has cost this month, in dollars. */
-export type KeyUsage = { provider: string; installed: boolean; spent: number; limit: number; resets: string };
+export type KeyUsage = { provider: string; installed: boolean; spent: number; limit: number; day: number; resets: string };
 export const usage = (): Promise<KeyUsage[]> => fetch("/api/usage").then((r) => r.json());
 
 /** What a run's last model call was shown, in order. */

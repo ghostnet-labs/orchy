@@ -28,6 +28,7 @@ type KeyUsage struct {
 	Installed bool      `json:"installed"`
 	Spent     float64   `json:"spent"`  // dollars since the month began
 	Limit     float64   `json:"limit"`  // dollars a month; 0 until the person sets it
+	Day       int       `json:"day"`    // of the month it starts over on
 	Resets    time.Time `json:"resets"` // when the month ends
 }
 
@@ -36,48 +37,92 @@ var providers = []struct {
 	pb pb.Provider
 }{{"anthropic", pb.Provider_PROVIDER_ANTHROPIC}, {"openai", pb.Provider_PROVIDER_OPENAI}}
 
-// month is the one now is in, as providers count it: in UTC, from the 1st.
-func month(now time.Time) (from, to time.Time) {
+// month is the one now is in, in UTC, as providers count it: from the 1st for a
+// spend limit, or from another day for credits that come with a plan. A month
+// too short for that day starts over on its last.
+func month(now time.Time, day int) (from, to time.Time) {
 	now = now.UTC()
-	from = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-	return from, from.AddDate(0, 1, 0)
+	start := func(m time.Month) time.Time {
+		last := time.Date(now.Year(), m+1, 0, 0, 0, 0, 0, time.UTC).Day()
+		return time.Date(now.Year(), m, min(max(day, 1), last), 0, 0, 0, 0, time.UTC)
+	}
+	if from = start(now.Month()); now.Before(from) {
+		return start(now.Month() - 1), from
+	}
+	return from, start(now.Month() + 1)
 }
+
+// resetDay is the key in limits.json of the day a provider's month starts on.
+func resetDay(provider string) string { return provider + ":day" }
 
 // Usage adds up every real room's spend this month, by provider.
 func (s *Server) Usage(ctx context.Context, now time.Time) ([]KeyUsage, error) {
-	from, to := month(now)
 	ids, err := s.RoomIDs()
 	if err != nil {
 		return nil, err
 	}
-	spent := map[pb.Provider]int64{}
-	for _, id := range ids {
-		if strings.HasPrefix(id, DemoPrefix) {
-			continue
-		}
-		r, err := s.Room(id)
-		if err != nil {
-			return nil, err
-		}
-		by, err := r.Spent(ctx, from)
-		if err != nil {
-			return nil, err
-		}
-		for p, micros := range by {
-			spent[p] += micros
-		}
-	}
+	s.mu.Lock()
 	limits, err := s.limits()
+	s.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
 	var out []KeyUsage
 	for _, p := range providers {
-		spent[p.pb] += limits[goneMonth(now, p.id)]
-		out = append(out, KeyUsage{Provider: p.id, Installed: keys.Present(p.id), Resets: to,
-			Spent: float64(spent[p.pb]) / 1e6, Limit: float64(limits[p.id]) / 1e6})
+		day := max(int(limits[resetDay(p.id)]), 1)
+		from, to := month(now, day)
+		spent := limits[goneMonth(from, p.id)]
+		for _, id := range ids {
+			if strings.HasPrefix(id, DemoPrefix) {
+				continue
+			}
+			r, err := s.Room(id)
+			if err != nil {
+				return nil, err
+			}
+			by, err := r.Spent(ctx, from)
+			if err != nil {
+				return nil, err
+			}
+			spent += by[p.pb]
+		}
+		out = append(out, KeyUsage{Provider: p.id, Installed: keys.Present(p.id), Day: day, Resets: to,
+			Spent: float64(spent) / 1e6, Limit: float64(limits[p.id]) / 1e6})
 	}
 	return out, nil
+}
+
+// WatchMonth tells the person, once each a month, when most of what they have
+// with a provider is spent, and when all of it is: its calls may fail then.
+func (s *Server) WatchMonth(ctx context.Context, now time.Time, tell func(id, title, body string)) error {
+	all, err := s.Usage(ctx, now)
+	if err != nil {
+		return err
+	}
+	for _, u := range all {
+		if u.Limit == 0 || u.Spent < u.Limit*0.8 {
+			continue
+		}
+		name := map[string]string{"anthropic": "Anthropic", "openai": "OpenAI"}[u.Provider]
+		level, title := int64(80), name+" is close to your monthly limit"
+		body := fmt.Sprintf("orchy has spent $%.2f of $%.2f. It starts over on %s.", u.Spent, u.Limit, u.Resets.Format("2 January"))
+		if u.Spent >= u.Limit {
+			level, title = 100, "Your monthly "+name+" limit is used up"
+			body += " Until then, agents may stop working."
+		}
+		key := fmt.Sprintf("told:%s:%s:%g", u.Resets.Format(time.DateOnly), u.Provider, u.Limit)
+		s.mu.Lock()
+		limits, err := s.limits()
+		s.mu.Unlock()
+		if err != nil || limits[key] >= level {
+			continue
+		}
+		if err := s.saveLimit(key, level); err != nil {
+			return err
+		}
+		tell(key, title, body)
+	}
+	return nil
 }
 
 func (s *Server) limitsFile() string { return filepath.Join(s.dataDir, "limits.json") }
@@ -187,6 +232,14 @@ func (s *Server) saveLimit(key string, micros int64) error {
 func (s *Server) setLimit(x *pb.SetMonthlyLimit) error {
 	for _, p := range providers {
 		if p.pb == x.Provider {
+			if x.Day < 0 || x.Day > 31 {
+				return errors.New("the day must be from 1 to 31")
+			}
+			if x.Day > 0 {
+				if err := s.saveLimit(resetDay(p.id), int64(x.Day)); err != nil {
+					return err
+				}
+			}
 			return s.saveLimit(p.id, x.GetLimit().GetMicros())
 		}
 	}

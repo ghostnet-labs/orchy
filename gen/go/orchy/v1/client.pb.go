@@ -2580,6 +2580,7 @@ type SetMonthlyLimit struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Provider      Provider               `protobuf:"varint,1,opt,name=provider,proto3,enum=orchy.v1.Provider" json:"provider,omitempty"`
 	Limit         *Money                 `protobuf:"bytes,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Day           int32                  `protobuf:"varint,3,opt,name=day,proto3" json:"day,omitempty"` // of the month it starts over on; 0 leaves that as it is
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2626,6 +2627,13 @@ func (x *SetMonthlyLimit) GetLimit() *Money {
 		return x.Limit
 	}
 	return nil
+}
+
+func (x *SetMonthlyLimit) GetDay() int32 {
+	if x != nil {
+		return x.Day
+	}
+	return 0
 }
 
 type SetRoomPriority struct {
@@ -3352,10 +3360,11 @@ const file_orchy_v1_client_proto_rawDesc = "" +
 	"\bPauseAll\"\v\n" +
 	"\tResumeAll\"4\n" +
 	"\vSetDailyCap\x12%\n" +
-	"\x05limit\x18\x01 \x01(\v2\x0f.orchy.v1.MoneyR\x05limit\"h\n" +
+	"\x05limit\x18\x01 \x01(\v2\x0f.orchy.v1.MoneyR\x05limit\"z\n" +
 	"\x0fSetMonthlyLimit\x12.\n" +
 	"\bprovider\x18\x01 \x01(\x0e2\x12.orchy.v1.ProviderR\bprovider\x12%\n" +
-	"\x05limit\x18\x02 \x01(\v2\x0f.orchy.v1.MoneyR\x05limit\"-\n" +
+	"\x05limit\x18\x02 \x01(\v2\x0f.orchy.v1.MoneyR\x05limit\x12\x10\n" +
+	"\x03day\x18\x03 \x01(\x05R\x03day\"-\n" +
 	"\x0fSetRoomPriority\x12\x1a\n" +
 	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\xc0\x02\n" +
 	"\vServerFrame\x120\n" +
