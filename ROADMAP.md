@@ -189,7 +189,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Web UI installable to the iPhone Home Screen; Web Push for needs-you cards, opening their room
 - [x] Approvals from the phone need Face ID through a passkey
 - [x] Menu bar item in Swift showing what waits on you and each room's status; off until you turn it on in Settings
-- [ ] supernova install hook in `setup/dependencies.sh`
+- Skipped 2026-12-19, the person's decision: an install hook in supernova, which is public while orchy is private. A new Mac gets orchy with `orchy --install` instead
 
 ## v0.6 Rooms beyond code
 
