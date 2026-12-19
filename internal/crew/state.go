@@ -175,8 +175,30 @@ func (s *state) goalNow() string {
 	return ""
 }
 
+var taskID = regexp.MustCompile(`\bT-\d+\b`)
+
+// goalFor is the goal an agent works for when it wakes for these reasons: the
+// active one, unless all of them are about tasks of one that came before, such
+// as a comment on its pull request.
+func (s *state) goalFor(why []string) string {
+	now, before := s.goalNow(), ""
+	for _, w := range why {
+		t := s.task(taskID.FindString(w))
+		if now != "" && (t == nil || t.goal == now) {
+			return now
+		}
+		if t != nil && before == "" {
+			before = t.goal
+		}
+	}
+	if before != "" {
+		return before
+	}
+	return now
+}
+
 // goalSpent is what a goal has cost: the work on its tasks, and everything
-// else the crew did while it was active, such as planning and reviews.
+// else the crew did for it, such as planning and reviews.
 func (s *state) goalSpent(goal string) (micros int64) {
 	for _, x := range s.spend {
 		if x.goal == goal {
@@ -605,9 +627,11 @@ func (s *state) apply(ev *pb.Event) {
 		if t := s.task(ev.TaskId); t != nil && b.RunStarted.Kind == pb.RunKind_RUN_KIND_CODING {
 			t.back = hands.Point{} // gone back to
 		}
-		r := &spent{who: b.RunStarted.MemberId, task: ev.TaskId, goal: s.goalNow()}
+		r := &spent{who: b.RunStarted.MemberId, task: ev.TaskId, goal: b.RunStarted.GoalId}
 		if t := s.task(ev.TaskId); t != nil {
 			r.goal = t.goal
+		} else if r.goal == "" {
+			r.goal = s.goalNow()
 		}
 		s.running[ev.RunId] = r
 	case *pb.Event_RunFinished:

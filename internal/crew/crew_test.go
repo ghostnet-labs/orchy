@@ -328,8 +328,21 @@ func TestAGoalCostsWhatTheWholeCrewSpentOnIt(t *testing.T) {
 	end("morgan", "close", "", 0.5)
 	begin("morgan", "later", "")
 	end("morgan", "later", "", 10) // after it
-	if got := fold(evs).goalSpent("g1"); got != 6_500_000 {
-		t.Errorf("the goal cost %s, not $6.50", dollars(got))
+	// A comment on its pull request, after it.
+	about := fold(evs).goalFor([]string{"- pat commented on the pull request for T-1, on GitHub: rename it"})
+	add("morgan", "comment", "", &pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{MemberId: "morgan", GoalId: about}}})
+	end("morgan", "comment", "", 0.25)
+	if got := fold(evs).goalSpent("g1"); got != 6_750_000 {
+		t.Errorf("the goal cost %s, not $6.75", dollars(got))
+	}
+	add("morgan", "next", "", &pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{GoalId: "g2"}}})
+	for why, want := range map[string]string{"- Rowan passed T-1, a fix to its open pull request": "g1", "- The person wrote: hi": "g2"} {
+		if got := fold(evs).goalFor([]string{why}); got != want {
+			t.Errorf("%q is work for %s, not %s", why, got, want)
+		}
+	}
+	if got := fold(evs).goalFor([]string{"- Rowan passed T-1", "- The person wrote: hi"}); got != "g2" {
+		t.Errorf("mixed reasons are work for %s, not the active goal", got)
 	}
 }
 

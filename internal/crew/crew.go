@@ -112,6 +112,7 @@ type Crew struct {
 // live is a run under way.
 type live struct {
 	who, task string
+	goal      string // what its cost counts toward; empty for the active goal
 	micros    int64
 	forked    string // how it carries on instead, as the person asked
 	saw       []byte // its latest model request
@@ -805,9 +806,11 @@ func (c *Crew) goalCost(s *state, goal string) int64 {
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
 	for _, l := range c.live {
-		on := s.goalNow()
+		on := l.goal
 		if t := s.task(l.task); t != nil {
 			on = t.goal
+		} else if on == "" {
+			on = s.goalNow()
 		}
 		if on == goal {
 			micros += l.micros
@@ -957,7 +960,13 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 	me := s.members[id]
 	cfg := me.cfg
-	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{
+	goal := s.goalFor(why)
+	c.liveMu.Lock()
+	if l := c.live[run]; l != nil {
+		l.goal = goal
+	}
+	c.liveMu.Unlock()
+	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: goal,
 		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort}}}); err != nil {
 		return err
 	}

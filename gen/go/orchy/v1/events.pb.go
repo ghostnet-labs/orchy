@@ -5151,8 +5151,11 @@ type RunStarted struct {
 	Effort          Effort                 `protobuf:"varint,5,opt,name=effort,proto3,enum=orchy.v1.Effort" json:"effort,omitempty"`
 	SessionId       string                 `protobuf:"bytes,6,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	ForkedFromRunId string                 `protobuf:"bytes,7,opt,name=forked_from_run_id,json=forkedFromRunId,proto3" json:"forked_from_run_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// What its cost counts toward, also once that goal is finished. Empty in
+	// older records, and when a run starts before there is a goal.
+	GoalId        string `protobuf:"bytes,8,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RunStarted) Reset() {
@@ -5230,6 +5233,13 @@ func (x *RunStarted) GetSessionId() string {
 func (x *RunStarted) GetForkedFromRunId() string {
 	if x != nil {
 		return x.ForkedFromRunId
+	}
+	return ""
+}
+
+func (x *RunStarted) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
 	}
 	return ""
 }
@@ -6512,7 +6522,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x06commit\x18\x03 \x01(\tR\x06commit\x12\x16\n" +
 	"\x06checks\x18\x04 \x03(\tR\x06checks\x12\x12\n" +
 	"\x04text\x18\x05 \x01(\tR\x04text\x12\x10\n" +
-	"\x03log\x18\x06 \x01(\tR\x03log\"\x8c\x02\n" +
+	"\x03log\x18\x06 \x01(\tR\x03log\"\xa5\x02\n" +
 	"\n" +
 	"RunStarted\x12%\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x11.orchy.v1.RunKindR\x04kind\x12\x1b\n" +
@@ -6522,7 +6532,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x06effort\x18\x05 \x01(\x0e2\x10.orchy.v1.EffortR\x06effort\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x06 \x01(\tR\tsessionId\x12+\n" +
-	"\x12forked_from_run_id\x18\a \x01(\tR\x0fforkedFromRunId\"\xbc\x01\n" +
+	"\x12forked_from_run_id\x18\a \x01(\tR\x0fforkedFromRunId\x12\x17\n" +
+	"\agoal_id\x18\b \x01(\tR\x06goalId\"\xbc\x01\n" +
 	"\aRunStep\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
 	"\x04tool\x18\x02 \x01(\tR\x04tool\x12\x18\n" +

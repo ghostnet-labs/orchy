@@ -73,7 +73,7 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 		cfg.Model = t.model
 		me.cfg = cfg
 	}
-	add(&pb.Event{ActorId: id, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{
+	add(&pb.Event{ActorId: id, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: t.goal,
 		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort}}})
 	if t.state != pb.TaskState_TASK_STATE_DOING {
 		add(&pb.Event{ActorId: id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_DOING, Reason: "started"}}})

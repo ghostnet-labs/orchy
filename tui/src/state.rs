@@ -503,7 +503,11 @@ impl Room {
             Body::PullRequestChanged(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.text, b.url)),
             Body::GateExecuted(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.result, b.url).trim_end().to_string()),
             Body::RunStarted(b) => self.runs.push(Run {
-                goal: self.tasks.get(&ev.task_id).map_or_else(|| self.goal_now(), |t| t.goal.clone()),
+                goal: match self.tasks.get(&ev.task_id) {
+                    Some(t) => t.goal.clone(),
+                    None if b.goal_id.is_empty() => self.goal_now(),
+                    None => b.goal_id.clone(),
+                },
                 id: ev.run_id,
                 kind: b.kind(),
                 effort: effort(b.effort()),

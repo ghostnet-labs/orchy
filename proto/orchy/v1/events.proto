@@ -546,6 +546,9 @@ message RunStarted {
   Effort effort = 5;
   string session_id = 6;
   string forked_from_run_id = 7;
+  // What its cost counts toward, also once that goal is finished. Empty in
+  // older records, and when a run starts before there is a goal.
+  string goal_id = 8;
 }
 
 message RunStep {
