@@ -51,7 +51,7 @@ button { font: inherit; color: inherit; }
 .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 /* Header */
-.top { min-height: 52px; display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.top { min-height: 52px; display: flex; align-items: center; gap: 11px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; letter-spacing: -.02em; }
 .roomchip { display: flex; align-items: center; gap: 8px; }
 .swatch { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
@@ -59,8 +59,8 @@ button { font: inherit; color: inherit; }
 .live.off { color: var(--red); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .goal { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
-.goal > span:first-child { max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.segs { display: flex; gap: 3px; width: 120px; }
+.goal > span:first-child { max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.segs { display: flex; gap: 3px; width: 90px; }
 .seg { flex: 1; height: 6px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .seg > span { display: block; height: 100%; }
 .meters { display: flex; gap: 14px; align-items: center; font-size: 11.5px; color: var(--fg-3); margin-left: auto; }
