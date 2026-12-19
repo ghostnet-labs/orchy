@@ -286,9 +286,9 @@ var tools = []tool{
 	{name: "add_to_queue", director: true, desc: "Put new work the person asked for at the end of their Queue, with a rough estimate. Then tell them its place in line.",
 		props: p("text", "The work, in the person's terms") + "," + whole("minutes", "Rough time") + "," + num("cost_usd", "Rough cost in dollars"), required: []string{"text", "minutes", "cost_usd"},
 		do: func(c *call) (string, error) {
-			n := len(c.s.queue) + 1
-			return fmt.Sprintf("Queued as number %d in line.", n), c.add(&pb.Event{Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{
-				ItemId: fmt.Sprintf("Q-%s", ulid.Make().String()[20:]), Text: c.in.Text, Position: int32(n),
+			n, id := len(c.s.queue)+1, "Q-"+ulid.Make().String()[20:]
+			return fmt.Sprintf("Queued as %s, number %d in line.", id, n), c.add(&pb.Event{Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{
+				ItemId: id, Text: c.in.Text, Position: int32(n),
 				Estimate: &pb.Estimate{Minutes: c.in.Minutes}, CostEstimate: micros(c.in.CostUSD)}}})
 		}},
 	{name: "wait_for_room", director: true, desc: "Have a Queue item wait until the goal another room is on now has finished. Only when the person said one depends on the other.",
