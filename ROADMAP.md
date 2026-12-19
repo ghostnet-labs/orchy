@@ -161,10 +161,10 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 ## v0.4 Deep tools
 
 - [x] Subagents, called helpers: from three tasks that touch different files, up to two (set per room) work beside the Engineer, each in its own VM, on the lead's model, effort and budget; a Reviewer with reviews waiting gets them too. Linux rooms only. Each branch goes to the Reviewer, then to its own pull request
-- [ ] Helpers with a model of their own; the Tech Lead's for reading code
+- [x] Helpers with a model and effort of their own, set per member; the Tech Lead gets them too, for contracts that wait
 - [x] Flight recorder: 15 min to 24 h windows, consult arcs, scrub and replay
 - [x] Inspector, the context X-ray: what the run was shown, piece by piece, every tool call, cost and cache; a coding run carries on with another model or a steer, a turn is asked again without acting
-- [ ] Fork a coding run from an earlier step (the files at that step aren't kept)
+- [x] Fork a coding run from just after any of its steps: the files and the conversation go back to then
 - [x] Fork onto another model from the live run panel (`f` in the TUI)
 - [x] Focus mode: the live run panel full screen, with goal tree and minimap (design C)
 - [x] Cockpit mode: gauges and crew cards for overview (design B)

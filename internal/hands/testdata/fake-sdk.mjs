@@ -33,7 +33,7 @@ export function query({ prompt, options }) {
       if (!verb) continue;
       const id = `t${++n}`;
       let name = "Bash", args = { command: rest }, out = "", failed = false;
-      if (verb === "SESSION") { yield { type: "assistant", message: { content: [{ type: "text", text: options.resume ? "resumed" : "new" }] } }; continue; }
+      if (verb === "SESSION") { yield { type: "assistant", message: { content: [{ type: "text", text: options.resume ? `resumed${options.resumeSessionAt ? ` at ${options.resumeSessionAt}${options.forkSession ? ", apart" : ""}` : ""}` : "new" }] } }; continue; }
       if (verb === "HANG") { await stop; throw new Error("interrupted"); }
       if (verb === "STEER") { yield { type: "assistant", message: { content: [{ type: "text", text: `steered: ${(await input.next()).value.message.content}` }] } }; continue; }
       if (verb === "TOOL") [, name, args] = /^(\S+) (.*)$/.exec(rest).map((x, i) => (i === 2 ? JSON.parse(x) : x));
@@ -48,7 +48,7 @@ export function query({ prompt, options }) {
         const r = await fetch(`${options.env.ANTHROPIC_BASE_URL}/v1/messages`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": options.env.ANTHROPIC_API_KEY }, body: rest });
         out = `${r.status} ${await r.text()}`; failed = !r.ok;
       }
-      yield { type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: out, is_error: failed }] } };
+      yield { type: "user", uuid: `u${n}`, message: { content: [{ type: "tool_result", tool_use_id: id, content: out, is_error: failed }] } };
     }
     yield { type: "result", subtype: "success", result: "script done" };
     while (!(await input.next()).done);

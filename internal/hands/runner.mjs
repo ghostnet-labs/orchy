@@ -5,7 +5,7 @@
 // VM; orchyd decides what to believe. Frames are orchy.v1 RunnerFrame and
 // OrchydFrame as JSON (proto/orchy/v1/runner.proto).
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
@@ -93,11 +93,30 @@ const SESSIONS = join(homedir(), ".orchy-sessions.json");
 const sessions = () => { try { return JSON.parse(readFileSync(SESSIONS, "utf8")); } catch { return {}; } };
 const remember = (worktree, id) => { try { writeFileSync(SESSIONS, JSON.stringify({ ...sessions(), [worktree]: id })); } catch {} };
 
+// Just after each step, the files as they are then and the place in the
+// conversation, so that a run can be gone back to (StartHarness.back_to_step).
+// The files are a commit outside every branch, made with an index of its own.
+const STEPS = join(homedir(), ".orchy-steps");
+const stepsOf = (run) => { try { return JSON.parse(readFileSync(join(STEPS, `${run}.json`), "utf8")); } catch { return { points: {} }; } };
+const SNAP = `export GIT_INDEX_FILE="$(mktemp -u)"; git read-tree HEAD && git add -A && git update-ref "$1" "$(git commit-tree "$(git write-tree)" -p HEAD -m "$1" </dev/null)"; rm -f "$GIT_INDEX_FILE"; sync`;
+const BACK = `git rev-parse -q --verify "$1" >/dev/null && git reset -q --hard && git clean -fdq && git reset -q --hard "$1^" && git read-tree -m -u HEAD "$1" && git reset -q`;
+const git = (worktree, script, ref) => execFileSync("bash", ["-c", script, "orchy", ref], { cwd: worktree, stdio: "ignore" });
+
 async function harness(job, fresh = false) {
   const { runId, worktree } = job;
-  const before = fresh ? undefined : sessions()[worktree];
-  const net = await proxied();
   const emit = (type, body = {}) => send({ harnessEvent: { runId, type, json: Buffer.from(JSON.stringify(body)).toString("base64") } });
+  let before = fresh ? undefined : sessions()[worktree], at;
+  if (job.backToStep && !fresh) {
+    const was = stepsOf(job.backToRun), point = was.points[job.backToStep];
+    try {
+      git(worktree, BACK, `refs/orchy/${job.backToRun}/${job.backToStep}`);
+      if (!point) throw new Error("no such step");
+      before = was.session; at = point;
+    } catch { emit("text", { text: `Step ${job.backToStep} isn't kept any more, so this carries on from where the task is.` }); }
+  }
+  const points = {};
+  let step = 0, batch = [], session;
+  const net = await proxied();
 
   // Messages go in through a queue that stays open, so the run can be steered.
   const queue = [];
@@ -126,6 +145,7 @@ async function harness(job, fresh = false) {
         effort: (job.effort ?? "EFFORT_MEDIUM").replace("EFFORT_", "").toLowerCase(), // unset fields are left out of the frame
         cwd: worktree,
         ...(before && { resume: before }),
+        ...(at && { resumeSessionAt: at, forkSession: true }),
         systemPrompt: { type: "preset", preset: "claude_code", append: job.systemPrompt ?? "" },
         settingSources: ["project"],
         tools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
@@ -166,7 +186,8 @@ async function harness(job, fresh = false) {
       if (m.type === "system" && m.subtype === "init") {
         const orchy = m.mcp_servers?.find((s) => s.name === "orchy");
         began = true;
-        remember(worktree, m.session_id);
+        session = m.session_id;
+        remember(worktree, session);
         emit("ready", { session: m.session_id, tools: orchy?.status ?? "missing" });
       } else if (m.type === "assistant") {
         for (const b of m.message.content) {
@@ -182,7 +203,13 @@ async function harness(job, fresh = false) {
           const call = b.type === "tool_result" && open.get(b.tool_use_id);
           if (!call) continue;
           open.delete(b.tool_use_id);
-          spawn("sync", { stdio: "ignore" }).on("error", () => {}); // so that orchyd or the Mac stopping loses no work
+          batch.push(++step);
+          for (const n of batch) points[n] = m.uuid; // all of one turn's answers belong together
+          if (!open.size) {
+            for (const n of batch) try { git(worktree, SNAP, `refs/orchy/${runId}/${n}`); } catch {} // this syncs the disk too, so a stop loses no work
+            batch = [];
+          }
+          try { mkdirSync(STEPS, { recursive: true }); writeFileSync(join(STEPS, `${runId}.json`), JSON.stringify({ session, points })); } catch {}
           emit("tool_done", { id: b.tool_use_id, name: call.name, at: call.at, ms: Date.now() - call.at, failed: !!b.is_error, output: textOf(b.content).slice(0, 8000) });
         }
       } else if (m.type === "result") {

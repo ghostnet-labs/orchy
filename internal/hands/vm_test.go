@@ -29,6 +29,16 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		asked = append(asked, string(b))
+		// A conversation of two steps, for the run that is gone back to.
+		if n := strings.Count(string(b), `"tool_result"`); strings.Contains(string(b), "two steps") && !strings.Contains(string(b), "Go on differently") && n < 2 {
+			w.Header().Set("Content-Type", "text/event-stream")
+			input, _ := json.Marshal(fmt.Sprintf(`{"command":"echo step%d >> steps.txt"}`, n+1))
+			fmt.Fprintf(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"s%d\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5-5\",\"content\":[],\"stop_reason\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\n", n)
+			fmt.Fprintf(w, "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_%d\",\"name\":\"Bash\",\"input\":{}}}\n\n", n)
+			fmt.Fprintf(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":%s}}\n\n", input)
+			fmt.Fprint(w, "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":5}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+			return
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, ev := range []string{
 			`{"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":1}}}`,
@@ -137,6 +147,24 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	}
 	if last := asked[len(asked)-1]; !strings.Contains(last, "Say hello.") || !strings.Contains(last, "hello from the API") || !strings.Contains(last, "Carry on.") {
 		t.Errorf("the second run started afresh; it asked %d bytes", len(last))
+	}
+
+	// A run is gone back to: its files and its conversation, as they were just
+	// after the first of its two steps.
+	steps := Job{Run: "r3", Task: "T-2", Branch: "orchy/t-2", Start: "main", Model: "claude-opus-5-5", Author: "Kai", Prompt: "Do it in two steps."}
+	if end, err := h.Code(ctx, steps, func(Event) {}); err != nil || !end.OK {
+		t.Errorf("the run of two steps: %+v, %v", end, err)
+	}
+	whole, _, _ := h.exec(ctx, "", "cat ~/work/T-2/steps.txt", time.Minute)
+	steps.Run, steps.Prompt, steps.Back = "r4", "Go on differently.", Point{"r3", 1}
+	if end, err := h.Code(ctx, steps, func(ev Event) { t.Log(ev.Type, ev.Text) }); err != nil || !end.OK {
+		t.Errorf("going back: %+v, %v", end, err)
+	}
+	half, _, _ := h.exec(ctx, "", "cat ~/work/T-2/steps.txt", time.Minute)
+	last := asked[len(asked)-1]
+	t.Logf("steps.txt: %q, then %q; %d answers in the conversation", whole, half, strings.Count(last, `"tool_result"`))
+	if strings.Fields(whole + " x")[1] != "step2" || strings.TrimSpace(half) != "step1" || !strings.Contains(last, "echo step1") || strings.Contains(last, "echo step2") || !strings.Contains(last, "Go on differently.") {
+		t.Error("it didn't go back to just after the first step")
 	}
 
 	// A registry the person allows can be reached, and still nothing else.

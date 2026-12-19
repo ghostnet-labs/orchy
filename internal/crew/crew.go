@@ -609,8 +609,8 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			return err
 		}
 	}
-	for _, m := range s.withRole(pb.Role_ROLE_REVIEWER) {
-		if err := c.helpReview(ctx, m); err != nil {
+	for _, m := range append(s.withRole(pb.Role_ROLE_REVIEWER), s.withRole(pb.Role_ROLE_TECH_LEAD)...) {
+		if err := c.shareOut(ctx, m); err != nil {
 			return err
 		}
 	}

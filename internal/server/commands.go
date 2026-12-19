@@ -132,6 +132,17 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if c := x.GetConfig(); c.GetRole() == pb.Role_ROLE_ENGINEER && c.GetProvider() == pb.Provider_PROVIDER_OPENAI {
 			return &pb.CommandResult{Message: "an Engineer runs on Claude: its coding tool is Anthropic's"}
 		}
+		if c := x.GetConfig(); c.GetHelperModel() != "" {
+			if err := model.CheckModel(c.HelperModel); err != nil {
+				return done(err)
+			}
+			if c.HelperEffort == pb.Effort_EFFORT_LOW && strings.HasPrefix(c.HelperModel, "claude-opus-") {
+				return &pb.CommandResult{Message: "Opus runs at medium effort or above here"}
+			}
+			if c.Role == pb.Role_ROLE_ENGINEER && c.HelperProvider != pb.Provider_PROVIDER_ANTHROPIC {
+				return &pb.CommandResult{Message: "an Engineer's helpers run on Claude: their coding tool is Anthropic's"}
+			}
+		}
 		if n := len(x.GetConfig().GetInstructions()); n > 8000 {
 			return &pb.CommandResult{Message: fmt.Sprintf("the instructions are %d characters; 8,000 is the most", n)}
 		}
@@ -191,11 +202,11 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if err := model.CheckModel(x.Model); err != nil {
 			return done(err)
 		}
-		if x.FromStep != 0 {
-			return &pb.CommandResult{Message: "a run carries on from where it is, or is asked again from its start; not from a step between"}
+		if x.FromStep < 0 {
+			return &pb.CommandResult{Message: "there is no such step"}
 		}
 		ev.RunId = x.RunId
-		ev.Body = &pb.Event_RunForked{RunForked: &pb.RunForked{NewRunId: ulid.Make().String(), Model: x.Model, Steer: strings.TrimSpace(x.Steer)}}
+		ev.Body = &pb.Event_RunForked{RunForked: &pb.RunForked{NewRunId: ulid.Make().String(), Model: x.Model, Steer: strings.TrimSpace(x.Steer), FromStep: x.FromStep}}
 	case *pb.Command_SetRoomPriority:
 		if a.SetRoomPriority.Priority < 0 {
 			return &pb.CommandResult{Message: "a room's place is 1 or more, or 0 for none"}

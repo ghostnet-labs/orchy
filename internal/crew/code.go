@@ -162,7 +162,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 		return hands.Event{}, err
 	}
 	job := hands.Job{Run: run, Task: t.id, Branch: t.branch(), Start: s.start(t), Model: me.cfg.Model, Effort: me.cfg.Effort,
-		Role: role + "\n\n" + inTheVM(s.settings.GetRegistries()) + personal(me.cfg), Prompt: assignment(s, me, t, why), Author: me.cfg.Name}
+		Role: role + "\n\n" + inTheVM(s.settings.GetRegistries()) + personal(me.cfg), Prompt: assignment(s, me, t, why), Author: me.cfg.Name, Back: t.back}
 
 	out := func(stream pb.OutputStream, text string) {
 		c.room.AppendOutput(life, run, stream, []byte(strings.TrimRight(text, "\n")+"\n"))

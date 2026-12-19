@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
@@ -76,8 +77,9 @@ type task struct {
 	files                  []string // ones allowed since it was planned
 	sent                   int      // times a review or its pull request's checks sent it back
 	pr                     pull
-	model                  string    // another than its owner's, if the person moved it onto one
-	planned                time.Time // when its contract was last set
+	model                  string      // another than its owner's, if the person moved it onto one
+	back                   hands.Point // the step its next run goes back to, if the person chose one
+	planned                time.Time   // when its contract was last set
 }
 
 // pull is a task's pull request, once there is one.
@@ -568,8 +570,12 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_RunForked:
 		x := b.RunForked
 		if t := s.task(s.ran[ev.RunId].task); t != nil && s.ran[ev.RunId].kind == pb.RunKind_RUN_KIND_CODING {
-			t.model = x.Model
-			say(false, " had %s carry on with %s", t.id, x.Model)
+			t.model, t.back = x.Model, hands.Point{}
+			at := ""
+			if x.FromStep > 0 {
+				t.back, at = hands.Point{Run: ev.RunId, Step: x.FromStep}, fmt.Sprintf(" from step %d", x.FromStep)
+			}
+			say(false, " had %s carry on%s with %s", t.id, at, x.Model)
 		}
 	case *pb.Event_SummaryWritten:
 		s.summary, s.summed = b.SummaryWritten.Text, b.SummaryWritten.CoversToSeq
@@ -577,6 +583,9 @@ func (s *state) apply(ev *pb.Event) {
 		s.notes[b.NoteWritten.MemberId] = append(s.notes[b.NoteWritten.MemberId], b.NoteWritten.Text)
 	case *pb.Event_RunStarted:
 		s.ran[ev.RunId] = ran{b.RunStarted.MemberId, ev.TaskId, b.RunStarted.Kind}
+		if t := s.task(ev.TaskId); t != nil && b.RunStarted.Kind == pb.RunKind_RUN_KIND_CODING {
+			t.back = hands.Point{} // gone back to
+		}
 		r := &spent{who: b.RunStarted.MemberId, task: ev.TaskId, goal: s.goalNow()}
 		if t := s.task(ev.TaskId); t != nil {
 			r.goal = t.goal

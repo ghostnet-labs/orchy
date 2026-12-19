@@ -185,6 +185,10 @@ message MemberConfig {
   int64 context_cap_tokens = 9;
   string parent_id = 10;
   string instructions = 11; // the person's own words, added to its role's prompt
+  // What its helpers run on; unset for the same as it.
+  Provider helper_provider = 12;
+  string helper_model = 13;
+  Effort helper_effort = 14;
 }
 
 message MemberJoined {
@@ -554,6 +558,7 @@ message RunForked {
   string new_run_id = 1;
   string model = 2;
   string steer = 3;
+  int32 from_step = 4; // a coding run goes back to just after this step; 0 for where it is
 }
 
 // ---- Spend and limits ----

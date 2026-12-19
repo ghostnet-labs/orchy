@@ -14,7 +14,7 @@ import type { OutputChunk } from "../gen/orchy/v1/client_pb";
 
 export type Member = {
   id: string; name: string; role: Role; model: string; provider: Provider; effort: Effort;
-  state: MemberState; left: boolean; parent: string; budget: number; ctxCap: number; instructions: string; tools: string[];
+  state: MemberState; left: boolean; parent: string; budget: number; ctxCap: number; instructions: string; tools: string[]; helperModel: string; helperEffort: Effort;
 };
 export type Settings = {
   dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
@@ -152,7 +152,7 @@ function fold(r: Room, ev: Event) {
         const c = b.value.config!;
         r.members[b.value.memberId] = {
           id: b.value.memberId, name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort,
-          state: MemberState.IDLE, left: false, parent: c.parentId, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools],
+          state: MemberState.IDLE, left: false, parent: c.parentId, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools], helperModel: c.helperModel, helperEffort: c.helperEffort,
         };
         if (!r.order.includes(b.value.memberId)) r.order.push(b.value.memberId);
         if (c.role !== Role.PERSON && r.loaded) row(r, ev, "EVENT", `added ${c.name} (${c.model}).`);
@@ -160,7 +160,7 @@ function fold(r: Room, ev: Event) {
       }
       case "memberUpdated": {
         const m = r.members[b.value.memberId], c = b.value.config!;
-        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools] });
+        if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools], helperModel: c.helperModel, helperEffort: c.helperEffort });
         if (m && r.loaded) row(r, ev, "EVENT", `changed ${c.name}: ${c.model}, effort ${["", "low", "medium", "high", "xhigh", "max"][c.effort] ?? ""}.`);
         break;
       }
@@ -168,7 +168,7 @@ function fold(r: Room, ev: Event) {
         const c = b.value.config!, id = b.value.subagentId;
         r.members[id] = {
           id, name: c.name, role: Role.SUBAGENT, model: c.model, provider: c.provider, effort: c.effort,
-          state: MemberState.WORKING, left: false, parent: b.value.parentId, budget: 0, ctxCap: 0, instructions: "", tools: [],
+          state: MemberState.WORKING, left: false, parent: b.value.parentId, budget: 0, ctxCap: 0, instructions: "", tools: [], helperModel: "", helperEffort: Effort.UNSPECIFIED,
         };
         if (!r.order.includes(id)) r.order.splice(r.order.indexOf(b.value.parentId) + 1, 0, id); // beside its lead
         break;
@@ -176,7 +176,7 @@ function fold(r: Room, ev: Event) {
       case "subagentFinished": { const m = r.members[b.value.subagentId]; if (m) m.left = true; break; }
       case "runForked": {
         const run = r.runs[ev.runId];
-        if (run?.kind === RunKind.CODING) row(r, ev, "EVENT", `had ${run.task} carry on with ${b.value.model.replace(/^claude-/, "")}${b.value.steer ? `: ${b.value.steer}` : ""}.`);
+        if (run?.kind === RunKind.CODING) row(r, ev, "EVENT", `had ${run.task} carry on${b.value.fromStep ? ` from step ${b.value.fromStep}` : ""} with ${b.value.model.replace(/^claude-/, "")}${b.value.steer ? `: ${b.value.steer}` : ""}.`);
         break;
       }
       case "memberLeft": {

@@ -104,7 +104,7 @@ function RunDetail(p: { r: Run }) {
       <section><span class="lbl">What it did</span>
         <ol class="steps">
           <For each={p.r.steps} fallback={<li class="dim">It answered without using a tool.</li>}>{(s) => (
-            <li classList={{ failed: s.failed }}><span class="m t">{clock(s.at, true)}</span><span class="m tool">{s.tool}</span><span class="what">{s.summary}</span><span class="m">{s.ms >= 1000 ? dur(s.ms) : `${s.ms}ms`}</span></li>
+            <li classList={{ failed: s.failed }}><span class="m t">{clock(s.at, true)}</span><span class="m tool">{s.tool}</span><span class="what">{s.summary}</span><span class="m"><Show when={canFork(p.r)}><button class="here" aria-pressed={fromStep() === s.index} title="Go back to just after this step and carry on from there" onClick={() => setFromStep(fromStep() === s.index ? 0 : s.index)}>from here</button></Show>{s.ms >= 1000 ? dur(s.ms) : `${s.ms}ms`}</span></li>
           )}</For>
         </ol>
       </section>
@@ -144,6 +144,9 @@ function Seen(p: { run: string; done: number }) {
   );
 }
 
+const [fromStep, setFromStep] = createSignal(0); // 0 is where the run is now
+const canFork = (r: Run) => r.kind === RunKind.CODING && !!room.tasks[r.task] && ![TaskState.DONE, TaskState.REVIEW, TaskState.DROPPED].includes(room.tasks[r.task].state);
+
 // The same run another way: a coding run carries on with another model or a
 // steer; a turn is asked again and says what it would have done.
 function Fork(p: { r: Run }) {
@@ -152,24 +155,24 @@ function Fork(p: { r: Run }) {
   const [steer, setSteer] = createSignal("");
   const [msg, setMsg] = createSignal("");
   const coding = () => p.r.kind === RunKind.CODING;
-  const task = () => room.tasks[p.r.task];
-  const may = () => p.r.kind === RunKind.MODEL_CALL ? p.r.end > 0 : coding() && !!task() && ![TaskState.DONE, TaskState.REVIEW, TaskState.DROPPED].includes(task()!.state);
+  const may = () => p.r.kind === RunKind.MODEL_CALL ? p.r.end > 0 : canFork(p.r);
+  createEffect(() => { p.r.id; setFromStep(0); });
   const tries = () => room.runOrder.map((id) => room.runs[id]).filter((r) => r.forkedFrom === p.r.id);
   async function go() {
-    const r = await command({ case: "forkRun", value: { runId: p.r.id, fromStep: 0, model: model() || p.r.model, steer: steer() } });
+    const r = await command({ case: "forkRun", value: { runId: p.r.id, fromStep: coding() ? fromStep() : 0, model: model() || p.r.model, steer: steer() } });
     setMsg(r.ok ? (coding() ? "It stops at its next step and carries on this way." : "") : r.message);
-    if (r.ok) setSteer("");
+    if (r.ok) { setSteer(""); setFromStep(0); }
   }
   return (
     <Show when={may() || tries().length}>
-      <section><span class="lbl">{coding() ? "Carry on another way" : "Ask again another way"}</span>
+      <section><span class="lbl">{coding() ? (fromStep() ? `Go back to step ${fromStep()} and carry on` : "Carry on another way") : "Ask again another way"}</span>
         <Show when={may()}>
           <div class="forkbox">
             <select aria-label="Model" onChange={(e) => setModel(e.currentTarget.value)}><For each={offered().filter((o) => !coding() || o.provider === "anthropic")}>{(o) => <option value={o.id} selected={o.id === (model() || p.r.model)}>{o.name}</option>}</For></select>
             <input aria-label="A steer, if any" placeholder="a steer, if any" value={steer()} onInput={(e) => setSteer(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
             <button class="chip" onClick={go}>{coding() ? "Carry on" : "Ask"}</button>
           </div>
-          <p class="hintline">{msg() || (coding() ? "From where it is now, with everything it remembers." : "From exactly what it was shown. It only says what it would do, and nothing in the room changes.")}</p>
+          <p class="hintline">{msg() || (coding() ? (fromStep() ? "The files and the conversation go back to just after that step. What came later on this task is undone." : "From where it is now, with everything it remembers. Or pick a step above to go back to.") : "From exactly what it was shown. It only says what it would do, and nothing in the room changes.")}</p>
         </Show>
         <For each={tries()}>{(r) => (
           <div class="tried"><p class="m">{shortModel(r.model)} · {r.end ? `${money(r.cost)} · ${dur(r.end - r.start)}` : "thinking…"}</p><Said text={r.summary || r.writing} /></div>

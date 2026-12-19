@@ -28,13 +28,16 @@ const preset: Record<number, { name: string; provider: Provider; model: string; 
   [Role.REVIEWER]: { name: "Rowan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 200_000, budget: 5 },
 };
 
-type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number; instructions: string; tools: string[] };
-const draftOf = (m: Member): Draft => ({ id: m.id, name: m.name, role: m.role, provider: m.provider, model: m.model, effort: m.effort, budget: m.budget, ctxCap: m.ctxCap, instructions: m.instructions, tools: m.tools });
+type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number; instructions: string; tools: string[]; helperModel: string; helperEffort: Effort };
+const draftOf = (m: Member): Draft => ({ id: m.id, name: m.name, role: m.role, provider: m.provider, model: m.model, effort: m.effort, budget: m.budget, ctxCap: m.ctxCap, instructions: m.instructions, tools: m.tools, helperModel: m.helperModel, helperEffort: m.helperEffort });
+
+const providerOf = (model: string) => (!model ? Provider.UNSPECIFIED : model.startsWith("claude-") ? Provider.ANTHROPIC : Provider.OPENAI);
+const helpersOf = (x: { helperModel: string; helperEffort: Effort }) => ({ helperModel: x.helperModel, helperEffort: x.helperModel ? x.helperEffort : Effort.UNSPECIFIED, helperProvider: providerOf(x.helperModel) });
 
 /** A member as orchyd takes it. */
 export const configOf = (m: Member) => ({
   name: m.name, role: m.role, provider: m.provider, model: m.model, effort: effortsFor(m.model).some(([e]) => e === m.effort) ? m.effort : Effort.MEDIUM,
-  budget: { micros: BigInt(Math.round(m.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(m.ctxCap)), parentId: "", instructions: m.instructions, tools: m.tools,
+  budget: { micros: BigInt(Math.round(m.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(m.ctxCap)), parentId: "", instructions: m.instructions, tools: m.tools, ...helpersOf(m),
 });
 
 // The crew editor: change anyone's name, role, model, effort, budget and
@@ -50,7 +53,7 @@ export default function CrewEditor() {
     if (present()?.openai && (role === Role.TECH_LEAD || role === Role.REVIEWER)) Object.assign(p, { provider: Provider.OPENAI, model: first[Provider.OPENAI] });
     const taken = members().some((m) => m.id === p.name.toLowerCase());
     const name = taken ? `${roleName[role]} ${members().filter((m) => m.role === role).length + 1}` : p.name;
-    setAdding({ id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap, instructions: "", tools: [] });
+    setAdding({ id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap, instructions: "", tools: [], helperModel: "", helperEffort: Effort.UNSPECIFIED });
   };
 
   return (
@@ -97,7 +100,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
     const res = await command({ case: "upsertMember", value: { memberId: id, config: {
       name: x.name.trim(), role: x.role, provider: x.provider, model: x.model.trim(), effort: x.effort,
       budget: { micros: BigInt(Math.round(x.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(x.ctxCap)), parentId: "",
-      instructions: x.instructions.trim(), tools: x.tools,
+      instructions: x.instructions.trim(), tools: x.tools, ...helpersOf(x),
     } } });
     setMsg({ ok: res.ok, text: res.ok ? "Saved. Their next call uses it." : res.message });
     if (res.ok) p.onDone?.();
@@ -157,6 +160,18 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
           <input type="number" min="0" step="1000" value={d().ctxCap} placeholder="session's own" onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
           <Show when={!d().ctxCap}><span class="hintline">0 = the coding session manages its own</span></Show>
         </label>
+        <Show when={d().role !== Role.DIRECTOR}>
+          <label class="wide">Helpers run on
+            <span class="pair">
+              <select value={d().helperModel} onChange={(e) => change({ helperModel: e.currentTarget.value, helperEffort: e.currentTarget.value ? Effort.MEDIUM : Effort.UNSPECIFIED })}>
+                <option value="" selected={!d().helperModel}>the same as {d().name || "them"}</option>
+                <For each={offered().filter((m) => d().role !== Role.ENGINEER || m.provider === "anthropic")}>{(m) => <option value={m.id} selected={m.id === d().helperModel}>{m.name}</option>}</For>
+              </select>
+              <Show when={d().helperModel}><select aria-label="Helpers' effort" value={d().helperEffort} onChange={(e) => set("helperEffort", Number(e.currentTarget.value) as Effort)}>
+                <For each={effortsFor(d().helperModel)}>{([e, label]) => <option value={e} selected={e === d().helperEffort}>{label}</option>}</For></select></Show>
+            </span>
+          </label>
+        </Show>
         <label class="wide">Your own instructions
           <textarea rows="2" maxlength="8000" placeholder="Anything they in particular should always do" value={d().instructions} onInput={(e) => set("instructions", e.currentTarget.value)} />
           <Show when={d().tools.length}><span class="hintline">Limited to these tools, by its crew file: {d().tools.join(", ")}.</span></Show>

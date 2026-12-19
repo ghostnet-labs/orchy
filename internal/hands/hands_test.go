@@ -389,3 +389,29 @@ func TestEachTaskHasItsOwnMachine(t *testing.T) {
 		t.Errorf("T-1 lost its machine: %s", got)
 	}
 }
+
+func TestARunGoesBackToAnEarlierStep(t *testing.T) {
+	h, _, _ := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	run := func(id, prompt string, back Point) (said []string) {
+		j := job(id, prompt)
+		j.Back = back
+		if _, err := h.Code(ctx, j, func(ev Event) { said = append(said, ev.Text+strings.TrimSpace(ev.Output)) }); err != nil {
+			t.Fatal(err)
+		}
+		return said
+	}
+	run("r1", "RUN echo two > a.txt; echo new > b.txt\nRUN git add -A; git commit -qm later; echo three > a.txt\nRUN rm b.txt", Point{})
+	got := strings.Join(run("r2", "SESSION\nRUN cat a.txt b.txt; git log --oneline | wc -l; git status --porcelain | wc -l", Point{"r1", 1}), "|")
+	if !strings.Contains(got, "resumed at u1, apart") || !strings.Contains(strings.Join(strings.Fields(got), " "), "two new 1 2") {
+		t.Errorf("after step 1: %q", got)
+	}
+	got = strings.Join(run("r3", "SESSION\nRUN cat a.txt b.txt; git log --oneline | wc -l", Point{"r1", 2}), "|")
+	if !strings.Contains(strings.Join(strings.Fields(got), " "), "three new 2") {
+		t.Errorf("after step 2: %q", got)
+	}
+	if got := strings.Join(run("r4", "SESSION", Point{"r1", 9}), "|"); !strings.Contains(got, "isn't kept any more") {
+		t.Errorf("a step there never was: %q", got)
+	}
+}

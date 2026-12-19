@@ -42,8 +42,14 @@ func TestACodingRunCarriesOnWithAnotherModel(t *testing.T) {
 	s := workshop(t, b, model.NewFake(model.Says("ok")), nil, 5, "kai: parse")
 	run := s.until("Kai", 1, func(ev *pb.Event) bool { return ev.GetRunStarted().GetKind() == pb.RunKind_RUN_KIND_CODING }).RunId
 	b.count(s.ctx, 1)
-	s.add(person, &pb.Event{RunId: run, Body: &pb.Event_RunForked{RunForked: &pb.RunForked{NewRunId: "x", Model: "claude-fable-5-2", Steer: "use a table"}}})
+	s.add(person, &pb.Event{RunId: run, Body: &pb.Event_RunForked{RunForked: &pb.RunForked{NewRunId: "x", Model: "claude-fable-5-2", Steer: "use a table", FromStep: 1}}})
 	s.until("T-1 handed in", 1, became("T-1", pb.TaskState_TASK_STATE_REVIEW))
+	if j := b.jobs[1]; j.Back != (hands.Point{Run: run, Step: 1}) || b.jobs[0].Back != (hands.Point{}) {
+		t.Errorf("went back to %+v", j.Back)
+	}
+	if st := fold(s.events()); st.tasks[0].back != (hands.Point{}) {
+		t.Error("the next run would go back again")
+	}
 	if j := b.jobs[1]; j.Model != "claude-fable-5-2" || !strings.Contains(j.Prompt, "use a table") || b.jobs[0].Model != "claude-opus-5-5" {
 		t.Errorf("carried on with %s:\n%s", j.Model, j.Prompt)
 	}

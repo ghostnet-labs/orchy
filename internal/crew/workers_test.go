@@ -175,3 +175,28 @@ func (g *gated) Complete(ctx context.Context, r *model.Request) (*model.Response
 		return nil, ctx.Err()
 	}
 }
+
+func TestHelpersHaveTheirOwnModelAndTheTechLeadGetsThemToo(t *testing.T) {
+	gate := make(chan struct{})
+	quinn := &gated{open: gate, then: model.NewFake(model.Repeat(model.Calls("q", noReply, map[string]any{"why": "-"}), 6)...)}
+	s := workshop(t, &bench{}, model.NewFake(), model.NewFake(), 5)
+	s.stop()
+	withHelpers(s, 1)
+	s.add(person, &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: "quinn", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_ANTHROPIC,
+		Model: "claude-opus-5-5", Effort: pb.Effort_EFFORT_HIGH, HelperProvider: pb.Provider_PROVIDER_ANTHROPIC, HelperModel: "claude-sonnet-5-5", HelperEffort: pb.Effort_EFFORT_LOW}}}})
+	s.begin = func(ctx context.Context) error {
+		c := New(s.r, func(pb.Provider) (model.Provider, error) { return quinn, nil })
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { return &bench{office: o} }
+		return c.Run(ctx)
+	}
+	s.start()
+	for _, id := range []string{"T-1", "T-2"} {
+		s.add("morgan", &pb.Event{TaskId: id, Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: id, GoalId: "g1", OwnerId: "kai", Title: "build " + id}}})
+	}
+	s.until("Quinn on one", 1, func(ev *pb.Event) bool { return ev.GetRunStarted().GetMemberId() == "quinn" })
+	x := s.until("a helper on the other", 1, func(ev *pb.Event) bool { return ev.GetRunStarted().GetMemberId() == "quinn.1" }).GetRunStarted()
+	if x.Model != "claude-sonnet-5-5" || x.Effort != pb.Effort_EFFORT_LOW {
+		t.Errorf("the helper runs on %s at %v", x.Model, x.Effort)
+	}
+	close(gate)
+}

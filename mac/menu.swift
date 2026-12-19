@@ -59,7 +59,7 @@ final class Bar: NSObject, NSMenuDelegate {
             let state = room.paused ? "paused" : !room.waiting.isEmpty ? "waiting on you" : room.busy > 0 ? "\(room.busy) at work" : "idle"
             let progress = room.total > 0 ? ", \(room.done) of \(room.total) tasks" : ""
             add(menu, "\(room.name): \(state)\(room.behind ? ", behind" : "")\(progress), \(String(format: "$%.2f", room.spent)) today", room.id)
-            for card in room.waiting { add(menu, "    ▸ " + card.summary.prefix(70), room.id) }
+            for card in room.waiting { add(menu, "    ▸ " + card.summary.prefix(70) + (card.summary.count > 70 ? "…" : ""), room.id) }
         }
         menu.addItem(.separator())
         let all = !rooms.isEmpty && rooms.allSatisfy(\.paused)

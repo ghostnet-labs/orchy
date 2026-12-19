@@ -540,8 +540,11 @@ type StartHarness struct {
 	WritablePaths []string `protobuf:"bytes,8,rep,name=writable_paths,json=writablePaths,proto3" json:"writable_paths,omitempty"`
 	// Resume a previous session on this task, if any.
 	ResumeSessionId string `protobuf:"bytes,9,opt,name=resume_session_id,json=resumeSessionId,proto3" json:"resume_session_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Go back to just after a step of an earlier run: its conversation and files.
+	BackToRun     string `protobuf:"bytes,10,opt,name=back_to_run,json=backToRun,proto3" json:"back_to_run,omitempty"`
+	BackToStep    int32  `protobuf:"varint,11,opt,name=back_to_step,json=backToStep,proto3" json:"back_to_step,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartHarness) Reset() {
@@ -635,6 +638,20 @@ func (x *StartHarness) GetResumeSessionId() string {
 		return x.ResumeSessionId
 	}
 	return ""
+}
+
+func (x *StartHarness) GetBackToRun() string {
+	if x != nil {
+		return x.BackToRun
+	}
+	return ""
+}
+
+func (x *StartHarness) GetBackToStep() int32 {
+	if x != nil {
+		return x.BackToStep
+	}
+	return 0
 }
 
 type SteerHarness struct {
@@ -896,7 +913,7 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"\x11interrupt_harness\x18\f \x01(\v2\x1a.orchy.v1.InterruptHarnessH\x00R\x10interruptHarness\x12$\n" +
 	"\x04exec\x18\r \x01(\v2\x0e.orchy.v1.ExecH\x00R\x04exec\x121\n" +
 	"\tkill_exec\x18\x0e \x01(\v2\x12.orchy.v1.KillExecH\x00R\bkillExecB\a\n" +
-	"\x05frameJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x11\x10\x12\"\xbf\x02\n" +
+	"\x05frameJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x11\x10\x12\"\x81\x03\n" +
 	"\fStartHarness\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
 	"\bworktree\x18\x02 \x01(\tR\bworktree\x12\x14\n" +
@@ -907,7 +924,11 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"taskPrompt\x12#\n" +
 	"\rallowed_tools\x18\a \x03(\tR\fallowedTools\x12%\n" +
 	"\x0ewritable_paths\x18\b \x03(\tR\rwritablePaths\x12*\n" +
-	"\x11resume_session_id\x18\t \x01(\tR\x0fresumeSessionId\"9\n" +
+	"\x11resume_session_id\x18\t \x01(\tR\x0fresumeSessionId\x12\x1e\n" +
+	"\vback_to_run\x18\n" +
+	" \x01(\tR\tbackToRun\x12 \n" +
+	"\fback_to_step\x18\v \x01(\x05R\n" +
+	"backToStep\"9\n" +
 	"\fSteerHarness\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\")\n" +

@@ -137,8 +137,11 @@ func (c *Crew) fork(ev *pb.Event) {
 		return
 	}
 	how := "Carry on from where it is."
+	if x.FromStep > 0 {
+		how = fmt.Sprintf("The person had you go back to just after step %d of an earlier run. The checkout is as it was then, and what came later is undone.", x.FromStep)
+	}
 	if x.Steer != "" {
-		how = "The person wants it done differently from here: " + x.Steer
+		how += " They want it done differently from here: " + x.Steer
 	}
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()

@@ -2059,8 +2059,12 @@ type MemberConfig struct {
 	ContextCapTokens int64                  `protobuf:"varint,9,opt,name=context_cap_tokens,json=contextCapTokens,proto3" json:"context_cap_tokens,omitempty"`
 	ParentId         string                 `protobuf:"bytes,10,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
 	Instructions     string                 `protobuf:"bytes,11,opt,name=instructions,proto3" json:"instructions,omitempty"` // the person's own words, added to its role's prompt
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// What its helpers run on; unset for the same as it.
+	HelperProvider Provider `protobuf:"varint,12,opt,name=helper_provider,json=helperProvider,proto3,enum=orchy.v1.Provider" json:"helper_provider,omitempty"`
+	HelperModel    string   `protobuf:"bytes,13,opt,name=helper_model,json=helperModel,proto3" json:"helper_model,omitempty"`
+	HelperEffort   Effort   `protobuf:"varint,14,opt,name=helper_effort,json=helperEffort,proto3,enum=orchy.v1.Effort" json:"helper_effort,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MemberConfig) Reset() {
@@ -2168,6 +2172,27 @@ func (x *MemberConfig) GetInstructions() string {
 		return x.Instructions
 	}
 	return ""
+}
+
+func (x *MemberConfig) GetHelperProvider() Provider {
+	if x != nil {
+		return x.HelperProvider
+	}
+	return Provider_PROVIDER_UNSPECIFIED
+}
+
+func (x *MemberConfig) GetHelperModel() string {
+	if x != nil {
+		return x.HelperModel
+	}
+	return ""
+}
+
+func (x *MemberConfig) GetHelperEffort() Effort {
+	if x != nil {
+		return x.HelperEffort
+	}
+	return Effort_EFFORT_UNSPECIFIED
 }
 
 type MemberJoined struct {
@@ -5292,6 +5317,7 @@ type RunForked struct {
 	NewRunId      string                 `protobuf:"bytes,1,opt,name=new_run_id,json=newRunId,proto3" json:"new_run_id,omitempty"`
 	Model         string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
 	Steer         string                 `protobuf:"bytes,3,opt,name=steer,proto3" json:"steer,omitempty"`
+	FromStep      int32                  `protobuf:"varint,4,opt,name=from_step,json=fromStep,proto3" json:"from_step,omitempty"` // a coding run goes back to just after this step; 0 for where it is
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5345,6 +5371,13 @@ func (x *RunForked) GetSteer() string {
 		return x.Steer
 	}
 	return ""
+}
+
+func (x *RunForked) GetFromStep() int32 {
+	if x != nil {
+		return x.FromStep
+	}
+	return 0
 }
 
 type BudgetExceeded struct {
@@ -5990,7 +6023,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x0eBriefRequested\x12\x1b\n" +
 	"\tsince_seq\x18\x01 \x01(\x03R\bsinceSeq\"-\n" +
 	"\x0fRoomPrioritySet\x12\x1a\n" +
-	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\x83\x03\n" +
+	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\x9a\x04\n" +
 	"\fMemberConfig\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x0e.orchy.v1.RoleR\x04role\x12.\n" +
@@ -6004,7 +6037,10 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x12context_cap_tokens\x18\t \x01(\x03R\x10contextCapTokens\x12\x1b\n" +
 	"\tparent_id\x18\n" +
 	" \x01(\tR\bparentId\x12\"\n" +
-	"\finstructions\x18\v \x01(\tR\finstructions\"[\n" +
+	"\finstructions\x18\v \x01(\tR\finstructions\x12;\n" +
+	"\x0fhelper_provider\x18\f \x01(\x0e2\x12.orchy.v1.ProviderR\x0ehelperProvider\x12!\n" +
+	"\fhelper_model\x18\r \x01(\tR\vhelperModel\x125\n" +
+	"\rhelper_effort\x18\x0e \x01(\x0e2\x10.orchy.v1.EffortR\fhelperEffort\"[\n" +
 	"\fMemberJoined\x12\x1b\n" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12.\n" +
 	"\x06config\x18\x02 \x01(\v2\x16.orchy.v1.MemberConfigR\x06config\"\\\n" +
@@ -6247,12 +6283,13 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\rlines_removed\x18\b \x01(\x05R\flinesRemoved\"d\n" +
 	"\x0fRunCostRecorded\x12#\n" +
 	"\x04cost\x18\x01 \x01(\v2\x0f.orchy.v1.MoneyR\x04cost\x12,\n" +
-	"\x06tokens\x18\x02 \x01(\v2\x14.orchy.v1.TokenUsageR\x06tokens\"U\n" +
+	"\x06tokens\x18\x02 \x01(\v2\x14.orchy.v1.TokenUsageR\x06tokens\"r\n" +
 	"\tRunForked\x12\x1c\n" +
 	"\n" +
 	"new_run_id\x18\x01 \x01(\tR\bnewRunId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x14\n" +
-	"\x05steer\x18\x03 \x01(\tR\x05steer\"v\n" +
+	"\x05steer\x18\x03 \x01(\tR\x05steer\x12\x1b\n" +
+	"\tfrom_step\x18\x04 \x01(\x05R\bfromStep\"v\n" +
 	"\x0eBudgetExceeded\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12'\n" +
 	"\x06budget\x18\x02 \x01(\v2\x0f.orchy.v1.MoneyR\x06budget\x12%\n" +
@@ -6500,51 +6537,53 @@ var file_orchy_v1_events_proto_depIdxs = []int32{
 	81,  // 72: orchy.v1.MemberConfig.provider:type_name -> orchy.v1.Provider
 	82,  // 73: orchy.v1.MemberConfig.effort:type_name -> orchy.v1.Effort
 	78,  // 74: orchy.v1.MemberConfig.budget:type_name -> orchy.v1.Money
-	16,  // 75: orchy.v1.MemberJoined.config:type_name -> orchy.v1.MemberConfig
-	16,  // 76: orchy.v1.MemberUpdated.config:type_name -> orchy.v1.MemberConfig
-	83,  // 77: orchy.v1.MemberStateChanged.state:type_name -> orchy.v1.MemberState
-	16,  // 78: orchy.v1.SubagentStarted.config:type_name -> orchy.v1.MemberConfig
-	84,  // 79: orchy.v1.SubagentFinished.result:type_name -> orchy.v1.RunResult
-	85,  // 80: orchy.v1.QueueItemAdded.estimate:type_name -> orchy.v1.Estimate
-	78,  // 81: orchy.v1.QueueItemAdded.cost_estimate:type_name -> orchy.v1.Money
-	78,  // 82: orchy.v1.GoalStarted.budget:type_name -> orchy.v1.Money
-	0,   // 83: orchy.v1.GoalStateChanged.state:type_name -> orchy.v1.GoalState
-	78,  // 84: orchy.v1.GoalBudgetChanged.budget:type_name -> orchy.v1.Money
-	85,  // 85: orchy.v1.Contract.estimate:type_name -> orchy.v1.Estimate
-	31,  // 86: orchy.v1.TaskCreated.contract:type_name -> orchy.v1.Contract
-	31,  // 87: orchy.v1.TaskContractSet.contract:type_name -> orchy.v1.Contract
-	86,  // 88: orchy.v1.TaskStateChanged.state:type_name -> orchy.v1.TaskState
-	31,  // 89: orchy.v1.TaskRescoped.contract:type_name -> orchy.v1.Contract
-	85,  // 90: orchy.v1.TaskBehind.estimate:type_name -> orchy.v1.Estimate
-	85,  // 91: orchy.v1.TaskBehind.actual:type_name -> orchy.v1.Estimate
-	87,  // 92: orchy.v1.MessagePosted.kind:type_name -> orchy.v1.MessageKind
-	77,  // 93: orchy.v1.StatusPosted.eta:type_name -> google.protobuf.Timestamp
-	45,  // 94: orchy.v1.EscalationRaised.brief:type_name -> orchy.v1.Brief
-	88,  // 95: orchy.v1.ApprovalRequested.gate:type_name -> orchy.v1.Gate
-	78,  // 96: orchy.v1.ApprovalRequested.cost:type_name -> orchy.v1.Money
-	54,  // 97: orchy.v1.ApprovalRequested.pull_request:type_name -> orchy.v1.PullRequest
-	1,   // 98: orchy.v1.ApprovalAnswered.answer:type_name -> orchy.v1.ApprovalAnswer
-	88,  // 99: orchy.v1.GateExecuted.gate:type_name -> orchy.v1.Gate
-	2,   // 100: orchy.v1.PullRequestChanged.state:type_name -> orchy.v1.PullRequestState
-	89,  // 101: orchy.v1.RunStarted.kind:type_name -> orchy.v1.RunKind
-	81,  // 102: orchy.v1.RunStarted.provider:type_name -> orchy.v1.Provider
-	82,  // 103: orchy.v1.RunStarted.effort:type_name -> orchy.v1.Effort
-	77,  // 104: orchy.v1.RunStep.started:type_name -> google.protobuf.Timestamp
-	84,  // 105: orchy.v1.RunFinished.result:type_name -> orchy.v1.RunResult
-	90,  // 106: orchy.v1.RunFinished.tokens:type_name -> orchy.v1.TokenUsage
-	78,  // 107: orchy.v1.RunFinished.cost:type_name -> orchy.v1.Money
-	78,  // 108: orchy.v1.RunCostRecorded.cost:type_name -> orchy.v1.Money
-	90,  // 109: orchy.v1.RunCostRecorded.tokens:type_name -> orchy.v1.TokenUsage
-	78,  // 110: orchy.v1.BudgetExceeded.budget:type_name -> orchy.v1.Money
-	78,  // 111: orchy.v1.BudgetExceeded.spent:type_name -> orchy.v1.Money
-	3,   // 112: orchy.v1.LimitHit.limit:type_name -> orchy.v1.Limit
-	79,  // 113: orchy.v1.VmStarted.isolation:type_name -> orchy.v1.Isolation
-	4,   // 114: orchy.v1.BrowserHandover.reason:type_name -> orchy.v1.HandoverReason
-	115, // [115:115] is the sub-list for method output_type
-	115, // [115:115] is the sub-list for method input_type
-	115, // [115:115] is the sub-list for extension type_name
-	115, // [115:115] is the sub-list for extension extendee
-	0,   // [0:115] is the sub-list for field type_name
+	81,  // 75: orchy.v1.MemberConfig.helper_provider:type_name -> orchy.v1.Provider
+	82,  // 76: orchy.v1.MemberConfig.helper_effort:type_name -> orchy.v1.Effort
+	16,  // 77: orchy.v1.MemberJoined.config:type_name -> orchy.v1.MemberConfig
+	16,  // 78: orchy.v1.MemberUpdated.config:type_name -> orchy.v1.MemberConfig
+	83,  // 79: orchy.v1.MemberStateChanged.state:type_name -> orchy.v1.MemberState
+	16,  // 80: orchy.v1.SubagentStarted.config:type_name -> orchy.v1.MemberConfig
+	84,  // 81: orchy.v1.SubagentFinished.result:type_name -> orchy.v1.RunResult
+	85,  // 82: orchy.v1.QueueItemAdded.estimate:type_name -> orchy.v1.Estimate
+	78,  // 83: orchy.v1.QueueItemAdded.cost_estimate:type_name -> orchy.v1.Money
+	78,  // 84: orchy.v1.GoalStarted.budget:type_name -> orchy.v1.Money
+	0,   // 85: orchy.v1.GoalStateChanged.state:type_name -> orchy.v1.GoalState
+	78,  // 86: orchy.v1.GoalBudgetChanged.budget:type_name -> orchy.v1.Money
+	85,  // 87: orchy.v1.Contract.estimate:type_name -> orchy.v1.Estimate
+	31,  // 88: orchy.v1.TaskCreated.contract:type_name -> orchy.v1.Contract
+	31,  // 89: orchy.v1.TaskContractSet.contract:type_name -> orchy.v1.Contract
+	86,  // 90: orchy.v1.TaskStateChanged.state:type_name -> orchy.v1.TaskState
+	31,  // 91: orchy.v1.TaskRescoped.contract:type_name -> orchy.v1.Contract
+	85,  // 92: orchy.v1.TaskBehind.estimate:type_name -> orchy.v1.Estimate
+	85,  // 93: orchy.v1.TaskBehind.actual:type_name -> orchy.v1.Estimate
+	87,  // 94: orchy.v1.MessagePosted.kind:type_name -> orchy.v1.MessageKind
+	77,  // 95: orchy.v1.StatusPosted.eta:type_name -> google.protobuf.Timestamp
+	45,  // 96: orchy.v1.EscalationRaised.brief:type_name -> orchy.v1.Brief
+	88,  // 97: orchy.v1.ApprovalRequested.gate:type_name -> orchy.v1.Gate
+	78,  // 98: orchy.v1.ApprovalRequested.cost:type_name -> orchy.v1.Money
+	54,  // 99: orchy.v1.ApprovalRequested.pull_request:type_name -> orchy.v1.PullRequest
+	1,   // 100: orchy.v1.ApprovalAnswered.answer:type_name -> orchy.v1.ApprovalAnswer
+	88,  // 101: orchy.v1.GateExecuted.gate:type_name -> orchy.v1.Gate
+	2,   // 102: orchy.v1.PullRequestChanged.state:type_name -> orchy.v1.PullRequestState
+	89,  // 103: orchy.v1.RunStarted.kind:type_name -> orchy.v1.RunKind
+	81,  // 104: orchy.v1.RunStarted.provider:type_name -> orchy.v1.Provider
+	82,  // 105: orchy.v1.RunStarted.effort:type_name -> orchy.v1.Effort
+	77,  // 106: orchy.v1.RunStep.started:type_name -> google.protobuf.Timestamp
+	84,  // 107: orchy.v1.RunFinished.result:type_name -> orchy.v1.RunResult
+	90,  // 108: orchy.v1.RunFinished.tokens:type_name -> orchy.v1.TokenUsage
+	78,  // 109: orchy.v1.RunFinished.cost:type_name -> orchy.v1.Money
+	78,  // 110: orchy.v1.RunCostRecorded.cost:type_name -> orchy.v1.Money
+	90,  // 111: orchy.v1.RunCostRecorded.tokens:type_name -> orchy.v1.TokenUsage
+	78,  // 112: orchy.v1.BudgetExceeded.budget:type_name -> orchy.v1.Money
+	78,  // 113: orchy.v1.BudgetExceeded.spent:type_name -> orchy.v1.Money
+	3,   // 114: orchy.v1.LimitHit.limit:type_name -> orchy.v1.Limit
+	79,  // 115: orchy.v1.VmStarted.isolation:type_name -> orchy.v1.Isolation
+	4,   // 116: orchy.v1.BrowserHandover.reason:type_name -> orchy.v1.HandoverReason
+	117, // [117:117] is the sub-list for method output_type
+	117, // [117:117] is the sub-list for method input_type
+	117, // [117:117] is the sub-list for extension type_name
+	117, // [117:117] is the sub-list for extension extendee
+	0,   // [0:117] is the sub-list for field type_name
 }
 
 func init() { file_orchy_v1_events_proto_init() }

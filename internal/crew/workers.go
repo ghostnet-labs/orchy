@@ -183,6 +183,12 @@ func (c *Crew) join(ctx context.Context, lead *member, id, task string) error {
 	cfg := proto.CloneOf(lead.cfg)
 	cfg.Name += "·" + id[strings.LastIndex(id, ".")+1:]
 	cfg.Role, cfg.ParentId = pb.Role_ROLE_SUBAGENT, lead.id
+	if m := lead.cfg.GetHelperModel(); m != "" {
+		cfg.Model, cfg.Provider = m, lead.cfg.HelperProvider
+	}
+	if e := lead.cfg.GetHelperEffort(); e != pb.Effort_EFFORT_UNSPECIFIED {
+		cfg.Effort = e
+	}
 	ev := &pb.Event{ActorId: lead.id, TaskId: task, Body: &pb.Event_SubagentStarted{SubagentStarted: &pb.SubagentStarted{SubagentId: id, ParentId: lead.id, TaskId: task, Config: cfg}}}
 	got, err := c.room.Append(ctx, ev)
 	if err == nil {
@@ -208,20 +214,21 @@ func (c *Crew) dismiss(ctx context.Context, id string) {
 	}
 }
 
-// reviewOf finds the task in a reason to wake that asks for a review.
-var reviewOf = regexp.MustCompile(`^- .* handed in (T-\d+) for review: `)
+// split finds the task in a reason to wake that a helper can take by itself: a
+// review to make, or a contract to write.
+var split = regexp.MustCompile(`^- (?:.* handed in (T-\d+) for review: |.* created (T-\d+), ".*", for .*\. Write its contract )`)
 
-// helpReview lets a Reviewer who is already on one review have helpers for the
-// others that wait.
-func (c *Crew) helpReview(ctx context.Context, m *member) error {
+// shareOut lets a Reviewer or Tech Lead who is already on one such thing have
+// helpers for the others that wait.
+func (c *Crew) shareOut(ctx context.Context, m *member) error {
 	s := c.now
 	if s.settings.GetHelpers() == 0 || c.alone() || m.stat == pb.MemberState_MEMBER_STATE_PAUSED {
 		return nil
 	}
 	var rest []string
-	first := c.busy[m.id] == nil // the Reviewer takes one itself
+	first := c.busy[m.id] == nil // it takes one itself
 	for _, why := range c.pending[m.id] {
-		x := reviewOf.FindStringSubmatch(why)
+		x := split.FindStringSubmatch(why)
 		id := ""
 		if x != nil && !first {
 			id = c.hire(s, m)
@@ -236,7 +243,7 @@ func (c *Crew) helpReview(ctx context.Context, m *member) error {
 		if over, err := c.overCap(ctx, s, m.id, ""); over || err != nil {
 			return err
 		}
-		if err := c.join(ctx, m, id, x[1]); err != nil {
+		if err := c.join(ctx, m, id, x[1]+x[2]); err != nil {
 			return err
 		}
 		c.start(ctx, id, func(wctx context.Context) {

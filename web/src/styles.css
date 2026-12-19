@@ -451,6 +451,12 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .goalcost b { font-weight: 500; }
 .goalcost .m { font-size: 11px; white-space: nowrap; }
 
+.here { background: none; border: 0; color: var(--blue); font: inherit; cursor: pointer; padding: 0 8px; opacity: 0; }
+.steps li:hover .here, .here:focus-visible, .here[aria-pressed="true"] { opacity: 1; }
+.here[aria-pressed="true"] { color: var(--lime); }
+.pair { display: flex; gap: 6px; }
+.pair select:first-child { flex: 1; min-width: 0; }
+
 /* What a run was shown, and trying it another way */
 .xray { display: flex; gap: 1px; height: 26px; border-radius: 5px; overflow: hidden; }
 .xray button { border: 0; padding: 0; min-width: 2px; cursor: pointer; opacity: .62; }

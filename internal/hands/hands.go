@@ -607,6 +607,14 @@ type Job struct {
 	Effort        pb.Effort
 	Role, Prompt  string
 	Author        string // the agent, if the person's clone names nobody
+	Back          Point  // where to go back to first, if anywhere
+}
+
+// Point is the moment just after a step of a coding run. Its machine keeps the
+// conversation and the files of each.
+type Point struct {
+	Run  string
+	Step int32
 }
 
 // where is a task's checkout inside the VM, relative to its home folder.
@@ -668,7 +676,7 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 		h.mu.Unlock()
 	}()
 	if err := h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_StartHarness{StartHarness: &pb.StartHarness{
-		RunId: job.Run, Worktree: strings.TrimSpace(home), Model: job.Model, Effort: job.Effort, SystemPrompt: job.Role, TaskPrompt: job.Prompt}}}); err != nil {
+		RunId: job.Run, Worktree: strings.TrimSpace(home), Model: job.Model, Effort: job.Effort, SystemPrompt: job.Role, TaskPrompt: job.Prompt, BackToRun: job.Back.Run, BackToStep: job.Back.Step}}}); err != nil {
 		return end, err
 	}
 	stop := ctx.Done()

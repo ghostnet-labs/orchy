@@ -79,6 +79,9 @@ message StartHarness {
   repeated string writable_paths = 8;
   // Resume a previous session on this task, if any.
   string resume_session_id = 9;
+  // Go back to just after a step of an earlier run: its conversation and files.
+  string back_to_run = 10;
+  int32 back_to_step = 11;
 }
 
 message SteerHarness {
