@@ -86,7 +86,7 @@ function Desk(p: { m: Member }) {
         )}</For>
       </div>
       <dl class="tallies"><div><dt class="lbl">Runs</dt><dd class="m">{runs().length}</dd></div><div><dt class="lbl">Tokens</dt><dd class="m">{tokens(tokensOf(runs()))}</dd></div><div><dt class="lbl">Today</dt><dd class="m">{money(costOf(runs()))}</dd></div></dl>
-      <div class="next"><span class="lbl">Next</span><p>{st()?.next || "Nothing planned"}</p></div>
+      <div class="next"><span class="lbl">Next</span><p>{(run() && st()?.next) || "Nothing planned"}</p></div>
       <form class="qadd" onSubmit={send}><input aria-label={`Message ${m().name}`} placeholder={`Message ${m().name}`} autocomplete="off" /><Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show></form>
     </section>
   );
