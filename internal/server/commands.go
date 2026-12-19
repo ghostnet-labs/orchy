@@ -43,7 +43,7 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		return &pb.CommandResult{Ok: true}
 	}
 	if x := cmd.GetSetDailyCap(); x != nil {
-		if err := s.saveLimit(dailyCap, x.GetLimit().GetMicros()); err != nil {
+		if err := s.SetDailyCap(x.GetLimit().GetMicros()); err != nil {
 			return &pb.CommandResult{Message: err.Error()}
 		}
 		return &pb.CommandResult{Ok: true}

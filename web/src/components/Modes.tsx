@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, goalSpent, goalTasks, now, progressOf, runOf, setPicked, spentToday, tokensPerMin } from "../lib/derive";
+import { agents, capToday, goalSpent, goalTasks, now, progressOf, runOf, setPicked, spentToday, tokensPerMin } from "../lib/derive";
 import { dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
@@ -49,7 +49,7 @@ function Gauge(p: { label: string; value: string; of: string; share: number; col
 // Cockpit: the room in five gauges, and a card for each agent.
 export function Cockpit() {
   const done = () => goalTasks().filter((t) => t.state === TaskState.DONE).length;
-  const cap = () => room.capMicros / 1e6;
+  const cap = () => capToday() / 1e6;
   const warn = (x: number) => (x > 0.85 ? "var(--amber)" : "var(--lime)");
   const busy = () => agents().filter((m) => m.state === MemberState.WORKING || m.state === MemberState.THINKING).length;
   const behind = () => goalTasks().filter((t) => t.behindMin > 0 && t.state !== TaskState.DONE).length;

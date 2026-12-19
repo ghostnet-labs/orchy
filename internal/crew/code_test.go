@@ -314,7 +314,7 @@ func TestAGoalsBudgetHoldsWorkUntilThePersonRaisesIt(t *testing.T) {
 	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){spend, handsIn}}
 	s := workshop(t, b, model.NewFake(model.Says("Done.")), nil, 1, "kai: parse")
 	card := s.until("the budget card", 1, func(ev *pb.Event) bool { return ev.GetApprovalRequested() != nil }).GetApprovalRequested()
-	if !strings.Contains(card.Summary, "used its $1.00 budget. Raise it to $1.50?") {
+	if !strings.Contains(card.Summary, "The goal has used up its $1.00 budget. Raise it?") || !strings.Contains(strings.Join(card.Options, ", "), "Raise it to $1.50, Raise it to $2.00") {
 		t.Errorf("card: %s", card.Summary)
 	}
 	if n := b.count(s.ctx, 1); n != 1 {

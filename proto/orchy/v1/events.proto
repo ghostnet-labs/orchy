@@ -97,6 +97,8 @@ message Event {
     // Spend and limits
     BudgetExceeded budget_exceeded = 110;
     LimitHit limit_hit = 111;
+    CapNear cap_near = 112;
+    DailyCapLifted daily_cap_lifted = 113;
 
     // VMs
     VmStarted vm_started = 120;
@@ -606,6 +608,20 @@ message BudgetExceeded {
   string scope = 1;
   Money budget = 2;
   Money spent = 3;
+}
+
+// Most of a spending limit is used, so the person is told before work stops.
+message CapNear {
+  string key = 1; // one limit, at one amount, on one day
+  string text = 2;
+  Money limit = 3;
+  Money spent = 4;
+}
+
+// The person raised a daily cap for the day of this event only.
+message DailyCapLifted {
+  string scope = 1; // "all" for every room together, "room", or "agent/" and a member's id
+  Money limit = 2;
 }
 
 enum Limit {

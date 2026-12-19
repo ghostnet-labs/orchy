@@ -287,10 +287,10 @@ fn top_bar(f: &mut Frame, app: &App, area: Rect) {
         let spent = r.spent_since(midnight);
         if wide {
             right.extend([s("tok/min ", DIM), s(count(r.tokens_per_min(now)), FG), s("   cap ", DIM)]);
-            let share = if r.cap > 0.0 { spent / r.cap } else { 0.0 };
+            let share = if r.cap_today(midnight) > 0.0 { spent / r.cap_today(midnight) } else { 0.0 };
             right.extend(gauge(share, 14, if share > 0.85 { AMBER } else { LIME }, "█", "█"));
         }
-        right.push(s(format!(" {}/{} ", money(spent), round_money(r.cap)), FG));
+        right.push(s(format!(" {}/{} ", money(spent), round_money(r.cap_today(midnight))), FG));
         let here = r.waiting().count();
         let all = app.decisions().len() - here;
         match (here, all) {
@@ -332,7 +332,7 @@ fn top_bar(f: &mut Frame, app: &App, area: Rect) {
 
 fn totals(app: &App) -> (f64, f64) {
     let m = app.midnight();
-    (app.rooms.iter().map(|r| r.spent_since(m)).sum(), app.rooms.iter().map(|r| r.cap).sum())
+    (app.rooms.iter().map(|r| r.spent_since(m)).sum(), app.rooms.iter().map(|r| r.cap_today(m)).sum())
 }
 
 fn tab_line(f: &mut Frame, app: &App, area: Rect) {

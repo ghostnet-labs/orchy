@@ -121,6 +121,9 @@ func (s *Server) DailyCap() int64 {
 	return all[dailyCap]
 }
 
+// SetDailyCap changes it.
+func (s *Server) SetDailyCap(micros int64) error { return s.saveLimit(dailyCap, micros) }
+
 // SpentSince adds up what every real room has spent since a day began.
 func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64, err error) {
 	by, err := s.SpentBy(ctx, since)

@@ -2,7 +2,7 @@ import { For, Show, createMemo, createResource } from "solid-js";
 import { Provider, Role, RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { GoalState } from "../gen/orchy/v1/events_pb";
 import { command, models } from "../lib/conn";
-import { agents, now, spentToday } from "../lib/derive";
+import { agents, capToday, now, spentToday } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { configOf } from "./CrewEditor";
@@ -27,7 +27,7 @@ function sum(rs: Run[]) {
 // is doing, with another a click away.
 export default function Costs() {
   const [offered] = createResource(models, { initialValue: [] });
-  const cap = () => room.capMicros / 1e6;
+  const cap = () => capToday() / 1e6;
   const burn = () => runs().reduce((n, r) => (r.end > now() - 3_600_000 ? n + r.cost : n), 0);
   const capAt = () => {
     const left = cap() - spentToday();

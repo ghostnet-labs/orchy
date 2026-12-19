@@ -17,7 +17,7 @@ export default function Fleet() {
   const [dragging, setDragging] = createSignal("");
   const enter = (id: string) => { switchRoom(id); setView(home()); };
   const sum = (f: (r: RoomSummary) => number) => rooms().reduce((n, r) => n + f(r), 0);
-  const limit = () => all()?.limit ?? 0;
+  const limit = () => all()?.today ?? 0;
   const hour = () => sum((r) => r.hour);
   // When the cap is reached if the last hour goes on; only worth saying for today.
   const capAt = () => {

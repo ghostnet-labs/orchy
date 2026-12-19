@@ -1,7 +1,11 @@
 package crew
 
 import (
+	"cmp"
 	"context"
+	"maps"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,12 +17,16 @@ import (
 type Governor struct {
 	// Cap is what all rooms may spend in a day, in micro-dollars; 0 for no cap.
 	Cap func() int64
+	// SetCap changes it for good, at the person's word; nil if nothing can.
+	SetCap func(micros int64) error
 
-	mu    sync.Mutex
-	day   time.Time
-	spent map[string]int64 // today, by room
-	until map[pb.Provider]time.Time
-	rooms map[string]place
+	mu     sync.Mutex
+	raised lift            // what the person raised it to for one day
+	said   map[string]bool // what one room has told the person for them all
+	day    time.Time
+	spent  map[string]int64 // today, by room
+	until  map[pb.Provider]time.Time
+	rooms  map[string]place
 }
 
 // place is a room's among the others.
@@ -38,7 +46,59 @@ func NewGovernor(spentToday map[string]int64, cap func() int64) *Governor {
 	if spentToday == nil {
 		spentToday = map[string]int64{}
 	}
-	return &Governor{Cap: cap, day: today0(time.Now()), spent: spentToday, until: map[pb.Provider]time.Time{}, rooms: map[string]place{}}
+	return &Governor{Cap: cap, day: today0(time.Now()), spent: spentToday, until: map[pb.Provider]time.Time{}, rooms: map[string]place{}, said: map[string]bool{}}
+}
+
+// limit is the cap as it is today, raised or not; 0 for none.
+func (g *Governor) limit() int64 {
+	usual := g.Cap()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if usual > 0 && g.raised.day.Equal(today0(time.Now())) {
+		return max(usual, g.raised.micros)
+	}
+	return usual
+}
+
+// Today is the cap as it is today, for showing.
+func (g *Governor) Today() int64 { return g.limit() }
+
+func (g *Governor) lift(day time.Time, micros int64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if day.After(g.raised.day) || (day.Equal(g.raised.day) && micros > g.raised.micros) {
+		g.raised = lift{day, micros}
+	}
+}
+
+// first reports whether no room has said this yet, and that this one will.
+func (g *Governor) first(what string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	was := g.said[what]
+	g.said[what] = true
+	return !was
+}
+
+// byRoom is what each room has spent today, most first.
+func (g *Governor) byRoom() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	ids := slices.SortedFunc(maps.Keys(g.spent), func(a, b string) int { return cmp.Or(cmp.Compare(g.spent[b], g.spent[a]), cmp.Compare(a, b)) })
+	var out []string
+	for _, id := range ids {
+		name := g.rooms[id].name
+		if name == "" {
+			name = id
+		}
+		if id == "" {
+			name = "rooms deleted since"
+		}
+		if g.spent[id] > 0 {
+			out = append(out, name+" "+dollars(g.spent[id]))
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // set says where a room stands; gone, that it is no longer worked.
@@ -79,7 +139,7 @@ func (g *Governor) add(room string, micros int64) {
 // it. Part of the cap is kept for the room the person put first. kept names it.
 func (g *Governor) today(room string) (limit, spent int64, kept string) {
 	g.add(room, 0)
-	limit = g.Cap()
+	limit = g.limit()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, n := range g.spent {

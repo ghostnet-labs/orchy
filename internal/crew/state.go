@@ -46,6 +46,8 @@ type state struct {
 	running            map[string]*spent // runs that haven't ended, with what they are known to have cost
 	ran                map[string]ran    // every run there has been
 	asked              map[string]int    // second opinions each member has had since their work last moved
+	lifted             map[string]lift   // daily caps the person raised for a day, by scope
+	warned             map[string]bool   // limits they were told are close
 	vmGoal             string            // the goal the room's VM was last made clean for
 	held               bool              // the person has the room's browser
 }
@@ -245,7 +247,7 @@ type spent struct {
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, ran: map[string]ran{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, ran: map[string]ran{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, lifted: map[string]lift{}, warned: map[string]bool{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -575,6 +577,13 @@ func (s *state) apply(ev *pb.Event) {
 		for _, a := range s.approvals {
 			a.reminded = a.reminded || a.id == b.ApprovalReminded.ApprovalId
 		}
+	case *pb.Event_DailyCapLifted:
+		x, day := b.DailyCapLifted, today0(at)
+		if was := s.lifted[x.Scope]; !was.day.Equal(day) || x.Limit.GetMicros() > was.micros {
+			s.lifted[x.Scope] = lift{day, x.Limit.GetMicros()}
+		}
+	case *pb.Event_CapNear:
+		s.warned[b.CapNear.Key] = true
 	case *pb.Event_GateExecuted:
 		x := b.GateExecuted
 		for _, a := range s.approvals {

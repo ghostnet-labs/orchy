@@ -116,6 +116,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		log.Fatal(err)
 	}
 	shared := crew.NewGovernor(spent, s.DailyCap)
+	shared.SetCap, s.CapToday = s.SetDailyCap, shared.Today
 	// A room's crew runs until orchyd stops or the room is archived.
 	type running struct {
 		crew *crew.Crew

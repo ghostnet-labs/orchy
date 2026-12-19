@@ -175,7 +175,7 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	section("Waiting on the person", open...)
 	section("Your notes", bullets(s.notes[s.root(me.id)])...)
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	section("Spend", fmt.Sprintf("%s today, of the room's %s daily cap.", dollars(s.spentSince(midnight, "")), dollars(s.settings.GetDailyCap().GetMicros())))
+	section("Spend", fmt.Sprintf("%s today, of the room's %s daily cap.", dollars(s.spentSince(midnight, "")), dollars(s.roomCap())))
 
 	end := fmt.Sprintf("## Why you woke\nIt is %s.\n%s\n", now.Format("Monday 2 January 2006, 15:04"), strings.Join(why, "\n"))
 

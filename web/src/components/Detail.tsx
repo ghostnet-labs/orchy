@@ -41,6 +41,8 @@ export function Detail() {
     const runs = () => room.runOrder.map((id) => room.runs[id]).filter((r) => r.task === t().id);
     const spent = () => runs().reduce((n, r) => n + r.cost, 0);
     const about = () => room.rows.filter((r) => r.task === t().id || new RegExp(`\\b${t().id}\\b`).test(r.text) || r.lead?.endsWith(` ${t().id}`));
+    const [more, setMore] = createSignal("");
+    const give = async () => { const r = await command({ case: "giveTaskTime", value: { taskId: t().id, minutes: Math.ceil(t().estMin * 1.5) } }); setMore(r.ok ? "" : r.message); };
     const [change] = createResource(() => ({ id: t().id, moves: t().moves.length }), ({ id }) => diff(id));
     return (
       <>
@@ -77,7 +79,10 @@ export function Detail() {
           </section>
         </Show>
         <Show when={change()}><section><span class="lbl">Changes</span><Diff text={change()!} /></section></Show>
-        <footer><button class="chip" onClick={() => { const o = room.members[t().owner]; const id = t().id; setOpen(null); focusComposer(`@${(o?.name ?? "morgan").toLowerCase()} ${id}: `, 0); }}>Say something about it</button></footer>
+        <Show when={more()}><p class="fielderr" role="alert">{more()}</p></Show>
+        <footer><Show when={t().estMin && [TaskState.TODO, TaskState.DOING, TaskState.BLOCKED].includes(t().state)}>
+          <button class="chip" title={t().state === TaskState.BLOCKED ? "It starts again" : "Time and tokens"} onClick={give}>Give it half as much again</button></Show>
+          <button class="chip" onClick={() => { const o = room.members[t().owner]; const id = t().id; setOpen(null); focusComposer(`@${(o?.name ?? "morgan").toLowerCase()} ${id}: `, 0); }}>Say something about it</button></footer>
       </>
     );
   }

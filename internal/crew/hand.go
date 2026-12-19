@@ -52,7 +52,8 @@ func HandOver(evs []*pb.Event, id, to string) ([]*pb.Event, error) {
 }
 
 // GiveTime sets how long a task should take, and its tokens in proportion, so
-// that the time given isn't cut short by what it was meant to use.
+// that the time given isn't cut short by what it was meant to use. One that had
+// stopped, as when it outgrew its plan, starts again.
 func GiveTime(evs []*pb.Event, id string, minutes int32) ([]*pb.Event, error) {
 	_, t, err := underWay(evs, id)
 	if err != nil {
@@ -65,8 +66,13 @@ func GiveTime(evs []*pb.Event, id string, minutes int32) ([]*pb.Event, error) {
 	case minutes < 1 || minutes > longest:
 		return nil, fmt.Errorf("give it between 1 minute and %d hours", longest/60)
 	}
-	return []*pb.Event{{ActorId: person, TaskId: t.id, Body: &pb.Event_TaskEstimateChanged{TaskEstimateChanged: &pb.TaskEstimateChanged{
-		TaskId: t.id, Estimate: &pb.Estimate{Minutes: minutes, Tokens: was.Tokens * int64(minutes) / int64(was.Minutes)}}}}}, nil
+	out := []*pb.Event{{ActorId: person, TaskId: t.id, Body: &pb.Event_TaskEstimateChanged{TaskEstimateChanged: &pb.TaskEstimateChanged{
+		TaskId: t.id, Estimate: &pb.Estimate{Minutes: minutes, Tokens: was.Tokens * int64(minutes) / int64(was.Minutes)}}}}}
+	if t.state == pb.TaskState_TASK_STATE_BLOCKED && minutes > was.Minutes {
+		out = append(out, &pb.Event{ActorId: person, TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{
+			TaskId: t.id, State: pb.TaskState_TASK_STATE_TODO, Reason: fmt.Sprintf("It may take %s in all now.", plural(int(minutes), "minute"))}}})
+	}
+	return out, nil
 }
 
 // reestimated is a contract with another estimate.

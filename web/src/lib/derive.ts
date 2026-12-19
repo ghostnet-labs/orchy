@@ -73,6 +73,8 @@ export function progressOf(member: string): { p: number; over: boolean } {
 export const leadOf = (id: string) => room.members[id]?.parent || id;
 export const leads = createMemo(() => agents().filter((m) => !m.parent));
 export const midnight = () => new Date(now()).setHours(0, 0, 0, 0);
+/** The room's daily cap as it is today, raised for the day or not, in micro-dollars. */
+export const capToday = () => (room.lifted.day === midnight() ? Math.max(room.capMicros, room.lifted.micros) : room.capMicros);
 const today = createMemo(() => {
   const out: Record<string, Run[]> = {}, from = midnight();
   for (const id of room.runOrder) { const r = room.runs[id]; if (!r.end || r.end >= from) (out[leadOf(r.member)] ??= []).push(r); }

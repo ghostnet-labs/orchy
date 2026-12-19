@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -366,56 +365,6 @@ func (c *Crew) Use(ctx context.Context, run string, tc model.ToolCall) (string, 
 		return "", errors.New("this run is over")
 	}
 	return c.use(ctx, l.who, run, tc)
-}
-
-// ---- The goal's budget ----
-
-// askForBudget raises the card that lets the person raise a goal's budget.
-func (c *Crew) askForBudget(ctx context.Context, s *state, limit, spent int64) error {
-	next := int64(math.Ceil(float64(limit)*1.5/500_000)) * 500_000
-	id := fmt.Sprintf("budget:%s:%d:%s", s.goal.id, next, time.Now().Format(time.DateOnly))
-	for _, a := range s.approvals {
-		if a.id == id {
-			return nil
-		}
-	}
-	left := 0
-	for _, t := range s.tasks {
-		if t.goal == s.goal.id && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED {
-			left++
-		}
-	}
-	_, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
-		ApprovalId: id, Gate: pb.Gate_GATE_SPEND_PAST_BUDGET, Cost: &pb.Money{Micros: next},
-		Summary:  fmt.Sprintf("The goal has used its %s budget. Raise it to %s?", dollars(limit), dollars(next)),
-		Evidence: []string{dollars(spent) + " spent", plural(left, "task") + " left", "work is on hold until you answer"},
-		Options:  []string{"Raise it to " + dollars(next)}}}})
-	return err
-}
-
-// budgetAnswers carries out the person's answers to those cards.
-func (c *Crew) budgetAnswers(ctx context.Context, answers []*pb.ApprovalAnswered) error {
-	for _, x := range answers {
-		var goal string
-		var micros int64
-		if rest, ok := strings.CutPrefix(x.ApprovalId, "budget:"); ok {
-			parts := strings.Split(rest, ":")
-			if len(parts) == 3 {
-				goal = parts[0]
-				fmt.Sscan(parts[1], &micros)
-			}
-		}
-		g := c.now.goals[goal]
-		if g == nil || micros <= g.budget || x.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE {
-			continue
-		}
-		g.budget = micros // so that work can go on before the event comes back
-		if _, err := c.room.Append(ctx, &pb.Event{ActorId: person, Body: &pb.Event_GoalBudgetChanged{GoalBudgetChanged: &pb.GoalBudgetChanged{
-			GoalId: goal, Budget: &pb.Money{Micros: micros}}}}); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // delivered says where a finished task's work is, if it won't come as a pull

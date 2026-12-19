@@ -51,7 +51,8 @@ export type Status = { at: number; done: string; doing: string; next: string; on
 export type Goal = { id: string; title: string; budget: number; state: GoalState };
 
 export type Room = {
-  id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; paused: boolean;
+  id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; lifted: { day: number; micros: number }; // what the cap was raised to, for one day
+  paused: boolean;
   isolation: number; settings: Settings | null; settingsMsg: RoomSettings | null; // as orchyd sent them
   held: { on: boolean; reason: number; site: string }; // the person has the room's browser
   goal: Goal | null; goals: Record<string, Goal>;
@@ -66,7 +67,7 @@ export type Room = {
 };
 
 const empty = (id: string): Room => ({
-  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, paused: false, goal: null, goals: {}, isolation: 0, settings: null, settingsMsg: null, held: { on: false, reason: 0, site: "" },
+  id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, lifted: { day: 0, micros: 0 }, paused: false, goal: null, goals: {}, isolation: 0, settings: null, settingsMsg: null, held: { on: false, reason: 0, site: "" },
   members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], notices: [], decisions: [],
   lastSeq: 0n, loaded: false, loadedSeq: 0,
 });
@@ -348,6 +349,7 @@ function fold(r: Room, ev: Event) {
         const a = r.approvals.find((x) => x.id === b.value.approvalId);
         // Asking why gets a reply; the decision still waits on you.
         if (a && b.value.answer !== ApprovalAnswer.ASK_WHY) { a.answer = b.value.answer; a.answeredAt = at; if (a.id.startsWith("browser:")) r.held = { on: false, reason: 0, site: "" }; }
+        if (ev.actorId === "orchyd") { row(r, ev, "EVENT", `closed a card that isn't needed any more: ${a?.summary ?? ""}`); break; }
         const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
         const pick = b.value.answer === ApprovalAnswer.APPROVE ? a?.recommended : b.value.answer === ApprovalAnswer.CHOOSE_OPTION ? b.value.chosenOption : undefined;
         const option = pick !== undefined && a?.options[pick] ? ` “${a.options[pick]}” for` : "";
@@ -375,6 +377,10 @@ function fold(r: Room, ev: Event) {
       case "gateExecuted":
         if (r.tasks[ev.taskId] && b.value.gate !== Gate.PURCHASE && b.value.gate !== Gate.OUTWARD_FACING && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: "open" };
         row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
+      case "capNear": row(r, ev, "EVENT", b.value.text); break;
+      case "dailyCapLifted": // the gate says it in words
+        if (b.value.scope === "room") r.lifted = { day: new Date(at).setHours(0, 0, 0, 0), micros: num(b.value.limit?.micros) };
+        break;
       case "runStarted": {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, goal: r.tasks[ev.taskId]?.goal || b.value.goalId || activeGoal(r), kind: b.value.kind, model: b.value.model, effort: b.value.effort,

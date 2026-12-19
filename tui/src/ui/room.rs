@@ -249,12 +249,12 @@ fn spend(f: &mut Frame, app: &App, area: Rect) {
     let inner = pane(f, area, vec![b("spend", HI)], false);
     let (now, w) = (app.now(), inner.width as usize);
     let hour = 3_600_000;
-    let (spent, burn) = (r.spent_since(app.midnight()), r.spent_since(now - hour));
+    let (spent, burn, cap) = (r.spent_since(app.midnight()), r.spent_since(now - hour), r.cap_today(app.midnight()));
     let mut l = vec![{
-        let mut x = vec![s("today ", DIM), b(money(spent), HI), s(format!(" of {}", round_money(r.cap)), DIM)];
+        let mut x = vec![s("today ", DIM), b(money(spent), HI), s(format!(" of {}", round_money(cap)), DIM)];
         // When today's cap runs out at this burn rate, if it does today.
-        let end = now + ((r.cap - spent) / burn.max(1e-9) * hour as f64).min(1e12) as i64;
-        if burn > 0.0 && spent >= r.cap {
+        let end = now + ((cap - spent) / burn.max(1e-9) * hour as f64).min(1e12) as i64;
+        if burn > 0.0 && spent >= cap {
             x.push(s(" · cap reached", AMBER));
         } else if burn > 0.0 && end < app.midnight() + 24 * hour {
             x.push(s(format!(" · cap {}", hhmm(end)), AMBER));

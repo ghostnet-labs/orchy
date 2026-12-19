@@ -102,6 +102,7 @@ type Crew struct {
 	done        chan string            // agents whose wake has ended
 	errands     sync.WaitGroup         // pull requests being opened or looked at
 	following   atomic.Bool            // one look at them at a time
+	cut         map[string][]string    // what an agent was dealing with when a spending limit ended its turn; liveMu
 	passed      map[string]time.Time   // when each commit's checks were first seen to have all passed
 	every       time.Duration          // between looks
 	caughtUp    bool                   // past the record, so what is noted is happening now
@@ -130,7 +131,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, every: time.Minute}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, cut: map[string][]string{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -227,6 +228,12 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 		case id := <-c.done:
 			delete(c.busy, id)
 			delete(c.on, id)
+			c.liveMu.Lock()
+			if why := c.cut[id]; len(why) > 0 {
+				c.pending[id] = append(why, c.pending[id]...)
+				delete(c.cut, id)
+			}
+			c.liveMu.Unlock()
 			// What it recorded as it ended decides what comes next.
 			for len(sub.C) > 0 {
 				f, ok := <-sub.C
@@ -260,8 +267,10 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 		case <-look.C:
 			c.lookAtPulls(ctx)
 			c.lookElsewhere(ctx)
-			if err := c.remind(ctx); err != nil && ctx.Err() == nil {
-				c.oops(err)
+			for _, look := range []func(context.Context) error{c.settle, c.remind} {
+				if err := look(ctx); err != nil && ctx.Err() == nil {
+					c.oops(err)
+				}
 			}
 		}
 	}
@@ -334,6 +343,9 @@ func (c *Crew) recover(ctx context.Context, past []*pb.Event) error {
 			delete(c.pending, b.RunStarted.MemberId)
 			coding[ev.RunId] = b.RunStarted.Kind == pb.RunKind_RUN_KIND_CODING
 		case *pb.Event_RunFinished, *pb.Event_RunInterrupted:
+			if x := ev.GetRunFinished(); x.GetResult() == pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED && !coding[ev.RunId] {
+				c.pending[ev.ActorId] = append(cutOff(taken[ev.RunId], x.Summary), c.pending[ev.ActorId]...)
+			}
 			delete(taken, ev.RunId)
 			if id := c.runs[ev.RunId]; ev.GetRunInterrupted() != nil && ev.ActorId == daemon {
 				cut[id]++
@@ -435,7 +447,21 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(d.id, "The person wrote%s: %s", sentAs(b.MessagePosted.Kind), text)
 		}
 	case *pb.Event_ApprovalRequested:
+		if strings.HasPrefix(b.ApprovalRequested.ApprovalId, capCard+everyRoom+":") {
+			c.Governor.first(b.ApprovalRequested.ApprovalId)
+		}
 		c.tellPerson(b.ApprovalRequested.ApprovalId, " needs you")
+	case *pb.Event_DailyCapLifted:
+		c.liftAll(ev)
+	case *pb.Event_CapNear:
+		x, about := b.CapNear, s.name
+		if strings.HasPrefix(x.Key, capCard+everyRoom+":") {
+			c.Governor.first("near " + x.Key)
+			about = "orchy"
+		}
+		if c.caughtUp && c.Notify != nil {
+			go c.Notify("near:"+x.Key, about+" is close to a spending limit", x.Text+" Work stops when it's used up, and you'll get a card to raise it.")
+		}
 	case *pb.Event_ApprovalReminded:
 		c.tellPerson(b.ApprovalReminded.ApprovalId, " is still waiting on you")
 	case *pb.Event_ApprovalAnswered:
@@ -664,7 +690,7 @@ func (c *Crew) dispatch(ctx context.Context) error {
 	c.forks = nil
 	answers := c.answered
 	c.answered = nil
-	if err := c.budgetAnswers(ctx, answers); err != nil {
+	if err := c.raise(ctx, answers); err != nil {
 		return err
 	}
 	c.openApproved(ctx, answers)
@@ -677,6 +703,9 @@ func (c *Crew) dispatch(ctx context.Context) error {
 			GoalId: g.id, State: pb.GoalState_GOAL_STATE_ACTIVE, Reason: "taken up again"}}}); err != nil {
 			return err
 		}
+	}
+	if err := c.warn(ctx, s); err != nil {
+		return err
 	}
 	if s.paused {
 		return nil // kept until the person resumes
@@ -751,59 +780,6 @@ func today0(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 }
 
-// limits are the caps on what an agent may spend: the room's today, its own
-// today, and the goal's for work on a task. Runs under way count too. It
-// returns the cap reached as a person would say it, or "".
-func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent int64) {
-	day := today0(time.Now())
-	t := s.task(taskID)
-	spent, mine := s.spentSince(day, ""), s.spentSince(day, s.root(id))
-	var goal int64
-	if t != nil {
-		goal = c.goalCost(s, t.goal)
-	}
-	c.liveMu.Lock()
-	for _, l := range c.live {
-		spent += l.micros
-		if s.root(l.who) == s.root(id) {
-			mine += l.micros
-		}
-	}
-	var now int64
-	if t != nil {
-		for _, l := range c.live {
-			if l.task == t.id {
-				now += l.usage.Input + l.usage.Output + l.usage.CacheWrite
-			}
-		}
-	}
-	c.liveMu.Unlock()
-	if limit, all, kept := c.Governor.today(c.room.ID); limit > 0 && all >= limit {
-		name := fmt.Sprintf("the %s daily cap across all rooms", dollars(c.Governor.Cap()))
-		if kept != "" {
-			name += ", less what is kept for " + kept + ", which goes first"
-		}
-		return name, limit, all
-	}
-	if limit = s.settings.GetDailyCap().GetMicros(); spent >= limit {
-		return fmt.Sprintf("the room's %s daily cap", dollars(limit)), limit, spent
-	}
-	if m := s.members[s.root(id)]; m != nil {
-		if limit = m.cfg.GetBudget().GetMicros(); limit > 0 && mine >= limit {
-			return fmt.Sprintf("%s's own %s daily budget", m.cfg.Name, dollars(limit)), limit, mine
-		}
-	}
-	if t != nil && s.goal != nil && s.goal.id == t.goal && s.goal.budget > 0 && goal >= s.goal.budget {
-		return fmt.Sprintf("the goal's %s budget", dollars(s.goal.budget)), s.goal.budget, goal
-	}
-	if t != nil && !t.pr.open {
-		if most, used := s.taskBudget(t); most > 0 && used+now >= most {
-			return taskBudget + t.id, most, used + now
-		}
-	}
-	return "", 0, 0
-}
-
 // goalCost is what a goal has cost up to now, with the runs under way.
 func (c *Crew) goalCost(s *state, goal string) int64 {
 	micros := s.goalSpent(goal)
@@ -821,31 +797,6 @@ func (c *Crew) goalCost(s *state, goal string) int64 {
 		}
 	}
 	return micros
-}
-
-// overCap reports whether a cap holds an agent back today, and says so once
-// for each cap and day.
-func (c *Crew) overCap(ctx context.Context, s *state, id, taskID string) (bool, error) {
-	name, limit, spent := c.limits(s, id, taskID)
-	if name == "" {
-		return false, nil
-	}
-	key := "cap:" + today0(time.Now()).Format(time.DateOnly) + ":" + name
-	if c.told[key] {
-		return true, nil
-	}
-	if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_BudgetExceeded{BudgetExceeded: &pb.BudgetExceeded{
-		Scope: name, Budget: &pb.Money{Micros: limit}, Spent: &pb.Money{Micros: spent}}}}); err != nil {
-		return true, err
-	}
-	if strings.HasPrefix(name, taskBudget) {
-		return true, c.replan(ctx, s.task(taskID), limit, spent)
-	}
-	if strings.HasPrefix(name, "the goal's") {
-		c.told[key] = true
-		return true, c.askForBudget(ctx, s, limit, spent)
-	}
-	return true, c.tell(ctx, key, fmt.Sprintf("Today's spend reached %s (%s), so what's waiting is on hold. Raise it to go on now; otherwise it carries on after midnight.", name, dollars(spent)))
 }
 
 // taskBudget starts the name of a cap that is a task's own.
@@ -915,6 +866,12 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 		said = err.Error()
 	}
 	stopped := ctx.Err() != nil
+	if l, ok := c.liveRun(run); ok && l.capped != "" && !stopped { // it goes on once there is money again, without being asked
+		said, fin.Summary = "", l.capped+" is reached"
+		c.liveMu.Lock()
+		c.cut[id] = cutOff(why, fin.Summary)
+		c.liveMu.Unlock()
+	}
 	ctx = life
 	s, serr := c.state(ctx)
 	if serr != nil {
@@ -937,6 +894,11 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 		c.dropped(ctx, s, id, said)
 	}
 	c.rest(ctx, s, id)
+}
+
+// cutOff is what an agent wakes to again after a spending limit ended its turn.
+func cutOff(why []string, limit string) []string {
+	return append(slices.Clone(why), fmt.Sprintf("- Your last turn was cut off: %s. What you had done by then stands, so carry on from there.", limit))
 }
 
 // rest puts an agent back to idle, or waiting on the person if it asked them
@@ -1206,11 +1168,11 @@ func (c *Crew) Allow(ctx context.Context, run string) error {
 			return err
 		}
 		if !s.paused {
-			if name, _, _ := c.limits(s, l.who, l.task); name != "" {
+			if x := c.reached(s, l.who, l.task); x != nil {
 				c.liveMu.Lock()
-				l.capped = name
+				l.capped = x.name
 				c.liveMu.Unlock()
-				return fmt.Errorf("%s is reached; raise it, then ask again", name)
+				return fmt.Errorf("%s is reached", x.name)
 			}
 			return nil
 		}

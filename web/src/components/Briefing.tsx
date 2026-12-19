@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { GoalState } from "../gen/orchy/v1/events_pb";
 import { MemberState, Role, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
-import { agents, costOf, goalTasks, leadOf, leads, midnight, now, waiting } from "../lib/derive";
+import { agents, capToday, costOf, goalTasks, leadOf, leads, midnight, now, waiting } from "../lib/derive";
 import { clock, hueOf, money, shortModel } from "../lib/look";
 import { nameOf, room } from "../lib/state";
 import { setView } from "../lib/view";
@@ -135,7 +135,7 @@ export default function Briefing() {
           <For each={open().slice(0, 6)} fallback={<p class="dim">Nothing.</p>}>{(t) => <p><button class="opens" onClick={() => setOpen({ task: t.id })}><b>{t.id}</b> {t.title}</button> <span class={t.behindMin > 0 || t.state === TaskState.BLOCKED ? "late" : "dim"}>{t.behindMin > 0 ? `${t.behindMin} min behind` : { [TaskState.TODO]: "to do", [TaskState.DOING]: nameOf(room, t.owner), [TaskState.REVIEW]: "in review", [TaskState.BLOCKED]: "stuck" }[t.state as number]}</span></p>}</For>
         </section>
         <section><h3 class="kick">Spend</h3>
-          <div class="spendfig"><div><b class="serif">{money(costOf(runs()))}</b><span class="dim">{of() === "today" && room.capMicros ? `of ${money(room.capMicros / 1e6)} today` : periods.find(([k]) => k === of())![1].toLowerCase()}</span></div>
+          <div class="spendfig"><div><b class="serif">{money(costOf(runs()))}</b><span class="dim">{of() === "today" && capToday() ? `of ${money(capToday() / 1e6)} today` : periods.find(([k]) => k === of())![1].toLowerCase()}</span></div>
             <svg viewBox="0 0 140 44" role="img" aria-label="Spend over this time"><For each={bars()}>{(b, i) => <rect x={i() * 12} y={44 - b.h} width="9" height={b.h} fill={i() === 11 ? "var(--lime)" : "var(--fg)"}><title>{money(b.v)}</title></rect>}</For></svg></div>
         </section>
         <section><h3 class="kick">Crew</h3>

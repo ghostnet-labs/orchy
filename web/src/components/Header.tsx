@@ -1,7 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
 import { command, online } from "../lib/conn";
-import { goalTasks, now, spentToday, tokensPerMin } from "../lib/derive";
+import { capToday, goalTasks, now, spentToday, tokensPerMin } from "../lib/derive";
 import { clock, money, tokens } from "../lib/look";
 import { looking, room } from "../lib/state";
 import { missed, openBrief } from "./Brief";
@@ -16,7 +16,7 @@ export default function Header() {
   const done = createMemo(() => goalTasks().filter((t) => t.state === TaskState.DONE).length);
   const pct = () => (goalTasks().length ? Math.round((100 * done()) / goalTasks().length) : 0);
   const eta = createMemo(() => Math.max(0, ...Object.values(room.status).map((s) => s.eta)));
-  const cap = () => room.capMicros / 1e6;
+  const cap = () => capToday() / 1e6;
   const capPct = () => (cap() ? Math.min(100, (100 * spentToday()) / cap()) : 0);
 
   return (

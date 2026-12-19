@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
+import { agents, capToday, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
 import { clock, hueOf, money, roleName, shortModel, stateName } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
@@ -93,7 +93,7 @@ export function Spend() {
     for (const id of room.runOrder) { const r = room.runs[id], who = room.members[r.member]?.parent || r.member; if (r.end >= midnight) out[who] = (out[who] ?? 0) + r.cost; }
     return agents().filter((m) => !m.parent).map((m) => ({ m, usd: out[m.id] ?? 0 }));
   };
-  const cap = () => room.capMicros / 1e6;
+  const cap = () => capToday() / 1e6;
   // Burn rate over the last hour, in dollars per hour.
   const burn = () => room.runOrder.reduce((s, id) => (room.runs[id].end > now() - 3_600_000 ? s + room.runs[id].cost : s), 0);
   return (

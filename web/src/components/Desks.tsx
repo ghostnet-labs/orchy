@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import { MemberState, MessageKind, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
-import { agents, costOf, goalTasks, leads, now, progressOf, runOf, runsToday, spentToday, tokensOf, waiting } from "../lib/derive";
+import { agents, capToday, costOf, goalTasks, leads, now, progressOf, runOf, runsToday, spentToday, tokensOf, waiting } from "../lib/derive";
 import { clock, dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
 import { room, type Member, type Task } from "../lib/state";
 import { setOpen } from "./Detail";
@@ -29,7 +29,7 @@ export default function Desks() {
             </Show>
           );
         }}</For>
-        <div class="till m"><b>{money(spentToday())}</b><span>of {money(room.capMicros / 1e6)} today</span></div>
+        <div class="till m"><b>{money(spentToday())}</b><span>of {money(capToday() / 1e6)} today</span></div>
       </div>
       <div class="floor">
         <For each={leads()}>{(m) => <Desk m={m} />}</For>

@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { MemberState, Role, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
-import { agents, costOf, followed, goalSpent, goalTasks, leadOf, leads, now, progressOf, runOf, runsToday, spentToday, talks, tokensOf, tokensPerMin, waiting } from "../lib/derive";
+import { agents, capToday, costOf, followed, goalSpent, goalTasks, leadOf, leads, now, progressOf, runOf, runsToday, spentToday, talks, tokensOf, tokensPerMin, waiting } from "../lib/derive";
 import { clock, dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
 import { looking, room, type Member } from "../lib/state";
 import { setOpen } from "./Detail";
@@ -140,8 +140,8 @@ export default function Constellation() {
 
       <div class="huds right2">
         <section class="hud"><span class="lbl">Spend today</span>
-          <div class="m bigfig">{money(spentToday())}<span> of {money(room.capMicros / 1e6)}</span></div>
-          <span class="bar"><span style={{ width: `${room.capMicros ? Math.min(100, (100e6 * spentToday()) / room.capMicros) : 0}%`, background: "var(--lime)" }} /></span>
+          <div class="m bigfig">{money(spentToday())}<span> of {money(capToday() / 1e6)}</span></div>
+          <span class="bar"><span style={{ width: `${capToday() ? Math.min(100, (100e6 * spentToday()) / capToday()) : 0}%`, background: "var(--lime)" }} /></span>
           <p class="m">{tokens(Math.round(tokensPerMin()))} tokens a minute</p>
         </section>
         <Show when={chosen()}>{(m) => {

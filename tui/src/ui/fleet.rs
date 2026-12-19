@@ -83,7 +83,7 @@ fn rooms(f: &mut Frame, app: &App, area: Rect) {
         let spent = r.spent_since(midnight);
         a.push(s(" ".repeat(crew - lit + 2) + &fit(&money(spent), 8), FG));
         if wide {
-            a.extend(gauge(if r.cap > 0.0 { spent / r.cap } else { 0.0 }, 8, r.colour, "█", "█"));
+            a.extend(gauge(if r.cap_today(midnight) > 0.0 { spent / r.cap_today(midnight) } else { 0.0 }, 8, r.colour, "█", "█"));
             a.push(s("  ", FG));
         }
         let (state, rgb) = state_of(r);

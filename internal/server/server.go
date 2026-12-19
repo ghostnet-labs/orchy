@@ -38,6 +38,8 @@ type Server struct {
 	OnDelete func(ctx context.Context, id string) error
 	// OnMenuBar, if set, is told when the person turns the menu bar item on or off.
 	OnMenuBar func(bool)
+	// CapToday is the daily cap across rooms as it is today; nil for as it is set.
+	CapToday func() int64
 	// Diff, if set, is what a room's task has changed.
 	Diff func(ctx context.Context, room, task string) (string, error)
 	// Browser, if set, finds a room's browser, and whether the person has it.
@@ -213,7 +215,11 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]float64{"limit": float64(s.DailyCap()) / 1e6, "spent": float64(spent) / 1e6})
+		today := s.DailyCap()
+		if s.CapToday != nil {
+			today = s.CapToday()
+		}
+		writeJSON(w, map[string]float64{"limit": float64(s.DailyCap()) / 1e6, "today": float64(today) / 1e6, "spent": float64(spent) / 1e6})
 	})
 	mux.HandleFunc("GET /api/menubar", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.MenuBar()) })
 	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })

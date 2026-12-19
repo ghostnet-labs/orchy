@@ -105,6 +105,7 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 		done, behind bool
 	}
 	var goal string
+	var lifted float64 // the cap, raised for today
 	titles, tasks := map[string]string{}, map[string]*task{}
 	var order []string
 	crew := map[string]*Agent{}
@@ -123,6 +124,10 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 			s.Cap = float64(b.RoomCreated.GetSettings().GetDailyCap().GetMicros()) / 1e6
 		case *pb.Event_RoomSettingsChanged:
 			s.Cap = float64(b.RoomSettingsChanged.GetSettings().GetDailyCap().GetMicros()) / 1e6
+		case *pb.Event_DailyCapLifted:
+			if b.DailyCapLifted.Scope == "room" && !at.Before(midnight) {
+				lifted = float64(b.DailyCapLifted.Limit.GetMicros()) / 1e6
+			}
 		case *pb.Event_RoomPaused:
 			s.Paused, s.PausedWhy = true, b.RoomPaused.Reason
 		case *pb.Event_RoomResumed:
@@ -194,6 +199,7 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 			did()
 		}
 	}
+	s.Cap = max(s.Cap, lifted)
 	s.Goal = titles[goal]
 	for _, t := range tasks {
 		s.Behind = s.Behind || t.behind

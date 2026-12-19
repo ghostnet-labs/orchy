@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { Effort, MemberState, Role, RunKind, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, type Action } from "../lib/conn";
-import { costOf, followed, leads, now, runOf, runsToday, setPicked, spentToday, tokensPerMin, waiting } from "../lib/derive";
+import { capToday, costOf, followed, leads, now, runOf, runsToday, setPicked, spentToday, tokensPerMin, waiting } from "../lib/derive";
 import { clock, dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
 import { looking, room, type Member, type Run, type Task } from "../lib/state";
@@ -107,7 +107,7 @@ export default function Score() {
     <span class="ms m"><button disabled={looking() > 0 || !!p.m.parent} aria-pressed={p.m.state === MemberState.PAUSED} title={p.m.state === MemberState.PAUSED ? `Resume ${p.m.name}` : `Pause ${p.m.name}`} aria-label={`Pause ${p.m.name}`} onClick={() => pause(p.m)}>M</button>
       <button aria-pressed={solo() === p.m.id} title={`Follow only ${p.m.name}`} aria-label={`Follow only ${p.m.name}`} onClick={() => focus(p.m)}>S</button></span>
   );
-  const cap = () => room.capMicros / 1e6;
+  const cap = () => capToday() / 1e6;
 
   return (
     <main class="score">

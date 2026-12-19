@@ -168,7 +168,7 @@ func TestTheDailyCapStopsTheCrewUntilItIsRaised(t *testing.T) {
 	s.write("one")
 	s.until("the first run", 1, finished)
 	s.write("two")
-	s.until("the cap notice", 1, said(daemon, "the room's $1.00 daily cap"))
+	s.until("the cap card", 1, asks)
 	if n := len(s.fake.Calls()); n != 1 {
 		t.Fatalf("%d model calls; the cap allows 1", n)
 	}
@@ -290,7 +290,9 @@ func TestAnAgentsOwnBudgetHoldsOnlyThatAgent(t *testing.T) {
 	s.write("one")
 	s.until("the first run", 1, finished)
 	s.write("two")
-	s.until("the budget notice", 1, said(daemon, "Morgan's own $1.00"))
+	if card := s.until("the budget card", 1, asks).GetApprovalRequested(); !strings.HasPrefix(card.Summary, "Morgan has used up their own $1.00") {
+		t.Errorf("card: %s", card.Summary)
+	}
 	s.write("@rowan and you?")
 	s.until("Rowan, unaffected", 1, said("rowan", "rowan here"))
 	budget(5)

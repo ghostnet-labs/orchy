@@ -57,13 +57,13 @@ func TestTheCapAcrossRoomsHoldsEveryRoom(t *testing.T) {
 	s.stop()
 	c := New(s.r, nil)
 	c.Governor = g
-	if name, _, _ := c.limits(fold(nil), "morgan", ""); strings.Contains(name, "across") {
-		t.Errorf("held early by %s", name)
+	if x := c.capOf(fold(nil), everyRoom); x.reached() {
+		t.Errorf("held early at %d", x.spent)
 	}
 	New(s.r, nil).Governor.add("r", 5_000_000) // another orchyd's, in a test
 	g.add("other", 100_000)                    // another room's
-	if name, _, spent := c.limits(fold(nil), "morgan", ""); name != "the $1.00 daily cap across all rooms" || spent != 1_000_000 {
-		t.Errorf("%q at %d", name, spent)
+	if x := c.reached(fold(nil), "morgan", ""); x.name != "the $1.00 daily cap across all rooms" || x.spent != 1_000_000 {
+		t.Errorf("%+v", x)
 	}
 }
 

@@ -132,6 +132,7 @@ pub struct Room {
     pub repo: String,
     pub branch: String,
     pub cap: f64,
+    lifted: (i64, f64), // when the cap was raised for a day, and to what
     pub paused: bool,
     pub priority: i32, // 1 goes first, 0 is unset
     pub goal: Option<Goal>,
@@ -479,6 +480,7 @@ impl Room {
             }
             Body::ApprovalAnswered(b) => {
                 let verb = match b.answer() {
+                    _ if actor == "orchyd" => "closed a card that isn't needed any more",
                     pb::ApprovalAnswer::Approve => "approved",
                     pb::ApprovalAnswer::Hold => "held",
                     pb::ApprovalAnswer::AskWhy => "asked why about",
@@ -508,6 +510,8 @@ impl Room {
                 );
             }
             Body::PullRequestChanged(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.text, b.url)),
+            Body::CapNear(b) => self.row(at, Kind::Event, actor, b.text),
+            Body::DailyCapLifted(b) if b.scope == "room" => self.lifted = (at, usd(&b.limit)),
             Body::GateExecuted(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.result, b.url).trim_end().to_string()),
             Body::RunStarted(b) => self.runs.push(Run {
                 goal: match self.tasks.get(&ev.task_id) {
@@ -654,6 +658,11 @@ impl Room {
 
     pub fn goal_eta(&self) -> i64 {
         self.eta.values().copied().max().unwrap_or(0)
+    }
+
+    /// The daily cap as it is on the day that began at `midnight`, raised or not.
+    pub fn cap_today(&self, midnight: i64) -> f64 {
+        if self.lifted.0 >= midnight { self.cap.max(self.lifted.1) } else { self.cap }
     }
 
     pub fn spent_since(&self, since: i64) -> f64 {
