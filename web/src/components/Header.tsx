@@ -37,7 +37,7 @@ export default function Header() {
         {looking() ? "THEN" : !online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
       </div>
       <Show when={room.goal}>
-        <div class="goal" aria-label={`Goal ${room.goal!.title}, ${pct()}% done`}>
+        <div class="goal" title={room.goal!.title} aria-label={`Goal ${room.goal!.title}, ${pct()}% done`}>
           <span style={{ "font-weight": 600 }}>{room.goal!.title}</span>
           <div class="segs">
             <For each={goalTasks()}>{(t) => (
