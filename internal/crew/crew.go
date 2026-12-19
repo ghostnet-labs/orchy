@@ -1218,7 +1218,7 @@ func inWords(input json.RawMessage) string {
 		return ""
 	}
 	var parts []string
-	for _, x := range []string{in.Consult, in.Peer, in.Task, in.Agent, in.State, in.Title, in.Question, in.Diagnosis, in.Query, in.Text, in.What, in.Owner, in.URL, in.Site, in.Reason, in.Why} {
+	for _, x := range []string{in.Consult, in.Peer, in.Task, in.Agent, in.State, in.Title, in.Question, in.Diagnosis, in.Query, in.Text, in.What, in.Owner, in.URL, strings.Join(in.Sites, ", "), in.Reason, in.Why} {
 		if x != "" {
 			parts = append(parts, x)
 		}

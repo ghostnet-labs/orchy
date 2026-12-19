@@ -28,7 +28,7 @@ type args struct {
 	Cause, Fix, Check, Path          string
 	Command, Result, Notes, Body     string
 	Notice, Failed, Recommendation   string
-	Change, Site, Option, Way, Total string
+	Change, Option, Way, Total       string
 	URL                              string
 	Ref, Part                        int32
 	Submit                           bool
@@ -39,6 +39,7 @@ type args struct {
 	CostUSD                          float64  `json:"cost_usd"`
 	DependsOn                        []string `json:"depends_on"`
 	Facts, Options, Criteria, Files  []string
+	Sites                            []string
 	Minutes, Recommended             int32
 	Tokens                           int64
 }

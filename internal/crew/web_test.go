@@ -185,7 +185,8 @@ func TestAnApprovedSiteIsAllowedFromThenOn(t *testing.T) {
 	w := &window{}
 	s := errand(t, w, nil,
 		calls("browse", `{"url":"https://www.shop.test/"}`),
-		calls("request_site", `{"site":"Shop.test","why":"it sells milk"}`),
+		calls("request_site", `{"sites":["Shop.test","cdn.test"],"why":"it sells milk"}`),
+		calls("request_site", `{"sites":["cdn.test"],"why":"again"}`),
 		calls(noReply, `{"why":"waiting"}`),
 		calls("browse", `{"url":"https://www.shop.test/"}`),
 		calls(noReply, `{"why":"x"}`))
@@ -193,7 +194,29 @@ func TestAnApprovedSiteIsAllowedFromThenOn(t *testing.T) {
 	s.until("its turn ending", 1, finished)
 	s.approve(x)
 	s.until("its next turn ending", 2, finished)
-	if got := fold(s.events()); len(got.settings.Sites) != 1 || got.settings.Sites[0] != "shop.test" || len(w.did) != 1 {
-		t.Errorf("sites %v, did %v", got.settings.Sites, w.did)
+	got := fold(s.events())
+	if strings.Join(got.settings.Sites, " ") != "shop.test cdn.test" || len(w.did) != 1 || len(got.approvals) != 1 {
+		t.Errorf("sites %v, did %v, %d cards", got.settings.Sites, w.did, len(got.approvals))
+	}
+}
+
+// The pages Walmart and Smith's showed a real room on 2026-12-18, after which it
+// asked the person for one website after another.
+func TestASiteThatRefusesTheBrowserIsTakenAtItsWord(t *testing.T) {
+	for _, x := range []struct {
+		p    hands.Page
+		want string
+	}{
+		{hands.Page{Title: "Robot or human?", Text: "# Robot or human?\nActivate and hold the button to confirm that you’re human. Thank You!"}, "wants to see a person"},
+		{hands.Page{Title: "Access Denied", Text: "# Access Denied\nYou don't have permission to access this on this server."}, "refuses this browser"},
+		{hands.Page{Title: "Just a moment...", Text: "www.shop.test needs to review the security of your connection"}, "wants to see a person"},
+		{hands.Page{Title: "Apples", Text: "Gala apples, $0.62"}, ""},
+		{hands.Page{Title: "Film review: Robot or Human?", Text: strings.Repeat("A long page about a film. ", 100)}, ""},
+	} {
+		x.p.Refused = []string{"px-cdn.test"}
+		got := pageText(x.p)
+		if refused := x.want != ""; refused == strings.Contains(got, "px-cdn.test") || !strings.Contains(got, x.want) || refused != strings.Contains(got, "finish as blocked") {
+			t.Errorf("%s:\n%s", x.p.Title, got)
+		}
 	}
 }
