@@ -44,6 +44,14 @@ pub struct KeyUsage {
     pub elsewhere: f64,
     #[serde(default)]
     pub checked: Option<String>,
+    pub report: Option<Report>,
+}
+
+/// What the whole account has cost, by the provider's count, and orchy's since.
+#[derive(Deserialize, Clone)]
+pub struct Report {
+    pub total: f64,
+    pub live: f64,
 }
 
 /// A model an agent can be given.

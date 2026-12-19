@@ -8,6 +8,11 @@ import (
 	"strings"
 )
 
+// Admin is the name of the Anthropic key that reads what the whole account has
+// cost. It can't call a model. It can manage the account, so it is only used to
+// read, and only in internal/server/account.go.
+const Admin = "anthropic-admin"
+
 // Add is the command that stores a provider's key; the person runs it.
 func Add(provider string) string {
 	return fmt.Sprintf("security add-generic-password -s orchy-%s -a orchy -w", provider)

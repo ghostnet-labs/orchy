@@ -176,6 +176,12 @@ export default function SettingsPage() {
               </Show>
             </div>
           )}</For>
+          <div class="keyrow"><span>Anthropic account, for its total cost</span>
+            <span class="m" style={{ color: keyUsage()[0]?.admin ? "var(--green)" : "var(--muted)" }}>{keyUsage()[0]?.admin ? "✓ in Keychain (orchy-anthropic-admin)" : "not added"}</span></div>
+          <Show when={keyUsage().length && !keyUsage()[0].admin}>
+            <p class="hintline" style={{ margin: "0 0 4px" }}>Optional. An ordinary key can't see what the account has spent in all; an <a href="https://platform.claude.com/keys/admin-keys" target="_blank" rel="noreferrer">admin key</a> can. It could also manage the account, so give it an expiry. orchy only ever reads the cost report and the names of your keys with it. Add it in Terminal:</p>
+            <pre class="cmd">security add-generic-password -s orchy-anthropic-admin -a orchy -w</pre>
+          </Show>
           <For each={keyUsage().filter((u) => u.installed)}>{(u) => (
             <label class="setting">
               <span class="setting-top">
@@ -186,8 +192,8 @@ export default function SettingsPage() {
                 </span>
               </span>
               <span class="setting-top"><span>Starts over on day</span><span class="num"><input type="number" min="1" max="31" step="1" aria-label={`Day of the month ${providerName[u.provider]}'s limit starts over`} value={u.day} onChange={(e) => saveLimit(u.provider, u.limit, Number(e.currentTarget.value))} /><span class="m unit">of the month</span></span></span>
-              <span class="hintline">For showing how much is used, and telling you at 80% and at the end; it doesn't stop anything. Enter what is really left under API usage. For credits that come with a Claude plan, use their amount and your billing day. For a spend limit, use day 1 and copy it from{" "}
-                <a href="https://platform.claude.com/spending/spend-limits" target="_blank" rel="noreferrer">your spend limits</a> in Anthropic's Console. orchy can't read it, nor what else the account is used for. Saved as you leave the field, for every room.</span>
+              <span class="hintline">For showing how much is used, and telling you at 80% and at the end; it doesn't stop anything. Without an admin key, enter what is really left under API usage. For credits that come with a Claude plan, use their amount and your billing day. For a spend limit, use day 1 and copy it from{" "}
+                <a href="https://platform.claude.com/spending/spend-limits" target="_blank" rel="noreferrer">your spend limits</a> in Anthropic's Console. Saved as you leave the field, for every room.</span>
               <Show when={limitMsg()}><span class={limitMsg() === "Saved." ? "okmsg" : "fielderr"}>{limitMsg()}</span></Show>
             </label>
           )}</For>

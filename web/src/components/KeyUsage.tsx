@@ -21,8 +21,9 @@ export const [keyUsage, { refetch: refetchUsage }] = createResource<Usage[]>(usa
 
 const billing: Record<string, string> = { anthropic: "https://platform.claude.com/spending/billing", openai: "https://platform.openai.com/settings/organization/billing/overview" };
 
-// What orchy has used of each provider's month. What is left can't be read, and
-// anything else on the account uses it up too, so that is only said after the
+// What is used of each provider's month. With an admin key that is the whole
+// account's, as the provider counts it, and orchy's since. Without one, anything
+// else on the account is out of sight, so what is left is only said after the
 // person has looked it up, and from when.
 export default function KeyUsage() {
   const timer = setInterval(refetchUsage, 60_000);
@@ -45,24 +46,30 @@ export default function KeyUsage() {
         <span class="m" style={{ "font-size": "11px", color: "var(--fg-3)" }}>this month · all rooms</span>
       </div>
       <For each={keyUsage().filter((u) => u.installed)} fallback={<p class="hintline" style={{ margin: 0 }}>No API keys installed yet.</p>}>{(u) => {
-        const used = () => u.spent + u.elsewhere, left = () => u.limit - used();
+        const parts = (): [string, number][] => u.report
+          ? [...u.report.keys.map((k): [string, number] => [k.name, k.spent]), ...(u.report.live > 0.005 ? [["orchy since", u.report.live] as [string, number]] : [])]
+          : [["orchy", u.spent], ...(u.checked && u.elsewhere > 0.005 ? [["elsewhere", u.elsewhere] as [string, number]] : [])];
+        const known = () => !!u.report || !!u.checked; // whether what is left can be said
+        const used = () => (u.report ? u.report.total + u.report.live : u.spent + u.elsewhere), left = () => u.limit - used();
         const width = (usd: number) => `${u.limit ? Math.max(0, Math.min(100, (100 * usd) / u.limit)) : 0}%`;
         const colour = () => (used() >= u.limit ? "var(--red)" : used() > 0.85 * u.limit ? "var(--amber)" : "var(--lime)");
         return (
           <div class="usage">
             <div class="usage-row"><b>{providerName[u.provider] ?? u.provider}</b>
               <Show when={u.limit} fallback={<button class="linkbtn" onClick={() => setView("settings")}>Set your monthly limit</button>}>
-                <Show when={u.checked} fallback={<span class="m">orchy used {money(u.spent)} of {money(u.limit)}</span>}>
+                <Show when={known()} fallback={<span class="m">orchy used {money(u.spent)} of {money(u.limit)}</span>}>
                   <span class="m" style={{ color: left() > 0 ? undefined : "var(--red)" }}>{left() > 0 ? `about ${money(left())} left` : "used up"}</span>
                 </Show>
               </Show>
             </div>
-            <Show when={u.limit}><span class="bar shared"><span style={{ width: width(u.spent), background: colour() }} title={`orchy: ${money(u.spent)}`} /><Show when={u.checked && u.elsewhere > 0}><span class="other" style={{ width: width(u.elsewhere) }} title={`Elsewhere: ${money(u.elsewhere)}`} /></Show></span></Show>
+            <Show when={u.limit}><span class="bar shared"><For each={parts()}>{([name, usd], i) => <span classList={{ other: i() > 0 }} style={{ width: width(usd), background: i() ? undefined : colour(), opacity: i() > 1 ? 0.6 : 1 }} title={`${name}: ${money(usd)}`} />}</For></span></Show>
             <div class="usage-row m dim">
-              <span>{!u.limit ? `${money(u.spent)} spent by orchy` : !u.checked ? "what else used the account isn't in this" : u.elsewhere > 0.005 ? `orchy ${money(u.spent)} · elsewhere ${money(u.elsewhere)}` : `orchy ${money(u.spent)}`}</span>
+              <span>{known() || !u.limit ? parts().map(([name, usd]) => `${name} ${money(usd)}`).join(" · ") : "what else used the account isn't in this"}</span>
               <span title={`Resets ${when(u.resets)}, your time`}>resets in {until(Date.parse(u.resets) - now())}</span>
             </div>
-            <Show when={u.limit}>
+            <Show when={u.problem}><p class="hintline" role="alert" style={{ margin: 0, color: "var(--amber)" }}>{u.problem}.</p></Show>
+            <Show when={u.report}>{(r) => <p class="hintline" style={{ margin: 0 }}>The whole account, by Anthropic's count up to {when(r().at)}, and orchy's since.</p>}</Show>
+            <Show when={u.limit && !u.report}>
               <Show when={asking() === u.provider} fallback={
                 <p class="hintline" style={{ margin: 0 }}><Show when={u.checked}>From your balance on {when(u.checked!)}. Use outside orchy since then isn't in it. </Show><button class="linkbtn" onClick={() => { setWrong(""); setAsking(u.provider); }}>{u.checked ? "Update your balance" : "Enter your real balance"}</button></p>
               }>

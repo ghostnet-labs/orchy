@@ -29,7 +29,12 @@ type KeyUsage struct {
 	Provider  string  `json:"provider"`
 	Installed bool    `json:"installed"`
 	Spent     float64 `json:"spent"` // dollars since the month began, by orchy
-	// What was used outside orchy by the time the person last looked up what is
+	// Anthropic's own count for the whole account, with an admin key; and why
+	// there is none, or an old one.
+	Admin   bool    `json:"admin"`
+	Report  *Report `json:"report"`
+	Problem string  `json:"problem"`
+	// Without that: what was used outside orchy by the time the person last looked up what is
 	// left, and when that was; nil if they haven't this month. Without it nobody
 	// can say what is left.
 	Elsewhere float64    `json:"elsewhere"`
@@ -74,30 +79,50 @@ func (s *Server) Usage(ctx context.Context, now time.Time) ([]KeyUsage, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []KeyUsage
-	for _, p := range providers {
-		day := max(int(limits[resetDay(p.id)]), 1)
-		from, to := month(now, day)
-		spent := limits[goneMonth(from, p.id)]
+	// since adds up what orchy's rooms have spent with a provider.
+	since := func(p pb.Provider, from time.Time) (micros int64, err error) {
 		for _, id := range ids {
 			if strings.HasPrefix(id, DemoPrefix) {
 				continue
 			}
 			r, err := s.Room(id)
 			if err != nil {
-				return nil, err
+				return 0, err
 			}
 			by, err := r.Spent(ctx, from)
 			if err != nil {
-				return nil, err
+				return 0, err
 			}
-			spent += by[p.pb]
+			micros += by[p]
 		}
+		return micros, nil
+	}
+	var out []KeyUsage
+	for _, p := range providers {
+		day := max(int(limits[resetDay(p.id)]), 1)
+		from, to := month(now, day)
+		spent, err := since(p.pb, from)
+		if err != nil {
+			return nil, err
+		}
+		spent += limits[goneMonth(from, p.id)]
 		u := KeyUsage{Provider: p.id, Installed: keys.Present(p.id), Day: day, Resets: to,
 			Spent: float64(spent) / 1e6, Limit: float64(limits[p.id]) / 1e6}
 		if at := limits[checkedAt(from, p.id)]; at > 0 {
 			t := time.Unix(at, 0)
 			u.Checked, u.Elsewhere = &t, float64(limits[elsewhere(from, p.id)])/1e6
+		}
+		if p.pb == pb.Provider_PROVIDER_ANTHROPIC && s.AdminKey != nil && s.HasAdmin() {
+			u.Admin = true
+			var r *Report
+			if r, u.Problem = s.accountReport(ctx, from, now); r != nil {
+				live, err := since(p.pb, r.At)
+				if err != nil {
+					return nil, err
+				}
+				copied := *r
+				copied.Live, u.Report = float64(live)/1e6, &copied
+			}
 		}
 		out = append(out, u)
 	}
@@ -146,13 +171,16 @@ func (s *Server) WatchMonth(ctx context.Context, now time.Time, tell func(id, ti
 	}
 	for _, u := range all {
 		used := u.Spent + u.Elsewhere
+		if u.Report != nil {
+			used = u.Report.Total + u.Report.Live
+		}
 		if u.Limit == 0 || used < u.Limit*0.8 {
 			continue
 		}
 		name := map[string]string{"anthropic": "Anthropic", "openai": "OpenAI"}[u.Provider]
 		level, title := int64(80), name+" is close to your monthly limit"
 		body := fmt.Sprintf("About $%.2f of $%.2f is used, $%.2f of it by orchy. It starts over on %s.", used, u.Limit, u.Spent, u.Resets.Format("2 January"))
-		if u.Checked == nil {
+		if u.Checked == nil && u.Report == nil {
 			body = fmt.Sprintf("orchy alone has used $%.2f of $%.2f. It starts over on %s.", u.Spent, u.Limit, u.Resets.Format("2 January"))
 		}
 		if used >= u.Limit {

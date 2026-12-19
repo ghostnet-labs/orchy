@@ -38,6 +38,14 @@ type Server struct {
 	OnDelete func(ctx context.Context, id string) error
 	// OnMenuBar, if set, is told when the person turns the menu bar item on or off.
 	OnMenuBar func(bool)
+	// AdminKey reads the person's Anthropic admin key, if they gave orchy one; nil
+	// if they didn't. Only accountReport uses it.
+	AdminKey   func() (string, error)
+	HasAdmin   func() bool
+	accountAPI string
+	reportMu   sync.Mutex
+	account    account
+
 	// CapToday is the daily cap across rooms as it is today; nil for as it is set.
 	CapToday func() int64
 	// Diff, if set, is what a room's task has changed.
@@ -62,7 +70,7 @@ func New(dataDir string, ui fs.FS) (*Server, error) {
 	if err := os.MkdirAll(filepath.Join(dataDir, "rooms"), 0o700); err != nil {
 		return nil, err
 	}
-	return &Server{dataDir: dataDir, ui: ui, rooms: map[string]*room.Room{}}, nil
+	return &Server{dataDir: dataDir, ui: ui, rooms: map[string]*room.Room{}, accountAPI: anthropicAPI}, nil
 }
 
 var colour = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
