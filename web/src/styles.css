@@ -219,7 +219,8 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .flag { font-size: 10px; color: var(--muted); }
 .key { font-size: 10px; color: var(--faint); }
 .elsewhere { font-size: 11px; color: var(--lime); padding-bottom: 9px; }
-.views { margin-left: auto; display: flex; gap: 2px; padding-bottom: 5px; }
+.viewbar { margin-left: auto; display: flex; align-items: flex-end; gap: 12px; max-width: 100%; flex-wrap: wrap; }
+.views { display: flex; gap: 2px; padding-bottom: 5px; }
 .views button { background: none; border: 0; color: var(--muted); font-size: 12px; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
 .views button[aria-selected="true"] { background: var(--line); color: var(--fg); }
 
@@ -403,7 +404,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .cardrow span button:disabled { opacity: .3; }
 
 /* Looking back */
-.looking .roomp .composer, .looking .right .needs, .looking .queue, .looking .qadd { opacity: .35; pointer-events: none; }
+.looking .composer, .looking .needs, .looking .queue, .looking .qadd { opacity: .35; pointer-events: none; }
 .recbar { display: flex; align-items: center; gap: 10px; }
 .recbar button { background: none; border: 0; padding: 2px 6px; border-radius: 5px; color: var(--muted); font-size: 11px; cursor: pointer; }
 .recbar button:hover { color: var(--fg); }
@@ -413,10 +414,9 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .recorder canvas { touch-action: none; border-radius: 3px; }
 
 /* Layouts */
-.layouts { display: flex; margin-left: auto; margin-bottom: 7px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.layouts button { background: none; border: 0; color: var(--muted); font-size: 10.5px; padding: 3px 9px; cursor: pointer; }
+.layouts { display: flex; margin-bottom: 7px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.layouts button { white-space: nowrap; background: none; border: 0; color: var(--muted); font-size: 10.5px; padding: 3px 9px; cursor: pointer; }
 .layouts button[aria-checked="true"] { background: var(--line); color: var(--fg); }
-.layouts + .views { margin-left: 0; }
 .count { margin-left: 7px; font-size: 10px; background: var(--line-strong); border-radius: 999px; padding: 1px 6px; }
 
 /* Work */
@@ -506,7 +506,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .crewcard footer { display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-3); min-height: 16px; }
 
 @media (max-width: 1180px) { .costgrid { grid-template-columns: 1fr; } }
-@media (max-width: 860px) { .focus { display: flex; flex-direction: column; } .gauges { grid-template-columns: 1fr 1fr; } .layouts { margin-left: 0; } }
+@media (max-width: 860px) { .focus { display: flex; flex-direction: column; } .gauges { grid-template-columns: 1fr 1fr; } }
 
 /* Narrower: what needs you goes first, full width; the live run goes last. */
 @media (max-width: 1280px) {
@@ -529,7 +529,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
   .segs { width: 120px; }
 }
 @media (max-width: 860px) {
-  .views { margin-left: 0; }
+  .viewbar { margin-left: 0; }
   .cards { grid-template-columns: 1fr; }
   .page { overflow: visible; }
 }
@@ -578,9 +578,9 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .brand { font-size: 0; gap: 0; }
   .tabs { padding: 0 8px; gap: 6px; }
-  .roomtabs, .views { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .roomtabs, .views, .layouts { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .roomtab { height: 42px; }
-  .roomtab .key, .chip kbd, .approve kbd, .layouts, .hint { display: none; }
+  .roomtab .key, .chip kbd, .approve kbd, .hint { display: none; }
   .views button { white-space: nowrap; padding: 10px 12px; font-size: 13px; }
   .cols { padding: 10px; }
   .cols > .col { display: contents; }

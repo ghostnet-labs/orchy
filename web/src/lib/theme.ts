@@ -3,6 +3,7 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import themes from "../../../design/themes.json";
 import { room } from "./state";
+import { isScreen, screens, view, type Screen } from "./view";
 
 export type Colours = Record<string, string>;
 const [own, setOwn] = createSignal<Colours | null>(null);
@@ -10,9 +11,9 @@ export const all = createMemo<Record<string, Colours>>(() => (own() ? { ...theme
 
 export type Card = "crew" | "tasks" | "queue" | "noticed" | "spend" | "usage" | "recorder" | "room" | "needs" | "run";
 export const cards: Record<Card, string> = { crew: "Crew progress", tasks: "Tasks", queue: "Queue", noticed: "Noticed", spend: "Spend today", usage: "API usage", recorder: "Flight recorder", room: "Room", needs: "Needs you", run: "Live run" };
-export type Look = { theme: string; size: number; compact: boolean; columns: Card[][]; hidden: Card[]; widths: [number, number] };
+export type Look = { theme: string; size: number; compact: boolean; columns: Card[][]; hidden: Card[]; widths: [number, number]; screens: Partial<Record<Screen, string>> };
 export const usual: Look = {
-  theme: "graphite", size: 100, compact: false, hidden: [], widths: [340, 440],
+  theme: "graphite", size: 100, compact: false, hidden: [], widths: [340, 440], screens: {},
   columns: [["crew", "tasks", "queue", "noticed", "spend", "usage"], ["recorder", "room"], ["needs", "run"]],
 };
 
@@ -40,7 +41,13 @@ export function apart(on: boolean) {
   if (on) { const x = look(); setMine(x); localStorage.setItem(`${KEY}-${room.id}`, JSON.stringify(x)); } else { setMine(null); localStorage.removeItem(`${KEY}-${room.id}`); }
 }
 
-export const colours = createMemo(() => all()[look().theme] ?? themes.graphite);
+// Some screens have a theme of their own, until the person picks another there.
+const apartScreen = () => { const v = view(); return isScreen(v) && screens[v].theme ? v : undefined; };
+export const theme = () => { const v = apartScreen(); return v ? look().screens[v] ?? screens[v].theme! : look().theme; };
+export const setTheme = (name: string) => { const v = apartScreen(); change(v ? { screens: { ...look().screens, [v]: name } } : { theme: name }); };
+/** The screen the theme is for, if it is for one only. */
+export const themedScreen = () => { const v = apartScreen(); return v && screens[v].label; };
+export const colours = createMemo(() => all()[theme()] ?? themes.graphite);
 const light = (hex: string) => { const n = parseInt(hex.slice(1), 16); return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 128; };
 
 export function applyLook() {

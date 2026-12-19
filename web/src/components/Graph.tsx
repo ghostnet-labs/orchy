@@ -1,8 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { MemberState, Role } from "../gen/orchy/v1/common_pb";
-import { agents, now } from "../lib/derive";
+import { agents, talks } from "../lib/derive";
 import { hueOf } from "../lib/look";
-import { room } from "../lib/state";
 
 const W = 300, H = 96;
 
@@ -17,20 +16,7 @@ export default function Graph() {
     rest.forEach((m, i) => (at[m.id] = { x: ((i + 0.5) * W) / rest.length, y: 70 }));
     return at;
   });
-  const lines = createMemo(() => {
-    const n: Record<string, number> = {}, ids = Object.keys(spots()), since = Math.floor(now() / 60_000) * 60_000 - 3_600_000;
-    const add = (a: string, b: string) => { if (a !== b && ids.includes(a) && ids.includes(b)) { const k = [a, b].sort().join(" "); n[k] = (n[k] ?? 0) + 1; } };
-    const director = agents().find((m) => m.role === Role.DIRECTOR)?.id ?? "";
-    for (const r of room.rows) {
-      if (r.at < since) continue;
-      if (r.to) { add(r.actor, r.to); continue; }
-      const named = agents().filter((m) => new RegExp(`@${m.name}\\b`, "i").test(r.text));
-      for (const m of named) add(r.actor, m.id);
-      if (!named.length && r.actor === "you" && ["CHAT", "ASK", "QUEUE", "STEER"].includes(r.kind)) add("you", director);
-      if (!named.length && r.actor === director && r.kind === "CHAT") add("you", director);
-    }
-    return Object.entries(n).map(([k, count]) => { const [a, b] = k.split(" "); return { a: spots()[a], b: spots()[b], count }; });
-  });
+  const lines = createMemo(() => talks(3_600_000).filter((t) => spots()[t.a] && spots()[t.b]).map((t) => ({ a: spots()[t.a], b: spots()[t.b], count: t.count })));
   const busy = (s: MemberState) => s === MemberState.WORKING || s === MemberState.THINKING;
   return (
     <Show when={Object.keys(spots()).length > 4}>

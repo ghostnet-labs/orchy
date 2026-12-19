@@ -6,11 +6,11 @@ import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
-import { nameOf, room } from "../lib/state";
+import { looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
 import { focusComposer } from "./Stream";
-import { view } from "./Tabs";
+import { view } from "../lib/view";
 
 const typing = () => {
   const el = document.activeElement;
@@ -22,7 +22,7 @@ const typing = () => {
 export function NeedsYou() {
   const a = () => waiting()[0];
   const [wrong, setWrong] = createSignal("");
-  const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => { if (a()) setWrong(await answerCard(room.id, a()!.id, answer, chosenOption)); };
+  const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => { if (a() && !looking()) setWrong(await answerCard(room.id, a()!.id, answer, chosenOption)); };
   const others = () => a()!.options.map((text, i) => ({ text, i })).filter((o) => o.i !== a()!.recommended);
   onMount(() => {
     const key = (e: KeyboardEvent) => {

@@ -6,7 +6,7 @@ import { now } from "../lib/derive";
 import { dur, hue, money, stateName } from "../lib/look";
 import { answerCard } from "../lib/phone";
 import KeyUsage from "./KeyUsage";
-import { setView } from "./Tabs";
+import { home, setView } from "../lib/view";
 
 // Every room at once (⌘0): how each is doing, what it costs, and every decision
 // waiting on you, answerable here.
@@ -15,7 +15,7 @@ export default function Fleet() {
   const timer = setInterval(refetch, 10_000);
   onCleanup(() => clearInterval(timer));
   const [dragging, setDragging] = createSignal("");
-  const enter = (id: string) => { switchRoom(id); setView("mission"); };
+  const enter = (id: string) => { switchRoom(id); setView(home()); };
   const sum = (f: (r: RoomSummary) => number) => rooms().reduce((n, r) => n + f(r), 0);
   const limit = () => all()?.limit ?? 0;
   const hour = () => sum((r) => r.hour);

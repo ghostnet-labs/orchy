@@ -7,6 +7,7 @@ import { setOpen } from "./Detail";
 import { clock, hueOf } from "../lib/look";
 import { MemberState } from "../gen/orchy/v1/common_pb";
 import { nameOf, room, type Kind, type Row } from "../lib/state";
+import { setView } from "../lib/view";
 
 const kindColour: Record<Kind, string> = {
   CHAT: "var(--muted)", ASK: "var(--fg)", QUEUE: "var(--blue)", STEER: "var(--orange)", DIGEST: "var(--muted)", STATUS: "var(--blue)",
@@ -144,10 +145,11 @@ export const [mode, setMode] = createSignal(0);
 let input!: HTMLInputElement;
 export const focusComposer = (text = "", m?: number) => {
   if (m !== undefined) setMode(m);
-  input.value = text; input.focus();
+  if (!input?.isConnected) setView("mission"); // the screen you are on has nowhere to write
+  queueMicrotask(() => { input.value = text; input.dispatchEvent(new InputEvent("input", { bubbles: true })); input.focus(); });
 };
 
-function Composer() {
+export function Composer() {
   const [error, setError] = createSignal("");
   const [draft, setDraft] = createSignal("");
   const partial = () => /(?:^|\s)@(\w*)$/.exec(draft())?.[1];

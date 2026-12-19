@@ -145,7 +145,7 @@ function Seen(p: { run: string; done: number }) {
 }
 
 const [fromStep, setFromStep] = createSignal(0); // 0 is where the run is now
-const canFork = (r: Run) => r.kind === RunKind.CODING && !!room.tasks[r.task] && ![TaskState.DONE, TaskState.REVIEW, TaskState.DROPPED].includes(room.tasks[r.task].state);
+export const canFork = (r: Run) => r.kind === RunKind.CODING && !!room.tasks[r.task] && ![TaskState.DONE, TaskState.REVIEW, TaskState.DROPPED].includes(room.tasks[r.task].state);
 
 // The same run another way: a coding run carries on with another model or a
 // steer; a turn is asked again and says what it would have done.

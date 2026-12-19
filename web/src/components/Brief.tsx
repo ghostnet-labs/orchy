@@ -8,7 +8,7 @@ import { Said, focusComposer } from "./Stream";
 
 const key = (id: string) => `orchy-seen-${id}`;
 const [shown, setShown] = createSignal(false);
-const [since, setSince] = createSignal(0);
+export const [since, setSince] = createSignal(0);
 const [asked, setAsked] = createSignal(0); // the newest event when the Director was asked
 
 /** How much of note has happened since the person last had this room in view. */

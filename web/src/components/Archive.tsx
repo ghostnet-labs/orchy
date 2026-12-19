@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import { archived, command, rooms } from "../lib/conn";
 import { room } from "../lib/state";
-import { setView } from "./Tabs";
+import { setView } from "../lib/view";
 
 // Putting the room on screen away: its crew stops and its tab goes.
 export function PutAway() {

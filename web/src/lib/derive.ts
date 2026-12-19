@@ -29,7 +29,6 @@ export const followed = createMemo(() => {
 
 export const goalTasks = createMemo(() => room.taskOrder.map((id) => room.tasks[id]).filter((t) => t && t.goal === room.goal?.id && t.state !== TaskState.DROPPED));
 
-// What the work on the goal's tasks has cost.
 // The work on the goal's tasks, and the planning and reviews done for it.
 export const goalSpent = createMemo(() => room.runOrder.reduce((n, id) => (room.goal && room.runs[id].goal === room.goal.id ? n + room.runs[id].cost : n), 0));
 
@@ -68,4 +67,42 @@ export function progressOf(member: string): { p: number; over: boolean } {
   const elapsedMin = (now() - run.start) / 60_000;
   const over = t.behindMin > 0 || elapsedMin > t.estMin;
   return { p: over ? 1 : elapsedMin / t.estMin, over };
+}
+
+/** Whoever leads an agent: itself, unless it is someone's helper. */
+export const leadOf = (id: string) => room.members[id]?.parent || id;
+export const leads = createMemo(() => agents().filter((m) => !m.parent));
+export const midnight = () => new Date(now()).setHours(0, 0, 0, 0);
+const today = createMemo(() => {
+  const out: Record<string, Run[]> = {}, from = midnight();
+  for (const id of room.runOrder) { const r = room.runs[id]; if (!r.end || r.end >= from) (out[leadOf(r.member)] ??= []).push(r); }
+  return out;
+});
+/** An agent's runs today, with its helpers'. */
+export const runsToday = (id: string) => today()[id] ?? [];
+export const costOf = (runs: Run[]) => runs.reduce((n, r) => n + r.cost, 0);
+export const tokensOf = (runs: Run[]) => runs.reduce((n, r) => n + r.tokensIn + r.tokensOut, 0);
+
+export type Talk = { a: string; b: string; count: number; last: number };
+/** Who has said something to whom, or handed them work, in the last so many ms. */
+export function talks(ms: number): Talk[] {
+  const n: Record<string, Talk> = {}, since = Math.floor(now() / 60_000) * 60_000 - ms, crew = agents();
+  const known = new Set(["you", ...crew.map((m) => m.id)]), named = (text: string) => crew.filter((m) => new RegExp(`@${m.name}\\b`, "i").test(text));
+  const director = crew.find((m) => m.role === Role.DIRECTOR)?.id ?? "", reviewer = crew.find((m) => m.role === Role.REVIEWER)?.id ?? director;
+  const add = (x: string, y: string, at: number) => {
+    if (x === y || !known.has(x) || !known.has(y)) return;
+    const [a, b] = [x, y].sort(), t = (n[`${a} ${b}`] ??= { a, b, count: 0, last: 0 });
+    t.count++; t.last = Math.max(t.last, at);
+  };
+  for (const r of room.rows) {
+    if (r.at < since) continue;
+    if (r.to) { add(r.actor, r.to, r.at); continue; }
+    const owner = room.tasks[r.task ?? ""]?.owner ?? "";
+    if (r.lead) { add(r.actor, r.lead.startsWith("handed in") ? reviewer : owner, r.at); continue; }
+    const to = named(r.text);
+    for (const m of to) add(r.actor, m.id, r.at);
+    if (!to.length && r.actor === "you" && ["CHAT", "ASK", "QUEUE", "STEER"].includes(r.kind)) add("you", director, r.at);
+    if (!to.length && r.actor === director && r.kind === "CHAT") add("you", director, r.at);
+  }
+  return Object.values(n);
 }

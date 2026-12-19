@@ -1,6 +1,7 @@
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles.css";
+import "./screens.css";
 import { Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 import { Detail } from "./components/Detail";
@@ -12,16 +13,21 @@ import Brief, { keepSeen } from "./components/Brief";
 import Columns from "./components/Columns";
 import Customize from "./components/Customize";
 import Costs from "./components/Costs";
+import Briefing from "./components/Briefing";
+import Constellation from "./components/Constellation";
+import Desks from "./components/Desks";
+import Score from "./components/Score";
 import { Cockpit, Focus } from "./components/Modes";
 import Work from "./components/Work";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
 import NewRoom from "./components/NewRoom";
 import SettingsPage from "./components/Settings";
-import Tabs, { view } from "./components/Tabs";
+import Tabs from "./components/Tabs";
 import { connect, online, rooms } from "./lib/conn";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
+import { view } from "./lib/view";
 
 function App() {
   keepSeen();
@@ -40,6 +46,10 @@ function App() {
         <Match when={view() === "costs"}><Costs /></Match>
         <Match when={view() === "focus"}><Focus /></Match>
         <Match when={view() === "cockpit"}><Cockpit /></Match>
+        <Match when={view() === "constellation"}><Constellation /></Match>
+        <Match when={view() === "score"}><Score /></Match>
+        <Match when={view() === "briefing"}><Briefing /></Match>
+        <Match when={view() === "desks"}><Desks /></Match>
         <Match when={view() === "crew"}><CrewEditor /></Match>
         <Match when={view() === "settings"}><SettingsPage /></Match>
         <Match when={view() === "mission" || view() === "web"}>

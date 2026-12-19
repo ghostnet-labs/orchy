@@ -5,7 +5,7 @@ import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
 import { PhoneCard } from "./Phone";
-import { setView } from "./Tabs";
+import { setView } from "../lib/view";
 
 // PLAN's Default numbers.
 const defaults: Settings = {

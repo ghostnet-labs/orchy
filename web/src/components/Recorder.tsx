@@ -2,14 +2,12 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid
 import { Role } from "../gen/orchy/v1/common_pb";
 import { agents, now, setPicked, followed } from "../lib/derive";
 import { clock, hueOf } from "../lib/look";
-import { looking, oldest, room, travel, type Run } from "../lib/state";
+import { play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
+import { looking, room, type Run } from "../lib/state";
 import { colours } from "../lib/theme";
 
 const MIN = 60_000;
-const windows: [string, number, number][] = [["15m", 15 * MIN, 2 * MIN], ["1h", 60 * MIN, 10 * MIN], ["6h", 360 * MIN, 60 * MIN], ["24h", 1440 * MIN, 240 * MIN]];
 const LANE = 28, NAMES = 96, TICKS = 16;
-const [span, setSpan] = createSignal(Math.max(0, windows.findIndex(([n]) => n === (localStorage.getItem("orchy-window") ?? "1h"))));
-const [playing, setPlaying] = createSignal(false);
 
 // Flight recorder: each agent's runs on Canvas, consults as arcs between them,
 // with the now line and hatching where a run went past its task's estimate.
@@ -19,7 +17,6 @@ export default function Recorder() {
   const [width, setWidth] = createSignal(600);
   let hits: { x0: number; x1: number; y0: number; y1: number; id: string }[] = [];
   let end = 0; // the right edge holds still while looking back
-  const real = () => Date.now();
   const bounds = () => {
     const w = windows[span()][1];
     const right = looking() && end ? end : now() + w * 0.06;
@@ -30,13 +27,7 @@ export default function Recorder() {
   onMount(() => {
     const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
     ro.observe(canvas);
-    // Replay runs a minute of the room in a second.
-    const play = setInterval(() => {
-      if (!playing()) return;
-      const to = (looking() || real()) + 6_000;
-      if (to >= real()) { setPlaying(false); travel(0); } else travel(to);
-    }, 100);
-    onCleanup(() => { ro.disconnect(); clearInterval(play); });
+    onCleanup(() => ro.disconnect());
   });
 
   createEffect(() => {
@@ -53,11 +44,8 @@ export default function Recorder() {
     g.clearRect(0, 0, w, h);
     const x = (t: number) => NAMES + ((t - t0) / (t1 - t0)) * (w - NAMES);
 
-    const every = windows[span()][2];
     g.font = "10px 'Geist Mono Variable', ui-monospace, monospace"; g.fillStyle = theme.muted; g.textAlign = "center";
-    // On the hour in the person's own time, whatever its offset.
-    const off = new Date(t0).getTimezoneOffset() * MIN;
-    for (let t = Math.ceil((t0 - off) / every) * every + off; t < t1; t += every) g.fillText(clock(t), x(t), 10);
+    for (const t of ticks(t0, t1)) g.fillText(clock(t), x(t), 10);
 
     hits = [];
     const follow = followed()?.id;
@@ -109,9 +97,8 @@ export default function Recorder() {
 
   const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; };
   const scrub = (px: number) => {
-    const { t0, t1 } = bounds(), t = t0 + ((px - NAMES) / (width() - NAMES)) * (t1 - t0);
-    setPlaying(false);
-    travel(t >= real() ? 0 : Math.max(oldest(), t));
+    const { t0, t1 } = bounds();
+    seek(t0 + ((px - NAMES) / (width() - NAMES)) * (t1 - t0));
   };
   let dragging = false;
   const down = (e: PointerEvent) => {
@@ -130,17 +117,10 @@ export default function Recorder() {
     if (hit) setPicked(hit.id);
   };
   const keys = (e: KeyboardEvent) => {
-    const step = windows[span()][1] / 60;
-    if (e.key === "ArrowLeft") travel(Math.max(oldest(), (looking() || real()) - step));
-    else if (e.key === "ArrowRight") travel((looking() || real()) + step >= real() ? 0 : looking() + step);
-    else if (e.key === "Home") travel(0);
-    else return;
+    const to = stepped(e.key);
+    if (to === undefined) return;
+    seek(to);
     e.preventDefault();
-  };
-  const play = () => {
-    if (playing()) { setPlaying(false); return; }
-    if (!looking()) travel(Math.max(oldest(), bounds().t0));
-    setPlaying(true);
   };
 
   return (
@@ -148,9 +128,9 @@ export default function Recorder() {
       <div class="pnl-head" style={{ "margin-bottom": "8px" }}>
         <span class="lbl">Flight recorder</span>
         <span class="recbar">
-          <button class="m" onClick={play} aria-pressed={playing()} title="A minute of the room a second">{playing() ? "❚❚ pause" : "▶ replay"}</button>
-          <Show when={looking()}><button class="m back" onClick={() => { setPlaying(false); travel(0); }}>{clock(looking(), true)} · back to now</button></Show>
-          <span class="m spans" role="radiogroup" aria-label="How far back"><For each={windows}>{([name], i) => <button role="radio" aria-checked={span() === i()} onClick={() => { setSpan(i()); localStorage.setItem("orchy-window", name); }}>{name}</button>}</For></span>
+          <button class="m" onClick={() => play(bounds().t0)} aria-pressed={playing()} title="A minute of the room a second">{playing() ? "❚❚ pause" : "▶ replay"}</button>
+          <Show when={looking()}><button class="m back" onClick={() => seek(0)}>{clock(looking(), true)} · back to now</button></Show>
+          <span class="m spans" role="radiogroup" aria-label="How far back"><For each={windows}>{([name], i) => <button role="radio" aria-checked={span() === i()} onClick={() => setSpan(i())}>{name}</button>}</For></span>
         </span>
       </div>
       <canvas ref={canvas} tabindex="0" onClick={click} onPointerDown={down} onPointerMove={move} onPointerUp={() => (dragging = false)} onKeyDown={keys} role="slider" aria-label={`Time, with the runs of ${agents().map((a) => a.name).join(", ")}. Arrows look back and forward.`} aria-valuetext={looking() ? clock(looking(), true) : "now"} aria-valuenow={looking() || 0} />

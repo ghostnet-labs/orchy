@@ -3,7 +3,7 @@ import { usage, type KeyUsage as Usage } from "../lib/conn";
 import { now } from "../lib/derive";
 import { money } from "../lib/look";
 import { room } from "../lib/state";
-import { setView } from "./Tabs";
+import { setView } from "../lib/view";
 
 export const providerName: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI" };
 

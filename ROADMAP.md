@@ -168,6 +168,11 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Fork onto another model from the live run panel (`f` in the TUI)
 - [x] Focus mode: the live run panel full screen, with goal tree and minimap (design C)
 - [x] Cockpit mode: gauges and crew cards for overview (design B)
+- [x] The other four concepts as screens of their own, web only, for the person to use and say which they like most. The switcher remembers the last one, and each has its own theme until changed
+  - Constellation: the crew graph large, with lenses for flow, cost, load and health
+  - Score: a track per agent and a mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a clip to hand its task over, or its estimate to give it more time
+  - Briefing: a full front-page catch-up
+  - Desks: a column per agent with a direct-message box
 - [x] Task graph per goal: dependencies, state, overruns, overlapping file lists linked
 - [x] Work (graph, and each task's pull request, files and cost; its diff and checks in its thread) and Spend and models, as tabs
 - [x] Burn and forecast: cost per goal against budget, cap-hit time
@@ -200,8 +205,3 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Cross-room dependencies: a Queue item waits for the goal another room is on, linked by you (page, `orchy queue … after`) or the Director when you ask
 - Skipped 2026-12-19, the person's decision: Claude Managed Agents for running the Engineer (the code would be worked on at Anthropic, not in a VM here)
 - [ ] Codex (or another OpenAI coding tool) as an Engineer, once mid-run steering and per-call permissions are possible, or via orchy's own loop with coding tools (either needs an OpenAI key)
-- [ ] Ideas parked from the other concepts (mockups in `design/mockups/`; the person picks which, if any, get built):
-  - Constellation: lenses that re-weight the crew graph by flow, cost, load or health
-  - Score: per-agent mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a run to extend its time or hand the task to another agent
-  - Briefing: a full front-page catch-up screen
-  - Desks: a column per agent with a direct-message box

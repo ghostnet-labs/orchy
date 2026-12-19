@@ -4,12 +4,12 @@ import { archived, command, rooms, search, switchRoom, type Found } from "../lib
 import { agents, followed, running } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { room, travel } from "../lib/state";
-import { all as themes, change } from "../lib/theme";
+import { all as themes, setTheme } from "../lib/theme";
 import { openBrief } from "./Brief";
 import { openCustomize } from "./Customize";
 import { setOpen } from "./Detail";
 import { focusComposer } from "./Stream";
-import { setView } from "./Tabs";
+import { home, screens, setView, type Screen } from "../lib/view";
 
 type Item = { group: string; label: string; note?: string; run: () => void };
 const [shown, setShown] = createSignal(false);
@@ -30,32 +30,30 @@ export default function Palette() {
     addEventListener("keydown", key);
     onCleanup(() => { removeEventListener("keydown", key); clearTimeout(timer); });
   });
-  const go = (id: string) => { switchRoom(id); setView("mission"); };
+  const go = (id: string) => { switchRoom(id); setView(home()); };
   const items = createMemo<Item[]>(() => {
     const all: Item[] = [
       ...rooms().filter((r) => r.id !== room.id).map((r) => ({ group: "Rooms", label: r.name, note: r.needs ? `${r.needs} waiting on you` : r.goal, run: () => go(r.id) })),
       { group: "Go to", label: "All rooms", run: () => setView("fleet") },
-      { group: "Go to", label: "Mission control", run: () => setView("mission") },
+      ...Object.entries(screens).map(([v, s]) => ({ group: "Go to", label: v === "mission" ? "Mission control" : s.label, note: s.about, run: () => setView(v as Screen) })),
       { group: "Go to", label: "Work: the task graph", run: () => setView("work") },
       { group: "Go to", label: "Spend and models", run: () => setView("costs") },
-      { group: "Go to", label: "Focus on the live run", run: () => setView("focus") },
-      { group: "Go to", label: "Cockpit", run: () => setView("cockpit") },
       { group: "Go to", label: "Crew", run: () => setView("crew") },
       { group: "Go to", label: "Settings", run: () => setView("settings") },
       { group: "Go to", label: "New room", run: () => setView("new") },
       { group: "Do", label: room.paused ? `Resume ${room.name}` : `Pause ${room.name}`, run: () => command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }) },
       { group: "Do", label: "Customize", note: "theme, text size, cards", run: openCustomize },
-      ...Object.keys(themes()).map((t) => ({ group: "Do", label: `Theme: ${t}`, run: () => change({ theme: t }) })),
+      ...Object.keys(themes()).map((t) => ({ group: "Do", label: `Theme: ${t}`, run: () => setTheme(t) })),
       { group: "Do", label: "Brief me", note: "since you last looked", run: openBrief },
       ...room.queue.map((q) => ({ group: "Queue", label: q.text, note: "do it now", run: () => command({ case: "queueMarkUrgent", value: { itemId: q.id } }) })),
       { group: "Do", label: "Pause every room", run: () => command({ case: "pauseAll", value: {} }) },
       { group: "Do", label: "Resume every room", run: () => command({ case: "resumeAll", value: {} }) },
       ...(followed() && running(followed()!) ? [{ group: "Do", label: "Steer the run under way", run: () => focusComposer("", 2) }] : []),
-      ...agents().map((m) => ({ group: "Ask", label: m.name, note: "write to them", run: () => { setView("mission"); queueMicrotask(() => focusComposer(`@${m.name.toLowerCase()} `, 0)); } })),
-      ...[...room.taskOrder].reverse().map((id) => room.tasks[id]).map((t) => ({ group: "Tasks", label: `${t.id} ${t.title}`, note: TaskState[t.state].toLowerCase(), run: () => { setView("mission"); setOpen({ task: t.id }); } })),
+      ...agents().map((m) => ({ group: "Ask", label: m.name, note: "write to them", run: () => focusComposer(`@${m.name.toLowerCase()} `, 0) })),
+      ...[...room.taskOrder].reverse().map((id) => room.tasks[id]).map((t) => ({ group: "Tasks", label: `${t.id} ${t.title}`, note: TaskState[t.state].toLowerCase(), run: () => setOpen({ task: t.id }) })),
     ];
     if (q().trim()) all.push(
-      ...[...room.decisions].reverse().map((d) => ({ group: "Decisions", label: d.what, note: "see it then", run: () => { setView("mission"); travel(d.at); } })),
+      ...[...room.decisions].reverse().map((d) => ({ group: "Decisions", label: d.what, note: "see it then", run: () => { setView(home()); travel(d.at); } })),
       ...[...room.runOrder].reverse().slice(0, 200).map((id) => room.runs[id]).map((r) => ({ group: "Runs", label: `${room.members[r.member]?.name ?? r.member} ${r.task || "turn"}`, note: `${clock(r.start)} · ${money(r.cost)}`, run: () => setOpen({ run: r.id }) })),
     );
     const words = q().toLowerCase().split(/\s+/).filter(Boolean);

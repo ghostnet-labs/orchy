@@ -3,7 +3,7 @@ import { Isolation } from "../gen/orchy/v1/common_pb";
 import { createRoom, keys, online, rooms } from "../lib/conn";
 import { Archived } from "./Archive";
 import { focusComposer } from "./Stream";
-import { setView } from "./Tabs";
+import { home, setView } from "../lib/view";
 
 // Making a room: a name, the repository its crew works on, and the kind of VM
 // the work happens in. With a repository it starts with Morgan, Kai and Rowan.
@@ -23,7 +23,7 @@ export default function NewRoom() {
       sites.value.toLowerCase().split(/[\s,]+/).map((s) => s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean));
     setBusy(false);
     setError(failed);
-    if (!failed) { setView("mission"); queueMicrotask(() => focusComposer()); }
+    if (!failed) { setView(home()); queueMicrotask(() => focusComposer()); }
   }
 
   return (

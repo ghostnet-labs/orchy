@@ -7,7 +7,7 @@ import { hueOf } from "../lib/look";
 import { answerCard, phone } from "../lib/phone";
 import { looking, room } from "../lib/state";
 import { NeedsYou } from "./Right";
-import { setView } from "./Tabs";
+import { setView } from "../lib/view";
 
 const operator = () => room.order.map((id) => room.members[id]).find((m) => m && !m.left && m.role === Role.OPERATOR);
 /** Whether the room on screen has a browser. */
