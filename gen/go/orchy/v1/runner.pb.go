@@ -488,11 +488,11 @@ func (x *Browsed) GetError() string {
 	return ""
 }
 
-// One picture of the room's browser, while someone watches it.
+// One picture of the screen the room's browser is on, while someone watches it.
 type Screen struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Jpeg          []byte                 `protobuf:"bytes,1,opt,name=jpeg,proto3" json:"jpeg,omitempty"`
-	Width         int32                  `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"` // of the page, which the pointer's positions are in
+	Width         int32                  `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"` // of the screen, which the pointer's positions are in
 	Height        int32                  `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -61,10 +61,10 @@ message Browsed {
   string error = 3;
 }
 
-// One picture of the room's browser, while someone watches it.
+// One picture of the screen the room's browser is on, while someone watches it.
 message Screen {
   bytes jpeg = 1;
-  int32 width = 2; // of the page, which the pointer's positions are in
+  int32 width = 2; // of the screen, which the pointer's positions are in
   int32 height = 3;
 }
 

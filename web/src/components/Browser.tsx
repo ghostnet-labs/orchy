@@ -19,13 +19,14 @@ const asked: Record<number, string> = {
   [HandoverReason.SIGN_IN]: "sign in", [HandoverReason.CAPTCHA]: "show you're a person", [HandoverReason.ONE_TIME_CODE]: "enter the code you were sent", [HandoverReason.PAYMENT]: "enter your payment details",
 };
 
-// The room's browser, live: the person watches what the Operator does, takes
-// over, and hands back. What they type goes straight to the page.
+// The room's browser, live: the person sees its whole window, takes it over with
+// its tabs, address bar and menus, and hands it back. What they type goes
+// straight to it.
 export default function BrowserView() {
   const [shot, setShot] = createSignal("");
   const [wrong, setWrong] = createSignal("");
   const [starting, setStarting] = createSignal(false);
-  let ws: WebSocket | undefined, stage!: HTMLDivElement, image!: HTMLImageElement, address!: HTMLInputElement;
+  let ws: WebSocket | undefined, stage!: HTMLDivElement, image!: HTMLImageElement;
   const away = () => !!phone()?.here; // on the phone
   const mine = () => room.held.on && !away() && !looking();
   const send = (x: object) => ws?.readyState === 1 && ws.send(JSON.stringify(x));
@@ -68,22 +69,37 @@ export default function BrowserView() {
   };
   const button = (e: MouseEvent) => ["left", "middle", "right"][e.button] ?? "left";
   let moved = 0;
-  const move = (e: PointerEvent) => { if (mine() && shot() && e.timeStamp - moved > 40) { moved = e.timeStamp; send({ type: "mouseMoved", ...spot(e), button: e.buttons ? "left" : "none", buttons: e.buttons }); } };
+  const move = (e: PointerEvent) => { if (mine() && shot() && e.timeStamp - moved > 40) { moved = e.timeStamp; send({ type: "mouseMoved", ...spot(e) }); } };
   const press = (type: string) => (e: PointerEvent) => {
     if (!mine() || !shot()) return;
     e.preventDefault(); stage.focus();
     if (type === "mousePressed") image.setPointerCapture(e.pointerId);
-    send({ type, ...spot(e), button: button(e), buttons: e.buttons, clicks: Math.max(1, e.detail) });
+    send({ type, ...spot(e), button: button(e) });
   };
-  const wheel = (e: WheelEvent) => { if (mine() && shot()) { e.preventDefault(); send({ type: "mouseWheel", ...spot(e), dx: e.deltaX, dy: e.deltaY }); } };
-  const key = (type: string) => (e: KeyboardEvent) => {
-    if (!mine() || e.key === "F6" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") || e.key === "Meta") return; // a paste comes as text
+  let dx = 0, dy = 0; // what is left of a wheel's click
+  const wheel = (e: WheelEvent) => {
+    if (!mine() || !shot()) return;
+    e.preventDefault();
+    const by = e.deltaMode ? 1 : 50;
+    dx += e.deltaX / by; dy += e.deltaY / by;
+    const x = Math.trunc(dx), y = Math.trunc(dy);
+    dx -= x; dy -= y;
+    if (x || y) send({ type: "mouseWheel", ...spot(e), dx: x, dy: y });
+  };
+  const key = (e: KeyboardEvent) => {
+    if (!mine() || e.key === "F6" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") || ["Meta", "Shift", "Control", "Alt"].includes(e.key)) return; // a paste comes as text
     e.preventDefault(); e.stopPropagation();
-    send({ type, key: e.key, code: e.code, keyCode: e.keyCode, modifiers: mods(e), chars: e.metaKey || e.ctrlKey ? "" : e.key === "Enter" ? "\r" : e.key.length === 1 ? e.key : "" });
+    send({ type: "key", key: e.key, modifiers: mods(e) });
   };
   const paste = (e: ClipboardEvent) => {
     const text = e.clipboardData?.getData("text/plain");
     if (mine() && text && document.activeElement === stage) { e.preventDefault(); send({ text }); }
+  };
+  // Filling the display also lets Chrome pass on keys it keeps for itself, such as ⌘W.
+  const fill = async () => {
+    await stage.requestFullscreen().catch(() => {});
+    (navigator as { keyboard?: { lock?: () => Promise<void> } }).keyboard?.lock?.().catch(() => {});
+    stage.focus();
   };
   document.addEventListener("paste", paste);
   onCleanup(() => document.removeEventListener("paste", paste));
@@ -99,21 +115,15 @@ export default function BrowserView() {
       <section class="pnl webstage" aria-label="The room's browser" classList={{ mine: mine() }}>
         <header class="webbar">
           <span class="webdot" style={{ background: status().dot }} /><strong>{status().text}</strong>
-          <Show when={mine()}>
-            <form class="address" onSubmit={(e) => { e.preventDefault(); send({ url: address.value.trim() }); stage.focus(); }}>
-              <button type="button" class="chip" aria-label="Back" onClick={() => send({ back: true })}>←</button>
-              <button type="button" class="chip" aria-label="Reload" onClick={() => send({ reload: true })}>↻</button>
-              <input ref={address} class="m" aria-label="Address" placeholder={room.settings?.sites[0] ?? "example.com"} autocomplete="off" spellcheck={false} />
-            </form>
-          </Show>
+          <Show when={shot() && document.fullscreenEnabled}><button class="chip" onClick={fill}>Full screen</button></Show>
           <Show when={!away() && !looking()}>
             <Show when={room.held.on} fallback={<button class="chip" onClick={take}>Take over</button>}>
               <button class="approve small" onClick={back}>Hand back to {who()}</button>
             </Show>
           </Show>
         </header>
-        <div class="screen" ref={stage} tabindex={mine() ? 0 : -1} role={mine() ? "application" : "img"} aria-label={mine() ? "The page. Press F6 to leave it." : "What the browser shows"}
-          onKeyDown={key("keyDown")} onKeyUp={key("keyUp")}>
+        <div class="screen" ref={stage} tabindex={mine() ? 0 : -1} role={mine() ? "application" : "img"} aria-label={mine() ? "The browser. Press F6 to leave it." : "What the browser shows"}
+          onKeyDown={key}>
           <Show when={shot()} fallback={
             <p class="webempty">{starting() ? "Starting the browser. It takes about ten seconds." : room.settings?.sites.length ? `It starts when ${who()} needs it, or when you take over.` : "No website is allowed yet. Add one on the right, and the browser can open it."}</p>
           }>
@@ -122,7 +132,7 @@ export default function BrowserView() {
         </div>
         <footer class="hintline">
           <Show when={wrong()} fallback={mine()
-            ? "Click into the page and type; pasting works. It isn't recorded, and no agent sees the page until you hand it back. F6 leaves the page."
+            ? "It's a whole Chrome: use its tabs, address bar and menus. Only the websites on the list open. Pasting works. Nothing you do is recorded, and no agent sees it until you hand it back. F6 leaves it."
             : away() ? "You can watch from here. Taking over is done on your Mac." : "You're watching. Nothing is ordered, paid or sent without your card."}>
             <span class="fielderr" role="alert">{wrong()}</span>
           </Show>
@@ -160,7 +170,7 @@ function Sites() {
       )}</For></ul>
       <form class="address" onSubmit={add}><input ref={site} class="m" aria-label="Another website" placeholder="example.com" autocomplete="off" spellcheck={false} /><button class="chip">Allow</button></form>
       <Show when={wrong()}><span class="fielderr" role="alert">{wrong()}</span></Show>
-      <p class="hintline" style={{ margin: 0 }}>Names under each are included. It can reach nothing else, so a page that needs another site may look broken until you allow that too. Sign-ins stay in this room's own VM. Some big shops, such as Walmart, refuse automated browsers, and allowing more sites won't change that. Check that a site's terms allow automated use.</p>
+      <p class="hintline" style={{ margin: 0 }}>Names under each are included. It can reach nothing else, so a page that needs another site may look broken until you allow that too. Sign-ins stay in this room's own VM. Some shops, such as Smith's, refuse automated browsers, and allowing more sites won't change that. Check that a site's terms allow automated use.</p>
     </section>
   );
 }

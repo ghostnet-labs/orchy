@@ -122,15 +122,19 @@ var (
 
 // refusal is what an agent is told of a page that is there only to keep
 // automated browsers out, or "". Such a page is short; a long one that has the
-// words is about something else. The other hosts it loads from are left out:
-// allowing them one by one gets nobody in.
+// words is about something else. A check may load from other hosts, which are
+// worth asking for once, so that the person can answer it; a plain no isn't.
 func refusal(p hands.Page) string {
 	const end = "finish as blocked, and say that the site refuses automated browsers. Don't try its other pages, and don't ask for more websites to get round it."
 	switch all := p.Title + "\n" + p.Text; {
 	case p.Parts > 1 || len(p.Text) > 1500:
 		return ""
 	case wantsPerson.MatchString(all):
-		return "This site wants to see a person. If the check itself is on the page, hand_over with captcha, once. If it isn't there to answer, or it comes back, the site is refusing this browser: " + end
+		check := "This site wants to see a person, and only the person may answer: hand_over with captcha, once."
+		if len(p.Refused) > 0 {
+			check += " The check may not show without these, which this room may not reach: " + strings.Join(p.Refused, ", ") + ". If you haven't asked for them yet, do that first, all in one request_site, and open the page again before you hand it over."
+		}
+		return check + " If the check comes back after that, the site is refusing this browser: " + end
 	case saysNo.MatchString(all):
 		return "This site refuses this browser: " + end
 	}

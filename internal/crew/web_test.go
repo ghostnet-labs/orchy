@@ -215,7 +215,7 @@ func TestASiteThatRefusesTheBrowserIsTakenAtItsWord(t *testing.T) {
 	} {
 		x.p.Refused = []string{"px-cdn.test"}
 		got := pageText(x.p)
-		if refused := x.want != ""; refused == strings.Contains(got, "px-cdn.test") || !strings.Contains(got, x.want) || refused != strings.Contains(got, "finish as blocked") {
+		if refused := x.want != ""; strings.Contains(got, "px-cdn.test") != (x.want != "refuses this browser") || !strings.Contains(got, x.want) || refused != strings.Contains(got, "finish as blocked") {
 			t.Errorf("%s:\n%s", x.p.Title, got)
 		}
 	}

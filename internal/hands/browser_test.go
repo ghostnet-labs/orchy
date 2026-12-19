@@ -264,35 +264,6 @@ func TestOnlyWhatTheCardShowedIsPressed(t *testing.T) {
 	again("open", in{"url": "https://shop.test/bought"})
 }
 
-func TestThePersonWatchesAndTakesOver(t *testing.T) {
-	s := newShop(t)
-	b := newBrowser(t, s, "shop.test")
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	pictures, stop := b.Watch() // before it runs
-	defer stop()
-	if _, err := b.Do(ctx, "open", in{"url": "https://shop.test/signin"}); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case p := <-pictures:
-		if len(p.Jpeg) < 1000 || p.Jpeg[0] != 0xff || p.Width != 1280 {
-			t.Errorf("%d bytes, %d wide", len(p.Jpeg), p.Width)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("no picture")
-	}
-	for _, i := range []string{`{"url":"shop.test/message"}`, `{"type":"mousePressed","x":60,"y":25,"button":"left","buttons":1,"clicks":1}`, `{"type":"mouseReleased","x":60,"y":25,"button":"left","clicks":1}`, `{"text":"hello"}`} {
-		if err := b.Input(ctx, []byte(i)); err != nil {
-			t.Fatalf("%s: %v", i, err)
-		}
-		time.Sleep(500 * time.Millisecond)
-	}
-	if p, err := b.Do(ctx, "read", nil); err != nil || !strings.Contains(p.Text, `now "hello"`) {
-		t.Errorf("%v\n%s", err, p.Text)
-	}
-}
-
 func TestASignInOutlivesTheMachineBeingOff(t *testing.T) {
 	b := newBrowser(t, newShop(t), "shop.test")
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)

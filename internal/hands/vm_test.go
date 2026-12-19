@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -213,4 +214,70 @@ func TestRealBrowserVM(t *testing.T) {
 	if p, err := b.Do(ctx, "open", in{"url": "https://example.com/"}); err != nil || !strings.Contains(p.Text, "use in documentation examples") {
 		t.Errorf("after a restart: %v\n%s", err, p.Text)
 	}
+}
+
+// TestRealBrowserByHand has the person use the browser's own window, and an agent
+// go on from the tab they left in front.
+func TestRealBrowserByHand(t *testing.T) {
+	if os.Getenv("ORCHY_VM") != "linux" {
+		t.Skip("set ORCHY_VM=linux")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	room := "handtest"
+	t.Cleanup(func() { DeleteVM(context.Background(), room) })
+	b := NewBrowser(InBrowserVM(Config{Dir: t.TempDir(), Sites: func() []string { return []string{"example.com"} }}, room, nil))
+	defer b.Stop()
+	pictures, stop := b.Watch() // before it runs
+	defer stop()
+	if _, err := b.Do(ctx, "open", in{"url": "https://example.com/"}); err != nil {
+		t.Fatal(err)
+	}
+	var last *pb.Screen
+	picture := func(name string) {
+		t.Helper()
+		time.Sleep(time.Second)
+		select {
+		case last = <-pictures:
+		case <-time.After(5 * time.Second):
+			t.Errorf("no picture of %s", name)
+			return
+		}
+		if len(last.Jpeg) < 1000 || last.Jpeg[0] != 0xff || last.Width != 1440 {
+			t.Errorf("%s: %d bytes, %d wide", name, len(last.Jpeg), last.Width)
+		}
+		if dir := os.Getenv("ORCHY_PICTURES"); dir != "" {
+			os.WriteFile(filepath.Join(dir, name+".jpg"), last.Jpeg, 0o600)
+		}
+	}
+	hands := func(inputs ...string) {
+		t.Helper()
+		for _, i := range inputs {
+			if err := b.Input(ctx, []byte(i)); err != nil {
+				t.Fatalf("%s: %v", i, err)
+			}
+			time.Sleep(400 * time.Millisecond)
+		}
+	}
+	reads := func(want string) {
+		t.Helper()
+		if p, err := b.Do(ctx, "read", nil); err != nil || !strings.Contains(p.Text, want) {
+			t.Errorf("no %q: %v\n%s", want, err, p.Text)
+		}
+	}
+	picture("start")
+	hands(`{"type":"key","key":"l","modifiers":2}`, `{"text":"data:text/html,<body><script>document.body.append('driven: '+navigator.webdriver)</script>"}`, `{"type":"key","key":"Enter"}`)
+	picture("driven")
+	reads("driven: true") // it never passes for a browser nobody drives
+	hands(`{"type":"key","key":"l","modifiers":2}`, `{"text":"example.com"}`, `{"type":"key","key":"Enter"}`)
+	time.Sleep(2 * time.Second)
+	hands(`{"type":"key","key":"t","modifiers":2}`, `{"text":"data:text/html,<body onclick=\"confirm('Sure?')\"><select><option>One<option>Two</select><input aria-label=Name autofocus>"}`, `{"type":"key","key":"Enter"}`)
+	hands(`{"type":"key","key":"H","modifiers":8}`, `{"text":"éllo & $1 \"x\""}`)
+	picture("typed")
+	reads(`field "Name" (now "Héllo & $1 "x""`)
+	hands(`{"type":"mousePressed","x":700,"y":600,"button":"left"}`, `{"type":"mouseReleased","x":700,"y":600,"button":"left"}`)
+	picture("question") // the page's question is theirs to answer, and doesn't stop an agent
+	reads("Héllo")
+	hands(`{"type":"key","key":"Tab","modifiers":2}`) // back to the first tab
+	reads("use in documentation examples")
 }

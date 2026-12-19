@@ -9,7 +9,22 @@ step "Debian packages"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl xz-utils ca-certificates build-essential \
   python3 python3-venv python3-pytest ripgrep jq shellcheck sqlite3 \
-  chromium fonts-liberation fonts-noto-color-emoji >/dev/null
+  xvfb openbox xdotool ffmpeg fonts-liberation fonts-noto-color-emoji >/dev/null
+
+step "Chrome, for rooms that use websites"
+sudo curl -sf https://dl.google.com/linux/linux_signing_key.pub -o /usr/share/keyrings/google.asc
+echo "deb [arch=arm64 signed-by=/usr/share/keyrings/google.asc] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
+sudo apt-get update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq google-chrome-stable >/dev/null
+# It keeps sign-ins, which are cookies, but never a password or a card: an agent
+# uses the same browser.
+sudo install -d /etc/opt/chrome/policies/managed
+sudo tee /etc/opt/chrome/policies/managed/orchy.json >/dev/null <<'J'
+{ "PasswordManagerEnabled": false, "AutofillCreditCardEnabled": false, "AutofillAddressEnabled": false,
+  "BrowserSignin": 0, "SyncDisabled": true, "MetricsReportingEnabled": false, "DefaultBrowserSettingEnabled": false,
+  "DefaultSearchProviderEnabled": false, "NewTabPageLocation": "about:blank", "PromotionsEnabled": false,
+  "DefaultNotificationsSetting": 2, "DefaultGeolocationSetting": 2, "DownloadRestrictions": 3, "GenAiDefaultSettings": 2 }
+J
 
 step "Node $NODE"
 tmp=$(mktemp -d); cd "$tmp"
@@ -49,7 +64,7 @@ U
 sudo systemctl enable -q orchy-runner
 
 step "Check"
-node --version; go version; git --version; python3 -m pytest --version; rg --version | head -1; chromium --version
+node --version; go version; git --version; python3 -m pytest --version; rg --version | head -1; google-chrome-stable --version
 node -e 'import("@anthropic-ai/claude-agent-sdk").then(m => console.log("sdk", typeof m.query))'
 df -h / | tail -1
 echo orchy-image-ok

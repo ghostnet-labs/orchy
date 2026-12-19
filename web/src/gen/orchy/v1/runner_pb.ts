@@ -224,7 +224,7 @@ export const BrowsedSchema: GenMessage<Browsed> = /*@__PURE__*/
   messageDesc(file_orchy_v1_runner, 5);
 
 /**
- * One picture of the room's browser, while someone watches it.
+ * One picture of the screen the room's browser is on, while someone watches it.
  *
  * @generated from message orchy.v1.Screen
  */
@@ -235,7 +235,7 @@ export type Screen = Message<"orchy.v1.Screen"> & {
   jpeg: Uint8Array;
 
   /**
-   * of the page, which the pointer's positions are in
+   * of the screen, which the pointer's positions are in
    *
    * @generated from field: int32 width = 2;
    */

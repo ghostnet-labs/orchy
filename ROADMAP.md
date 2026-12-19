@@ -189,7 +189,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 ## v0.6 Rooms beyond code
 
 - [x] Browser tool: an agent drives a browser inside the room's (Linux) VM
-- [x] Live browser view in the web UI: watch, take over, sign in yourself (a terminal can't show it; its cards are in the TUI)
+- [x] Live browser view in the web UI: watch, take over the whole Chrome window, sign in yourself (a terminal can't show it; its cards are in the TUI)
 - [x] Website sessions kept per room inside its VM; never copied from your Mac
 - [x] Purchases and other spending stop before the final step as a needs-you card (items, substitutions, slot, total)
 - [x] CAPTCHAs, one-time codes and sign-ins handed to you in the live view

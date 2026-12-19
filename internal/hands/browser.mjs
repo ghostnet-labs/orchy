@@ -1,6 +1,7 @@
 // orchy's browser, inside the VM a room keeps for websites. orchyd serves this
-// file at each boot in place of runner.mjs. It runs one Chromium, does the one
-// thing at a time orchyd asks for, and sends pictures while someone watches.
+// file at each boot in place of runner.mjs. It runs one Chrome in a window on a
+// screen of its own, does the one thing at a time orchyd asks for, and sends
+// pictures of that screen while someone watches.
 //
 // Two things are decided here, next to the click itself, so that a page can't
 // change in between: an agent never presses a button that orders, pays, sends
@@ -8,31 +9,42 @@
 // which orchyd sends for the person's answered card, may do the first; only
 // the person, through `input`, does the second.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const ORCHYD = process.env.ORCHYD ?? "http://10.77.0.1";
-const WIDTH = 1280, HEIGHT = 800;
+const WIDTH = 1440, HEIGHT = 900;
+const SCREEN = existsSync("/usr/bin/Xvfb") && ":99"; // without one, as in tests on a Mac, nobody can watch
 const PROFILE = process.env.ORCHY_PROFILE ?? join(homedir(), ".orchy-browser"); // the room's sign-ins; it outlives the VM's restarts
 const REFUSED = "net::ERR_TUNNEL_CONNECTION_FAILED";
+let closing = false;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- Chromium, over a pipe, so that no page can reach its controls ----
+// ---- Chrome, over a pipe, so that no page can reach its controls ----
 
 mkdirSync(PROFILE, { recursive: true });
 for (const f of ["SingletonLock", "SingletonCookie", "SingletonSocket"]) rmSync(join(PROFILE, f), { force: true }); // left by a VM that was switched off
-const chrome = spawn(process.env.ORCHY_CHROME ?? "chromium", [
-  "--headless=new", "--remote-debugging-pipe", `--user-data-dir=${PROFILE}`, `--window-size=${WIDTH},${HEIGHT}`,
+const env = { ...process.env, ...(SCREEN && { DISPLAY: SCREEN }) };
+if (SCREEN) {
+  const also = (cmd, args) => spawn(cmd, args, { env, stdio: "ignore" }).on("exit", () => closing || process.exit(1));
+  for (const f of ["/tmp/.X99-lock", "/tmp/.X11-unix/X99"]) rmSync(f, { force: true });
+  also("Xvfb", [SCREEN, "-screen", "0", `${WIDTH}x${HEIGHT}x24`, "-nolisten", "tcp"]);
+  for (let i = 0; !existsSync(`/tmp/.X11-unix/X99`) && i < 100; i++) await wait(50);
+  also("openbox", []);
+}
+const chrome = spawn(process.env.ORCHY_CHROME ?? "google-chrome-stable", [
+  // Chrome tells sites by itself that a program drives it (navigator.webdriver). That stays.
+  ...(SCREEN ? ["--start-maximized", "--hide-crash-restore-bubble"] : ["--headless=new"]),
+  "--remote-debugging-pipe", `--user-data-dir=${PROFILE}`, `--window-size=${WIDTH},${HEIGHT}`,
   // Everything goes through orchyd, this machine's own addresses included, and
   // orchyd lets only the sites the person allowed through.
   `--proxy-server=${new URL(ORCHYD).host}`, "--proxy-bypass-list=<-loopback>",
   "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-networking", "--disable-component-update",
   "--disable-extensions", "--disable-quic", "--password-store=basic", "--use-mock-keychain",
   ...(process.env.ORCHY_CHROME_FLAGS?.split(" ") ?? []), "about:blank",
-], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
-chrome.on("error", (e) => { console.error(`Chromium: ${e.message}`); process.exit(1); });
-let closing = false;
+], { env, stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+chrome.on("error", (e) => { console.error(`Chrome: ${e.message}`); process.exit(1); });
 chrome.on("exit", () => closing || process.exit(1)); // the boot service starts both again
 
 let calls = 0, unread = "";
@@ -56,7 +68,8 @@ chrome.stdio[4].on("data", (chunk) => {
 });
 
 const pages = new Map(); // target → its session, oldest first
-let page, watching = false, notes = [];
+let page, notes = [];
+let persons = false, dialog; // whether the person used it last, and the page with a question open
 // Addresses that were only ever reached by sending something there. Opening one
 // again could send it again, and some shops take any visit for an order.
 const SENT = join(PROFILE, "orchy-sent.json");
@@ -72,11 +85,14 @@ function heard({ method, params, sessionId }) {
     pages.delete(params.targetId);
     if (was === page && !closing) show([...pages.values()].at(-1)).catch(() => {});
   } else if (method === "Page.javascriptDialogOpening") {
-    // A question is answered no: what it asks about is not the agent's to say yes to.
+    // The person answers their own. An agent's is answered no: what it asks
+    // about is not the agent's to say yes to.
+    if (persons) { dialog = sessionId; return; }
     const ask = params.type === "confirm" || params.type === "prompt";
     if (params.type !== "beforeunload") notes.push(`The page said: "${params.message.slice(0, 300)}"${ask ? " (answered no)" : ""}`);
     cdp("Page.handleJavaScriptDialog", { accept: !ask }, sessionId).catch(() => {});
-  } else if (method === "Network.requestWillBeSent") {
+  } else if (method === "Page.javascriptDialogClosed") dialog = undefined;
+  else if (method === "Network.requestWillBeSent") {
     if (asked.size > 5000) asked.clear();
     asked.set(params.requestId, params.request.url);
     if (params.type === "Document") {
@@ -91,10 +107,6 @@ function heard({ method, params, sessionId }) {
     if (params.errorText === REFUSED && refused.size < 20) try { refused.add(new URL(asked.get(params.requestId)).host); } catch {}
     asked.delete(params.requestId);
   } else if (method === "Network.loadingFinished") asked.delete(params.requestId);
-  else if (method === "Page.screencastFrame" && sessionId === page) {
-    send({ screen: { jpeg: params.data, width: params.metadata.deviceWidth, height: params.metadata.deviceHeight } });
-    cdp("Page.screencastFrameAck", { sessionId: params.sessionId }, sessionId).catch(() => {});
-  }
 }
 
 async function enter(targetId) {
@@ -104,15 +116,74 @@ async function enter(targetId) {
   pages.set(targetId, sessionId);
   await cdp("Page.enable", {}, sessionId);
   await cdp("Network.enable", {}, sessionId);
-  await cdp("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }, sessionId);
+  if (!SCREEN) await cdp("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }, sessionId);
   await show(sessionId);
 }
 
 async function show(sessionId) {
-  if (page && watching) here("Page.stopScreencast").catch(() => {});
   page = sessionId;
   if (!page) return cdp("Target.createTarget", { url: "about:blank" });
-  if (watching) await here("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: WIDTH, maxHeight: HEIGHT });
+}
+
+// front makes the tab the person left in front the one an agent goes on with.
+async function front() {
+  if (!persons) return;
+  persons = false;
+  if (dialog) await cdp("Page.handleJavaScriptDialog", { accept: false }, dialog).catch(() => {});
+  const seen = async (id) => (await cdp("Runtime.evaluate", { expression: "document.hasFocus() ? 2 : document.visibilityState === 'visible' ? 1 : 0", returnByValue: true }, id).catch(() => ({}))).result?.value ?? 0;
+  let best = 0;
+  for (const id of [page, ...pages.values()]) { const n = id ? await seen(id) : 0; if (n > best) { best = n; page = id; } }
+  if (!best && page) await here("Page.bringToFront").catch(() => {});
+}
+
+// ---- The screen, as the person sees and uses it ----
+
+let film, hand;
+// Pictures of the whole screen, each sent only if it differs from the last.
+function watch(on) {
+  if (!SCREEN || on === !!film) return;
+  if (!on) { film.kill(); film = undefined; return; }
+  let data = Buffer.alloc(0), last;
+  const f = film = spawn("ffmpeg", ["-loglevel", "error", "-f", "x11grab", "-framerate", "12", "-video_size", `${WIDTH}x${HEIGHT}`, "-draw_mouse", "0", "-i", SCREEN,
+    "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-"], { env, stdio: ["ignore", "pipe", "ignore"] });
+  f.stdout.on("data", (chunk) => {
+    let from = Math.max(0, data.length - 1);
+    data = Buffer.concat([data, chunk]);
+    for (let end; (end = data.indexOf("\xff\xd9", from, "latin1")) >= 0; from = 0) {
+      const jpeg = data.subarray(0, end + 2);
+      data = data.subarray(end + 2);
+      if (last?.equals(jpeg) || ws.bufferedAmount > 4e6) continue;
+      last = jpeg;
+      send({ screen: { jpeg: jpeg.toString("base64"), width: WIDTH, height: HEIGHT } });
+    }
+  });
+  f.on("exit", () => { if (film === f) { film = undefined; setTimeout(() => film || watch(true), 1000); } });
+}
+
+// The screen has nothing to bring a minimised window back with.
+async function unhide() {
+  const { windowId, bounds } = await here("Browser.getWindowForTarget").catch(() => ({}));
+  if (bounds?.windowState === "minimized") for (const windowState of ["normal", "maximized"]) await here("Browser.setWindowBounds", { windowId, bounds: { windowState } }).catch(() => {});
+}
+
+const KEYS = { Enter: "Return", Backspace: "BackSpace", Delete: "Delete", Tab: "Tab", Escape: "Escape", ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", Home: "Home", End: "End", PageUp: "Prior", PageDown: "Next", Insert: "Insert", "\n": "Return", "\t": "Tab" };
+const keysym = (k) => KEYS[k] ?? (/^F([1-9]|1[0-2])$/.test(k) ? k : [...k].length === 1 && k >= " " ? `U${k.codePointAt(0).toString(16).padStart(4, "0")}` : "");
+const BUTTON = { left: 1, middle: 2, right: 3 };
+// What the person does, as lines for xdotool, which keeps it out of any list of processes.
+function act(i) {
+  const held = [i.modifiers & 2 && "ctrl", i.modifiers & 1 && "alt", i.modifiers & 8 && "shift"].filter(Boolean);
+  const at = `mousemove ${Math.trunc(Number(i.x)) || 0} ${Math.trunc(Number(i.y)) || 0}`;
+  if (i.text) return [...i.text.replace(/\r\n?/g, "\n")].map(keysym).filter(Boolean).map((k) => `key --delay 1 ${k}`);
+  if (i.type === "key") {
+    const k = keysym(String(i.key)), one = [...String(i.key)].length === 1;
+    // A letter already has its shift in it, and on a Mac its option.
+    return k ? [`key --delay 1 ${[...held.filter((h) => !one || (h === "shift" ? held.includes("ctrl") : h === "ctrl")), one && held.includes("ctrl") ? keysym(i.key.toLowerCase()) : k].join("+")}`] : [];
+  }
+  if (i.type === "mouseMoved") return [at];
+  if (i.type === "mousePressed") return [at, ...held.map((h) => `keydown ${h}`), `mousedown ${BUTTON[i.button] ?? 1}`];
+  if (i.type === "mouseReleased") return [at, `mouseup ${BUTTON[i.button] ?? 1}`, "keyup ctrl", "keyup alt", "keyup shift"];
+  if (i.type === "mouseWheel") return [at, ...Array(Math.min(10, Math.abs(Math.trunc(i.dy)) || 0)).fill(`click ${i.dy > 0 ? 5 : 4}`), ...Array(Math.min(10, Math.abs(Math.trunc(i.dx)) || 0)).fill(`click ${i.dx > 0 ? 7 : 6}`)];
+  return [];
 }
 
 // ---- The page, as an agent reads it ----
@@ -195,7 +266,9 @@ function inPage() {
           if (inner?.body) walk(inner.body); else if (seen(node)) out.push(`(a frame from ${(() => { try { return new URL(node.src).host; } catch { return "elsewhere"; } })()} that can't be read)`);
           return;
         }
-        if (node.matches(CLICKS)) {
+        // A part of the page that only listens for clicks, with things to click in it, isn't one thing.
+        const part = node.matches("[onclick]:not(a,button,input,select,textarea,summary,[role],[contenteditable])") && node.querySelector(CLICKS);
+        if (node.matches(CLICKS) && !part) {
           if (!seen(node) && !(node.matches("input[type=checkbox],input[type=radio]") && node.labels?.length)) return;
           flush(); out.push(say(node)); return;
         }
@@ -324,17 +397,17 @@ const go = async (url) => {
 const resends = (url) => {
   if (sent.has(place(url))) throw new Error("that page came from sending something, and opening it again could send it again, such as a second order. Use the site's own links");
 };
-const back = async (agent) => {
+const back = async () => {
   const { currentIndex, entries } = await here("Page.getNavigationHistory");
   if (currentIndex < 1) throw new Error("there is nothing to go back to");
-  if (agent) resends(entries[currentIndex - 1].url);
+  resends(entries[currentIndex - 1].url);
   await here("Page.navigateToHistoryEntry", { entryId: entries[currentIndex - 1].id });
 };
 
 const actions = {
   read: ({ part }) => read(part),
   open: async ({ url }) => { resends(new URL(url).href); await go(url); await settled(); return read(); },
-  back: async () => { await back(true); await settled(); return read(); },
+  back: async () => { await back(); await settled(); return read(); },
   click: async ({ ref }) => {
     const spot = await ask("click", ref);
     if (spot.final) notYours(spot);
@@ -355,14 +428,10 @@ const actions = {
   // Only for orchyd itself.
   about: ({ ref, total }) => ask("about", ref, total ?? ""),
   press: async ({ site, button, total }) => { const spot = await ask("press", site, button, total ?? ""); await mouse(spot); await settled(); return read().catch(() => ({})); },
-  watch: async ({ on }) => {
-    if (on === watching) return {};
-    watching = on;
-    await (on ? show(page) : here("Page.stopScreencast"));
-    return {};
-  },
+  watch: async ({ on }) => { watch(on); return {}; },
   close: async () => {
     closing = true;
+    watch(false);
     const over = new Promise((r) => chrome.once("exit", r));
     cdp("Browser.close").catch(() => {});
     await Promise.race([over, wait(5000)]);
@@ -371,12 +440,15 @@ const actions = {
   },
   // The person's own hands, from the live view. Never noted anywhere.
   input: async (i) => {
-    if (i.url) await go(/^https?:\/\//i.test(i.url) ? i.url.replace(/^http:/i, "https:") : `https://${i.url}`);
-    else if (i.back) await back();
-    else if (i.reload) await here("Page.reload");
-    else if (i.text) await here("Input.insertText", { text: i.text });
-    else if (i.key) await here("Input.dispatchKeyEvent", { type: i.type, key: i.key, code: i.code, windowsVirtualKeyCode: i.keyCode, modifiers: i.modifiers, ...(i.type === "keyDown" && i.chars && { text: i.chars }) });
-    else await here("Input.dispatchMouseEvent", { type: i.type, x: i.x, y: i.y, modifiers: i.modifiers, ...(i.type === "mouseWheel" ? { deltaX: i.dx, deltaY: i.dy } : { button: i.button, buttons: i.buttons, clickCount: i.clicks }) });
+    if (!SCREEN) throw new Error("this browser has no screen");
+    persons = true;
+    if (!hand) {
+      hand = spawn("xdotool", ["-"], { env, stdio: ["pipe", "ignore", "ignore"] });
+      hand.on("exit", () => { hand = undefined; });
+      hand.stdin.on("error", () => {});
+    }
+    for (const line of act(i)) hand.stdin.write(line + "\n");
+    if (i.type === "mouseReleased") setTimeout(unhide, 500);
     return {};
   },
 };
@@ -386,7 +458,7 @@ const actions = {
 const toBrowser = cdp("Browser.setDownloadBehavior", { behavior: "deny" })
   .then(() => cdp("Target.setDiscoverTargets", { discover: true }))
   .then(async () => { for (let i = 0; !page && i < 100; i++) await wait(50); });
-toBrowser.catch((e) => { console.error(`Chromium: ${e.message}`); process.exit(1); });
+toBrowser.catch((e) => { console.error(`Chrome: ${e.message}`); process.exit(1); });
 await toBrowser;
 
 const ws = new WebSocket(`${ORCHYD.replace(/^http/, "ws")}/runner`);
@@ -399,6 +471,7 @@ ws.onmessage = ({ data }) => {
   if (!b) return;
   last = last.then(async () => {
     try {
+      if (!["input", "watch", "close"].includes(b.action)) await front();
       const out = await actions[b.action](JSON.parse(Buffer.from(b.json ?? "", "base64").toString() || "null") ?? {});
       send({ browsed: { browseId: b.browseId, json: Buffer.from(JSON.stringify(out)).toString("base64") } });
     } catch (e) {
