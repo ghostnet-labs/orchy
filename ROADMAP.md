@@ -197,9 +197,9 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 ## Later
 
-- [ ] Cross-room dependencies: a goal waiting on another room's goal, linked by you or the Directors
-- [ ] Claude Managed Agents as an option for running the Engineer
-- [ ] Codex (or another OpenAI coding tool) as an Engineer, once mid-run steering and per-call permissions are possible, or via orchy's own loop with coding tools
+- [x] Cross-room dependencies: a Queue item waits for the goal another room is on, linked by you (page, `orchy queue … after`) or the Director when you ask
+- [ ] Claude Managed Agents as an option for running the Engineer (the code would be worked on at Anthropic, not in a VM here: the person's decision)
+- [ ] Codex (or another OpenAI coding tool) as an Engineer, once mid-run steering and per-call permissions are possible, or via orchy's own loop with coding tools (either needs an OpenAI key)
 - [ ] Ideas parked from the other concepts (mockups in `design/mockups/`):
   - Constellation: lenses that re-weight the crew graph by flow, cost, load or health
   - Score: per-agent mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a run to extend its time or hand the task to another agent

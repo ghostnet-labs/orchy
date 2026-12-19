@@ -15,7 +15,7 @@ export type Action = MessageInitShape<typeof CommandSchema>["action"];
 
 /** What the room tabs show about each room (from /api/rooms). */
 export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string; archived: boolean;
-  priority: number; busy: number; done: number; total: number; cap: number; spent: number; hour: number; activity: number[];
+  open: boolean; priority: number; busy: number; done: number; total: number; cap: number; spent: number; hour: number; activity: number[];
   crew: { name: string; role: number; state: number }[];
   waiting: { id: string; by: string; summary: string; options: string[] | null; recommended: number; pr: boolean; at: string }[] };
 

@@ -135,6 +135,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		wg.Go(func() {
 			defer close(over)
 			c.Governor = shared
+			c.Elsewhere = s.Elsewhere
 			c.Hands = func(office crew.Office, repo *pb.RepoBinding, kind pb.Isolation, worker string) crew.Hands {
 				return hands.New(hands.InVM(hands.Config{
 					Dir: filepath.Join(dataDir, "work", r.ID), Worker: worker, From: repo.Url, Base: repo.BaseBranch,

@@ -411,6 +411,12 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_QueueItemEdited:
 		s.queue.Apply(ev)
 		say(false, " changed [%s] on the Queue to: %s", b.QueueItemEdited.ItemId, b.QueueItemEdited.Text)
+	case *pb.Event_QueueItemHeld:
+		s.queue.Apply(ev)
+		say(false, " had [%s] on the Queue wait for %q in the room %s", b.QueueItemHeld.ItemId, b.QueueItemHeld.GoalTitle, b.QueueItemHeld.RoomName)
+	case *pb.Event_QueueItemReleased:
+		s.queue.Apply(ev)
+		say(false, " let [%s] on the Queue go ahead: %s", b.QueueItemReleased.ItemId, b.QueueItemReleased.Reason)
 	case *pb.Event_QueueItemCancelled:
 		if q := s.queue.Find(b.QueueItemCancelled.ItemId); q != nil {
 			say(false, " took off the Queue: %s", q.Text)

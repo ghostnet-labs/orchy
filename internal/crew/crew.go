@@ -62,6 +62,10 @@ type Crew struct {
 	// Governor is shared with every other room.
 	Governor *Governor
 
+	// Elsewhere, if set, looks up another room's goal: by its id, or with none
+	// the one it is on. room is that room's id or name.
+	Elsewhere func(ctx context.Context, room, goal string) (*pb.QueueItemHeld, pb.GoalState, error)
+
 	// Notify, if set, tells the person about a decision waiting on them, and
 	// Settled that it no longer is. Both may take a while.
 	Notify  func(id, title, body string)
@@ -234,6 +238,7 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 			c.digest(time.Now())
 		case <-look.C:
 			c.lookAtPulls(ctx)
+			c.lookElsewhere(ctx)
 			if err := c.remind(ctx); err != nil && ctx.Err() == nil {
 				c.oops(err)
 			}
@@ -249,6 +254,34 @@ func (c *Crew) tellPerson(approval, what string) {
 	for _, a := range c.now.approvals {
 		if a.id == approval {
 			go c.Notify(a.id, c.now.name+what, a.summary)
+		}
+	}
+}
+
+// lookElsewhere lets Queue items go whose other room is done.
+func (c *Crew) lookElsewhere(ctx context.Context) {
+	if c.Elsewhere == nil || c.now.paused {
+		return
+	}
+	for _, q := range c.now.queue {
+		if q.After == nil {
+			continue
+		}
+		_, st, err := c.Elsewhere(ctx, q.After.Room, q.After.Goal)
+		why := ""
+		switch {
+		case err != nil:
+			why = fmt.Sprintf("the room %s, which it waited for, is gone", q.After.Name)
+		case st == pb.GoalState_GOAL_STATE_FINISHED:
+			why = fmt.Sprintf("%q in the room %s is finished", q.After.Title, q.After.Name)
+		case st == pb.GoalState_GOAL_STATE_DROPPED:
+			why = fmt.Sprintf("%q in the room %s was dropped, so check that this still makes sense", q.After.Title, q.After.Name)
+		default:
+			continue
+		}
+		q.After = nil // before the event comes back
+		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_QueueItemReleased{QueueItemReleased: &pb.QueueItemReleased{ItemId: q.ID, Reason: why}}}); err != nil {
+			c.oops(err)
 		}
 	}
 }
@@ -489,6 +522,10 @@ func (c *Crew) note(ev *pb.Event) {
 			}
 			wake(d.id, "The person put this on the Queue: [%s] %s\n  %s", b.QueueItemAdded.ItemId, b.QueueItemAdded.Text, now)
 		}
+	case *pb.Event_QueueItemReleased:
+		if d, q := s.director(), s.queue.Find(b.QueueItemReleased.ItemId); d != nil && q != nil && s.goalNow() == "" && s.waitingGoal() == nil {
+			wake(d.id, "This on the Queue can start now, since %s: [%s] %s\n  Start it with start_goal, and plan it.", b.QueueItemReleased.Reason, q.ID, q.Text)
+		}
 	case *pb.Event_QueueItemMarkedUrgent:
 		if d, q := s.director(), s.queue.Find(b.QueueItemMarkedUrgent.ItemId); d != nil && q != nil {
 			wake(d.id, "The person marked this urgent: [%s] %s\n  Start it now with start_goal. The active goal is set aside, its work kept, and taken up again by itself afterwards.", q.ID, q.Text)
@@ -504,8 +541,8 @@ func (c *Crew) note(ev *pb.Event) {
 		case pb.GoalState_GOAL_STATE_FINISHED, pb.GoalState_GOAL_STATE_DROPPED:
 			// The one who closed it is the one to start the next, so this isn't
 			// held back for being their own doing.
-			if d := s.director(); d != nil && s.waitingGoal() == nil && len(s.queue) > 0 {
-				c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf("- The goal is closed, and next on the Queue is [%s] %s\n  Start it now with start_goal, and plan it.", s.queue[0].ID, s.queue[0].Text))
+			if d := s.director(); d != nil && s.waitingGoal() == nil && s.queue.Next() != nil {
+				c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf("- The goal is closed, and next on the Queue is [%s] %s\n  Start it now with start_goal, and plan it.", s.queue.Next().ID, s.queue.Next().Text))
 			}
 		}
 	case *pb.Event_BriefRequested:

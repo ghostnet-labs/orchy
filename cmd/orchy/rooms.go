@@ -71,6 +71,9 @@ func (s *setup) work(args []string) error {
 			if q.Urgent {
 				urgent = "  (urgent)"
 			}
+			if q.After != nil {
+				urgent = fmt.Sprintf("  (after %q in %s)", q.After.Title, q.After.Name)
+			}
 			s.say("%d. %s%s", i+1, q.Text, urgent)
 		}
 	case args[0] == "crew" && len(args) == 2:
@@ -144,7 +147,7 @@ func change(q room.Queue, what string, args []string) (*pb.Command, error) {
 	if what == "add" && len(args) == 1 {
 		return &pb.Command{Action: &pb.Command_QueueAdd{QueueAdd: &pb.QueueAdd{Text: args[0]}}}, nil
 	}
-	want := map[string]int{"edit": 2, "move": 2, "urgent": 1, "cancel": 1}[what]
+	want := map[string]int{"after": 2, "edit": 2, "move": 2, "urgent": 1, "cancel": 1}[what]
 	if want == 0 || len(args) != want {
 		return nil, errUsage
 	}
@@ -163,6 +166,11 @@ func change(q room.Queue, what string, args []string) (*pb.Command, error) {
 	switch what {
 	case "edit":
 		return &pb.Command{Action: &pb.Command_QueueEdit{QueueEdit: &pb.QueueEdit{ItemId: id, Text: args[1]}}}, nil
+	case "after":
+		if args[1] == "none" {
+			args[1] = ""
+		}
+		return &pb.Command{Action: &pb.Command_QueueHold{QueueHold: &pb.QueueHold{ItemId: id, RoomId: args[1]}}}, nil
 	case "urgent":
 		return &pb.Command{Action: &pb.Command_QueueMarkUrgent{QueueMarkUrgent: &pb.QueueMarkUrgent{ItemId: id}}}, nil
 	case "cancel":

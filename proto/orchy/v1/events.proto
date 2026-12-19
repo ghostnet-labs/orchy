@@ -45,6 +45,8 @@ message Event {
     GoalStarted goal_started = 45;
     GoalStateChanged goal_state_changed = 46;
     GoalBudgetChanged goal_budget_changed = 47;
+    QueueItemHeld queue_item_held = 48;
+    QueueItemReleased queue_item_released = 49;
 
     // Tasks
     TaskCreated task_created = 50;
@@ -244,6 +246,21 @@ message QueueItemEdited {
 
 message QueueItemCancelled {
   string item_id = 1;
+}
+
+// The item waits for a goal in another room to finish.
+message QueueItemHeld {
+  string item_id = 1;
+  string room_id = 2;
+  string room_name = 3;
+  string goal_id = 4;
+  string goal_title = 5;
+}
+
+// It waits no more: the goal is over, or the person said so.
+message QueueItemReleased {
+  string item_id = 1;
+  string reason = 2;
 }
 
 message QueueItemMarkedUrgent {

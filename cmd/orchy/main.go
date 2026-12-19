@@ -23,6 +23,7 @@ const help = `Usage:
   orchy queue <room> edit <number> <text>
   orchy queue <room> move <number> <to>
   orchy queue <room> urgent <number>
+  orchy queue <room> after <number> <other room>|none
   orchy queue <room> cancel <number>
   orchy crew <room>
   orchy crew <room> set <file>
@@ -41,7 +42,8 @@ Commands:
                  all.
   queue          Show a room's Queue, the work waiting behind its goal, and add
                  to it, change an item, give it another place, drop it, or mark
-                 it urgent, which sets the goal aside for it.
+                 it urgent, which sets the goal aside for it. after has an item
+                 wait until the goal another room is on has finished.
   crew           Print a room's settings and crew as JSON, to keep or edit, or
                  give a room the ones in such a file. Members the file doesn't
                  name stay.

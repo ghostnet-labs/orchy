@@ -136,6 +136,9 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 		if q.Urgent {
 			l += " URGENT"
 		}
+		if q.After != nil {
+			l += fmt.Sprintf(" (waits for %q in the room %s)", q.After.Title, q.After.Name)
+		}
 		queue = append(queue, l)
 	}
 	section("The Queue, in the person's order", queue...)

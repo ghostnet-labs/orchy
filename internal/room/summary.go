@@ -23,6 +23,7 @@ type Summary struct {
 	Archived  bool   `json:"archived"`
 
 	Goal  string `json:"goal"`
+	Open  bool   `json:"open"` // it isn't over yet
 	Done  int    `json:"done"` // of the goal's tasks
 	Total int    `json:"total"`
 	Queue Queue  `json:"queue"`
@@ -134,10 +135,14 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 			s.Priority = b.RoomPrioritySet.Priority
 		case *pb.Event_GoalStarted:
 			goal = b.GoalStarted.GoalId
+			s.Open = true
 			titles[goal] = b.GoalStarted.Title
 		case *pb.Event_GoalStateChanged:
 			if b.GoalStateChanged.State == pb.GoalState_GOAL_STATE_ACTIVE {
 				goal = b.GoalStateChanged.GoalId // taken up again
+			}
+			if b.GoalStateChanged.GoalId == goal {
+				s.Open = b.GoalStateChanged.State == pb.GoalState_GOAL_STATE_ACTIVE
 			}
 		case *pb.Event_TaskCreated:
 			tasks[b.TaskCreated.TaskId] = &task{goal: b.TaskCreated.GoalId}

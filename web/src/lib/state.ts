@@ -58,7 +58,7 @@ export type Room = {
   tasks: Record<string, Task>; taskOrder: string[];
   runs: Record<string, Run>; runOrder: string[];
   rows: Row[]; approvals: Approval[]; status: Record<string, Status>;
-  queue: { id: string; text: string; urgent: boolean }[];
+  queue: { id: string; text: string; urgent: boolean; after?: { name: string; title: string } }[];
   notices: { id: string; what: string; where: string }[];
   decisions: { seq: number; at: number; actor: string; what: string; why: string }[];
   lastSeq: bigint; loaded: boolean; loadedSeq: number; // rows after loadedSeq arrived live
@@ -197,6 +197,16 @@ function fold(r: Room, ev: Event) {
         break;
       }
       case "queueItemEdited": { const q = r.queue.find((x) => x.id === b.value.itemId); if (q) q.text = b.value.text; break; }
+      case "queueItemHeld": {
+        const q = r.queue.find((x) => x.id === b.value.itemId);
+        if (q) { q.after = { name: b.value.roomName, title: b.value.goalTitle }; row(r, ev, "EVENT", `had “${q.text}” wait for “${b.value.goalTitle}” in ${b.value.roomName}.`); }
+        break;
+      }
+      case "queueItemReleased": {
+        const q = r.queue.find((x) => x.id === b.value.itemId);
+        if (q) { q.after = undefined; row(r, ev, "EVENT", `let “${q.text}” go ahead: ${b.value.reason}.`); }
+        break;
+      }
       case "queueItemCancelled": {
         const q = r.queue.find((x) => x.id === b.value.itemId);
         if (q) row(r, ev, "EVENT", `took off the Queue: ${q.text}`);
@@ -206,7 +216,7 @@ function fold(r: Room, ev: Event) {
       case "queueItemMarkedUrgent": {
         const q = r.queue.find((x) => x.id === b.value.itemId);
         if (!q) break;
-        q.urgent = true;
+        q.urgent = true; q.after = undefined;
         r.queue = [q, ...r.queue.filter((x) => x !== q)];
         row(r, ev, "EVENT", `marked as urgent: ${q.text}`);
         break;

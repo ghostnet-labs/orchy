@@ -191,3 +191,35 @@ func TestAGoalSetAsideKeepsItsMachine(t *testing.T) {
 		t.Error("the next goal didn't start clean")
 	}
 }
+
+func TestAQueueItemWaitsForAnotherRoomsGoal(t *testing.T) {
+	state := make(chan pb.GoalState, 1)
+	state <- pb.GoalState_GOAL_STATE_ACTIVE
+	s := play(t, 20,
+		model.Calls("1", "wait_for_room", map[string]any{"item": "Q-1", "where": "api"}), model.Calls("2", "start_goal", map[string]any{"title": "early", "item": "Q-1", "budget_usd": 1}), model.Says("It waits."),
+		model.Calls("3", "start_goal", map[string]any{"title": "the client", "item": "Q-1", "budget_usd": 1}), model.Says("Started."))
+	s.stop()
+	s.begin = func(ctx context.Context) error {
+		c := New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil })
+		c.every = 5 * time.Millisecond
+		c.Elsewhere = func(_ context.Context, room, goal string) (*pb.QueueItemHeld, pb.GoalState, error) {
+			st := <-state
+			state <- st
+			return &pb.QueueItemHeld{RoomId: "api", RoomName: "api", GoalId: "g9", GoalTitle: "the API"}, st, nil
+		}
+		return c.Run(ctx)
+	}
+	s.start()
+	s.add(person, queued("Q-1", "the client, once the API room is done"))
+	s.until("Morgan", 1, said("morgan", "It waits."))
+	time.Sleep(50 * time.Millisecond)
+	if st := fold(s.events()); st.goal != nil || st.queue.Next() != nil {
+		t.Fatal("it started without waiting")
+	}
+	<-state
+	state <- pb.GoalState_GOAL_STATE_FINISHED
+	s.until("the client starting", 1, said("morgan", "Started."))
+	if st := fold(s.events()); st.goal.title != "the client" || len(st.queue) != 0 {
+		t.Errorf("goal %v, queue %v", st.goal, st.queue)
+	}
+}

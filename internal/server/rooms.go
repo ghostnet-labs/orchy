@@ -139,3 +139,38 @@ func (s *Server) keepSpend(ctx context.Context, r *room.Room, now time.Time) err
 	}
 	return s.saveLimit(goneDay(day), sum)
 }
+
+// Elsewhere looks up a room's goal for another room that waits for it: by its
+// id, or with none the one the room is on. where is the room's id or name.
+func (s *Server) Elsewhere(ctx context.Context, where, goal string) (*pb.QueueItemHeld, pb.GoalState, error) {
+	ids, err := s.RoomIDs()
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, id := range ids {
+		r, err := s.Room(id)
+		if err != nil {
+			continue
+		}
+		sum, err := r.Summarize(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		if !strings.EqualFold(id, where) && !strings.EqualFold(sum.Name, where) {
+			continue
+		}
+		all, active, err := r.Goals(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		if goal == "" {
+			goal = active
+		}
+		g, ok := all[goal]
+		if !ok {
+			return nil, 0, fmt.Errorf("the room %s has no goal to wait for", sum.Name)
+		}
+		return &pb.QueueItemHeld{RoomId: id, RoomName: sum.Name, GoalId: g.ID, GoalTitle: g.Title}, g.State, nil
+	}
+	return nil, 0, fmt.Errorf("there is no room %q", where)
+}

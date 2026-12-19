@@ -99,3 +99,45 @@ func TestANewRoomCanStartWithAnothersCrew(t *testing.T) {
 		t.Error("that isn't a host name")
 	}
 }
+
+func TestWaitingForAnotherRoomsGoal(t *testing.T) {
+	s, _ := start(t)
+	ctx := context.Background()
+	add := func(id string, ev *pb.Event) {
+		t.Helper()
+		r, err := s.CreateRoom(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev.ActorId = "morgan"
+		if _, err := r.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("client", &pb.Event{Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{ItemId: "Q-1", Text: "client"}}})
+	add("api", &pb.Event{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "The API"}}})
+	hold := func(room string) *pb.CommandResult {
+		return s.command(ctx, &pb.Command{RoomId: "client", Action: &pb.Command_QueueHold{QueueHold: &pb.QueueHold{ItemId: "Q-1", RoomId: room}}})
+	}
+	if hold("api").Ok || hold("client").Ok || hold("nowhere").Ok {
+		t.Error("it waits for nothing")
+	}
+	add("api", &pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{GoalId: "g1", Title: "v2"}}})
+	if x := hold("the api"); !x.Ok {
+		t.Fatal(x.Message)
+	}
+	r, _ := s.Room("client")
+	if sum, _ := r.Summarize(ctx); sum.Queue[0].After == nil || sum.Queue[0].After.Title != "v2" || sum.Queue.Next() != nil {
+		t.Errorf("%+v", sum.Queue[0])
+	}
+	add("api", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_FINISHED}}})
+	if _, st, err := s.Elsewhere(ctx, "api", "g1"); err != nil || st != pb.GoalState_GOAL_STATE_FINISHED {
+		t.Errorf("%v %v", st, err)
+	}
+	if x := hold(""); !x.Ok {
+		t.Error(x.Message)
+	}
+	if sum, _ := r.Summarize(ctx); sum.Queue.Next() == nil {
+		t.Error("it still waits")
+	}
+}

@@ -75,6 +75,7 @@ message Command {
     ResumeAll resume_all = 38; // for every room; room_id is empty
     BriefMe brief_me = 39;
     SetMenuBar set_menu_bar = 40; // for this Mac; room_id is empty
+    QueueHold queue_hold = 41;
   }
 }
 
@@ -94,6 +95,13 @@ message AnswerApproval {
 message QueueAdd {
   string text = 1;
   int32 position = 2;
+}
+
+// Has a Queue item wait for the goal another room is on, or with no room, wait
+// no more.
+message QueueHold {
+  string item_id = 1;
+  string room_id = 2;
 }
 
 message QueueReorder {

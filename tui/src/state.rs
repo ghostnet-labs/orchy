@@ -288,6 +288,18 @@ impl Room {
                     q.text = b.text;
                 }
             }
+            Body::QueueItemHeld(b) => {
+                if let Some(q) = self.queue.iter().find(|q| q.id == b.item_id) {
+                    let text = format!("had “{}” wait for “{}” in {}.", q.text, b.goal_title, b.room_name);
+                    self.row(at, Kind::Event, actor, text);
+                }
+            }
+            Body::QueueItemReleased(b) => {
+                if let Some(q) = self.queue.iter().find(|q| q.id == b.item_id) {
+                    let text = format!("let “{}” go ahead: {}.", q.text, b.reason);
+                    self.row(at, Kind::Event, actor, text);
+                }
+            }
             Body::QueueItemCancelled(b) => {
                 if let Some(i) = self.queue.iter().position(|q| q.id == b.item_id) {
                     let q = self.queue.remove(i);

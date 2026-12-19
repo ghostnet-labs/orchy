@@ -291,12 +291,32 @@ var tools = []tool{
 				ItemId: fmt.Sprintf("Q-%s", ulid.Make().String()[20:]), Text: c.in.Text, Position: int32(n),
 				Estimate: &pb.Estimate{Minutes: c.in.Minutes}, CostEstimate: micros(c.in.CostUSD)}}})
 		}},
+	{name: "wait_for_room", director: true, desc: "Have a Queue item wait until the goal another room is on now has finished. Only when the person said one depends on the other.",
+		props: p("item", "The Queue item's id") + "," + p("where", "The other room's name"), required: []string{"item", "where"},
+		do: func(c *call) (string, error) {
+			q := c.s.queue.Find(c.in.Item)
+			if q == nil || c.c.Elsewhere == nil {
+				return "", fmt.Errorf("no Queue item %q", c.in.Item)
+			}
+			held, _, err := c.c.Elsewhere(c.ctx, c.in.Where, "")
+			if err != nil {
+				return "", err
+			}
+			if held.RoomId == c.c.room.ID {
+				return "", errors.New("that is this room; use the Queue's order")
+			}
+			held.ItemId = q.ID
+			return fmt.Sprintf("It waits for %q there, and starts by itself afterwards.", held.GoalTitle), c.add(&pb.Event{Body: &pb.Event_QueueItemHeld{QueueItemHeld: held}})
+		}},
 	{name: "start_goal", director: true, desc: "Make a piece of work the active goal: the next Queue item, or what the person just asked to start now. Only the person's own asks become goals.",
 		props: p("title", "The goal in a few words") + "," + p("item", "The Queue item's id, if it came from the Queue") + "," + num("budget_usd", "What it may cost in dollars"), required: []string{"title", "budget_usd"},
 		do: func(c *call) (string, error) {
 			q := c.s.queue.Find(c.in.Item)
 			if c.in.Item != "" && q == nil {
 				return "", fmt.Errorf("no Queue item %q", c.in.Item)
+			}
+			if q != nil && q.After != nil {
+				return "", fmt.Errorf("it waits for %q in the room %s; only the person can have it start before that", q.After.Title, q.After.Name)
 			}
 			active := c.s.goalNow() != ""
 			if active && (q == nil || !q.Urgent) {

@@ -188,6 +188,24 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			return &pb.CommandResult{Message: notQueued}
 		}
 		ev.Body = &pb.Event_QueueItemCancelled{QueueItemCancelled: &pb.QueueItemCancelled{ItemId: a.QueueCancel.ItemId}}
+	case *pb.Command_QueueHold:
+		x := a.QueueHold
+		if sum.Queue.Find(x.ItemId) == nil {
+			return &pb.CommandResult{Message: notQueued}
+		}
+		if x.RoomId == "" {
+			ev.Body = &pb.Event_QueueItemReleased{QueueItemReleased: &pb.QueueItemReleased{ItemId: x.ItemId, Reason: "the person said so"}}
+			break
+		}
+		if x.RoomId == r.ID {
+			return &pb.CommandResult{Message: "that is this room; put the items in order instead"}
+		}
+		held, _, err := s.Elsewhere(ctx, x.RoomId, "")
+		if err != nil {
+			return done(err)
+		}
+		held.ItemId = x.ItemId
+		ev.Body = &pb.Event_QueueItemHeld{QueueItemHeld: held}
 	case *pb.Command_QueueMarkUrgent:
 		if sum.Queue.Find(a.QueueMarkUrgent.ItemId) == nil {
 			return &pb.CommandResult{Message: notQueued}
