@@ -755,20 +755,13 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 	spent, mine := s.spentSince(day, ""), s.spentSince(day, s.root(id))
 	var goal int64
 	if t != nil {
-		goal = s.goalSpent(t.goal)
+		goal = c.goalCost(s, t.goal)
 	}
 	c.liveMu.Lock()
 	for _, l := range c.live {
 		spent += l.micros
 		if s.root(l.who) == s.root(id) {
 			mine += l.micros
-		}
-		on := s.goalNow()
-		if lt := s.task(l.task); lt != nil {
-			on = lt.goal
-		}
-		if t != nil && on == t.goal {
-			goal += l.micros
 		}
 	}
 	var now int64
@@ -804,6 +797,23 @@ func (c *Crew) limits(s *state, id, taskID string) (name string, limit, spent in
 		}
 	}
 	return "", 0, 0
+}
+
+// goalCost is what a goal has cost up to now, with the runs under way.
+func (c *Crew) goalCost(s *state, goal string) int64 {
+	micros := s.goalSpent(goal)
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	for _, l := range c.live {
+		on := s.goalNow()
+		if t := s.task(l.task); t != nil {
+			on = t.goal
+		}
+		if on == goal {
+			micros += l.micros
+		}
+	}
+	return micros
 }
 
 // overCap reports whether a cap holds an agent back today, and says so once

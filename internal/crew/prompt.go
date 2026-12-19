@@ -217,7 +217,7 @@ func board(s *state) (out []string) {
 			out = append(out, "Set aside, and taken up again next: "+g.title)
 		}
 	} else {
-		out = append(out, fmt.Sprintf("Active goal: %s (%s of its %s budget spent)", s.goal.title, dollars(s.goalSpent(s.goal.id)), dollars(s.goal.budget)))
+		out = append(out, fmt.Sprintf("Active goal: %s (%s of its %s budget spent, without the runs still under way)", s.goal.title, dollars(s.goalSpent(s.goal.id)), dollars(s.goal.budget)))
 	}
 	for _, t := range s.tasks {
 		if t.goal != s.goalNow() && !t.pr.open {

@@ -341,7 +341,7 @@ var tools = []tool{
 			return "The goal is active.", nil
 		}},
 	{name: "finish_goal", director: true, desc: "Close the active goal: finished when its tasks are done, dropped only when the person said so.",
-		props: one("state", "How it ended", "finished", "dropped") + "," + p("reason", "What shipped, or why it was dropped"), required: []string{"state", "reason"},
+		props: one("state", "How it ended", "finished", "dropped") + "," + p("reason", "What shipped, or why it was dropped. Leave out what it cost; the result tells you"), required: []string{"state", "reason"},
 		do: func(c *call) (string, error) {
 			g := c.s.goal
 			if g == nil || g.state != pb.GoalState_GOAL_STATE_ACTIVE {
@@ -356,7 +356,8 @@ var tools = []tool{
 					}
 				}
 			}
-			return "Closed.", c.add(&pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: g.id, State: st, Reason: c.in.Reason}}})
+			cost := fmt.Sprintf("Closed. It cost %s of its %s budget, counting planning, reviews and this run so far.", dollars(c.c.goalCost(c.s, g.id)), dollars(g.budget))
+			return cost, c.add(&pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: g.id, State: st, Reason: c.in.Reason}}})
 		}},
 	{name: "create_task", director: true, lead: true, desc: "Add a task to the active goal. Small enough for one branch and one review. With a Tech Lead in the room, leave the contract to them: criteria, files, approach and estimates. Otherwise give it here; the task can't start without it.",
 		props: p("title", "The task in a few words") + "," + p("owner", "Who does it, by name") + "," + list("criteria", "What must be true when it is done; each one checkable by a command or a look") + "," +

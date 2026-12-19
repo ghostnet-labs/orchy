@@ -30,7 +30,8 @@ export const followed = createMemo(() => {
 export const goalTasks = createMemo(() => room.taskOrder.map((id) => room.tasks[id]).filter((t) => t && t.goal === room.goal?.id && t.state !== TaskState.DROPPED));
 
 // What the work on the goal's tasks has cost.
-export const goalSpent = createMemo(() => room.runOrder.reduce((n, id) => (room.tasks[room.runs[id].task]?.goal === room.goal?.id && room.goal ? n + room.runs[id].cost : n), 0));
+// The work on the goal's tasks, and the planning and reviews done for it.
+export const goalSpent = createMemo(() => room.runOrder.reduce((n, id) => (room.goal && room.runs[id].goal === room.goal.id ? n + room.runs[id].cost : n), 0));
 
 export const spentToday = createMemo(() => {
   const midnight = new Date(now()).setHours(0, 0, 0, 0);

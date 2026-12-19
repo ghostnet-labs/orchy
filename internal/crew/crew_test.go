@@ -319,6 +319,10 @@ func TestAGoalCostsWhatTheWholeCrewSpentOnIt(t *testing.T) {
 	end("kai", "code", "T-1", 2)
 	begin("rowan", "review", "")
 	end("rowan", "review", "", 3)
+	c := &Crew{live: map[string]*live{"again": {who: "rowan", micros: 250_000}}} // a second review under way
+	if got := c.goalCost(fold(evs), "g1"); got != 6_250_000 {
+		t.Errorf("with the run under way the goal cost %s, not $6.25", dollars(got))
+	}
 	begin("morgan", "close", "")
 	add("morgan", "close", "", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_FINISHED}}})
 	end("morgan", "close", "", 0.5)

@@ -38,6 +38,7 @@ pub struct Run {
     pub id: String,
     pub member: String,
     pub task: String,
+    goal: String, // what its cost counts toward
     pub kind: RunKind,
     pub model: String,
     pub effort: &'static str,
@@ -114,6 +115,7 @@ pub struct Goal {
     pub id: String,
     pub title: String,
     pub budget: f64,
+    active: bool,
 }
 
 pub struct Queued {
@@ -321,13 +323,18 @@ impl Room {
             Body::GoalStarted(b) => {
                 self.queue.retain(|q| q.id != b.queue_item_id);
                 self.row(at, Kind::Event, actor, format!("started the goal “{}”.", b.title));
-                let goal = Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget) };
+                let goal = Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget), active: true };
                 self.goals.insert(goal.id.clone(), goal.clone());
                 self.goal = Some(goal);
             }
             Body::GoalStateChanged(b) => {
                 let s = b.state();
-                let Some(g) = self.goals.get(&b.goal_id).cloned() else { return };
+                let Some(g) = self.goals.get_mut(&b.goal_id) else { return };
+                g.active = s == pb::GoalState::Active;
+                let g = g.clone();
+                if let Some(now) = self.goal.as_mut().filter(|now| now.id == g.id) {
+                    now.active = g.active;
+                }
                 match s {
                     pb::GoalState::Paused => self.row(at, Kind::Event, actor, format!("set the goal “{}” aside.", g.title)),
                     pb::GoalState::Active if self.goal.as_ref().is_none_or(|now| now.id != g.id) => {
@@ -496,6 +503,7 @@ impl Room {
             Body::PullRequestChanged(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.text, b.url)),
             Body::GateExecuted(b) => self.row(at, Kind::Event, actor, format!("{} {}", b.result, b.url).trim_end().to_string()),
             Body::RunStarted(b) => self.runs.push(Run {
+                goal: self.tasks.get(&ev.task_id).map_or_else(|| self.goal_now(), |t| t.goal.clone()),
                 id: ev.run_id,
                 kind: b.kind(),
                 effort: effort(b.effort()),
@@ -534,7 +542,11 @@ impl Room {
             }
             Body::RunFinished(b) => {
                 let result = b.result();
+                let goal = self.goal_now();
                 if let Some(r) = self.run_mut(&ev.run_id) {
+                    if r.goal.is_empty() {
+                        r.goal = goal; // the run that started it
+                    }
                     (r.end, r.result, r.cost, r.latency) = (at, result, usd(&b.cost), b.latency_ms);
                     r.tokens = b.tokens.map_or(0, |t| t.input + t.output);
                     r.summary = b.summary;
@@ -637,9 +649,14 @@ impl Room {
         self.runs.iter().filter(|r| r.end >= since && r.end > 0).map(|r| r.cost).sum()
     }
 
+    fn goal_now(&self) -> String {
+        self.goal.as_ref().filter(|g| g.active).map_or(String::new(), |g| g.id.clone())
+    }
+
+    /// The work on the goal's tasks, and the planning and reviews done for it.
     pub fn goal_spent(&self) -> f64 {
         let Some(g) = &self.goal else { return 0.0 };
-        self.runs.iter().filter(|r| self.tasks.get(&r.task).is_some_and(|t| t.goal == g.id)).map(|r| r.cost).sum()
+        self.runs.iter().filter(|r| r.goal == g.id).map(|r| r.cost).sum()
     }
 
     /// Tokens a minute over the last 15 minutes of finished runs.
@@ -722,6 +739,28 @@ pub mod tests {
         r.apply(ev(6, "morgan", moved("slow", pb::GoalState::Paused)));
         r.apply(ev(7, "orchyd", moved("slow", pb::GoalState::Active)));
         assert_eq!((r.goal.as_ref().unwrap().title.as_str(), r.queue.len()), ("slow", 1));
+    }
+
+    #[test]
+    fn a_goal_costs_what_the_whole_crew_spent_on_it() {
+        let mut r = Room::new("r", "r", 0);
+        let mut seq = 0;
+        let mut run = |r: &mut Room, id: &str, task: &str, during: Option<Body>, usd: i64| {
+            let cost = Some(pb::Money { micros: usd * 1_000_000 });
+            let begun = Body::RunStarted(pb::RunStarted::default());
+            let ended = Body::RunFinished(pb::RunFinished { cost, ..Default::default() });
+            for body in [Some(begun), during, Some(ended)].into_iter().flatten() {
+                seq += 1;
+                r.apply(pb::Event { run_id: id.into(), task_id: task.into(), ..ev(seq, "morgan", body) });
+            }
+        };
+        let done = pb::GoalStateChanged { goal_id: "g".into(), state: pb::GoalState::Finished as i32, ..Default::default() };
+        run(&mut r, "before", "", None, 10);
+        run(&mut r, "plan", "", Some(Body::GoalStarted(pb::GoalStarted { goal_id: "g".into(), ..Default::default() })), 1);
+        run(&mut r, "review", "", None, 2);
+        run(&mut r, "close", "", Some(Body::GoalStateChanged(done)), 4);
+        run(&mut r, "after", "", None, 10);
+        assert_eq!(r.goal_spent(), 7.0);
     }
 
     #[test]

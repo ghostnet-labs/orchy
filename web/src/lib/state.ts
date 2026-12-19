@@ -29,7 +29,7 @@ export type Task = {
 export type Step = { index: number; tool: string; summary: string; at: number; ms: number; failed: boolean };
 export type Line = { seq: bigint; stream: OutputStream; text: string };
 export type Run = {
-  id: string; member: string; task: string; kind: RunKind; model: string; effort: Effort;
+  id: string; member: string; task: string; goal: string; kind: RunKind; model: string; effort: Effort;
   start: number; end: number; result: RunResult; steps: Step[];
   tokensIn: number; tokensOut: number; cacheRead: number; cost: number; latency: number; summary: string; check: string; forkedFrom: string;
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
@@ -364,7 +364,7 @@ function fold(r: Room, ev: Event) {
         row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
       case "runStarted": {
         r.runs[ev.runId] = {
-          id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, kind: b.value.kind, model: b.value.model, effort: b.value.effort,
+          id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, goal: r.tasks[ev.taskId]?.goal || activeGoal(r), kind: b.value.kind, model: b.value.model, effort: b.value.effort,
           start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, latency: 0, forkedFrom: b.value.forkedFromRunId,
           summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "",
         };
@@ -390,6 +390,7 @@ function fold(r: Room, ev: Event) {
       case "runFinished": {
         const run = r.runs[ev.runId], f = b.value;
         if (!run) break;
+        run.goal ||= activeGoal(r); // the run that started it
         Object.assign(run, {
           end: at, result: f.result, tokensIn: num(f.tokens?.input) + num(f.tokens?.cacheWrite), tokensOut: num(f.tokens?.output), cacheRead: num(f.tokens?.cacheRead),
           latency: num(f.latencyMs), cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved,
@@ -399,6 +400,9 @@ function fold(r: Room, ev: Event) {
     }
   }
 }
+
+// What a run without a task of its own, such as a review, is spent on.
+const activeGoal = (r: Room) => (r.goal?.state === GoalState.ACTIVE ? r.goal.id : "");
 
 export function applyOutput(c: OutputChunk) {
   outputs.push(c);

@@ -46,7 +46,7 @@ export default function Costs() {
   const most = () => Math.max(cap(), ...days().map((d) => d.usd), 0.01);
   const goals = createMemo(() => Object.values(room.goals).reverse().map((g) => {
     const tasks = room.taskOrder.map((id) => room.tasks[id]).filter((t) => t.goal === g.id && t.state !== TaskState.DROPPED);
-    const spent = runs().reduce((n, r) => (room.tasks[r.task]?.goal === g.id ? n + r.cost : n), 0);
+    const spent = runs().reduce((n, r) => (r.goal === g.id ? n + r.cost : n), 0);
     const done = tasks.filter((t) => t.state === TaskState.DONE || t.state === TaskState.REVIEW);
     const each = done.length ? done.reduce((n, t) => n + runs().reduce((m, r) => (r.task === t.id ? m + r.cost : m), 0), 0) / done.length : 0;
     return { g, spent, tasks: tasks.length, done: done.length, likely: g.state === GoalState.ACTIVE && each ? spent + each * (tasks.length - done.length) : 0 };
