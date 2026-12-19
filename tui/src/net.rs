@@ -40,6 +40,10 @@ pub struct KeyUsage {
     pub spent: f64,
     pub limit: f64,
     pub resets: String,
+    #[serde(default)]
+    pub elsewhere: f64,
+    #[serde(default)]
+    pub checked: Option<String>,
 }
 
 /// A model an agent can be given.

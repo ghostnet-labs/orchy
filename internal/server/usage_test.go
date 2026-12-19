@@ -45,6 +45,22 @@ func TestUsageAddsUpTheMonthAcrossRealRooms(t *testing.T) {
 	if next, err := s.Usage(ctx, got[0].Resets); err != nil || next[0].Spent != 0 || next[0].Limit != 100 {
 		t.Errorf("after the reset: %+v %v", next, err)
 	}
+	// $2 of orchy's and $90 left of $100 means $8 went elsewhere, for this month.
+	left := func(usd int64) error {
+		return s.setBalance(ctx, &pb.SetBalance{Provider: pb.Provider_PROVIDER_ANTHROPIC, Left: &pb.Money{Micros: usd * 1_000_000}}, now)
+	}
+	if err := left(90); err != nil || left(101) == nil {
+		t.Fatalf("a balance: %v", err)
+	}
+	if got, err := s.Usage(ctx, now); err != nil || got[0].Elsewhere != 8 || got[0].Checked == nil || got[1].Checked != nil {
+		t.Errorf("with a balance: %+v %v", got, err)
+	}
+	if next, err := s.Usage(ctx, got[0].Resets); err != nil || next[0].Elsewhere != 0 || next[0].Checked != nil {
+		t.Errorf("last month's balance was kept: %+v %v", next, err)
+	}
+	if err := left(98); err != nil { // none of it elsewhere
+		t.Fatal(err)
+	}
 	var told []string
 	watch := func() {
 		if err := s.WatchMonth(ctx, time.Now(), func(_, title, _ string) { told = append(told, title) }); err != nil {

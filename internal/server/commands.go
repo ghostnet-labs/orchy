@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -39,6 +40,12 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		}
 		if s.OnMenuBar != nil {
 			s.OnMenuBar(x.On)
+		}
+		return &pb.CommandResult{Ok: true}
+	}
+	if x := cmd.GetSetBalance(); x != nil {
+		if err := s.setBalance(ctx, x, time.Now()); err != nil {
+			return &pb.CommandResult{Message: err.Error()}
 		}
 		return &pb.CommandResult{Ok: true}
 	}

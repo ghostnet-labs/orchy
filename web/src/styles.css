@@ -191,6 +191,9 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .usage + .usage { margin-top: 12px; }
 .usage-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; }
 .usage-row.m { font-size: 11px; }
+.bar.shared { display: flex; } .bar.shared > span { border-radius: 0; } .bar.shared .other { background: var(--muted); }
+.balance label { display: grid; gap: 5px; } .balance a { color: var(--blue); } .balance label > span { display: flex; gap: 6px; }
+.balance input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; color: var(--fg); font: inherit; font-family: var(--mono); height: 30px; padding: 0 9px; }
 
 /* Live run */
 .liverun { padding: 14px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -599,7 +602,7 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
   .composer { position: sticky; bottom: 0; background: var(--panel); }
   .composer-row { flex-wrap: wrap; }
   .composer .modes { width: 100%; } .composer .modes button { flex: 1; padding: 9px 0; }
-  .composer input, .qadd input, .setup input, .newroom input, .fields input { font-size: 16px; } /* smaller, and iOS zooms in */
+  .composer input, .qadd input, .setup input, .newroom input, .fields input, .balance input { font-size: 16px; } /* smaller, and iOS zooms in */
   .composer input { height: 44px; }
   .qacts { opacity: 1; } .qacts button { padding: 8px 9px; }
   .fleet { padding: 10px; } .tile2 .big { font-size: 22px; }

@@ -153,11 +153,13 @@ fn tokens(f: &mut Frame, app: &App, area: Rect) {
     let mut l = rows.to_vec();
     for u in app.usage.iter().filter(|u| u.installed) {
         let of = if u.limit > 0.0 { format!(" of {}", money(u.limit)) } else { String::new() };
+        // Only once the person has looked it up can it be said what is left.
+        let left = if u.checked.is_some() { format!(" · about {} left", money((u.limit - u.spent - u.elsewhere).max(0.0))) } else { String::new() };
         let until = u
             .resets
             .parse::<chrono::DateTime<chrono::Utc>>()
             .map_or(String::new(), |t| format!(" · resets in {} days", (t - chrono::Utc::now()).num_days()));
-        l.push(Line::from(vec![s(fit(&u.provider, 11), FG), s(format!("{}{of} this month{until}", money(u.spent)), DIM)]));
+        l.push(Line::from(vec![s(fit(&u.provider, 11), FG), s(format!("orchy used {}{of} this month{left}{until}", money(u.spent)), DIM)]));
     }
     lines(f, inner, l);
 }

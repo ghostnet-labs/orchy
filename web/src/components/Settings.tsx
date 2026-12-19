@@ -186,7 +186,7 @@ export default function SettingsPage() {
                 </span>
               </span>
               <span class="setting-top"><span>Starts over on day</span><span class="num"><input type="number" min="1" max="31" step="1" aria-label={`Day of the month ${providerName[u.provider]}'s limit starts over`} value={u.day} onChange={(e) => saveLimit(u.provider, u.limit, Number(e.currentTarget.value))} /><span class="m unit">of the month</span></span></span>
-              <span class="hintline">For showing what's left, and telling you at 80% and at the end; it doesn't stop anything. For credits that come with a Claude plan, use their amount and your billing day. For a spend limit, use day 1 and copy it from{" "}
+              <span class="hintline">For showing how much is used, and telling you at 80% and at the end; it doesn't stop anything. Enter what is really left under API usage. For credits that come with a Claude plan, use their amount and your billing day. For a spend limit, use day 1 and copy it from{" "}
                 <a href="https://platform.claude.com/spending/spend-limits" target="_blank" rel="noreferrer">your spend limits</a> in Anthropic's Console. orchy can't read it, nor what else the account is used for. Saved as you leave the field, for every room.</span>
               <Show when={limitMsg()}><span class={limitMsg() === "Saved." ? "okmsg" : "fielderr"}>{limitMsg()}</span></Show>
             </label>

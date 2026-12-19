@@ -80,6 +80,7 @@ message Command {
     HandBackBrowser hand_back_browser = 43;
     HandOverTask hand_over_task = 44;
     GiveTaskTime give_task_time = 45;
+    SetBalance set_balance = 46; // for every room; room_id is empty
   }
 }
 
@@ -243,6 +244,13 @@ message SetMonthlyLimit {
   Provider provider = 1;
   Money limit = 2;
   int32 day = 3; // of the month it starts over on; 0 leaves that as it is
+}
+
+// What the person sees is left of this month with a provider, which orchy has no
+// way to read. From it follows what was used outside orchy.
+message SetBalance {
+  Provider provider = 1;
+  Money left = 2;
 }
 
 message SetRoomPriority {

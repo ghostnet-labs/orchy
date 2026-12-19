@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,12 +26,17 @@ import (
 // orchy prices every call it makes, and the key is its own, so its record is
 // the key's spend; what else the account is used for isn't in it.
 type KeyUsage struct {
-	Provider  string    `json:"provider"`
-	Installed bool      `json:"installed"`
-	Spent     float64   `json:"spent"`  // dollars since the month began
-	Limit     float64   `json:"limit"`  // dollars a month; 0 until the person sets it
-	Day       int       `json:"day"`    // of the month it starts over on
-	Resets    time.Time `json:"resets"` // when the month ends
+	Provider  string  `json:"provider"`
+	Installed bool    `json:"installed"`
+	Spent     float64 `json:"spent"` // dollars since the month began, by orchy
+	// What was used outside orchy by the time the person last looked up what is
+	// left, and when that was; nil if they haven't this month. Without it nobody
+	// can say what is left.
+	Elsewhere float64    `json:"elsewhere"`
+	Checked   *time.Time `json:"checked"`
+	Limit     float64    `json:"limit"`  // dollars a month; 0 until the person sets it
+	Day       int        `json:"day"`    // of the month it starts over on
+	Resets    time.Time  `json:"resets"` // when the month ends
 }
 
 var providers = []struct {
@@ -86,10 +93,48 @@ func (s *Server) Usage(ctx context.Context, now time.Time) ([]KeyUsage, error) {
 			}
 			spent += by[p.pb]
 		}
-		out = append(out, KeyUsage{Provider: p.id, Installed: keys.Present(p.id), Day: day, Resets: to,
-			Spent: float64(spent) / 1e6, Limit: float64(limits[p.id]) / 1e6})
+		u := KeyUsage{Provider: p.id, Installed: keys.Present(p.id), Day: day, Resets: to,
+			Spent: float64(spent) / 1e6, Limit: float64(limits[p.id]) / 1e6}
+		if at := limits[checkedAt(from, p.id)]; at > 0 {
+			t := time.Unix(at, 0)
+			u.Checked, u.Elsewhere = &t, float64(limits[elsewhere(from, p.id)])/1e6
+		}
+		out = append(out, u)
 	}
 	return out, nil
+}
+
+// What the person saw is left belongs to one month, so it goes by itself when
+// the next begins.
+func checkedAt(from time.Time, provider string) string {
+	return "checked:" + from.Format(time.DateOnly) + ":" + provider
+}
+func elsewhere(from time.Time, provider string) string {
+	return "elsewhere:" + from.Format(time.DateOnly) + ":" + provider
+}
+
+// setBalance works out what was used outside orchy from what is left.
+func (s *Server) setBalance(ctx context.Context, x *pb.SetBalance, now time.Time) error {
+	all, err := s.Usage(ctx, now)
+	if err != nil {
+		return err
+	}
+	for i, p := range providers {
+		u, left := all[i], x.GetLeft().GetMicros()
+		switch {
+		case p.pb != x.Provider:
+			continue
+		case u.Limit == 0:
+			return errors.New("set the monthly limit first")
+		case left < 0 || left > int64(u.Limit*1e6):
+			return fmt.Errorf("what is left is between $0 and the $%.2f you get a month", u.Limit)
+		}
+		from, _ := month(now, u.Day)
+		// Below zero if the provider charged less than orchy reckoned.
+		used := int64(math.Round((u.Limit-u.Spent)*1e6)) - left
+		return s.saveLimits(map[string]int64{elsewhere(from, p.id): used, checkedAt(from, p.id): now.Unix()})
+	}
+	return fmt.Errorf("no provider %v", x.Provider)
 }
 
 // WatchMonth tells the person, once each a month, when most of what they have
@@ -100,13 +145,17 @@ func (s *Server) WatchMonth(ctx context.Context, now time.Time, tell func(id, ti
 		return err
 	}
 	for _, u := range all {
-		if u.Limit == 0 || u.Spent < u.Limit*0.8 {
+		used := u.Spent + u.Elsewhere
+		if u.Limit == 0 || used < u.Limit*0.8 {
 			continue
 		}
 		name := map[string]string{"anthropic": "Anthropic", "openai": "OpenAI"}[u.Provider]
 		level, title := int64(80), name+" is close to your monthly limit"
-		body := fmt.Sprintf("orchy has spent $%.2f of $%.2f. It starts over on %s.", u.Spent, u.Limit, u.Resets.Format("2 January"))
-		if u.Spent >= u.Limit {
+		body := fmt.Sprintf("About $%.2f of $%.2f is used, $%.2f of it by orchy. It starts over on %s.", used, u.Limit, u.Spent, u.Resets.Format("2 January"))
+		if u.Checked == nil {
+			body = fmt.Sprintf("orchy alone has used $%.2f of $%.2f. It starts over on %s.", u.Spent, u.Limit, u.Resets.Format("2 January"))
+		}
+		if used >= u.Limit {
 			level, title = 100, "Your monthly "+name+" limit is used up"
 			body += " Until then, agents may stop working."
 		}
@@ -215,13 +264,17 @@ func (s *Server) saveLimit(key string, micros int64) error {
 	if micros < 0 || micros > 1_000_000_000_000 {
 		return errors.New("the limit must be between $0 and $1,000,000")
 	}
+	return s.saveLimits(map[string]int64{key: micros})
+}
+
+func (s *Server) saveLimits(entries map[string]int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.limits()
 	if err != nil {
 		return err
 	}
-	all[key] = micros
+	maps.Copy(all, entries)
 	b, err := json.Marshal(all)
 	if err != nil {
 		return err
