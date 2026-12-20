@@ -1,7 +1,7 @@
 #!/bin/bash
-# Spike 4: runs inside the macOS guest as admin (copied in by host.sh provision).
-# Turns Cirrus's vanilla macOS image into orchy's supernova golden image:
-# Command Line Tools, Homebrew, supernova's test tools, Node and the Agent SDK.
+# Runs inside the macOS guest as admin: the Command Line Tools, Homebrew, common
+# shell tools and linters (the ones supernova, the first repository, tests with),
+# Node and the Claude Agent SDK. Then macos.sh adds the boot service. See build.sh.
 set -euo pipefail
 export NONINTERACTIVE=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_ANALYTICS=1
 
@@ -34,7 +34,7 @@ step "Homebrew"
 eval "$(/opt/homebrew/bin/brew shellenv)"
 grep -q 'brew shellenv' ~/.zprofile 2>/dev/null || echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >>~/.zprofile
 
-step "supernova test tools"
+step "Tools"
 # The same set supernova's macOS CI installs (.github/workflows/ci.yml, test-macos).
 # Python too: the Command Line Tools bring 3.9, and supernova's tests need 3.11+.
 brew install git node yq fzf atuin gitleaks tmux python@3.14
@@ -56,12 +56,10 @@ npm install --no-fund --no-audit @anthropic-ai/claude-agent-sdk@0.3.352
 step "Settings"
 grep -q CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC ~/.zprofile ||
   echo 'export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1' >>~/.zprofile
-# host.sh mounts the worktree here. A real mount, not a link to /Volumes/My Shared
-# Files: a link gives every file two paths, and supernova's tests compare paths.
-rm -f ~/work 2>/dev/null || true; mkdir -p ~/work
 
 step "Versions"
 sw_vers -productVersion; git --version; node --version
 ~/.venv/supernova-tests/bin/python --version
 du -sh ~/orchy-runner/node_modules /opt/homebrew 2>/dev/null
 df -h / | tail -1
+echo orchy-tools-ok

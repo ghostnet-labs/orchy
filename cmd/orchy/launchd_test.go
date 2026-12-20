@@ -15,7 +15,9 @@ import (
 	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/backup"
 	"github.com/ghostnet-labs/orchy/internal/programs"
+	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/server"
 )
 
@@ -95,6 +97,22 @@ func TestARealLoginAgent(t *testing.T) {
 	}
 }
 
+// studioOf is an orchyd on another Mac, with the rooms in a data folder.
+func studioOf(t *testing.T, data string, ln net.Listener, from string) (stop func()) {
+	srv, err := server.New(data, nil)
+	if err != nil {
+		t.Error(err)
+		return func() {}
+	}
+	srv.Programs = from
+	ctx, cancel := context.WithCancel(context.Background())
+	over := make(chan struct{})
+	go func() { srv.Serve(ctx, ln); srv.Close(); close(over) }()
+	stop = func() { cancel(); <-over }
+	t.Cleanup(stop)
+	return stop
+}
+
 // Another Mac joins, works with the rooms there, and becomes each new version.
 func TestAMacThatFollows(t *testing.T) {
 	if os.Getenv("ORCHY_LAUNCHD") == "" {
@@ -116,21 +134,18 @@ func TestAMacThatFollows(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := ln.Addr().String()
-	studio := func(ln net.Listener, from string) func() {
-		srv, err := server.New(data, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		srv.Programs = from
-		ctx, stop := context.WithCancel(context.Background())
-		over := make(chan struct{})
-		go func() { srv.Serve(ctx, ln); srv.Close(); close(over) }()
-		return func() { stop(); <-over }
+	studio := func(ln net.Listener, from string) func() { return studioOf(t, data, ln, from) }
+	if r, err := room.Open(filepath.Join(data, "nova.sqlite"), "nova"); err != nil {
+		t.Fatal(err)
+	} else {
+		r.Append(t.Context(), &pb.Event{ActorId: "you", Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "Nova"}}})
+		r.Close()
+		os.MkdirAll(filepath.Join(data, "rooms"), 0o700)
+		os.Rename(filepath.Join(data, "nova.sqlite"), filepath.Join(data, "rooms", "nova.sqlite"))
 	}
 	stop := studio(ln, first)
 
 	s, out := throwaway(t)
-	s.args = s.args[:2] // only its address
 	t.Cleanup(func() { s.stop() })
 	if err := s.join("http://"+at, ""); err != nil {
 		log, _ := os.ReadFile(s.log)
@@ -166,6 +181,43 @@ func TestAMacThatFollows(t *testing.T) {
 	if got != want || now == was || err != nil {
 		log, _ := os.ReadFile(s.log)
 		t.Fatalf("it wasn't updated: process %s then %s, %v\n%s", was, now, err, log)
+	}
+
+	// The other Mac breaks. This one kept a copy, and puts it on a new one.
+	backups := filepath.Join(filepath.Dir(s.home), "backups")
+	for i := 0; i < 60 && backup.Newest(backups) == nil; i++ {
+		time.Sleep(time.Second)
+	}
+	ln2, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newest := t.TempDir()
+	fresh, err := server.New(newest, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// It starts again with the rooms, as launchd would have it.
+	ctx, over := context.WithCancel(context.Background())
+	fresh.Restart = over
+	up := make(chan struct{})
+	go func() {
+		fresh.Serve(ctx, ln2)
+		fresh.Close()
+		ln, err := net.Listen("tcp", ln2.Addr().String())
+		if err == nil {
+			studioOf(t, newest, ln, "")
+		}
+		close(up)
+	}()
+	s.in = strings.NewReader("yes\n")
+	out.Reset()
+	if err := s.join("http://"+ln2.Addr().String(), second); err != nil || !strings.Contains(out.String(), "has a copy of") || !strings.Contains(out.String(), "Done.") {
+		t.Fatalf("%v: %s", err, out)
+	}
+	<-up
+	if rooms, err := s.rooms(); err != nil || len(rooms) != 1 || rooms[0].Name != "Nova" {
+		t.Errorf("the new Mac has %+v, %v", rooms, err)
 	}
 
 	out.Reset()

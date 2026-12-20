@@ -23,5 +23,4 @@ P
 sudo chown root:wheel /Library/LaunchDaemons/dev.orchy.runner.plist
 plutil -lint /Library/LaunchDaemons/dev.orchy.runner.plist
 test -d ~/orchy-runner/node_modules/@anthropic-ai/claude-agent-sdk
-rmdir ~/work 2>/dev/null || true # spike 4 mounted the Mac's folder here; rooms share none
 echo orchy-image-ok

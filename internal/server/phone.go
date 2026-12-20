@@ -220,6 +220,21 @@ func (s *Server) useCode(code string) error {
 	return nil
 }
 
+// letIn opens orchy to the devices of one login on the person's network, where
+// this Mac has a name.
+func (s *Server) letIn(host, login string) error {
+	return s.changePhone(func(p *phone) (err error) {
+		if p.Host != host { // a passkey belongs to one name
+			p.Passkeys, p.Subs, p.Macs = nil, nil, nil
+		}
+		p.Host, p.Login = host, login
+		if p.Private == "" {
+			p.Private, p.Public, err = webpush.GenerateVAPIDKeys()
+		}
+		return err
+	})
+}
+
 func (s *Server) phoneRoutes(mux *http.ServeMux) {
 	// post registers a handler that reads a JSON body and answers with one.
 	// where says who may call it: the Mac, the phone, or both.
@@ -242,6 +257,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 	}
 	s.touchIDRoutes(post)
 	s.hostRoutes(mux, post)
+	s.setupRoutes(mux, post)
 	mux.HandleFunc("GET /api/phone", func(w http.ResponseWriter, r *http.Request) {
 		p, err := s.phone()
 		if err != nil {
@@ -255,16 +271,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		if err := json.Unmarshal(body, &x); err != nil || x.Host == "" || x.Login == "" {
 			return nil, errors.New("it needs the Mac's name on your network and your login there")
 		}
-		return true, s.changePhone(func(p *phone) (err error) {
-			if p.Host != x.Host { // a passkey belongs to one name
-				p.Passkeys, p.Subs, p.Macs = nil, nil, nil
-			}
-			p.Host, p.Login = x.Host, x.Login
-			if p.Private == "" {
-				p.Private, p.Public, err = webpush.GenerateVAPIDKeys()
-			}
-			return err
-		})
+		return true, s.letIn(x.Host, x.Login)
 	})
 	post("/api/phone/off", "mac", func(*http.Request, []byte) (any, error) {
 		return true, s.changePhone(func(p *phone) error { p.Host = ""; return nil })

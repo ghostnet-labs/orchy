@@ -25,6 +25,7 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
+	"github.com/ghostnet-labs/orchy/internal/setup"
 )
 
 type Server struct {
@@ -56,6 +57,8 @@ type Server struct {
 	// Programs is the folder orchy is installed in, and App the app, for the
 	// person's other Macs to have; "" for a build that isn't installed.
 	Programs, App string
+	// Setup, if set, is what sets this Mac up.
+	Setup *setup.Setup
 	// OnStop, if set, stops every crew and returns once they have. Restart has
 	// orchyd start afresh, as whatever its data folder then says it is.
 	OnStop    func()

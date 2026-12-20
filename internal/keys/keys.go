@@ -3,8 +3,10 @@
 package keys
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 )
 
@@ -38,6 +40,35 @@ func Get(provider string) (string, error) {
 		return "", err
 	}
 	return key, nil
+}
+
+var plain = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// Check says what is wrong with something offered as a provider's key, if
+// anything is.
+func Check(provider, key string) error {
+	if _, ok := starts[provider]; !ok {
+		return fmt.Errorf("orchy has no use for a key of %q", provider)
+	}
+	if !strings.HasPrefix(key, starts[provider]) || !plain.MatchString(key) {
+		return fmt.Errorf("that isn't the right kind of key: it starts with %s", starts[provider])
+	}
+	return nil
+}
+
+// Set stores a provider's key, in place of any there was. It goes to the
+// Keychain's own tool on its input, so that it never shows in a process list.
+func Set(provider, key string) error {
+	if err := Check(provider, key); err != nil {
+		return err
+	}
+	c := exec.Command("security", "-i")
+	c.Stdin = strings.NewReader("add-generic-password -U -s orchy-" + provider + " -a orchy -w " + key + "\n")
+	out, err := c.CombinedOutput()
+	if got, gerr := Get(provider); err != nil || gerr != nil || got != key {
+		return errors.New("the Keychain didn't take it: " + strings.TrimSpace(strings.ReplaceAll(string(out), key, "…")))
+	}
+	return nil
 }
 
 // check keeps anything that isn't a key, such as the Mac's password, from being

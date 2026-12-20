@@ -27,6 +27,7 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/notify"
 	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/server"
+	"github.com/ghostnet-labs/orchy/internal/setup"
 	"github.com/ghostnet-labs/orchy/web"
 )
 
@@ -79,6 +80,7 @@ Options:
 	defer s.Close()
 	s.Programs, s.App = installedIn(), notify.App()
 	s.Moved, s.Restart = server.ReadMoved(*dataDir), stop
+	s.Setup = setup.New(ctx)
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}

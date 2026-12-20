@@ -5,6 +5,7 @@ import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
 import { PhoneCard } from "./Phone";
+import { brief, want } from "../lib/setup";
 import { setView } from "../lib/view";
 
 // PLAN's Default numbers.
@@ -205,6 +206,13 @@ export default function SettingsPage() {
           </Show>
         </section>
         <PhoneCard />
+        <Show when={brief()}>
+          <section class="pnl card" aria-label="This Mac">
+            <span class="lbl" style={{ color: "var(--fg)" }}>This Mac</span>
+            <p class="hintline" style={{ margin: 0 }}>Its sign-ins, virtual machines and repositories, one step at a time.</p>
+            <div class="card-foot"><span style={{ flex: 1 }} /><button class="chip" onClick={() => want(true)}>Open setup</button></div>
+          </section>
+        </Show>
         <PutAway />
       </div>
     </div>

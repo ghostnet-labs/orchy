@@ -73,7 +73,7 @@ case "${1:-}" in
     t=$(now)
     # Run it from a file: piped into `bash -s`, brew reads the rest of the script as stdin.
     ssh_vm "$GOLDEN" 'cat >/tmp/provision.sh && bash /tmp/provision.sh </dev/null' \
-      <"$HERE/provision.sh" 2>&1 | tee "$STATE/provision.log"
+      <"$HERE/../../../images/macos-tools.sh" 2>&1 | tee "$STATE/provision.log"
     log "provision: $(since "$t") s"
     ;;
   room)

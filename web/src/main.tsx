@@ -23,16 +23,20 @@ import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
 import NewRoom from "./components/NewRoom";
 import SettingsPage from "./components/Settings";
+import SetupWizard, { MovedAway } from "./components/Setup";
 import Tabs from "./components/Tabs";
 import { connect, online, rooms } from "./lib/conn";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
+import { ask, brief, settingUp } from "./lib/setup";
 import { view } from "./lib/view";
 
 function App() {
   keepSeen();
   applyLook();
   return (
+    <Show when={!brief()?.moved} fallback={<MovedAway />}>
+    <Show when={!settingUp()} fallback={<SetupWizard />}>
     <div class="app" classList={{ looking: looking() > 0 }}>
       <Header />
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
@@ -62,8 +66,10 @@ function App() {
       <Palette />
       <Show when={room.paused}><div class="sr" role="status">The room is paused.</div></Show>
     </div>
+    </Show>
+    </Show>
   );
 }
 
-render(() => <App />, document.getElementById("root")!);
-connect();
+// Known before anything is drawn, so that a new Mac opens on its setup.
+ask().then(() => { render(() => <App />, document.getElementById("root")!); connect(); });

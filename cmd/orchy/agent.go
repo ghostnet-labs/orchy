@@ -27,18 +27,20 @@ import (
 
 // setup is one installation: the person's, or a throwaway one in tests.
 type setup struct {
-	label string // the login agent's
-	addr  string
-	bin   string   // where the programs go
-	app   string   // the app that shows notifications
-	plist string   // the login agent's file
-	log   string   // what orchyd prints
-	args  []string // orchyd's, beyond the defaults
-	home  string   // where the app reads which orchyd it is for, if not this Mac's
-	of    *url.URL // the orchyd on another Mac this one follows, if it does
-	out   io.Writer
-	build func(to string) error   // puts the programs in a folder
-	open  func(page string) error // shows a page to the person; nil not to
+	label   string // the login agent's
+	addr    string
+	bin     string   // where the programs go
+	app     string   // the app that shows notifications
+	plist   string   // the login agent's file
+	log     string   // what orchyd prints
+	args    []string // orchyd's, beyond the defaults
+	home    string   // where the app reads which orchyd it is for, if not this Mac's
+	of      *url.URL // the orchyd on another Mac this one follows, if it does
+	out     io.Writer
+	release bool                    // built for others, not from a checkout on this Mac
+	in      io.Reader               // where the person answers; nil for their terminal
+	build   func(to string) error   // puts the programs in a folder
+	open    func(page string) error // shows a page to the person; nil not to
 }
 
 func standard() (*setup, error) {
@@ -84,6 +86,9 @@ func checkout() (string, error) {
 
 func (s *setup) fromCheckout(to string) error {
 	src, err := checkout()
+	if err != nil && source == "" { // it came from a release, not a checkout
+		return s.fromRelease(to)
+	}
 	if err != nil {
 		return err
 	}
@@ -104,10 +109,14 @@ func (s *setup) fromCheckout(to string) error {
 	if err := run("web", "npm", "run", "build"); err != nil {
 		return err
 	}
-	if err := run("", "go", "build", "-o", filepath.Join(to, "orchyd"), "./cmd/orchyd"); err != nil {
+	if err := run("", "go", "build", "-trimpath", "-o", filepath.Join(to, "orchyd"), "./cmd/orchyd"); err != nil {
 		return err
 	}
-	if err := run("", "go", "build", "-ldflags", "-X 'main.source="+src+"'", "-o", filepath.Join(to, "orchy"), "./cmd/orchy"); err != nil {
+	from := src
+	if s.release {
+		from = ""
+	}
+	if err := run("", "go", "build", "-trimpath", "-ldflags", "-X 'main.source="+from+"'", "-o", filepath.Join(to, "orchy"), "./cmd/orchy"); err != nil {
 		return err
 	}
 	if _, err := exec.LookPath("swiftc"); err != nil {

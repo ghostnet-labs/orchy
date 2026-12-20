@@ -78,6 +78,17 @@ func (s *setup) work(args []string) error {
 		}
 	case args[0] == "join" && (len(args) == 2 || len(args) == 3):
 		return s.join(name, strings.Join(args[2:], ""))
+	case args[0] == "place" && len(args) == 2: // for bootstrap.sh
+		return s.place(name)
+	case args[0] == "pack" && len(args) == 2: // for scripts/release.sh
+		return s.pack(name)
+	case args[0] == "backup" && len(args) == 2:
+		return s.save(name)
+	case args[0] == "restore" && len(args) == 2:
+		if err := s.putBack(name); err != nil {
+			return err
+		}
+		s.say("Your rooms are back.")
 	case args[0] == "phone" && s.of != nil:
 		return fmt.Errorf("that is done on the Mac your rooms are on, %s", s.of.Host)
 	case args[0] == "phone" && len(args) == 2 && (name == "on" || name == "off"):

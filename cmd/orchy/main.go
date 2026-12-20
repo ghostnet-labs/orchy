@@ -29,6 +29,8 @@ const help = `Usage:
   orchy crew <room> set <file>
   orchy phone on|off
   orchy join <address>
+  orchy backup <file>
+  orchy restore <file>
   orchy -h | --help
 
 Description:
@@ -56,9 +58,15 @@ Commands:
                  address. Its notifications, menu bar item and these commands
                  then work here too, and orchy here stays the same version. The
                  page there says how to get this on a Mac that has no orchy yet.
+                 A Mac that joins keeps copies of the rooms, and offers the last
+                 one to a new Mac that has none.
+  backup         Write every room to a file, without the keys. Macs that joined
+                 keep copies by themselves.
+  restore        Put such a file's rooms on a Mac that has none yet.
 
 Options:
-  --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui
+  --install      Build orchy from its checkout, or get the newest release where
+                 there is none, put orchyd, orchy and orchy-tui
                  in ~/.local/bin, the app that shows its notifications in
                  ~/Applications, and start orchyd as a login agent. Run it
                  again after a git pull to update. It won't interrupt agents
