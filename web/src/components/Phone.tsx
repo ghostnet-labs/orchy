@@ -1,19 +1,19 @@
 import { Show, createSignal } from "solid-js";
 import { addPasskey, canNotify, isIPhone, notifyMe, onHomeScreen, phone, phoneDo, refetchPhone, subscribed, unlock } from "../lib/phone";
 
-// On the Mac: whether the phone can get in, and the code that lets one approve.
+// Which other devices are set up, on any of them. The code that lets one approve
+// is shown only on the Mac orchy runs on.
 export function PhoneCard() {
   const [code, setCode] = createSignal("");
   const [msg, setMsg] = createSignal("");
   const run = async (f: () => Promise<unknown>) => { setMsg(""); try { await f(); } catch (e) { setMsg(String((e as Error).message)); } refetchPhone(); };
   return (
-    <Show when={!phone()?.here}>
-      <section class="pnl card" aria-label="Your other devices">
+    <section class="pnl card" aria-label="Your other devices">
         <span class="lbl" style={{ color: "var(--fg)" }}>Your phone and other computers</span>
         <Show when={phone()?.host} fallback={<>
           <p class="hintline" style={{ margin: 0 }}>Open orchy on your iPhone or another computer from anywhere, over your own Tailscale network. Once Tailscale is signed in on both, run this on this Mac:</p>
           <pre class="cmd">orchy phone on</pre></>}>
-          <p class="hintline" style={{ margin: 0 }}>Open <b class="m">https://{phone()!.host}</b> there. On an iPhone, also choose Share, then Add to Home Screen. You can do everything from there that you can here, except that approving takes Face ID or Touch ID.</p>
+          <p class="hintline" style={{ margin: 0 }}>Open <b class="m">https://{phone()!.host}</b> there. On an iPhone, also choose Share, then Add to Home Screen. You can do everything from there that you can here, except that approving takes Face ID or Touch ID. <Show when={phone()!.here}>To let another device approve, open Settings on the Mac orchy runs on.</Show></p>
           <div class="keyrow"><span>Passkeys that can approve</span><span class="m">{phone()!.passkeys}</span></div>
           <div class="keyrow"><span>Devices that get notifications</span><span class="m">{phone()!.notified}</span></div>
           <Show when={code()}><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><p class="hintline" style={{ margin: 0 }}>Type this into orchy on the other device. It works once, for five minutes.</p></Show>
@@ -21,11 +21,10 @@ export function PhoneCard() {
             <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show><span style={{ flex: 1 }} />
             <Show when={phone()!.notified}><button class="chip" onClick={() => run(() => phoneDo("push/try"))}>Try a notification</button></Show>
             <Show when={phone()!.passkeys || phone()!.notified}><button class="chip danger" onClick={() => run(async () => { await phoneDo("forget"); setCode(""); })}>Forget devices</button></Show>
-            <button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let a device approve</button>
+            <Show when={!phone()!.here}><button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let a device approve</button></Show>
           </div>
         </Show>
       </section>
-    </Show>
   );
 }
 

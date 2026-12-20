@@ -265,7 +265,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 	post("/api/phone/off", "mac", func(*http.Request, []byte) (any, error) {
 		return true, s.changePhone(func(p *phone) error { p.Host = ""; return nil })
 	})
-	post("/api/phone/forget", "mac", func(*http.Request, []byte) (any, error) {
+	post("/api/phone/forget", "both", func(*http.Request, []byte) (any, error) {
 		return true, s.changePhone(func(p *phone) error { p.Passkeys, p.Subs = nil, nil; return nil })
 	})
 	post("/api/phone/code", "mac", func(*http.Request, []byte) (any, error) {
