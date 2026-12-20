@@ -1,5 +1,5 @@
-// orchy on the person's phone: whether this page is on it, Face ID for
-// approving, and notifications.
+// orchy on the person's phone or another of their computers: whether this page
+// is on one, Face ID or Touch ID for approving, and notifications.
 import { createResource } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { command } from "./conn";
@@ -14,9 +14,13 @@ async function post<T>(path: string, body: unknown = {}): Promise<T> {
 }
 export const phoneDo = (what: "code" | "forget" | "off" | "push/try") => post<{ code: string; minutes: number }>(`/api/phone/${what}`);
 
+/** An iPhone or iPad; an iPad says it is a Mac, but has a touch screen. */
+export const isIPhone = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const unlock = isIPhone ? "Face ID" : /Macintosh/.test(navigator.userAgent) ? "Touch ID" : "a passkey";
+
 // What went wrong, as a person would want it. Cancelling Face ID isn't an error
 // worth its browser's words.
-const plain = (e: unknown) => (e instanceof DOMException && e.name === "NotAllowedError" ? "Face ID didn't go through, so nothing was sent." : e instanceof Error ? e.message : String(e));
+const plain = (e: unknown) => (e instanceof DOMException && e.name === "NotAllowedError" ? `${unlock[0].toUpperCase()}${unlock.slice(1)} didn't go through, so nothing was sent.` : e instanceof Error ? e.message : String(e));
 
 /** Makes this phone's passkey, with the code the Mac shows. Returns what went wrong, or "". */
 export async function addPasskey(code: string): Promise<string> {
@@ -48,14 +52,19 @@ export async function answerCard(room: string, approval: string, answer: Approva
 export const canNotify = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 export const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
+/** Whether this browser gets notifications. */
+export const [subscribed, { refetch: refetchSubscribed }] = createResource(async () =>
+  canNotify() && Notification.permission === "granted" && !!(await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()));
+
 export async function notifyMe(): Promise<string> {
   try {
-    if ((await Notification.requestPermission()) !== "granted") return "Notifications are off for orchy. Turn them on in your phone's settings.";
+    if ((await Notification.requestPermission()) !== "granted") return `Notifications are off for orchy. Turn them on in your ${isIPhone ? "phone" : "browser"}'s settings.`;
     const worker = await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
     const sub = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: phone()!.push });
     await post("/api/phone/push", JSON.stringify(sub.toJSON()));
     await refetchPhone();
+    await refetchSubscribed();
     return "";
   } catch (e) { return plain(e); }
 }

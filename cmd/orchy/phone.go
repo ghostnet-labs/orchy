@@ -107,6 +107,6 @@ func (s *setup) phone(what string, in io.Reader) error {
 	if err := s.tell("/api/phone/on", map[string]string{"host": host, "login": login}); err != nil {
 		return err
 	}
-	s.say("On. Open https://%s on your phone, then Share, Add to Home Screen.", host)
+	s.say("On. Open https://%s on your phone or another computer. It shows what is left to set up.", host)
 	return nil
 }

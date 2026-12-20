@@ -147,9 +147,9 @@ func fromAway(c *pb.Command) string {
 		if x := a.AnswerApproval.Answer; x == pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD || x == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
 			return ""
 		}
-		return "approving from your phone takes Face ID"
+		return "approving from another device takes Face ID or Touch ID"
 	}
-	return "that can only be done on your Mac"
+	return "that can only be done on the Mac orchy runs on"
 }
 
 // webAuthn is set up for the name the phone knows the Mac by.
@@ -214,7 +214,7 @@ func (s *Server) useCode(code string) error {
 	s.phoneMu.Lock()
 	defer s.phoneMu.Unlock()
 	if s.code == "" || time.Now().After(s.codeUntil) || s.codeLeft <= 0 {
-		return errors.New("there is no code to use; make one in Settings on your Mac")
+		return errors.New("there is no code to use; make one in Settings on the Mac orchy runs on")
 	}
 	s.codeLeft--
 	if strings.ReplaceAll(code, " ", "") != s.code {
@@ -342,7 +342,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			return nil, err
 		}
 		if len(p.Passkeys) == 0 {
-			return nil, errors.New("this phone has no passkey yet; add one in Settings")
+			return nil, errors.New("no device has a passkey yet; add one first")
 		}
 		wa, err := webAuthnFor(p)
 		if err != nil {
@@ -378,7 +378,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 				return err
 			}
 			if key.Authenticator.CloneWarning {
-				return errors.New("that passkey may have been copied; remove it in Settings on your Mac")
+				return errors.New("that passkey may have been copied; remove it in Settings on the Mac orchy runs on")
 			}
 			for i := range p.Passkeys {
 				if slices.Equal(p.Passkeys[i].ID, key.ID) {

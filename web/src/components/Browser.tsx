@@ -133,7 +133,7 @@ export default function BrowserView() {
         <footer class="hintline">
           <Show when={wrong()} fallback={mine()
             ? "It's a whole Chrome: use its tabs, address bar and menus. Only the websites on the list open. Pasting works. Nothing you do is recorded, and no agent sees it until you hand it back. F6 leaves it."
-            : away() ? "You can watch from here. Taking over is done on your Mac." : "You're watching. Nothing is ordered, paid or sent without your card."}>
+            : away() ? "You can watch from here. Taking over is done on the Mac orchy runs on." : "You're watching. Nothing is ordered, paid or sent without your card."}>
             <span class="fielderr" role="alert">{wrong()}</span>
           </Show>
         </footer>

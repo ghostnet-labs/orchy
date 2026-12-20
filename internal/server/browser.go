@@ -74,7 +74,7 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case away:
-			say(map[string]string{"error": "the browser can only be used on your Mac"})
+			say(map[string]string{"error": "the browser can only be used on the Mac orchy runs on"})
 			continue
 		case !held():
 			say(map[string]string{"error": "take the browser over first"})
