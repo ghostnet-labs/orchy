@@ -46,6 +46,8 @@ orchy --install                       # update orchy
 orchy --help
 ```
 
+orchy itself keeps running in the background, from when you log in. It costs nothing while its crews are idle or paused. Updating restarts it, and is refused while a crew is working.
+
 If your terminal can't find `orchy`, add this to `~/.zprofile` and open a new window: `export PATH="$HOME/.local/bin:$PATH"`.
 
 ## More Macs

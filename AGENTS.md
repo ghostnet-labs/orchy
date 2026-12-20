@@ -58,7 +58,7 @@ Tools: Go, Node, `brew install buf gitleaks rustup` and `rustup default stable`.
 
 ## Commit it
 
-- The repository is public. Its owner's agents commit and push straight to `main`; GitHub lets only the owner change `main`, by push or by merge, and nobody rewrite or delete it. Everyone else opens a pull request, which is merged by rebase. There is no CI, so the checks above are the only ones.
+- The repository is public. Working for its owner, on their Mac, commit and push straight to `main`; GitHub lets only the owner change `main`, by push or by merge, and nobody rewrite or delete it. Everyone else opens a pull request, which is merged by rebase. There is no CI, so the checks above are the only ones.
 - Commit each finished, checked change on its own. One logical change per commit.
 - Enable the hooks once per clone: `git config core.hooksPath .githooks`. Never skip them with `--no-verify`.
 - First line: `type: summary` or `type(scope): summary`, lowercase type, at most 72 characters, no trailing period. Types: feat, fix, docs, test, ci, refactor, perf, style, chore, revert. Add a short body explaining why when it is not obvious.
