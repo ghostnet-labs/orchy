@@ -212,14 +212,8 @@ func (s *setup) fromRelease(to string) error {
 	s.say("Getting the newest orchy from github.com/%s", repo)
 	path := filepath.Join(to, "orchy.tar.gz")
 	defer os.Remove(path)
-	if exec.Command("curl", "-fsSL", "-o", path, "https://github.com/"+repo+"/releases/latest/download/orchy.tar.gz").Run() != nil {
-		gh, err := exec.LookPath("gh")
-		if err != nil {
-			gh = filepath.Join(s.bin, "gh")
-		}
-		if out, err := exec.Command(gh, "release", "download", "--repo", repo, "--pattern", "orchy.tar.gz", "--dir", to, "--clobber").CombinedOutput(); err != nil {
-			return fmt.Errorf("it can't be downloaded: %s", strings.TrimSpace(string(out)+" "+err.Error()))
-		}
+	if out, err := exec.Command("curl", "-fsSL", "-o", path, "https://github.com/"+repo+"/releases/latest/download/orchy.tar.gz").CombinedOutput(); err != nil {
+		return fmt.Errorf("it can't be downloaded: %s", strings.TrimSpace(string(out)+" "+err.Error()))
 	}
 	f, err := os.Open(path)
 	if err != nil {

@@ -10,19 +10,19 @@ Agents are paid for by use, on your own API key. Every room, goal and agent has 
 
 ## Get it
 
-You need a Mac with Apple silicon (macOS 26 or later for rooms that work on code), an Anthropic API key, and access to this repository.
+You need a Mac with Apple silicon (macOS 26 or later for rooms that work on code) and an Anthropic API key.
 
-**The first Mac.** Open [`bootstrap.sh`](bootstrap.sh) on GitHub in your browser, choose **Download raw file**, and run it in Terminal:
+**The first Mac.** Run this in Terminal ([what it does](bootstrap.sh)):
 
 ```sh
-bash ~/Downloads/bootstrap.sh
+curl -fsSL https://raw.githubusercontent.com/ghostnet-labs/orchy/main/bootstrap.sh | bash
 ```
 
 It installs orchy and opens its setup in your browser, which goes through the rest one step at a time. Stop whenever you like; running it again goes on from there.
 
 **Another Mac, for the same rooms.** On the first one, open a room's Settings and find "Your phone and other computers". It has one command to run on the other Mac. That Mac then gets the same app, notifications, menu bar item and commands, updates itself, and keeps copies of your rooms.
 
-**A new Mac in place of the first.** Run `bootstrap.sh` on it and choose "Bring my rooms here". It takes them over from the old Mac, which then follows the new one. If the old one is gone, one of your other Macs puts its copy there.
+**A new Mac in place of the first.** Run the same command on it and choose "Bring my rooms here". It takes them over from the old Mac, which then follows the new one. If the old one is gone, one of your other Macs puts its copy there.
 
 ## Use it
 
