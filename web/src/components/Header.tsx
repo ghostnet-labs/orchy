@@ -27,11 +27,6 @@ export default function Header() {
         </svg>
         orchy
       </div>
-      <Show when={room.id}><div class="roomchip chip" title={room.repo}>
-        <span class="swatch" style={{ background: room.colour }} />
-        <b style={{ "font-weight": 600 }}>{room.name}</b>
-        <Show when={room.branch}><span class="m" style={{ color: "var(--muted)", "font-size": "11.5px" }}>{room.branch}</span></Show>
-      </div></Show>
       <div class={`live m ${online() ? "" : "off"}`} role="status">
         <span class={`dot ${online() && !room.paused ? "pulse" : ""}`} />
         {looking() ? "THEN" : !online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
