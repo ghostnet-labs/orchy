@@ -132,6 +132,7 @@ func TestABackupIsSentOnlyWhenSomethingChanged(t *testing.T) {
 	get := func(tag string) *http.Response {
 		req, _ := http.NewRequest("GET", m.url+"/api/backup", nil)
 		req.Header.Set("If-None-Match", tag)
+		req.Header.Set(MacHeader, "Air")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -147,5 +148,8 @@ func TestABackupIsSentOnlyWhenSomethingChanged(t *testing.T) {
 	r.Append(t.Context(), &pb.Event{ActorId: "you", Body: &pb.Event_RoomPaused{RoomPaused: &pb.RoomPaused{}}})
 	if c := get(tag).StatusCode; c != 200 {
 		t.Errorf("something changed: %d", c)
+	}
+	if all := m.copies(); len(all) != 1 || time.Since(all["Air"]) > time.Minute {
+		t.Errorf("copies: %v", all)
 	}
 }

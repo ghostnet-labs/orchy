@@ -228,6 +228,16 @@ func (m *Mac) Copy(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// In a header as plain text, whatever the Mac's name has in it.
+	req.Header.Set(server.MacHeader, strings.Map(func(r rune) rune {
+		if r == '’' {
+			return '\''
+		}
+		if r < ' ' || r > '~' {
+			return -1
+		}
+		return r
+	}, server.ThisMac()))
 	if m.stamp != "" {
 		req.Header.Set("If-None-Match", m.stamp)
 	}

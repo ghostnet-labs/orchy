@@ -10,6 +10,11 @@ function GetApp() {
   );
 }
 
+const ago = (at: string) => {
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
+  return min < 60 ? `${min} min ago` : min < 2880 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} days ago`;
+};
+
 // Which other devices are set up, on any of them. The code that lets one approve
 // is shown only on the Mac orchy runs on.
 export function PhoneCard() {
@@ -28,6 +33,8 @@ export function PhoneCard() {
           <p class="hintline" style={{ margin: 0 }}>You can do everything from there that you can here, except that approving takes Face ID or Touch ID. <Show when={phone()!.here}>To let another device approve, open Settings on the Mac orchy runs on.</Show></p>
           <div class="keyrow"><span>Passkeys and linked Macs that can approve</span><span class="m">{phone()!.passkeys + phone()!.touchid}</span></div>
           <div class="keyrow"><span>Devices that get notifications</span><span class="m">{phone()!.notified + phone()!.macs}</span></div>
+          <div class="keyrow"><span>Copies of your rooms</span><span class="m">{Object.entries(phone()!.copies).map(([mac, at]) => `${mac}, ${ago(at)}`).join(" · ") || "none yet"}</span></div>
+          <Show when={!Object.keys(phone()!.copies).length}><p class="hintline" style={{ margin: 0 }}>If the Mac your rooms are on breaks, a copy brings them back. Every other Mac with orchy keeps one by itself.</p></Show>
           <Show when={code()}><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><p class="hintline" style={{ margin: 0 }}>Type this into orchy on the other device. In orchy-tui on another Mac, type /link and this code. It works once, for five minutes.</p></Show>
           <Show when={tried()}><p class="hintline" role="status" style={{ margin: 0 }}>{tried()!.text} <Show when={tried()!.hidden && onMac}><a href="x-apple.systempreferences:com.apple.Notifications-Settings.extension">Open notification settings</a></Show></p></Show>
           <div class="card-foot">

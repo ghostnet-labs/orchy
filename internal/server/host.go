@@ -332,6 +332,34 @@ func (s *Server) bring(ctx context.Context, address string) error {
 	return writeFile(s.file("takeover.json"), t)
 }
 
+// MacHeader is where a Mac that keeps copies says what it is called.
+const MacHeader = "Orchy-Mac"
+
+// keptBy notes that a Mac has a copy of everything up to now.
+func (s *Server) keptBy(mac string) error {
+	if mac == "" || len(mac) > 100 {
+		return nil
+	}
+	s.hostMu.Lock()
+	defer s.hostMu.Unlock()
+	all := map[string]time.Time{}
+	readJSON(s.file("copies.json"), &all)
+	all[mac] = time.Now().UTC()
+	return writeFile(s.file("copies.json"), all)
+}
+
+// copies are the Macs that have one, and when each last made sure.
+func (s *Server) copies() map[string]time.Time {
+	s.hostMu.Lock()
+	defer s.hostMu.Unlock()
+	all := map[string]time.Time{}
+	readJSON(s.file("copies.json"), &all)
+	return all
+}
+
+// ThisMac is what the person calls this Mac.
+func ThisMac() string { return thisMac() }
+
 // empty refuses to put rooms where there are some.
 func (s *Server) empty() error {
 	rooms, err := s.real()
@@ -366,9 +394,12 @@ func (s *Server) hostRoutes(mux *http.ServeMux, post func(path, where string, do
 		w.Header().Set("ETag", now)
 		if r.Header.Get("If-None-Match") == now {
 			w.WriteHeader(http.StatusNotModified)
-			return
+		} else {
+			send(w, r)
 		}
-		send(w, r)
+		if err := s.keptBy(r.Header.Get(MacHeader)); err != nil {
+			log.Print(err)
+		}
 	})
 	mux.HandleFunc("POST /api/handover", func(w http.ResponseWriter, r *http.Request) {
 		s.handOver()

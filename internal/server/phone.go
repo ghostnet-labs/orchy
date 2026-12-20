@@ -264,7 +264,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "push": p.Public})
+		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "copies": s.copies(), "push": p.Public})
 	})
 	post("/api/phone/on", "mac", func(_ *http.Request, body []byte) (any, error) {
 		var x struct{ Host, Login string }

@@ -4,7 +4,7 @@ import { createResource } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { command } from "./conn";
 
-export type Phone = { here: boolean; host: string; passkeys: number; notified: number; macs: number; touchid: number; push: string };
+export type Phone = { here: boolean; host: string; passkeys: number; notified: number; macs: number; touchid: number; copies: Record<string, string>; push: string };
 export const [phone, { refetch: refetchPhone }] = createResource<Phone>(() => fetch("/api/phone").then((r) => r.json()));
 
 async function post<T>(path: string, body: unknown = {}): Promise<T> {
