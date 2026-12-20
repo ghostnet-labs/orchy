@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -118,7 +119,13 @@ func (s *setup) fromCheckout(to string) error {
 				return err
 			}
 		}
-		if err := run("mac", "swiftc", "-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify"), "main.swift", "menu.swift", "touchid.swift"); err != nil {
+		// Listed as they are now: an installed orchy builds a newer checkout.
+		files, err := filepath.Glob(filepath.Join(src, "mac", "*.swift"))
+		if err != nil {
+			return err
+		}
+		files = slices.DeleteFunc(files, func(f string) bool { return filepath.Base(f) == "icon.swift" }) // a tool of its own
+		if err := run("mac", "swiftc", append([]string{"-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify")}, files...)...); err != nil {
 			return err
 		}
 		if err := run("mac", "cp", "Info.plist", filepath.Join(app, "Contents")); err != nil {
