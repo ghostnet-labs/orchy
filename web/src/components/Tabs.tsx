@@ -1,4 +1,4 @@
-import { For, Show, onCleanup, onMount } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { command, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
 import { home, isScreen, screens, setView, view, type Screen, type View } from "../lib/view";
@@ -8,7 +8,60 @@ import { openCustomize } from "./Customize";
 // On a page that isn't about one room.
 const away = () => view() === "new" || view() === "fleet";
 
-const views: [View, string][] = [["mission", "Mission control"], ["web", "Browser"], ["work", "Work"], ["costs", "Spend and models"], ["crew", "Crew"], ["settings", "Settings"]];
+const views: [View, string][] = [["web", "Browser"], ["work", "Work"], ["costs", "Spend and models"], ["crew", "Crew"], ["settings", "Settings"]];
+
+// Mission control's tab, with an arrow beside it that opens a menu of the
+// ways it can look (lib/view.ts). The menu is placed on the page itself, as the
+// tab row scrolls sideways on a phone and would cut it off.
+function MissionTab() {
+  const [open, setOpen] = createSignal(false);
+  const [at, setAt] = createSignal({ top: 0, left: 0 });
+  let arrow!: HTMLButtonElement, menu: HTMLDivElement | undefined;
+  const items = () => [...(menu?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+  const show = (focusFirst: boolean) => {
+    const r = arrow.getBoundingClientRect();
+    const w = Math.min(270, innerWidth - 16); // as wide as .mcmenu; under the arrow, but always on screen
+    setAt({ top: r.bottom + 6, left: Math.min(Math.max(8, r.right - w), innerWidth - w - 8) });
+    setOpen(true);
+    if (focusFirst) queueMicrotask(() => (items().find((b) => b.getAttribute("aria-checked") === "true") ?? items()[0])?.focus());
+  };
+  const close = (refocus = false) => { setOpen(false); if (refocus) arrow.focus(); };
+  const pick = (v: Screen) => { setView(v); close(true); };
+  onMount(() => {
+    const away = (e: PointerEvent) => { if (open() && !menu?.contains(e.target as Node) && !arrow.contains(e.target as Node)) close(); };
+    const gone = () => close();
+    addEventListener("pointerdown", away);
+    addEventListener("resize", gone);
+    onCleanup(() => { removeEventListener("pointerdown", away); removeEventListener("resize", gone); });
+  });
+  const keys = (e: KeyboardEvent) => {
+    const all = items(), i = all.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (n: number) => { e.preventDefault(); all[(n + all.length) % all.length]?.focus(); };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(all.length - 1);
+    else if (e.key === "Escape") { e.preventDefault(); close(true); }
+    else if (e.key === "Tab") close();
+  };
+  const on = () => isScreen(view());
+  return (
+    <span class="mc" classList={{ on: on() }}>
+      <button role="tab" aria-selected={on()} onClick={() => setView(home())}>
+        Mission control<Show when={home() !== "mission"}><span class="mcnow"> · {screens[home()].label}</span></Show>
+      </button>
+      <button ref={arrow} class="mcarrow" aria-label="How Mission control looks" aria-haspopup="menu" aria-expanded={open()}
+        onClick={() => (open() ? close() : show(false))} onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); show(true); } }} />
+      <Show when={open()}>
+        <div ref={menu} class="mcmenu" role="menu" aria-label="How Mission control looks" style={{ top: `${at().top}px`, left: `${at().left}px` }} onKeyDown={keys}>
+          <For each={Object.entries(screens)}>{([v, s]) => (
+            <button role="menuitemradio" aria-checked={home() === v} onClick={() => pick(v as Screen)}><b>{s.label}</b><span>{s.about}</span></button>
+          )}</For>
+        </div>
+      </Show>
+    </span>
+  );
+}
 
 // Room tabs (⌘1–⌘9), each with its decisions waiting and whether it is behind
 // or paused, and the views of the room on screen.
@@ -52,16 +105,10 @@ export default function Tabs() {
         </button>
       </Show>
       <div class="viewbar">
-      <Show when={isScreen(view())}>
-        <label class="layout" title={screens[view() as Screen].about}><span class="lbl">View</span>
-          <select aria-label="View" onChange={(e) => setView(e.currentTarget.value as Screen)}>
-            <For each={Object.entries(screens)}>{([v, s]) => <option value={v} selected={view() === v}>{s.label}</option>}</For>
-          </select>
-        </label>
-      </Show>
       <div class="views" role="tablist" aria-label="Views">
+        <MissionTab />
         <For each={views.filter(([v]) => v !== "web" || hasBrowser())}>{([v, label]) => (
-          <button role="tab" aria-selected={view() === v || (v === "mission" && isScreen(view()))} onClick={() => setView(v === "mission" ? home() : v)}>{label}<Show when={v === "web" && browserWaits()}><span class="webdot" style={{ background: "var(--lime)", "margin-left": "6px" }} title="You have it" /></Show></button>
+          <button role="tab" aria-selected={view() === v} onClick={() => setView(v)}>{label}<Show when={v === "web" && browserWaits()}><span class="webdot" style={{ background: "var(--lime)", "margin-left": "6px" }} title="You have it" /></Show></button>
         )}</For>
         <button class="tune" aria-label="Customize" title="Theme, text size and cards" onClick={openCustomize}>◐</button>
       </div>
