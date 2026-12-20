@@ -16,7 +16,8 @@ export const phoneDo = (what: "code" | "forget" | "off" | "push/try") => post<{ 
 
 /** An iPhone or iPad; an iPad says it is a Mac, but has a touch screen. */
 export const isIPhone = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-export const unlock = isIPhone ? "Face ID" : /Macintosh/.test(navigator.userAgent) ? "Touch ID" : "a passkey";
+export const onMac = !isIPhone && /Macintosh/.test(navigator.userAgent);
+export const unlock = isIPhone ? "Face ID" : onMac ? "Touch ID" : "a passkey";
 
 // What went wrong, as a person would want it. Cancelling Face ID isn't an error
 // worth its browser's words.
@@ -67,4 +68,18 @@ export async function notifyMe(): Promise<string> {
     await refetchSubscribed();
     return "";
   } catch (e) { return plain(e); }
+}
+
+/** Sends every device a notification, and says whether it got as far as this one. */
+export async function tryNotification(): Promise<{ text: string; hidden?: boolean }> {
+  const here = phone()?.here && subscribed();
+  let heard!: () => void;
+  const got = new Promise<boolean>((r) => { heard = () => r(true); setTimeout(() => r(false), 10_000); });
+  if (here) navigator.serviceWorker.addEventListener("message", heard);
+  try {
+    await phoneDo("push/try");
+    if (!here) return { text: "Sent." };
+    return (await got) ? { text: `This browser got it. If you saw nothing, ${onMac ? "macOS" : "your device"} is hiding it: allow notifications for your browser, and check that Focus is off.`, hidden: true }
+      : { text: "Sent, but it hasn't reached this browser in ten seconds. Reload the page and try again." };
+  } finally { if (here) navigator.serviceWorker.removeEventListener("message", heard); }
 }
