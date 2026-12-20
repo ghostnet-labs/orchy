@@ -4,6 +4,12 @@ import "./styles.css";
 import "./screens.css";
 import { Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
+
+// Shortcut hints show only while ⌘ (or Ctrl) is held, so they don't crowd the page.
+const keys = (on: boolean) => document.documentElement.classList.toggle("keys", on);
+addEventListener("keydown", (e) => { if (e.key === "Meta" || e.key === "Control") keys(true); });
+addEventListener("keyup", (e) => { if (e.key === "Meta" || e.key === "Control") keys(false); });
+addEventListener("blur", () => keys(false));
 import { Detail } from "./components/Detail";
 import Fleet from "./components/Fleet";
 import Palette from "./components/Palette";

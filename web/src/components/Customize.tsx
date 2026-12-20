@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
-import { all, apart, cards, change, look, ownLook, setTheme, theme, themedScreen, usual, type Card } from "../lib/theme";
+import { all, apart, cards, change, look, ownLook, setTheme, theme, usual, type Card } from "../lib/theme";
 import { room } from "../lib/state";
 
 const [shown, setShown] = createSignal(false);
@@ -25,7 +25,7 @@ export default function Customize() {
       <aside class="drawer custom" role="dialog" aria-label="Customize">
         <button class="close" aria-label="Close" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setShown(false)}>×</button>
         <header><h2>Customize</h2><p class="facts m">kept in this browser</p></header>
-        <section><span class="lbl">Theme{themedScreen() ? ` for ${themedScreen()}` : ""}</span>
+        <section><span class="lbl">Theme</span>
           <div class="themes" role="radiogroup" aria-label="Theme"><For each={Object.entries(all())}>{([name, c]) => (
             <button role="radio" aria-checked={theme() === name} onClick={() => setTheme(name)} style={{ background: c.bg, color: c.fg, "border-color": theme() === name ? c.lime : c["line-strong"] }}>
               <span class="dots"><For each={["lime", "green", "violet", "orange", "pink"]}>{(k) => <i style={{ background: c[k] }} />}</For></span>{name[0].toUpperCase() + name.slice(1)}

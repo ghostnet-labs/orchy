@@ -168,7 +168,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Fork a coding run from just after any of its steps: the files and the conversation go back to then
 - [x] Fork onto another model from the live run panel (`f` in the TUI)
 - [x] Cockpit mode: gauges and crew cards for overview (design B)
-- [x] Two more concepts as screens of their own, web only. The switcher remembers the last one, and each has its own theme until changed
+- [x] Two more concepts as screens of their own, web only. The switcher remembers the last one; all of them use the person's theme
   - Constellation: the crew graph large, with lenses for flow, cost, load and health
   - Desks: a column per agent with a direct-message box
   - Focus, Score and Briefing were built too, tried, and removed on 2026-12-20

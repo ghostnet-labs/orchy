@@ -1,6 +1,5 @@
 /* The screens beside mission control: Desks and Constellation
-   (design/mockups/). Each starts in a theme of its own (lib/view.ts), and
-   takes its colours from whichever theme is on. */
+   (design/mockups/). They take their colours from the person's theme. */
 .late { color: var(--amber); font-weight: 600; }
 .tallies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .tallies dt { font-size: 10px; } .tallies dd { margin: 3px 0 0; font-size: 15px; }

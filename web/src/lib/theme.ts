@@ -3,7 +3,6 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import themes from "../../../design/themes.json";
 import { room } from "./state";
-import { isScreen, screens, view, type Screen } from "./view";
 
 export type Colours = Record<string, string>;
 const [own, setOwn] = createSignal<Colours | null>(null);
@@ -11,9 +10,9 @@ export const all = createMemo<Record<string, Colours>>(() => (own() ? { ...theme
 
 export type Card = "crew" | "tasks" | "queue" | "noticed" | "recorder" | "room" | "needs" | "run";
 export const cards: Record<Card, string> = { crew: "Crew progress", tasks: "Tasks", queue: "Queue", noticed: "Noticed", recorder: "Flight recorder", room: "Room", needs: "Needs you", run: "Live run" };
-export type Look = { theme: string; size: number; compact: boolean; columns: Card[][]; hidden: Card[]; widths: [number, number]; screens: Partial<Record<Screen, string>> };
+export type Look = { theme: string; size: number; compact: boolean; columns: Card[][]; hidden: Card[]; widths: [number, number] };
 export const usual: Look = {
-  theme: "graphite", size: 100, compact: false, hidden: [], widths: [340, 440], screens: {},
+  theme: "graphite", size: 100, compact: false, hidden: [], widths: [340, 440],
   columns: [["crew", "tasks", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]],
 };
 
@@ -23,6 +22,7 @@ const read = (k: string): Partial<Look> => { try { return JSON.parse(localStorag
 // one orchy no longer has is left out.
 function whole(l: Partial<Look>): Look {
   const out = { ...usual, ...l, columns: (l.columns ?? usual.columns).map((c) => c.filter((x) => x in cards)), hidden: (l.hidden ?? []).filter((x) => x in cards) };
+  delete (out as { screens?: unknown }).screens; // the themes screens once had of their own
   usual.columns.forEach((c, i) => c.forEach((x) => { if (!out.columns.some((y) => y.includes(x))) out.columns[i].push(x); }));
   return out;
 }
@@ -42,12 +42,9 @@ export function apart(on: boolean) {
   if (on) { const x = look(); setMine(x); localStorage.setItem(`${KEY}-${room.id}`, JSON.stringify(x)); } else { setMine(null); localStorage.removeItem(`${KEY}-${room.id}`); }
 }
 
-// Some screens have a theme of their own, until the person picks another there.
-const apartScreen = () => { const v = view(); return isScreen(v) && screens[v].theme ? v : undefined; };
-export const theme = () => { const v = apartScreen(); return v ? look().screens[v] ?? screens[v].theme! : look().theme; };
-export const setTheme = (name: string) => { const v = apartScreen(); change(v ? { screens: { ...look().screens, [v]: name } } : { theme: name }); };
-/** The screen the theme is for, if it is for one only. */
-export const themedScreen = () => { const v = apartScreen(); return v && screens[v].label; };
+// Every screen is in the person's theme.
+export const theme = () => look().theme;
+export const setTheme = (name: string) => change({ theme: name });
 export const colours = createMemo(() => all()[theme()] ?? themes.graphite);
 const light = (hex: string) => { const n = parseInt(hex.slice(1), 16); return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 128; };
 

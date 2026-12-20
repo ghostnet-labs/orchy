@@ -3,12 +3,12 @@ import { createSignal } from "solid-js";
 
 export type Screen = "mission" | "cockpit" | "constellation" | "desks";
 export type View = Screen | "fleet" | "web" | "work" | "costs" | "crew" | "settings" | "new";
-/** A room's screens: its name in the switcher, what it is for, and the theme it starts in if not yours. */
-export const screens: Record<Screen, { label: string; about: string; theme?: string }> = {
+/** A room's screens: its name in the switcher, and what it is for. */
+export const screens: Record<Screen, { label: string; about: string }> = {
   mission: { label: "All", about: "everything at once" },
   cockpit: { label: "Cockpit", about: "five gauges and a card for each agent" },
-  constellation: { label: "Constellation", about: "the crew as a live graph", theme: "blueprint" },
-  desks: { label: "Desks", about: "a column for each agent", theme: "swiss" },
+  constellation: { label: "Constellation", about: "the crew as a live graph" },
+  desks: { label: "Desks", about: "a column for each agent" },
 };
 export const isScreen = (v: View): v is Screen => v in screens;
 
