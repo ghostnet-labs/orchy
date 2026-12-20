@@ -1,4 +1,5 @@
 //! What the person is looking at and doing, and what each key does.
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use chrono::Local;
@@ -9,6 +10,7 @@ use crate::net::Net;
 use crate::pb::{self, client_frame::Frame, command::Action, server_frame::Frame as Got};
 use crate::state::{Kind, Room};
 use crate::theme::{self, MODES};
+use crate::touchid;
 
 /// Which rows the room pane shows; the web UI has the same filters.
 pub const FILTERS: [(&str, &[Kind]); 6] = [
@@ -108,11 +110,13 @@ pub struct App {
     pub removing: bool,            // them, awaiting y
     pub usage: Vec<crate::net::KeyUsage>,
     pub models: Vec<crate::net::Model>,
-    pub stopping: Option<(String, String)>, // room and run, awaiting y
-    pub sel: usize,                         // fleet: selected room
-    pub inbox: usize,                       // fleet: selected decision
-    pub other: usize,                       // options stepped past the recommended one on the card
-    card: Option<(String, Instant)>,        // the decision the answer keys act on
+    pub stopping: Option<(String, String)>,                // room and run, awaiting y
+    pub sel: usize,                                        // fleet: selected room
+    pub inbox: usize,                                      // fleet: selected decision
+    pub other: usize,                                      // options stepped past the recommended one on the card
+    pub touch_id: Option<(PathBuf, UnboundedSender<Net>)>, // the app that asks for it, on a Mac that follows another
+    asking: bool,                                          // it is on screen now
+    card: Option<(String, Instant)>,                       // the decision the answer keys act on
     pub toast: Option<(String, bool, Instant)>,
     pub tick: usize,
     pub motion: bool,
@@ -153,6 +157,8 @@ impl App {
             sel: 0,
             inbox: 0,
             other: 0,
+            touch_id: None,
+            asking: false,
             card: None,
             toast: None,
             tick: 0,
@@ -205,6 +211,22 @@ impl App {
                 self.subscribe_all();
             }
             Net::Offline => self.online = false,
+            Net::TouchId(text, ok) => {
+                self.asking = false;
+                self.say(text, ok);
+            }
+            Net::Link => {
+                self.asking = false;
+                if self.cur.is_none() && !self.rooms.is_empty() {
+                    self.open(0); // the box to type in is in a room
+                }
+                self.input.set("/link ");
+                self.composing = true;
+                self.say(
+                    "Link this Mac once: in Settings on the Mac orchy runs on, choose Let a device approve, and type its code here".into(),
+                    false,
+                );
+            }
             Net::Usage(list) => self.usage = list,
             Net::Models(list) => self.models = list,
             Net::Rooms(list) => {
@@ -396,7 +418,7 @@ impl App {
         if self.motion {
             self.tick = self.tick.wrapping_add(1);
         }
-        if self.toast.as_ref().is_some_and(|t| t.2.elapsed() > Duration::from_secs(5)) {
+        if self.toast.as_ref().is_some_and(|t| t.2.elapsed() > Duration::from_secs(if t.0.len() > 80 { 20 } else { 5 })) {
             self.toast = None;
         }
         // The replay is over when events stop arriving for a moment.
@@ -496,6 +518,22 @@ impl App {
         // `a` takes the option shown, which `]` can move off the recommended one.
         let answer = if answer == pb::ApprovalAnswer::Approve && chosen != a.recommended { pb::ApprovalAnswer::ChooseOption } else { answer };
         if self.card.as_ref().is_none_or(|c| c.0 != format!("{i}/{id}") || c.1.elapsed() < CARD_GUARD) {
+            return;
+        }
+        // On a Mac that follows another, approving takes Touch ID.
+        if let Some((app, tx)) = self.touch_id.clone()
+            && matches!(answer, pb::ApprovalAnswer::Approve | pb::ApprovalAnswer::ChooseOption)
+        {
+            if std::mem::replace(&mut self.asking, true) {
+                return;
+            }
+            let mut args = vec!["--approve".into(), self.rooms[i].id.clone(), id];
+            if answer == pb::ApprovalAnswer::ChooseOption {
+                args.push(chosen.to_string());
+            }
+            touchid::run(app, args, "approved", tx);
+            self.say("waiting for Touch ID…".into(), true);
+            self.card = None;
             return;
         }
         let x = pb::AnswerApproval { approval_id: id, answer: answer as i32, chosen_option: chosen, note: String::new() };
@@ -703,6 +741,14 @@ impl App {
             self.composing = false;
             return;
         }
+        if let Some(code) = text.strip_prefix("/link").map(str::trim)
+            && let Some((app, tx)) = self.touch_id.clone()
+        {
+            touchid::run(app, vec!["--link".into(), code.replace(' ', "")], "linked; press a on a card to approve it with Touch ID", tx);
+            self.input.set("");
+            self.composing = false;
+            return;
+        }
         let message = |kind: usize, text: &str| {
             Action::SendMessage(pb::SendMessage { kind: MODES[kind].0 as i32, text: text.into(), thread_id: String::new() })
         };
@@ -843,6 +889,27 @@ pub mod tests {
         press(&mut a, "aa"); // the second press finds no card it has shown
         let got = sent(&mut rx);
         assert!(matches!(&got[..], [Action::AnswerApproval(x)] if x.approval_id == "a1"), "{got:?}");
+    }
+
+    #[test]
+    fn on_a_mac_that_follows_approving_goes_through_touch_id() {
+        let (mut a, mut rx) = app();
+        let (tx, mut said) = unbounded_channel();
+        a.touch_id = Some(("/usr/bin/false".into(), tx));
+        ask(&mut a, 2, "a1");
+        a.on_tick();
+        a.card.as_mut().unwrap().1 -= CARD_GUARD;
+        press(&mut a, "a");
+        assert!(a.asking && sent(&mut rx).is_empty(), "it must not go to orchyd without it");
+        let Some(Net::TouchId(_, false)) = said.blocking_recv() else { panic!("it went well") };
+        a.net(Net::Link);
+        press(&mut a, "123 456\n"); // only the code is left to type
+        assert!(!a.composing && sent(&mut rx).is_empty(), "a code must not go to the room");
+        a.net(Net::TouchId("cancelled".into(), false));
+        a.on_tick();
+        a.card.as_mut().unwrap().1 -= CARD_GUARD;
+        press(&mut a, "h"); // holding takes no more than it did
+        assert!(matches!(&sent(&mut rx)[..], [Action::AnswerApproval(x)] if x.answer() == pb::ApprovalAnswer::Hold));
     }
 
     #[test]

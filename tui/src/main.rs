@@ -4,6 +4,7 @@ mod app;
 mod net;
 mod state;
 mod theme;
+mod touchid;
 mod ui;
 
 #[allow(clippy::large_enum_variant)] // generated from ../proto
@@ -24,7 +25,8 @@ Usage:
 
 Description:
   Watch and steer orchy's rooms from the terminal. Needs orchyd running on this
-  machine; over SSH, run it on the machine orchyd runs on.
+  machine, or following it on another (orchy join). Over SSH, run it on the
+  machine orchyd runs on.
 
 Options:
   --addr HOST:PORT  where orchyd listens (default 127.0.0.1:7477)
@@ -55,10 +57,13 @@ async fn main() -> Result<()> {
     let (net_tx, mut net_rx) = unbounded_channel();
     let (out_tx, out_rx) = unbounded_channel();
     tokio::spawn(net::socket(addr.clone(), net_tx.clone(), out_rx));
-    tokio::spawn(net::rooms(addr.clone(), net_tx));
+    tokio::spawn(net::rooms(addr.clone(), net_tx.clone()));
 
     theme::load();
+    // Only for the orchyd this Mac follows, not another one given with --addr.
+    let touch_id = if addr == "127.0.0.1:7477" { touchid::app().map(|a| (a, net_tx)) } else { None };
     let mut app = app::App::new(out_tx, addr, room, motion);
+    app.touch_id = touch_id;
     let mut term = ratatui::try_init()?; // restores the terminal on panic too
     let mut keys = EventStream::new();
     // Animation needs 8 frames a second; without it, once a second moves the clocks.

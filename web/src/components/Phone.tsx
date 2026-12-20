@@ -26,14 +26,14 @@ export function PhoneCard() {
           <p class="hintline" style={{ margin: 0 }}>Open <b class="m">https://{phone()!.host}</b> there. On an iPhone, also choose Share, then Add to Home Screen. <Show when={!hasApp}>For the app, notifications and the orchy commands on another Mac, run this in Terminal there:</Show></p>
           <Show when={!hasApp}><GetApp /></Show>
           <p class="hintline" style={{ margin: 0 }}>You can do everything from there that you can here, except that approving takes Face ID or Touch ID. <Show when={phone()!.here}>To let another device approve, open Settings on the Mac orchy runs on.</Show></p>
-          <div class="keyrow"><span>Passkeys that can approve</span><span class="m">{phone()!.passkeys}</span></div>
+          <div class="keyrow"><span>Passkeys and linked Macs that can approve</span><span class="m">{phone()!.passkeys + phone()!.touchid}</span></div>
           <div class="keyrow"><span>Devices that get notifications</span><span class="m">{phone()!.notified + phone()!.macs}</span></div>
-          <Show when={code()}><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><p class="hintline" style={{ margin: 0 }}>Type this into orchy on the other device. It works once, for five minutes.</p></Show>
+          <Show when={code()}><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><p class="hintline" style={{ margin: 0 }}>Type this into orchy on the other device. In orchy-tui on another Mac, type /link and this code. It works once, for five minutes.</p></Show>
           <Show when={tried()}><p class="hintline" role="status" style={{ margin: 0 }}>{tried()!.text} <Show when={tried()!.hidden && onMac}><a href="x-apple.systempreferences:com.apple.Notifications-Settings.extension">Open notification settings</a></Show></p></Show>
           <div class="card-foot">
             <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show><span style={{ flex: 1 }} />
             <Show when={phone()!.notified + phone()!.macs}><button class="chip" onClick={() => run(async () => { setTried({ text: "Sending…" }); setTried(await tryNotification()); })}>Try a notification</button></Show>
-            <Show when={phone()!.passkeys || phone()!.notified}><button class="chip danger" onClick={() => run(async () => { await phoneDo("forget"); setCode(""); })}>Forget devices</button></Show>
+            <Show when={phone()!.passkeys || phone()!.touchid || phone()!.notified}><button class="chip danger" onClick={() => run(async () => { await phoneDo("forget"); setCode(""); })}>Forget devices</button></Show>
             <Show when={!phone()!.here}><button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let a device approve</button></Show>
           </div>
         </Show>

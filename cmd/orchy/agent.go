@@ -118,7 +118,7 @@ func (s *setup) fromCheckout(to string) error {
 				return err
 			}
 		}
-		if err := run("mac", "swiftc", "-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify"), "main.swift", "menu.swift"); err != nil {
+		if err := run("mac", "swiftc", "-O", "-swift-version", "5", "-target", "arm64-apple-macos14.0", "-o", filepath.Join(app, "Contents", "MacOS", "orchy-notify"), "main.swift", "menu.swift", "touchid.swift"); err != nil {
 			return err
 		}
 		if err := run("mac", "cp", "Info.plist", filepath.Join(app, "Contents")); err != nil {
@@ -356,8 +356,10 @@ func (s *setup) uninstall() error {
 		return err
 	}
 	if s.of != nil {
-		if err := os.Remove(s.home); err != nil && !os.IsNotExist(err) {
-			return err
+		for _, path := range []string{s.home, filepath.Join(filepath.Dir(s.home), "touchid")} {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return err
+			}
 		}
 		s.say("orchy is removed from this Mac. Your rooms carry on, on %s.", s.of.Host)
 		return nil

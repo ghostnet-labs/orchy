@@ -40,6 +40,7 @@ type phone struct {
 	Private  string                 `json:"push_private"`
 	Subs     []webpush.Subscription `json:"push_to"`
 	Passkeys []webauthn.Credential  `json:"passkeys"`
+	Macs     []macKey               `json:"macs"`
 }
 
 func (phone) WebAuthnID() []byte                           { return []byte("orchy-person") }
@@ -49,9 +50,10 @@ func (p phone) WebAuthnCredentials() []webauthn.Credential { return p.Passkeys }
 
 // ceremony is a passkey being made or used.
 type ceremony struct {
-	session webauthn.SessionData
-	answer  *pb.Command // what it approves, if it is being used
-	until   time.Time
+	session   webauthn.SessionData
+	challenge string      // what a Mac's own key signs instead of a passkey
+	answer    *pb.Command // what it approves, if it is being used
+	until     time.Time
 }
 
 const (
@@ -238,13 +240,14 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		})
 	}
+	s.touchIDRoutes(post)
 	mux.HandleFunc("GET /api/phone", func(w http.ResponseWriter, r *http.Request) {
 		p, err := s.phone()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "push": p.Public})
+		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "push": p.Public})
 	})
 	post("/api/phone/on", "mac", func(_ *http.Request, body []byte) (any, error) {
 		var x struct{ Host, Login string }
@@ -253,7 +256,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		}
 		return true, s.changePhone(func(p *phone) (err error) {
 			if p.Host != x.Host { // a passkey belongs to one name
-				p.Passkeys, p.Subs = nil, nil
+				p.Passkeys, p.Subs, p.Macs = nil, nil, nil
 			}
 			p.Host, p.Login = x.Host, x.Login
 			if p.Private == "" {
@@ -266,7 +269,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		return true, s.changePhone(func(p *phone) error { p.Host = ""; return nil })
 	})
 	post("/api/phone/forget", "both", func(*http.Request, []byte) (any, error) {
-		return true, s.changePhone(func(p *phone) error { p.Passkeys, p.Subs = nil, nil; return nil })
+		return true, s.changePhone(func(p *phone) error { p.Passkeys, p.Subs, p.Macs = nil, nil, nil; return nil })
 	})
 	post("/api/phone/code", "mac", func(*http.Request, []byte) (any, error) {
 		if p, err := s.phone(); err != nil || p.Host == "" {
@@ -346,16 +349,12 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		answer := &pb.AnswerApproval{ApprovalId: x.Approval, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE, ChosenOption: x.Option}
-		if x.Choose {
-			answer.Answer = pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION
-		}
 		return map[string]any{"options": options.Response,
-			"id": s.keep(ceremony{session: *session, answer: &pb.Command{RoomId: x.Room, Action: &pb.Command_AnswerApproval{AnswerApproval: answer}}})}, nil
+			"id": s.keep(ceremony{session: *session, answer: approve(x.Room, x.Approval, x.Option, x.Choose)})}, nil
 	})
 	post("/api/phone/answer/done", "phone", func(r *http.Request, body []byte) (any, error) {
 		c, err := s.take(r.URL.Query().Get("id"))
-		if err != nil || c.answer == nil {
+		if err != nil || c.answer == nil || c.challenge != "" {
 			return nil, errors.Join(errors.New("start again"), err)
 		}
 		signed, err := protocol.ParseCredentialRequestResponseBytes(body)

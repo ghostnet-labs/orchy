@@ -1,7 +1,8 @@
 // orchy's Mac app: it puts orchyd's notifications on screen, and opens the
 // page a clicked one is about. orchyd runs it for each one and it ends at
 // once; macOS starts it again for a click. It is also the menu bar item, while
-// the person has that on (menu.swift). It has no window of its own.
+// the person has that on (menu.swift), and asks for Touch ID when orchy-tui
+// approves (touchid.swift). It has no window of its own.
 import AppKit
 import UserNotifications
 
@@ -42,6 +43,10 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         case ("--menu", 2):
             bar = Bar(page(args[1]))
             return
+        case ("--link", 2):
+            carryOut { try await link(code: args[1]) }
+        case ("--approve", 3), ("--approve", 4):
+            carryOut { try await approve(room: args[1], card: args[2], option: args.count == 4 ? Int(args[3]) : nil) }
         case ("--remove", 2):
             center.removeDeliveredNotifications(withIdentifiers: [args[1]])
             // Removing has no reply; asking for what is left waits until it is done.
@@ -52,7 +57,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         default:
             end("this is run by orchyd")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { end("macOS didn't answer") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (args.first == "--approve" ? 110 : 60)) { end("macOS didn't answer") }
     }
 
     func post(id: String, room: String, title: String, body: String, link: String) {

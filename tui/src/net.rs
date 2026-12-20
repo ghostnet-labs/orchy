@@ -20,6 +20,10 @@ pub enum Net {
     Usage(Vec<KeyUsage>),
     Models(Vec<Model>),
     Frame(Box<pb::ServerFrame>),
+    /// What became of asking for Touch ID: what to say, and whether it went well.
+    TouchId(String, bool),
+    /// This Mac has no key for it yet.
+    Link,
 }
 
 /// A room as /api/rooms lists it; everything else comes from its events.
