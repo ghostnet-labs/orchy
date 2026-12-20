@@ -1,35 +1,10 @@
 import { For, Show } from "solid-js";
 import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, capToday, goalSpent, goalTasks, now, progressOf, runOf, setPicked, spentToday, tokensPerMin } from "../lib/derive";
+import { agents, capToday, goalSpent, goalTasks, now, progressOf, runOf, spentToday, tokensPerMin } from "../lib/derive";
 import { dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
-import Recorder from "./Recorder";
-import { LiveRun, NeedsYou } from "./Right";
-import { stateColour } from "./Work";
-
-// Focus: the run you follow, large, with the goal's tasks beside it and the
-// last hour under it.
-export function Focus() {
-  return (
-    <main class="focus">
-      <nav class="pnl goaltree" aria-label="The goal's tasks">
-        <span class="lbl">{room.goal ? "Goal" : "No goal"}</span>
-        <h2>{room.goal?.title}</h2>
-        <For each={goalTasks()}>{(t) => {
-          const run = () => [...room.runOrder].reverse().map((id) => room.runs[id]).find((r) => r.task === t.id);
-          return (
-            <div class="branch"><i style={{ background: stateColour[t.state] }} />
-              <button class="opens" onClick={() => (run() ? setPicked(run()!.id) : setOpen({ task: t.id }))}><span class="m">{t.id}</span> {t.title}</button>
-            </div>
-          );
-        }}</For>
-      </nav>
-      <LiveRun />
-      <Recorder />
-    </main>
-  );
-}
+import { NeedsYou } from "./Right";
 
 const R = 46, ROUND = 2 * Math.PI * R;
 function Gauge(p: { label: string; value: string; of: string; share: number; colour: string }) {

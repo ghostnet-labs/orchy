@@ -16,7 +16,7 @@ function choicesFor(provider: Provider, current: string) {
 }
 const efforts: [Effort, string][] = [[Effort.LOW, "low"], [Effort.MEDIUM, "medium"], [Effort.HIGH, "high"], [Effort.XHIGH, "xhigh"], [Effort.MAX, "max"]];
 // Opus doesn't run at low effort; orchyd refuses it too.
-export const effortsFor = (model: string) => (model.startsWith("claude-opus-") ? efforts.filter(([e]) => e !== Effort.LOW) : efforts);
+const effortsFor = (model: string) => (model.startsWith("claude-opus-") ? efforts.filter(([e]) => e !== Effort.LOW) : efforts);
 const roles: Role[] = [Role.DIRECTOR, Role.TECH_LEAD, Role.ENGINEER, Role.REVIEWER, Role.OPERATOR];
 
 // Defaults per role, from PLAN's Default numbers. The Tech Lead and Reviewer

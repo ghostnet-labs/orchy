@@ -281,6 +281,8 @@ A first pass at "five styles" was one layout in five colour schemes; those are n
 
 These can coexist: Briefing for coming back, Desks or Constellation for overview, Mission control or Score for detail. The choice is the default screen and how much to build first.
 
+**Kept (2026-12-20):** the screens are Mission control (All), Cockpit, Constellation and Desks. Focus, Score and Briefing were built, tried and removed, to keep the app simpler; Briefing's catch-up lives on as Brief me.
+
 ### Mission control is the pick (2026-12-17)
 
 Mission control is the default screen, by a wide margin. Constellation's crew graph was liked too and comes back inside variant A. Three layout variants are on the canvas, each with live motion (a ticking clock and counters, striped bars on running work, bars and gauges that fill on load, glowing edges for live traffic, a blinking caret on live output), all stopped under Reduce Motion:

@@ -13,11 +13,9 @@ import Brief, { keepSeen } from "./components/Brief";
 import Columns from "./components/Columns";
 import Customize from "./components/Customize";
 import Costs from "./components/Costs";
-import Briefing from "./components/Briefing";
 import Constellation from "./components/Constellation";
 import Desks from "./components/Desks";
-import Score from "./components/Score";
-import { Cockpit, Focus } from "./components/Modes";
+import { Cockpit } from "./components/Modes";
 import Work from "./components/Work";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
@@ -48,11 +46,8 @@ function App() {
         <Match when={view() === "web" && hasBrowser()}><BrowserView /></Match>
         <Match when={view() === "work"}><Work /></Match>
         <Match when={view() === "costs"}><Costs /></Match>
-        <Match when={view() === "focus"}><Focus /></Match>
         <Match when={view() === "cockpit"}><Cockpit /></Match>
         <Match when={view() === "constellation"}><Constellation /></Match>
-        <Match when={view() === "score"}><Score /></Match>
-        <Match when={view() === "briefing"}><Briefing /></Match>
         <Match when={view() === "desks"}><Desks /></Match>
         <Match when={view() === "crew"}><CrewEditor /></Match>
         <Match when={view() === "settings"}><SettingsPage /></Match>

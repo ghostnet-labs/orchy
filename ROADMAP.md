@@ -167,13 +167,11 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Inspector, the context X-ray: what the run was shown, piece by piece, every tool call, cost and cache; a coding run carries on with another model or a steer, a turn is asked again without acting
 - [x] Fork a coding run from just after any of its steps: the files and the conversation go back to then
 - [x] Fork onto another model from the live run panel (`f` in the TUI)
-- [x] Focus mode: the live run panel full screen, with goal tree and minimap (design C)
 - [x] Cockpit mode: gauges and crew cards for overview (design B)
-- [x] The other four concepts as screens of their own, web only, for the person to use and say which they like most. The switcher remembers the last one, and each has its own theme until changed
+- [x] Two more concepts as screens of their own, web only. The switcher remembers the last one, and each has its own theme until changed
   - Constellation: the crew graph large, with lenses for flow, cost, load and health
-  - Score: a track per agent and a mixer (spend meter, budget fader, effort knob, M to pause, S to focus); drag a clip to hand its task over, or its estimate to give it more time
-  - Briefing: a full front-page catch-up
   - Desks: a column per agent with a direct-message box
+  - Focus, Score and Briefing were built too, tried, and removed on 2026-12-20
 - [x] Task graph per goal: dependencies, state, overruns, overlapping file lists linked
 - [x] Work (graph, and each task's pull request, files and cost; its diff and checks in its thread) and Spend and models, as tabs
 - [x] Burn and forecast: cost per goal against budget, cap-hit time
