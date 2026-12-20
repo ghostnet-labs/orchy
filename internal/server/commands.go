@@ -24,6 +24,12 @@ const notQueued = "that isn't on the Queue any more"
 
 // command turns one of the person's commands into an event in the room.
 func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult {
+	s.hostMu.Lock()
+	going := s.handing != nil
+	s.hostMu.Unlock()
+	if s.Moved != nil || going {
+		return &pb.CommandResult{Message: "the rooms are on another Mac now"}
+	}
 	if x := cmd.GetSetMonthlyLimit(); x != nil {
 		if err := s.setLimit(x); err != nil {
 			return &pb.CommandResult{Message: err.Error()}

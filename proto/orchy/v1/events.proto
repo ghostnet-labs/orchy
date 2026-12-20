@@ -27,6 +27,7 @@ message Event {
     RoomRestored room_restored = 25;
     RoomPrioritySet room_priority_set = 26;
     BriefRequested brief_requested = 27;
+    RepoMoved repo_moved = 28;
 
     // Members
     MemberJoined member_joined = 30;
@@ -168,6 +169,11 @@ message RoomResumed {}
 message RoomArchived {}
 
 message RoomRestored {}
+
+// The room went to another Mac, where its repository is in another place.
+message RepoMoved {
+  string url = 1;
+}
 
 // The person wants to be caught up on what happened after an event.
 message BriefRequested {

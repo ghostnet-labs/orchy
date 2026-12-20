@@ -241,6 +241,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		})
 	}
 	s.touchIDRoutes(post)
+	s.hostRoutes(mux, post)
 	mux.HandleFunc("GET /api/phone", func(w http.ResponseWriter, r *http.Request) {
 		p, err := s.phone()
 		if err != nil {

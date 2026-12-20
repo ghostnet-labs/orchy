@@ -52,16 +52,14 @@ Options:
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if *of != "" {
-		url, err := follow.Address(*of)
-		if err != nil {
-			log.Fatal(err)
-		}
+	if url, err := follow.Following(*dataDir, *of); err != nil {
+		log.Fatal(err)
+	} else if url != nil {
 		ln, err := net.Listen("tcp", *addr)
 		if err != nil {
 			log.Fatal(err)
 		}
-		followAnother(ctx, url, ln)
+		followAnother(ctx, url, ln, *dataDir)
 		return
 	}
 
@@ -80,10 +78,20 @@ Options:
 	}
 	defer s.Close()
 	s.Programs, s.App = installedIn(), notify.App()
+	s.Moved, s.Restart = server.ReadMoved(*dataDir), stop
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
-	crews := startCrews(ctx, s, *dataDir, *addr)
+	working, stopWork := context.WithCancel(ctx)
+	defer stopWork()
+	crews := &sync.WaitGroup{}
+	if s.Moved == nil {
+		crews = startCrews(working, s, *dataDir, *addr)
+		go s.TellOld(ctx)
+	} else {
+		log.Printf("the rooms are on %s now; nothing is worked on here", s.Moved.Mac)
+	}
+	s.OnStop = func() { stopWork(); crews.Wait() }
 	menu := notify.NewMenu(ctx, "http://"+*addr+"/")
 	s.OnMenuBar = menu.Set
 	menu.Set(s.MenuBar())

@@ -36,6 +36,7 @@ type State struct {
 	Version string   `json:"version"` // of the programs it can have; "" for none
 	MenuBar bool     `json:"menubar"`
 	Waiting []Notice `json:"waiting"`
+	Moved   string   `json:"moved,omitempty"` // follow the orchyd at this address instead
 }
 
 // stillHere is how often a quiet stream says so; a Mac that hears nothing for

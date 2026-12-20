@@ -15,15 +15,16 @@ import (
 
 var ofArg = regexp.MustCompile(`<string>-of</string>\s*<string>([^<]+)</string>`)
 
-// follows reads from the login agent whether this Mac follows another.
+// follows works out whether this Mac follows another: its login agent or its
+// data folder says so.
 func (s *setup) follows() {
-	b, err := os.ReadFile(s.plist)
-	if err != nil {
-		return
+	given := ""
+	if b, err := os.ReadFile(s.plist); err == nil {
+		if m := ofArg.FindSubmatch(b); m != nil {
+			given = string(m[1])
+		}
 	}
-	if m := ofArg.FindSubmatch(b); m != nil {
-		s.of, _ = follow.Address(string(m[1]))
-	}
+	s.of, _ = follow.Following(filepath.Dir(s.home), given)
 }
 
 // join puts orchy on this Mac to work with the rooms of an orchyd on another.

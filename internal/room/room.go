@@ -237,3 +237,9 @@ func nullable(s string) any {
 	}
 	return s
 }
+
+// Snapshot writes a copy of the room as it is now to a new file.
+func (r *Room) Snapshot(ctx context.Context, path string) error {
+	_, err := r.db.ExecContext(ctx, `VACUUM INTO ?`, path)
+	return err
+}

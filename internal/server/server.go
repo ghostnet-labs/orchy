@@ -55,7 +55,16 @@ type Server struct {
 
 	// Programs is the folder orchy is installed in, and App the app, for the
 	// person's other Macs to have; "" for a build that isn't installed.
-	Programs, App   string
+	Programs, App string
+	// OnStop, if set, stops every crew and returns once they have. Restart has
+	// orchyd start afresh, as whatever its data folder then says it is.
+	OnStop    func()
+	Restart   func()
+	Moved     *Moved       // the rooms are another Mac's now; nothing is worked on here
+	macClient *http.Client // nil for the usual one
+	hostMu    sync.Mutex
+	handing   *time.Timer // set while another Mac takes the rooms
+
 	versionOnce     sync.Once
 	programsVersion string
 	macsMu          sync.Mutex

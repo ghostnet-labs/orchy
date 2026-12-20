@@ -403,6 +403,8 @@ func (s *state) apply(ev *pb.Event) {
 		if x.Settings != nil {
 			s.settings = x.Settings
 		}
+	case *pb.Event_RepoMoved:
+		s.repo = b.RepoMoved.Url
 	case *pb.Event_RoomSettingsChanged:
 		s.settings = b.RoomSettingsChanged.GetSettings()
 	case *pb.Event_RoomPrioritySet:

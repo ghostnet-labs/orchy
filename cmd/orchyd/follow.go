@@ -17,7 +17,7 @@ import (
 
 // followAnother is orchyd where the rooms are on another Mac. It has no rooms,
 // keys or agents of its own.
-func followAnother(ctx context.Context, of *url.URL, ln net.Listener) {
+func followAnother(ctx context.Context, of *url.URL, ln net.Listener, dataDir string) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	web := &http.Server{Handler: follow.Relay(of)}
@@ -50,6 +50,19 @@ func followAnother(ctx context.Context, of *url.URL, ln net.Listener) {
 			stop() // launchd starts the new one
 			return nil
 		},
+		Move: func(address string) {
+			if _, err := follow.Address(address); err != nil {
+				log.Print(err)
+				return
+			}
+			if err := os.WriteFile(filepath.Join(dataDir, follow.Home), []byte(address+"\n"), 0o600); err != nil {
+				log.Print(err)
+				return
+			}
+			log.Printf("the rooms went to %s; following it", address)
+			stop()
+		},
+		Backups: filepath.Join(dataDir, "backups"),
 	}).Run(ctx)
 }
 

@@ -136,6 +136,7 @@ function fold(r: Room, ev: Event) {
     const at = ev.at ? timestampMs(ev.at) : Date.now();
     const b = ev.body;
     switch (b.case) {
+      case "repoMoved": r.repo = b.value.url; break;
       case "roomCreated": {
         r.name = b.value.name; r.colour = b.value.colour || r.colour;
         r.repo = b.value.repo?.url ?? ""; r.branch = b.value.repo?.baseBranch ?? "";

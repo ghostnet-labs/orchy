@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ghostnet-labs/orchy/internal/backup"
 	"github.com/ghostnet-labs/orchy/internal/programs"
 	"github.com/ghostnet-labs/orchy/internal/server"
 )
@@ -31,6 +32,24 @@ func Address(text string) (*url.URL, error) {
 		return nil, fmt.Errorf("%q isn't the address of an orchyd", text)
 	}
 	return &url.URL{Scheme: u.Scheme, Host: u.Host}, nil
+}
+
+// Home is the file in orchy's data folder that has the address to follow.
+const Home = "home"
+
+// Following is the orchyd that a Mac with this data folder follows, or nil if
+// it works on rooms itself. given is an address from its command line.
+func Following(dataDir, given string) (*url.URL, error) {
+	if b, err := os.ReadFile(filepath.Join(dataDir, Home)); err == nil {
+		rooms, _ := filepath.Glob(filepath.Join(dataDir, "rooms", "*.sqlite"))
+		if given != "" || len(rooms) == 0 || server.ReadMoved(dataDir) != nil {
+			given = strings.TrimSpace(string(b))
+		}
+	}
+	if given == "" {
+		return nil, nil
+	}
+	return Address(given)
 }
 
 func loopback(host string) bool {
@@ -54,6 +73,16 @@ func Relay(of *url.URL) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Header.Get("Tailscale-User-Login") != "" && r.Method == http.MethodGet:
+			// This Mac had the rooms once, and one of the person's devices still looks
+			// for them here.
+			if r.URL.Path == "/api/notices" {
+				w.Header().Set("Content-Type", "text/event-stream")
+				b, _ := json.Marshal(server.Followed{State: &server.State{Moved: of.String(), Waiting: []server.Notice{}}})
+				fmt.Fprintf(w, "data: %s\n\n", b)
+				return
+			}
+			http.Redirect(w, r, of.String()+r.URL.RequestURI(), http.StatusFound)
 		case !loopback(r.Host) || r.Header.Get("Origin") != "":
 			http.Error(w, "orchyd here answers only this Mac's own programs", http.StatusForbidden)
 		case r.URL.Path == "/ws" || strings.HasPrefix(r.URL.Path, "/api/"):
@@ -84,7 +113,10 @@ type Mac struct {
 	Remove  func(id string) error
 	Menu    func(on bool)
 	Update  func(ctx context.Context, version string) error
+	Move    func(address string) // the rooms went to another Mac: follow that
+	Backups string               // the folder to keep copies of the rooms in; "" for none
 
+	stamp string          // of the last copy kept
 	shown map[string]bool // the decisions on screen
 }
 
@@ -94,6 +126,9 @@ const silence = time.Minute
 // Run follows until ctx ends, connecting again whenever it has to: the other
 // Mac sleeps, or this one does.
 func (m *Mac) Run(ctx context.Context) {
+	if m.Backups != "" {
+		go m.keep(ctx)
+	}
 	m.shown = map[string]bool{}
 	wait, said := time.Second, ""
 	for ctx.Err() == nil {
@@ -146,6 +181,10 @@ func (m *Mac) listen(ctx context.Context) error {
 		if err := json.Unmarshal([]byte(data), &x); err != nil {
 			return err
 		}
+		if x.State != nil && x.State.Moved != "" {
+			m.Move(x.State.Moved)
+			return errors.New("the rooms went to " + x.State.Moved)
+		}
 		if x.State != nil {
 			if v := x.State.Version; v != "" && m.Version != "" && v != m.Version {
 				quiet.Stop() // it is a big download
@@ -164,6 +203,55 @@ func (m *Mac) listen(ctx context.Context) error {
 		return err
 	}
 	return errors.New("it stopped")
+}
+
+// keepEvery is how often a Mac looks for something new to keep a copy of.
+const keepEvery = 15 * time.Minute
+
+// keep has this Mac hold copies of the rooms, for when theirs is gone.
+func (m *Mac) keep(ctx context.Context) {
+	for wait := 20 * time.Second; ; wait = keepEvery {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if err := m.Copy(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("no new copy of the rooms: %v", err)
+		}
+	}
+}
+
+// Copy keeps a copy of the rooms as they are now, unless the last is the same.
+func (m *Mac) Copy(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.Of.String()+"/api/backup", nil)
+	if err != nil {
+		return err
+	}
+	if m.stamp != "" {
+		req.Header.Set("If-None-Match", m.stamp)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusNotModified:
+		return nil
+	case http.StatusOK:
+	default:
+		return errors.New(resp.Status)
+	}
+	k, err := backup.Keep(m.Backups, resp.Body)
+	if err != nil {
+		return err
+	}
+	if len(k.Rooms) == 0 { // a Mac that has just been set up; it mustn't push a real copy out
+		return os.Remove(k.Path)
+	}
+	m.stamp = resp.Header.Get("ETag")
+	return nil
 }
 
 // catchUp has the screen show what waits now, whatever was missed.
