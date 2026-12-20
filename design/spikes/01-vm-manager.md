@@ -86,7 +86,7 @@ Findings:
 
 Costs: Softnet runs with root during setup from an unsigned binary (checksum-verified from the official release); Tart and Softnet are FSL-1.1-ALv2, which allows this use; two more tools to keep updated outside Homebrew until the Command Line Tools are current.
 
-Test VMs left on this Mac: `orchy-spike-golden` and `orchy-spike-task1` (stopped), kept for spikes 2 and 3; remove with `tart delete` afterwards.
+The test VMs, `orchy-spike-golden` and `orchy-spike-task1`, were deleted on 2026-12-19.
 
 ## Sources
 
