@@ -8,7 +8,7 @@ import (
 
 // Scenarios are the demo's rooms: one each for a run that needs a PR approved,
 // a decision only you can make, and a goal over budget.
-var Scenarios = []Scenario{supernova, nova, swarm}
+var Scenarios = []Scenario{inkwell, atlas, ballot}
 
 const s = time.Second
 
@@ -40,39 +40,39 @@ func join(parts ...[]*pb.Event) []*pb.Event {
 	return out
 }
 
-var demoPR = &pb.PullRequest{Repo: "ghostnet-labs/supernova", Base: "main", Head: "orchy/t-14-launchd-plist", Commit: "4be1c09a7d2f5e8836b1c0d4e9f7a2513c68d0be",
-	Title: "feat(install): run orchyd as a login agent",
+var demoPR = &pb.PullRequest{Repo: "example/inkwell", Base: "main", Head: "orchy/t-14-launchd-plist", Commit: "4be1c09a7d2f5e8836b1c0d4e9f7a2513c68d0be",
+	Title: "feat(install): run inkd as a login agent",
 	Body: `## What changed
-` + "`orchy --install`" + ` now sets orchyd up as a per-user LaunchAgent, so it starts when you log in and restarts if it stops. The plist sets PATH, and ` + "`--help`" + ` covers the new option.
+` + "`inkwell --install`" + ` now sets inkd up as a per-user LaunchAgent, so it starts when you log in and restarts if it stops. The plist sets PATH, and ` + "`--help`" + ` covers the new option.
 
 ## Why
-orchyd had to be started by hand after every restart. A login agent needs no sudo and runs only while you are logged in.
+inkd had to be started by hand after every restart. A login agent needs no sudo and runs only while you are logged in.
 
 ## Checked
-- ` + "`./setup.sh --test`" + ` passes, 41 of 41
+- ` + "`make test`" + ` passes, 41 of 41
 - ` + "`test_agent_starts`" + ` failed before PATH was set in the plist, and passes now
 - Not checked: macOS 26, which the room has no VM for`}
 
 func demoPull(st pb.PullRequestState, text string) *pb.Event {
 	return &pb.Event{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_PullRequestChanged{PullRequestChanged: &pb.PullRequestChanged{
-		Url: "https://github.com/ghostnet-labs/supernova/pull/212", State: st, Commit: demoPR.Commit, Text: text}}}
+		Url: "https://github.com/example/inkwell/pull/212", State: st, Commit: demoPR.Commit, Text: text}}}
 }
 
-// supernova: a coding run with a failing test, a consult, the fix, a review
+// inkwell: a coding run with a failing test, a consult, the fix, a review
 // and a PR waiting on your approval; the next task falls behind.
-var supernova = Scenario{
-	ID: "demo-supernova", Lead: morgan,
+var inkwell = Scenario{
+	ID: "demo-inkwell", Lead: morgan,
 	Seed: func() []*pb.Event {
 		return join(
-			[]*pb.Event{created("supernova", "#D4FF3F", "github.com/ghostnet-labs/supernova", pb.Isolation_ISOLATION_MACOS_VM, 20)},
+			[]*pb.Event{created("inkwell", "#D4FF3F", "github.com/example/inkwell", pb.Isolation_ISOLATION_MACOS_VM, 20)},
 			crew(false),
-			[]*pb.Event{msg(you, "", pb.MessageKind_MESSAGE_KIND_QUEUE, "@morgan ship `orchy --install`: orchyd as a login agent, with --help and an uninstall.")},
-			goal("q1", "orchy --install", 95, 900_000, 4.1, 5.1),
+			[]*pb.Event{msg(you, "", pb.MessageKind_MESSAGE_KIND_QUEUE, "@morgan ship `inkwell --install`: the inkd sync daemon as a login agent, with --help and an uninstall.")},
+			goal("q1", "inkwell --install", 95, 900_000, 4.1, 5.1),
 			[]*pb.Event{
-				task("T-12", "install command", 25, 220_000, "orchy/cli.py"),
-				task("T-13", "--help text", 10, 60_000, "orchy/cli.py"),
-				task("T-14", "launchd plist", 30, 300_000, "orchy/launchd.py", "tests/test_install.py"),
-				task("T-15", "uninstall", 20, 180_000, "orchy/launchd.py"),
+				task("T-12", "install command", 25, 220_000, "inkwell/cli.py"),
+				task("T-13", "--help text", 10, 60_000, "inkwell/cli.py"),
+				task("T-14", "launchd plist", 30, 300_000, "inkwell/launchd.py", "tests/test_install.py"),
+				task("T-15", "uninstall", 20, 180_000, "inkwell/launchd.py"),
 				decided("d1", "Install as a per-user LaunchAgent, not a system daemon", "no sudo, and it runs only while you are logged in"),
 				chat(morgan, "Started. Expect it in about 95 minutes, for about $4.10."),
 				taskState(kai, "T-12", pb.TaskState_TASK_STATE_DONE, "41/41 tests pass"),
@@ -86,16 +86,16 @@ var supernova = Scenario{
 			{ev: started("run-t14", "T-14", kai, pb.RunKind_RUN_KIND_CODING, pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5")},
 			{ev: status(kai, "T-14", "T-12 install, T-13 help", "T-14 launchd plist", "T-15 uninstall", true, 66*time.Minute, "")},
 			{after: s, run: "run-t14", out: "~Reading the install command and launchd helpers"},
-			{after: s, ev: stepEv("run-t14", kai, 1, "Read", "orchy/launchd.py, orchy/cli.py", 900, false)},
+			{after: s, ev: stepEv("run-t14", kai, 1, "Read", "inkwell/launchd.py, inkwell/cli.py", 900, false)},
 			{after: s, run: "run-t14", out: "~Writing the plist with KeepAlive and RunAtLoad"},
-			{after: 2 * s, ev: stepEv("run-t14", kai, 2, "Edit", "plist writer in orchy/launchd.py (+38 −4)", 2600, false)},
+			{after: 2 * s, ev: stepEv("run-t14", kai, 2, "Edit", "plist writer in inkwell/launchd.py (+38 −4)", 2600, false)},
 			{after: s, run: "run-t14", out: "$ python -m pytest tests/test_install.py -q"},
 			{after: s, run: "run-t14", out: "..F."},
-			{after: s, run: "run-t14", out: "!FAILED tests/test_install.py::test_agent_starts - orchyd exited 127: command not found"},
+			{after: s, run: "run-t14", out: "!FAILED tests/test_install.py::test_agent_starts - inkd exited 127: command not found"},
 			{ev: stepEv("run-t14", kai, 3, "Bash", "pytest tests/test_install.py: 1 failed", 3400, true)},
 			{after: 2 * s, ev: &pb.Event{ActorId: kai, TaskId: "T-14", ThreadId: "c1", Body: &pb.Event_ConsultOpened{ConsultOpened: &pb.ConsultOpened{
-				ConsultId: "c1", PeerId: rowan, Question: "orchyd starts from a shell but exits 127 under launchd. What differs?",
-				Evidence: "exit 127 in launchd's log; `which orchyd` works in zsh"}}}},
+				ConsultId: "c1", PeerId: rowan, Question: "inkd starts from a shell but exits 127 under launchd. What differs?",
+				Evidence: "exit 127 in launchd's log; `which inkd` works in zsh"}}}},
 			{ev: stepEv("run-t14", kai, 4, "ask_peer", "Rowan: passes in a shell, fails under launchd", 300, false)},
 			{after: 4 * s, ev: &pb.Event{ActorId: rowan, TaskId: "T-14", ThreadId: "c1", Body: &pb.Event_ConsultReplied{ConsultReplied: &pb.ConsultReplied{
 				ConsultId: "c1", Diagnosis: "launchd starts agents with PATH=/usr/bin:/bin:/usr/sbin:/sbin, so /opt/homebrew/bin is missing. Set PATH in the plist's EnvironmentVariables.",
@@ -112,15 +112,15 @@ var supernova = Scenario{
 			{ev: taskState(kai, "T-14", pb.TaskState_TASK_STATE_REVIEW, "")},
 			{ev: state(rowan, pb.MemberState_MEMBER_STATE_WORKING)},
 			{ev: started("run-t14-review", "T-14", rowan, pb.RunKind_RUN_KIND_CHECK, pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra")},
-			{after: s, run: "run-t14-review", out: "$ ./setup.sh --test"},
-			{after: 2 * s, run: "run-t14-review", out: "Syntax ✓  Lint ✓  Regression 41/41 ✓"},
-			{ev: stepEv("run-t14-review", rowan, 1, "Bash", "./setup.sh --test: 41/41", 5200, false)},
+			{after: s, run: "run-t14-review", out: "$ make test"},
+			{after: 2 * s, run: "run-t14-review", out: "lint ✓  41/41 tests ✓"},
+			{ev: stepEv("run-t14-review", rowan, 1, "Bash", "make test: 41/41", 5200, false)},
 			{after: 2 * s, ev: stepEv("run-t14-review", rowan, 2, "Read", "diff against T-14's criteria and files", 2100, false)},
 			{after: s, ev: finished("run-t14-review", rowan, "T-14", 0.31, 96_000, 2_100, "Meets the criteria; only the listed files changed", "41/41 tests pass", 0, 0)},
 			{ev: taskState(rowan, "T-14", pb.TaskState_TASK_STATE_DONE, "review passed")},
 			{ev: state(rowan, pb.MemberState_MEMBER_STATE_IDLE)},
 			{ev: &pb.Event{ActorId: morgan, TaskId: "T-14", Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
-				ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR, Summary: "Open the pull request “feat(install): run orchyd as a login agent” on ghostnet-labs/supernova?",
+				ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR, Summary: "Open the pull request “feat(install): run inkd as a login agent” on example/inkwell?",
 				Evidence: []string{"review ✓ by Rowan", "41/41 tests", "+142 −18", "$0.86"}, Options: []string{"Open and auto-merge", "Open only"}, Cost: usd(0.86), PullRequest: demoPR}}}},
 			{ev: state(morgan, pb.MemberState_MEMBER_STATE_WAITING_ON_YOU)},
 			{after: s, ev: taskState(kai, "T-15", pb.TaskState_TASK_STATE_DOING, "")},
@@ -136,15 +136,15 @@ var supernova = Scenario{
 	IdleRun: "run-t15", IdleTask: "T-15",
 	Idle: []string{
 		"~Trying bootout in the gui/ domain with the agent's label",
-		"$ launchctl bootout gui/501/dev.orchy.orchyd",
-		"$ launchctl print gui/501/dev.orchy.orchyd",
-		"!Could not find service \"dev.orchy.orchyd\" in domain for user gui: 501",
-		"~Unloaded. Checking the plist is removed and orchyd stopped",
+		"$ launchctl bootout gui/501/dev.inkwell.inkd",
+		"$ launchctl print gui/501/dev.inkwell.inkd",
+		"!Could not find service \"dev.inkwell.inkd\" in domain for user gui: 501",
+		"~Unloaded. Checking the plist is removed and inkd stopped",
 		"$ python -m pytest tests/test_uninstall.py -q",
 		"...",
 		"3 passed in 1.12s",
 		"~Re-running the full suite before handing back",
-		"$ ./setup.sh --test",
+		"$ make test",
 	},
 	Why: map[string]string{"a1": "Review passed, all tests are green and the diff stays inside T-14's contract. It's waiting only because opening a PR is yours to allow."},
 	Approvals: map[string]func(bool) []*pb.Event{
@@ -154,7 +154,7 @@ var supernova = Scenario{
 			}
 			return []*pb.Event{
 				{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR,
-					Result: "opened the pull request for T-14; it merges once its checks pass", Url: "https://github.com/ghostnet-labs/supernova/pull/212"}}},
+					Result: "opened the pull request for T-14; it merges once its checks pass", Url: "https://github.com/example/inkwell/pull/212"}}},
 				state(morgan, pb.MemberState_MEMBER_STATE_IDLE),
 				chat(morgan, "PR #212 is open with rebase auto-merge. Kai stays on T-15."),
 				demoPull(pb.PullRequestState_PULL_REQUEST_STATE_RETRYING, "started “Test on macOS” again on the pull request for T-14 (1 of 3): GitHub couldn't run it, so it says nothing about the code"),
@@ -168,13 +168,13 @@ var supernova = Scenario{
 	},
 }
 
-// nova: the full four-role crew; Quinn needs you to pick a migration plan
+// atlas: the full four-role crew; Quinn needs you to pick a migration plan
 // while Kai keeps to the parts both plans share.
-var nova = Scenario{
-	ID: "demo-nova", Lead: morgan,
+var atlas = Scenario{
+	ID: "demo-atlas", Lead: morgan,
 	Seed: func() []*pb.Event {
 		return join(
-			[]*pb.Event{created("nova", "#5CC8FF", "github.com/ghostnet-labs/nova", pb.Isolation_ISOLATION_LINUX_VM, 15)},
+			[]*pb.Event{created("atlas", "#5CC8FF", "github.com/example/atlas", pb.Isolation_ISOLATION_LINUX_VM, 15)},
 			crew(true),
 			goal("q1", "Settings store to SQLite", 120, 1_100_000, 5.4, 7),
 			[]*pb.Event{
@@ -182,7 +182,7 @@ var nova = Scenario{
 				task("T-2", "SQLite schema", 25, 200_000, "store/schema.sql", "store/store.go"),
 				task("T-3", "copy settings across", 40, 380_000, "store/migrate.go", "store/migrate_test.go"),
 				task("T-4", "remove the JSON store", 20, 160_000, "settings/json.go"),
-				decided("d1", "One SQLite file per profile, WAL mode", "matches how nova already keeps one folder per profile"),
+				decided("d1", "One SQLite file per profile, WAL mode", "matches how atlas already keeps one folder per profile"),
 				taskState(quinn, "T-1", pb.TaskState_TASK_STATE_DONE, "plan written"),
 				taskState(rowan, "T-2", pb.TaskState_TASK_STATE_DONE, "schema reviewed, 18/18 tests"),
 				chat(morgan, "T-2 is in. Kai starts on T-3; Quinn has a question for you about cut-over."),
@@ -206,7 +206,7 @@ var nova = Scenario{
 			{after: s, run: r, out: "~Writing the copier; it's the same under both plans"},
 			{after: 2 * s, ev: stepEv(r, kai, 2, "Edit", "store/migrate.go (+164)", 3800, false)},
 			{after: s, run: r, out: "$ go test ./store/... -run Migrate"},
-			{after: 2 * s, run: r, out: "ok  \tnova/store\t0.84s"},
+			{after: 2 * s, run: r, out: "ok  \tatlas/store\t0.84s"},
 			{ev: stepEv(r, kai, 3, "Bash", "go test ./store/...: ok", 2100, false)},
 			{ev: status(kai, "T-3", "T-2 schema", "T-3 copier", "T-4 once the plan is picked", true, 35*time.Minute, "")},
 		}
@@ -220,7 +220,7 @@ var nova = Scenario{
 		"!warning: 12 keys have mixed types; storing as text",
 		"~Adding a test for the mixed-type keys",
 		"$ go test ./store/... -run MixedTypes",
-		"ok  \tnova/store\t0.31s",
+		"ok  \tatlas/store\t0.31s",
 	},
 	Why: map[string]string{"n1": "In place is one PR with a simple rollback for about ten minutes of downtime. Dual-write avoids the downtime but is three PRs and a week of two stores to keep in step."},
 	Approvals: map[string]func(bool) []*pb.Event{
@@ -244,25 +244,25 @@ var nova = Scenario{
 	},
 }
 
-// swarm: Kai fans two tasks out to a subagent, one falls behind, and the goal
+// ballot: Kai fans two tasks out to a subagent, one falls behind, and the goal
 // needs more budget to finish.
-var swarm = Scenario{
-	ID: "demo-swarm", Lead: morgan,
+var ballot = Scenario{
+	ID: "demo-ballot", Lead: morgan,
 	Seed: func() []*pb.Event {
 		return join(
-			[]*pb.Event{created("swarm-finder", "#B79CFF", "local: ~/dev/swarm-finder", pb.Isolation_ISOLATION_LINUX_VM, 5)},
+			[]*pb.Event{created("ballot", "#B79CFF", "local: ~/dev/ballot", pb.Isolation_ISOLATION_LINUX_VM, 5)},
 			crew(false),
 			[]*pb.Event{subagent(kai1, "Kai·1", kai, opus)},
-			goal("q1", "Juror rounds for remediate", 70, 600_000, 2.6, 3),
+			goal("q1", "Ranked-choice results", 70, 600_000, 2.6, 3),
 			[]*pb.Event{
-				task("T-6", "juror prompt", 15, 90_000, "agents/juror.md"),
-				task("T-7", "round runner", 30, 260_000, "workflows/remediate.js"),
-				taskFor(kai1, "T-8", "verdict tally", 20, 150_000, "lib/tally.js", "test/tally.test.js"),
-				taskState(rowan, "T-6", pb.TaskState_TASK_STATE_DONE, "prompt reviewed"),
+				task("T-6", "ballot format", 15, 90_000, "lib/ballot.js"),
+				task("T-7", "round runner", 30, 260_000, "lib/rounds.js"),
+				taskFor(kai1, "T-8", "vote tally", 20, 150_000, "lib/tally.js", "test/tally.test.js"),
+				taskState(rowan, "T-6", pb.TaskState_TASK_STATE_DONE, "format reviewed"),
 				started("run-s6", "T-6", kai, pb.RunKind_RUN_KIND_CODING, anthropic, opus),
-				finished("run-s6", kai, "T-6", 0.74, 160_000, 8_000, "juror prompt with three roles", "dry run: 3 verdicts", 88, 4),
+				finished("run-s6", kai, "T-6", 0.74, 160_000, 8_000, "ballot format with ranked choices", "dry run: 3 ballots", 88, 4),
 				started("run-s6r", "T-6", rowan, pb.RunKind_RUN_KIND_CHECK, openai, astra),
-				finished("run-s6r", rowan, "T-6", 0.22, 70_000, 1_500, "prompt matches the plan", "dry run", 0, 0),
+				finished("run-s6r", rowan, "T-6", 0.22, 70_000, 1_500, "format matches the plan", "dry run", 0, 0),
 				chat(morgan, "T-6 is in. Kai takes T-7 and hands T-8 to Kai·1 so they run side by side."),
 			})
 	},
@@ -275,17 +275,17 @@ var swarm = Scenario{
 			{ev: taskState(kai1, "T-8", pb.TaskState_TASK_STATE_DOING, "")},
 			{ev: started(r7, "T-7", kai, pb.RunKind_RUN_KIND_CODING, anthropic, opus)},
 			{ev: started(r8, "T-8", kai1, pb.RunKind_RUN_KIND_CODING, anthropic, opus)},
-			{after: s, run: r8, out: "~Tallying verdicts per issue with ties going to the skeptic"},
+			{after: s, run: r8, out: "~Tallying votes per round, with ties going to the earliest ballot"},
 			{after: s, ev: stepEv(r8, kai1, 1, "Edit", "lib/tally.js (+61)", 2400, false)},
 			{after: s, run: r8, out: "$ node --test test/tally.test.js"},
-			{after: s, run: r8, out: "!not ok 3 - a tie between three jurors"},
+			{after: s, run: r8, out: "!not ok 3 - a tie between three candidates"},
 			{ev: stepEv(r8, kai1, 2, "Bash", "node --test: 1 of 6 failed", 1900, true)},
-			{after: s, run: r7, out: "~Wiring rounds into the remediate workflow"},
-			{after: s, ev: stepEv(r7, kai, 1, "Edit", "workflows/remediate.js (+112 −9)", 3100, false)},
+			{after: s, run: r7, out: "~Eliminating the last candidate each round"},
+			{after: s, ev: stepEv(r7, kai, 1, "Edit", "lib/rounds.js (+112 −9)", 3100, false)},
 			{after: 2 * s, ev: behind("T-8", 20, 31)},
-			{ev: status(kai, "T-8", "T-6 juror prompt", "T-7 rounds, T-8 via Kai·1", "hand both to Rowan", false, 30*time.Minute, "T-8's tie rule needs a third pass")},
+			{ev: status(kai, "T-8", "T-6 ballot format", "T-7 rounds, T-8 via Kai·1", "hand both to Rowan", false, 30*time.Minute, "T-8's tie rule needs a third pass")},
 			{after: 2 * s, ev: ask("s1", morgan, "", pb.Gate_GATE_SPEND_PAST_BUDGET,
-				"Raise the goal budget from $3 to $5 to finish juror rounds?",
+				"Raise the goal budget from $3 to $5 to finish ranked-choice results?",
 				[]string{"92% of $3 spent", "1 of 3 tasks done", "est. $1.60 left"},
 				[]string{"Raise to $5", "Stop at $3"}, 2)},
 			{ev: state(morgan, pb.MemberState_MEMBER_STATE_WAITING_ON_YOU)},
@@ -293,12 +293,12 @@ var swarm = Scenario{
 	},
 	IdleRun: "run-s8", IdleTask: "T-8",
 	Idle: []string{
-		"~Trying ties broken by the earliest verdict instead",
+		"~Trying ties broken by first-choice votes instead",
 		"$ node --test test/tally.test.js",
 		"ok 1 - unanimous",
 		"ok 2 - two against one",
-		"!not ok 3 - a tie between three jurors",
-		"~Asking Kai whether a tie should go back to the jurors",
+		"!not ok 3 - a tie between three candidates",
+		"~Asking Kai whether a tie should eliminate both candidates",
 	},
 	Why: map[string]string{"s1": "T-8's tie rule took longer than its estimate, so $3 won't cover finishing and reviewing it. Stopping now ships T-7 without the tie rule."},
 	Approvals: map[string]func(bool) []*pb.Event{
@@ -316,7 +316,7 @@ var swarm = Scenario{
 		},
 	},
 	Replies: map[string]string{
-		morgan: "Behind on T-8 (+11 min): ties between jurors need a rule. The goal needs ~$1.60 more; that's waiting on you.",
+		morgan: "Behind on T-8 (+11 min): ties between candidates need a rule. The goal needs ~$1.60 more; that's waiting on you.",
 		kai:    "T-7 is nearly done; Kai·1 is on T-8's tie rule. Both go to Rowan together.",
 		rowan:  "T-6 passed. Nothing waiting on me.",
 	},
