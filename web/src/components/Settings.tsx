@@ -179,7 +179,7 @@ export default function SettingsPage() {
           <div class="keyrow"><span>Anthropic account, for its total cost</span>
             <span class="m" style={{ color: keyUsage()[0]?.admin ? "var(--green)" : "var(--muted)" }}>{keyUsage()[0]?.admin ? "✓ in Keychain (orchy-anthropic-admin)" : "not added"}</span></div>
           <Show when={keyUsage().length && !keyUsage()[0].admin}>
-            <p class="hintline" style={{ margin: "0 0 4px" }}>Optional. An ordinary key can't see what the account has spent in all; an <a href="https://platform.claude.com/keys/admin-keys" target="_blank" rel="noreferrer">admin key</a> can. It could also manage the account, so give it an expiry. orchy only ever reads the cost report and the names of your keys with it. Add it in Terminal:</p>
+            <p class="hintline" style={{ margin: "0 0 4px" }}>Optional. An ordinary key can't see what the account has spent in all; an <a href="https://platform.claude.com/keys/admin-keys" target="_blank" rel="noreferrer">admin key</a> can. If that page isn't found, yours is an individual account: first set up an organization in <a href="https://platform.claude.com/settings/organization" target="_blank" rel="noreferrer">Organization settings</a>. The key could also manage the account, so give it an expiry. orchy only ever reads the cost report and the names of your keys with it. Add it in Terminal:</p>
             <pre class="cmd">security add-generic-password -s orchy-anthropic-admin -a orchy -w</pre>
           </Show>
           <For each={keyUsage().filter((u) => u.installed)}>{(u) => (
