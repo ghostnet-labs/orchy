@@ -53,6 +53,14 @@ type Server struct {
 	// Browser, if set, finds a room's browser, and whether the person has it.
 	Browser func(room string) (b Browser, held func() bool)
 
+	// Programs is the folder orchy is installed in, and App the app, for the
+	// person's other Macs to have; "" for a build that isn't installed.
+	Programs, App   string
+	versionOnce     sync.Once
+	programsVersion string
+	macsMu          sync.Mutex
+	macs            map[chan Followed]bool // the ones following now
+
 	mu    sync.Mutex
 	rooms map[string]*room.Room
 
@@ -235,6 +243,7 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("GET /", spa(s.ui))
 	}
 	s.phoneRoutes(mux)
+	s.macRoutes(mux)
 	return s.onlyMine(mux)
 }
 

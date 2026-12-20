@@ -28,6 +28,7 @@ const help = `Usage:
   orchy crew <room>
   orchy crew <room> set <file>
   orchy phone on|off
+  orchy join <address>
   orchy -h | --help
 
 Description:
@@ -48,8 +49,13 @@ Commands:
   crew           Print a room's settings and crew as JSON, to keep or edit, or
                  give a room the ones in such a file. Members the file doesn't
                  name stay.
-  phone          Let your iPhone reach orchy over your own Tailscale network, or
-                 no more. It asks before it makes this Mac's name there public.
+  phone          Let your iPhone and other computers reach orchy over your own
+                 Tailscale network, or no more. It asks before it makes this
+                 Mac's name there public.
+  join           On another Mac: work with the rooms on the Mac at that https
+                 address. Its notifications, menu bar item and these commands
+                 then work here too, and orchy here stays the same version. The
+                 page there says how to get this on a Mac that has no orchy yet.
 
 Options:
   --install      Build orchy from its checkout, put orchyd, orchy and orchy-tui
@@ -88,6 +94,8 @@ func main() {
 		case flag.NArg() > 0 || flag.NFlag() == 0 || (*now && !*install) || (*install && (*status || *uninstall)) || (*status && *uninstall):
 			flag.Usage()
 			os.Exit(2)
+		case *install && s.of != nil:
+			err = fmt.Errorf("orchy here follows %s and updates itself from it. Run orchy --install there", s.of.Host)
 		case *install:
 			err = s.install(*now)
 		case *uninstall:

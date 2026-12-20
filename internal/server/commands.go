@@ -38,6 +38,9 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if err := s.saveLimit(menuBar, on); err != nil {
 			return &pb.CommandResult{Message: err.Error()}
 		}
+		if st, err := s.state(ctx); err == nil {
+			s.tellMacs(Followed{State: st})
+		}
 		if s.OnMenuBar != nil {
 			s.OnMenuBar(x.On)
 		}

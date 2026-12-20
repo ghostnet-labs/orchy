@@ -244,7 +244,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "push": p.Public})
+		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "push": p.Public})
 	})
 	post("/api/phone/on", "mac", func(_ *http.Request, body []byte) (any, error) {
 		var x struct{ Host, Login string }
@@ -401,7 +401,9 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		})
 	})
 	post("/api/phone/push/try", "both", func(r *http.Request, _ []byte) (any, error) {
-		return true, s.Push(r.Context(), "", "orchy can reach you", "This is what a decision waiting on you looks like.")
+		const title, body = "orchy can reach you", "This is what a decision waiting on you looks like."
+		s.Show(Notice{ID: "try", Title: title, Body: body})
+		return true, s.Push(r.Context(), "", title, body)
 	})
 }
 

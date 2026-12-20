@@ -20,6 +20,7 @@ import (
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/crew"
 	"github.com/ghostnet-labs/orchy/internal/demo"
+	"github.com/ghostnet-labs/orchy/internal/follow"
 	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
@@ -34,6 +35,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:7477", "address to serve on; orchyd answers only on this machine")
 	dataDir := flag.String("data-dir", filepath.Join(home, "Library", "Application Support", "orchy"), "where room databases live")
 	demoRooms := flag.Bool("demo", false, "play scripted crews in three demo rooms, for building and checking the UIs")
+	of := flag.String("of", "", "follow the orchyd at this https address instead of running rooms: show its notifications and menu bar item here, and take commands to it")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), `Usage:
   orchyd [options]
@@ -47,6 +49,21 @@ Options:
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if *of != "" {
+		url, err := follow.Address(*of)
+		if err != nil {
+			log.Fatal(err)
+		}
+		ln, err := net.Listen("tcp", *addr)
+		if err != nil {
+			log.Fatal(err)
+		}
+		followAnother(ctx, url, ln)
+		return
+	}
 
 	// Both before any agent wakes: a second orchyd on the same rooms would run
 	// every agent twice.
@@ -62,8 +79,7 @@ Options:
 		log.Fatal(err)
 	}
 	defer s.Close()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	s.Programs, s.App = installedIn(), notify.App()
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
@@ -153,6 +169,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 				}))
 			}
 			c.Notify = func(id, title, body string) {
+				s.Show(server.Notice{ID: id, Room: r.ID, Title: title, Body: body, Card: !strings.HasPrefix(id, "near:")})
 				go func() {
 					if err := s.Push(ctx, r.ID, title, body); err != nil {
 						log.Printf("room %s: the phone wasn't notified: %v", r.ID, err)
@@ -163,6 +180,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 				}
 			}
 			c.Settled = func(id string) {
+				s.Show(server.Notice{ID: id, Gone: true})
 				if err := notify.Remove(ctx, id); err != nil {
 					log.Printf("room %s: %v", r.ID, err)
 				}
@@ -176,6 +194,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 	wg.Go(func() {
 		for {
 			if err := s.WatchMonth(orchyd, time.Now(), func(id, title, body string) {
+				s.Show(server.Notice{ID: id, Title: title, Body: body})
 				if err := s.Push(orchyd, "", title, body); err != nil {
 					log.Printf("the phone wasn't notified: %v", err)
 				}

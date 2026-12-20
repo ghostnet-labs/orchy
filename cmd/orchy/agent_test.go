@@ -23,7 +23,7 @@ func throwaway(t *testing.T) (*setup, *bytes.Buffer) {
 	ln.Close()
 	var out bytes.Buffer
 	return &setup{label: "com.ghostnet.orchyd.test-" + strconv.Itoa(os.Getpid()), addr: addr, bin: filepath.Join(dir, "it's a <bin>"), out: &out,
-		app: filepath.Join(dir, "apps", "Orchy.app"), plist: filepath.Join(dir, "agent.plist"), log: filepath.Join(dir, "logs", "orchyd.log"), args: []string{"--addr", addr, "--data-dir", filepath.Join(dir, "data")},
+		app: filepath.Join(dir, "apps", "Orchy.app"), plist: filepath.Join(dir, "agent.plist"), home: filepath.Join(dir, "home"), log: filepath.Join(dir, "logs", "orchyd.log"), args: []string{"--addr", addr, "--data-dir", filepath.Join(dir, "data")},
 		build: func(string) error { return errors.New("no compiler") }}, &out
 }
 

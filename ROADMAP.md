@@ -192,6 +192,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Tailscale serves the web UI over HTTPS to your own devices only (`orchy phone on`)
 - [x] Web UI installable to the iPhone Home Screen; Web Push for needs-you cards, opening their room
 - [x] Approvals from the phone need Face ID through a passkey
+- [x] The whole of orchy on another Mac: app, notifications, menu bar item, commands and terminal view, following the Mac with the rooms and updating from it
 - [x] Menu bar item in Swift showing what waits on you and each room's status; off until you turn it on in Settings
 - Skipped 2026-12-19, the person's decision: an install hook in supernova, which is public while orchy is private. A new Mac gets orchy with `orchy --install` instead
 

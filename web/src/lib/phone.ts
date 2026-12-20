@@ -4,7 +4,7 @@ import { createResource } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { command } from "./conn";
 
-export type Phone = { here: boolean; host: string; passkeys: number; notified: number; push: string };
+export type Phone = { here: boolean; host: string; passkeys: number; notified: number; macs: number; push: string };
 export const [phone, { refetch: refetchPhone }] = createResource<Phone>(() => fetch("/api/phone").then((r) => r.json()));
 
 async function post<T>(path: string, body: unknown = {}): Promise<T> {
@@ -17,6 +17,19 @@ export const phoneDo = (what: "code" | "forget" | "off" | "push/try") => post<{ 
 /** An iPhone or iPad; an iPad says it is a Mac, but has a touch screen. */
 export const isIPhone = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const onMac = !isIPhone && /Macintosh/.test(navigator.userAgent);
+
+// The app on this Mac opens pages with app=1, so from then on this browser knows
+// that it is there and shows the notifications itself.
+const asked = new URL(location.href);
+if (asked.searchParams.has("app")) {
+  if (asked.searchParams.get("app") === "1") localStorage.setItem("orchy.app", "1"); else localStorage.removeItem("orchy.app");
+  asked.searchParams.delete("app");
+  history.replaceState(null, "", asked);
+}
+export const hasApp = onMac && localStorage.getItem("orchy.app") === "1";
+/** What puts orchy on another Mac. */
+export const getApp = () => `curl -fsS https://${phone()?.host}/mac | sh`;
+
 export const unlock = isIPhone ? "Face ID" : onMac ? "Touch ID" : "a passkey";
 
 // What went wrong, as a person would want it. Cancelling Face ID isn't an error
@@ -57,6 +70,12 @@ export const onHomeScreen = () => matchMedia("(display-mode: standalone)").match
 export const [subscribed, { refetch: refetchSubscribed }] = createResource(async () =>
   canNotify() && Notification.permission === "granted" && !!(await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()));
 
+/** Leaves the notifications to the app, so that each doesn't show twice. */
+export async function leaveToApp() {
+  await (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.unsubscribe();
+  await refetchSubscribed();
+}
+
 export async function notifyMe(): Promise<string> {
   try {
     if ((await Notification.requestPermission()) !== "granted") return `Notifications are off for orchy. Turn them on in your ${isIPhone ? "phone" : "browser"}'s settings.`;
@@ -78,7 +97,7 @@ export async function tryNotification(): Promise<{ text: string; hidden?: boolea
   if (here) navigator.serviceWorker.addEventListener("message", heard);
   try {
     await phoneDo("push/try");
-    if (!here) return { text: "Sent." };
+    if (!here) return hasApp ? { text: "Sent. If you saw nothing, macOS is hiding it: allow notifications for orchy, and check that Focus is off.", hidden: true } : { text: "Sent." };
     return (await got) ? { text: `This browser got it. If you saw nothing, ${onMac ? "macOS" : "your device"} is hiding it: allow notifications for your browser, and check that Focus is off.`, hidden: true }
       : { text: "Sent, but it hasn't reached this browser in ten seconds. Reload the page and try again." };
   } finally { if (here) navigator.serviceWorker.removeEventListener("message", heard); }

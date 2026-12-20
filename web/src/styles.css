@@ -545,6 +545,10 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .setup form { display: flex; gap: 8px; margin-bottom: 10px; }
 .setup input { flex: 1; min-width: 0; font: 500 18px var(--mono); letter-spacing: .12em; text-align: center; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 7px; color: var(--fg); height: 40px; }
 .setup .approve { margin-right: 8px; }
+.getapp { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.getapp .cmd { flex: 1; min-width: 0; margin: 0; overflow-x: auto; }
+.setup .getapp { max-width: 620px; }
+.setup .chip { margin-right: 8px; }
 
 /* On a phone, fingers and not a pointer: the decision and the talk come first,
    with the rest below, and nothing is wider than the screen. */

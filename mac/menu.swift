@@ -54,7 +54,7 @@ final class Bar: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if !answers { menu.addItem(withTitle: "orchyd isn't answering", action: nil, keyEquivalent: "") }
+        if !answers { menu.addItem(withTitle: base.scheme == "https" ? "The Mac with your rooms isn't answering" : "orchyd isn't answering", action: nil, keyEquivalent: "") }
         for room in rooms {
             let state = room.paused ? "paused" : !room.waiting.isEmpty ? "waiting on you" : room.busy > 0 ? "\(room.busy) at work" : "idle"
             let progress = room.total > 0 ? ", \(room.done) of \(room.total) tasks" : ""
@@ -76,14 +76,14 @@ final class Bar: NSObject, NSMenuDelegate {
     }
 
     @objc private func openPage(_ from: NSMenuItem) {
-        var url = URLComponents(url: base, resolvingAgainstBaseURL: false)!
-        if let room = from.representedObject as? String { url.queryItems = [URLQueryItem(name: "room", value: room)] }
-        NSWorkspace.shared.open(url.url!)
+        let room = from.representedObject as? String
+        let start = base.scheme == "https" ? front : base
+        NSWorkspace.shared.open(room.map { start.appending(queryItems: [URLQueryItem(name: "room", value: $0)]) } ?? start)
     }
 
     @objc private func pauseAll(_ from: NSMenuItem) {
         guard let what = from.representedObject as? String, var url = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
-        (url.scheme, url.path, url.queryItems) = ("ws", "/ws", [URLQueryItem(name: "json", value: "1")])
+        (url.scheme, url.path, url.queryItems) = (base.scheme == "https" ? "wss" : "ws", "/ws", [URLQueryItem(name: "json", value: "1")])
         let ws = URLSession.shared.webSocketTask(with: url.url!)
         ws.resume()
         ws.send(.string("{\"requestId\":\"menu\",\"command\":{\"\(what)\":{}}}")) { _ in

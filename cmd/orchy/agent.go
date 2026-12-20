@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/notify"
+	"github.com/ghostnet-labs/orchy/internal/programs"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
@@ -31,11 +33,12 @@ type setup struct {
 	plist string   // the login agent's file
 	log   string   // what orchyd prints
 	args  []string // orchyd's, beyond the defaults
+	home  string   // where the app reads which orchyd it is for, if not this Mac's
+	of    *url.URL // the orchyd on another Mac this one follows, if it does
 	out   io.Writer
-	build func(to string) error // puts the programs in a folder
+	build func(to string) error   // puts the programs in a folder
+	open  func(page string) error // shows a page to the person; nil not to
 }
-
-var programs = []string{"orchyd", "orchy", "orchy-tui"}
 
 func standard() (*setup, error) {
 	home, err := os.UserHomeDir()
@@ -44,8 +47,10 @@ func standard() (*setup, error) {
 	}
 	const label = "com.ghostnet.orchyd"
 	s := &setup{label: label, addr: "127.0.0.1:7477", bin: filepath.Join(home, ".local", "bin"), app: notify.App(), out: os.Stdout,
-		plist: filepath.Join(home, "Library", "LaunchAgents", label+".plist"), log: filepath.Join(home, "Library", "Logs", "orchy", "orchyd.log")}
+		plist: filepath.Join(home, "Library", "LaunchAgents", label+".plist"), home: filepath.Join(home, "Library", "Application Support", "orchy", "home"), log: filepath.Join(home, "Library", "Logs", "orchy", "orchyd.log")}
 	s.build = s.fromCheckout
+	s.open = func(page string) error { return exec.Command("open", page).Run() }
+	s.follows()
 	return s, nil
 }
 
@@ -244,6 +249,10 @@ func (s *setup) rooms() ([]room.Summary, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK { // following, and it can't be reached
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 500))
+		return nil, errors.New(strings.TrimSpace(string(msg)))
+	}
 	var out []room.Summary
 	return out, json.NewDecoder(resp.Body).Decode(&out)
 }
@@ -283,19 +292,8 @@ func (s *setup) install(now bool) error {
 	if err := s.stop(); err != nil {
 		return err
 	}
-	for _, name := range programs {
-		if err := os.Rename(filepath.Join(fresh, name), filepath.Join(s.bin, name)); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
-	app := filepath.Join(fresh, "app")
-	if _, err := os.Stat(app); err == nil {
-		if err := os.RemoveAll(s.app); err != nil {
-			return err
-		}
-		if err := os.Rename(app, s.app); err != nil {
-			return err
-		}
+	if err := programs.Place(fresh, s.bin, s.app); err != nil {
+		return err
 	}
 	if err := os.WriteFile(s.plist, s.agentFile(), 0o644); err != nil {
 		return err
@@ -305,8 +303,10 @@ func (s *setup) install(now bool) error {
 	}
 	for range 60 {
 		if _, err := s.rooms(); err == nil {
-			s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
-			s.missing()
+			if s.of == nil {
+				s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
+				s.missing()
+			}
 			s.allowNotifications()
 			return nil
 		}
@@ -344,7 +344,7 @@ func (s *setup) uninstall() error {
 	if err := s.stop(); err != nil {
 		return err
 	}
-	for _, name := range programs {
+	for _, name := range programs.Names {
 		if err := os.Remove(filepath.Join(s.bin, name)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -354,6 +354,13 @@ func (s *setup) uninstall() error {
 	}
 	if err := os.Remove(s.plist); err != nil && !os.IsNotExist(err) {
 		return err
+	}
+	if s.of != nil {
+		if err := os.Remove(s.home); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		s.say("orchy is removed from this Mac. Your rooms carry on, on %s.", s.of.Host)
+		return nil
 	}
 	s.say("orchyd is stopped and removed. Your rooms are still in ~/Library/Application Support/orchy, their VMs in Tart (tart list), and your keys in the Keychain.")
 	return nil
@@ -367,8 +374,12 @@ func (s *setup) status() error {
 		s.say("orchyd answers at http://%s, but isn't installed: it stops when whatever started it does. Install it with orchy --install.", s.addr)
 	case !ok:
 		return errors.New("orchyd isn't installed; install it with orchy --install")
+	case err != nil && s.of != nil:
+		return fmt.Errorf("orchy on %s doesn't answer. Is that Mac awake, and Tailscale on here? What was printed is in %s", s.of.Host, s.log)
 	case err != nil:
 		return fmt.Errorf("orchyd is installed but doesn't answer (last exit: %s). What it printed is in %s", lastExit, s.log)
+	case s.of != nil:
+		s.say("This Mac follows orchy on %s.", s.of.Host)
 	default:
 		s.say("orchyd is running at http://%s (process %s).", s.addr, pid)
 	}

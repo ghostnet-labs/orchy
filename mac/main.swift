@@ -5,7 +5,15 @@
 import AppKit
 import UserNotifications
 
-let home = URL(string: "http://127.0.0.1:7477/")!
+/// The orchyd this is for: this Mac's, or the one orchy join wrote down.
+let home: URL = {
+    let file = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/orchy/home")
+    if let text = try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+       let url = URL(string: text + "/"), url.scheme == "https", url.host != nil { return url }
+    return URL(string: "http://127.0.0.1:7477/")!
+}()
+/// The page itself; app=1 says this Mac has the app, so it needn't be offered.
+let front = home.scheme == "https" ? home.appending(queryItems: [URLQueryItem(name: "app", value: "1")]) : home
 var bar: Bar? // set while this is the menu bar item, which stays
 let center = UNUserNotificationCenter.current()
 
@@ -16,8 +24,9 @@ func end(_ problem: String? = nil) -> Never {
 
 /// Only orchyd's own pages, whatever a notification says.
 func page(_ text: String?) -> URL {
-    guard let text, let url = URL(string: text), url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host ?? "") else { return home }
-    return url
+    guard let text, let url = URL(string: text), let host = url.host else { return front }
+    let ours = home.scheme == "https" ? url.scheme == "https" && host == home.host : url.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)
+    return ours ? url : front
 }
 
 final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -39,7 +48,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
             center.getDeliveredNotifications { _ in end() }
         case (nil, _):
             // Started by a click, which arrives in a moment, or opened by hand.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(home) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(front) }
         default:
             end("this is run by orchyd")
         }

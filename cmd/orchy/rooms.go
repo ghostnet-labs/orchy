@@ -76,6 +76,10 @@ func (s *setup) work(args []string) error {
 			}
 			s.say("%d. %s%s", i+1, q.Text, urgent)
 		}
+	case args[0] == "join" && (len(args) == 2 || len(args) == 3):
+		return s.join(name, strings.Join(args[2:], ""))
+	case args[0] == "phone" && s.of != nil:
+		return fmt.Errorf("that is done on the Mac your rooms are on, %s", s.of.Host)
 	case args[0] == "phone" && len(args) == 2 && (name == "on" || name == "off"):
 		return s.phone(name, os.Stdin)
 	case args[0] == "crew" && len(args) == 2:
