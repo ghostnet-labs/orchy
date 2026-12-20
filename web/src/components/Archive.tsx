@@ -52,10 +52,10 @@ export function Archived() {
                 <button class="chip danger" onClick={() => { setDeleting(r.id); setTyped(""); setMsg(""); }}>Delete…</button>
               </span>
             }>
-              <form class="deleting" onSubmit={(e) => { e.preventDefault(); run(r.id, { case: "deleteRoom", value: { name: typed() } }); }}>
+              <form class="deleting" onSubmit={(e) => { e.preventDefault(); run(r.id, { case: "deleteRoom", value: { name: r.name } }); }}>
                 <span class="hintline">This removes its record, its VM and any branch you haven't fetched, for good. Type <b>{r.name}</b> to confirm.</span>
-                <input aria-label={`Type ${r.name} to delete it`} autocomplete="off" ref={(el) => queueMicrotask(() => el.focus())} onInput={(e) => setTyped(e.currentTarget.value)} />
-                <button class="chip danger" disabled={typed().trim() !== r.name}>Delete it</button>
+                <input aria-label={`Type ${r.name} to delete it`} autocomplete="off" autocapitalize="none" autocorrect="off" ref={(el) => queueMicrotask(() => el.focus())} onInput={(e) => setTyped(e.currentTarget.value)} />
+                <button class="chip danger" disabled={typed().trim().toLowerCase() !== r.name.toLowerCase()}>Delete it</button>
                 <button type="button" class="chip" onClick={() => setDeleting("")}>Keep</button>
               </form>
             </Show>

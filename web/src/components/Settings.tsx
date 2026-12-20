@@ -140,7 +140,7 @@ export default function SettingsPage() {
           </div>
           <label class="setting">
             <span class="setting-top"><span>Others</span></span>
-            <input class="m" placeholder="npm.example.com" value={others().join(", ")} autocomplete="off"
+            <input class="m" placeholder="npm.example.com" value={others().join(", ")} autocomplete="off" autocapitalize="none" autocorrect="off"
               onChange={(e) => { const named = form().registries.filter((h) => !others().includes(h)); setForm({ ...form(), registries: [...named, ...e.currentTarget.value.toLowerCase().split(/[\s,]+/).filter(Boolean)] }); setMsg(null); }} />
             <span class="hintline">Host names, with commas between them.</span>
           </label>

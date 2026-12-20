@@ -35,9 +35,9 @@ export default function NewRoom() {
         </p>
         <form onSubmit={submit} class="newroom">
           <label><span>Name</span><input ref={name} required maxlength="63" autocomplete="off" placeholder="my-app" autofocus /></label>
-          <label><span>Repository</span><input ref={repo} autocomplete="off" placeholder="~/dev/my-app (optional)" class="m" /></label>
-          <label><span>Base branch</span><input ref={branch} autocomplete="off" placeholder="main" class="m" /></label>
-          <label><span>Websites</span><input ref={sites} autocomplete="off" placeholder="example.com (optional)" class="m" /></label>
+          <label><span>Repository</span><input ref={repo} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="~/dev/my-app (optional)" class="m" /></label>
+          <label><span>Base branch</span><input ref={branch} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="main" class="m" /></label>
+          <label><span>Websites</span><input ref={sites} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="example.com (optional)" class="m" /></label>
           <Show when={rooms().length}>
             <label><span>Crew and settings</span>
               <select value={like()} onChange={(e) => setLike(e.currentTarget.value)}>

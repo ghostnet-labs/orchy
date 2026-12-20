@@ -167,7 +167,7 @@ function Sites() {
       <ul class="sites"><For each={room.settings?.sites ?? []}>{(s) => (
         <li><span class="m">{s}</span><button class="chip" aria-label={`Stop allowing ${s}`} onClick={() => set(room.settings!.sites.filter((x) => x !== s))}>Remove</button></li>
       )}</For></ul>
-      <form class="address" onSubmit={add}><input ref={site} class="m" aria-label="Another website" placeholder="example.com" autocomplete="off" spellcheck={false} /><button class="chip">Allow</button></form>
+      <form class="address" onSubmit={add}><input ref={site} class="m" aria-label="Another website" placeholder="example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck={false} /><button class="chip">Allow</button></form>
       <Show when={wrong()}><span class="fielderr" role="alert">{wrong()}</span></Show>
       <p class="hintline" style={{ margin: 0 }}>Names under each are included. It can reach nothing else, so a page that needs another site may look broken until you allow that too. Sign-ins stay in this room's own VM. Some shops, such as Smith's, refuse automated browsers, and allowing more sites won't change that. Check that a site's terms allow automated use.</p>
     </section>
