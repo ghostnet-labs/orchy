@@ -68,26 +68,31 @@ func (s *Server) restore(ctx context.Context, r *room.Room) error {
 	return nil
 }
 
-// remove deletes an archived room for good: its record, its work and its VM.
+// remove deletes a room for good: its record, its work and its VM. One that is
+// in use has its crew stopped first, and is left archived if the rest fails.
 // What it cost still counts toward the day and the month.
 func (s *Server) remove(ctx context.Context, r *room.Room, typed string) error {
 	sum, err := r.Summarize(ctx)
 	if err != nil {
 		return err
 	}
-	if !sum.Archived {
-		return errors.New("archive the room first")
-	}
 	if strings.TrimSpace(typed) != sum.Name {
 		return fmt.Errorf("type the room's name, %s, to delete it", sum.Name)
 	}
-	if !strings.HasPrefix(r.ID, DemoPrefix) {
-		if err := s.keepSpend(ctx, r, time.Now()); err != nil {
-			return err
-		}
+	if !sum.Archived && s.OnGone != nil {
+		s.OnGone(r.ID)
 	}
 	if s.OnDelete != nil {
 		if err := s.OnDelete(ctx, r.ID); err != nil {
+			if !sum.Archived {
+				err = errors.Join(fmt.Errorf("it is only archived: %w", err), s.archive(ctx, r))
+			}
+			return err
+		}
+	}
+	// Last of what can fail, as trying again would count it twice.
+	if !strings.HasPrefix(r.ID, DemoPrefix) {
+		if err := s.keepSpend(ctx, r, time.Now()); err != nil {
 			return err
 		}
 	}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -38,23 +39,31 @@ func TestARoomIsPutAwayTakenOutAndDeleted(t *testing.T) {
 	delete := func(name string) *pb.Command {
 		return &pb.Command{Action: &pb.Command_DeleteRoom{DeleteRoom: &pb.DeleteRoom{Name: name}}}
 	}
-	if do("shed", delete("Shed")).Ok {
-		t.Error("a room in use was deleted")
-	}
 	must("shed", &pb.Command{Action: &pb.Command_ArchiveRoom{ArchiveRoom: &pb.ArchiveRoom{}}})
 	if do("shed", say("hi").GetCommand()).Ok {
 		t.Error("an archived room took a message")
 	}
 	must("shed", &pb.Command{Action: &pb.Command_RestoreRoom{RestoreRoom: &pb.RestoreRoom{}}})
 	must("shed", &pb.Command{Action: &pb.Command_ArchiveRoom{ArchiveRoom: &pb.ArchiveRoom{}}})
+	must("shed", &pb.Command{Action: &pb.Command_RestoreRoom{RestoreRoom: &pb.RestoreRoom{}}})
 	if do("shed", delete("she")).Ok {
 		t.Error("deleted without its name")
 	}
+	// In use: its crew stops, and it is only archived if its VM can't go.
+	gone := s.OnDelete
+	s.OnDelete = func(context.Context, string) error { return errors.New("tart is stuck") }
+	if do("shed", delete("Shed")).Ok {
+		t.Error("said deleted when its VM stayed")
+	}
+	if sum, err := r.Summarize(ctx); err != nil || !sum.Archived {
+		t.Errorf("it isn't archived: %v", err)
+	}
+	s.OnDelete = gone
 	must("shed", delete("Shed"))
 	if _, err := s.Room("shed"); err == nil {
 		t.Error("it is still there")
 	}
-	if got := strings.Join(log, ", "); got != "start shed, stop shed, start shed, stop shed, delete shed" {
+	if got := strings.Join(log, ", "); got != "start shed, stop shed, start shed, stop shed, start shed, stop shed, stop shed, delete shed" {
 		t.Error(got)
 	}
 	now := time.Now()
