@@ -19,7 +19,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 
 ## This repository's workflow (decided 2026-12-17, changed 2026-12-20)
 
-Changes go straight to `main`, without pull requests, as one person works here with their agents. GitHub refuses rewriting or deleting `main`, and refuses pushes with a secret in them. Local hooks check every commit: `gitleaks` for secrets, `.local/denylist` for private terms, and `commit-msg` for supernova's commit format. See `AGENTS.md`. The cost: nothing on GitHub's side stops a change that breaks orchy, so the checks in `AGENTS.md` are the only guard; a release is made by hand, after them.
+Changes go straight to `main`, without pull requests, as one person works here with their agents. GitHub lets only the owner change `main`, by push or by merge: not others with write access, nor the apps installed in the organization. It lets nobody rewrite or delete it, and refuses pushes with a secret in them. Local hooks check every commit: `gitleaks` for secrets, `.local/denylist` for private terms, and `commit-msg` for supernova's commit format. See `AGENTS.md`. The cost: nothing on GitHub's side stops a change that breaks orchy, so the checks in `AGENTS.md` are the only guard; a release is made by hand, after them.
 
 ## Architecture (proposed)
 

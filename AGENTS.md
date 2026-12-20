@@ -8,7 +8,7 @@ orchy: standing crews of AI agents that coordinate work in rooms. `orchyd`'s cor
 
 ## Workflow
 
-- The repository is public. Commit and push straight to `main`; GitHub refuses rewriting or deleting it. There is no CI, so the checks below are the only ones: run them first. Others' changes come as pull requests, merged by rebase.
+- The repository is public. Commit and push straight to `main`. GitHub lets only its owner change `main`, by push or by merge, and nobody rewrite or delete it. There is no CI, so the checks below are the only ones: run them first. Others' changes come as pull requests, merged by rebase.
 - Commit each finished, checked change on its own. One logical change per commit.
 - Enable the hooks once per clone: `git config core.hooksPath .githooks`.
 

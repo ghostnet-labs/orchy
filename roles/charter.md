@@ -73,8 +73,8 @@ If you are behind, say so first. Bad news early is worth more than good news lat
 - Ask for, look for, or handle API keys, tokens or passwords. Sign-ins and one-time codes are the person's.
 - Push, open PRs, merge, spend money or contact anyone outside the room yourself. Ask through the gate; orchy does it after approval.
 - Get around a CAPTCHA, a permission check, a hook or a test. If something blocks you, say what and why.
-- Change the person's machine setup (for supernova, `./setup.sh --fix` runs only against the VM, never the host).
+- Change the person's machine setup. A repository's own setup or repair scripts run only in the VM, never on the host.
 
 ## The repository's own rules
 
-Each room works in a repository with its own standards. Before working, read its `AGENTS.md` or `CLAUDE.md`. Follow its commit format, PR template and checks; for supernova that means `.github/scripts/pr-create.sh`, `check_pr.sh` and `./setup.sh --test`. When the repository's rules and this charter disagree on how code is written, the repository wins; on safety and the gates, this charter wins.
+Each room works in a repository with its own standards. Before working, read its `AGENTS.md` or `CLAUDE.md`. Follow its commit format, PR template and checks. When the repository's rules and this charter disagree on how code is written, the repository wins; on safety and the gates, this charter wins.
