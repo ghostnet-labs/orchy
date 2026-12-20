@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How orchy works</title>
+<meta name="claude:search" content="A visual guide to orchy, an app that runs a crew of AI agents on a Mac: a Director, an Engineer and a Reviewer that plan, code and review a goal while you watch and approve. It walks through one goal step by step, shows where each part runs (the Mac, a virtual machine, Anthropic, GitHub), and covers talking to a room, spending limits, other devices and everyday commands. Dark, technical look like a product tour or explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F3F1EA,#0A0B0D);--deep:light-dark(#EAE6DB,#07080A);--panel:light-dark(#FBFAF6,#111317);--chip:light-dark(#EEEBE2,#16191E);
+--line:light-dark(#DAD5C8,#1E2228);--strong:light-dark(#C9C3B3,#2C3139);
+--ink:light-dark(#1A1915,#E6E8EB);--ink2:light-dark(#33312A,#C9CED6);--ink3:light-dark(#4E4A40,#9BA1AB);
+--acc:light-dark(#2447D6,#D4FF3F);--on:light-dark(#fff,#0A0B0D);
+--you:light-dark(#A65300,#FFB224);--mor:light-dark(#6A43D6,#B79CFF);--kai:light-dark(#2B7A3B,#4CE0B3);--row:light-dark(#B8255A,#FF5C8A);--qui:light-dark(#0B6E80,#5CC8FF);
+--sans:"Geist",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5.2vw,52px);line-height:1.05;letter-spacing:-.035em;font-weight:600;margin:0 0 18px;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.08;letter-spacing:-.03em;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px;font-weight:600;letter-spacing:-.01em}
+p{margin:0 0 12px;color:var(--ink2);max-width:66ch}
+.lede{font-size:18px;color:var(--ink2)}
+code,.m{font-family:var(--mono);font-size:.92em}
+code{background:var(--chip);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+a{color:var(--acc)}
+nav.scroll{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);white-space:nowrap}
+nav a{color:var(--ink3);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px}
+nav a:hover,nav a:focus-visible{color:var(--ink);background:var(--chip);outline:none}
+nav b{flex:none;color:var(--ink);padding:8px 12px 8px 0;font-weight:600;display:flex;gap:8px;align-items:center}
+@media(max-width:900px){nav.scroll{position:static}}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.shot{margin:0}
+.shot img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--strong);box-shadow:0 30px 60px -30px rgb(0 0 0 / .55)}
+.shot figcaption{font-size:13px;color:var(--ink3);margin-top:10px}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.facts span{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--ink2)}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+.alt{background:var(--deep);border-block:1px solid var(--line)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+/* the goal walkthrough */
+.flow{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,5fr);gap:20px;margin-top:26px}
+@media(max-width:900px){.flow{grid-template-columns:1fr}}
+.stage{padding:16px}
+.stage svg{width:100%;height:auto;display:block;min-width:560px}
+.stage .wrapx{margin-inline:-4px}
+.st{opacity:.35;transition:opacity .35s}
+.st.on,.st.done{opacity:1}
+.st.on .ring{stroke-width:4}
+.lk{stroke:var(--strong);stroke-width:2;fill:none;transition:stroke .35s}
+.lk.on{stroke:var(--acc);stroke-width:3}
+.lk.done{stroke:var(--ink3)}
+.lk.maybe{stroke:var(--acc);stroke-dasharray:5 5}
+button:disabled{opacity:.4;cursor:default;border-color:var(--strong)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font:500 15px var(--sans);min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--strong);background:var(--chip);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink3)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.steps button{width:100%;text-align:left;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:12px 14px;min-height:0;border-color:var(--line);background:var(--panel)}
+.steps button i{font:600 13px var(--mono);font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--strong);color:var(--ink3)}
+.steps button b{display:block;font-weight:600}
+.steps button span{display:none;color:var(--ink2);font-size:15px;font-weight:400;margin-top:4px}
+.steps button.on{border-color:var(--acc)}
+.steps button.on i{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.steps button.on span{display:block}
+.steps button.done i{background:var(--ink3);border-color:var(--ink3);color:var(--bg)}
+.log{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:var(--deep);border:1px solid var(--line);font:13.5px/1.5 var(--mono);color:var(--ink2);min-height:68px}
+.log b{font-weight:500}
+.result{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:20px}
+.result div{padding:16px 18px}
+.big{font:600 clamp(28px,3.6vw,40px)/1 var(--sans);letter-spacing:-.03em;display:block;margin-bottom:6px}
+.result small{color:var(--ink3);font-size:14px}
+/* crew */
+.crew{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:24px}
+.who{padding:20px;display:grid;gap:10px;align-content:start}
+.who header{display:flex;gap:12px;align-items:center}
+.av{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:600 19px var(--sans);color:var(--on)}
+.who header b{display:block;font-size:19px}
+.who header small{color:var(--ink3);font-size:14px}
+.who p{margin:0;font-size:15.5px}
+.who ul{margin:0;padding-left:18px;color:var(--ink2);font-size:15px}
+.tag{font:13px var(--mono);color:var(--ink3)}
+/* where it runs */
+.map svg{width:100%;height:auto;display:block;font-family:var(--sans)}
+.map{padding:clamp(10px,2vw,22px);margin-top:24px}
+.wrapx{overflow-x:auto}
+.wrapx svg{min-width:640px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
+.notes div{padding:16px 18px;font-size:15px;color:var(--ink2)}
+.notes b{color:var(--ink);display:block;margin-bottom:4px}
+/* talk */
+.talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:24px}
+.talk div{padding:20px}
+.msg{margin:12px 0 10px;padding:10px 12px;border-radius:10px;background:var(--deep);border:1px solid var(--line);font:14px/1.45 var(--mono);color:var(--ink)}
+.talk p{font-size:15px;margin:0}
+.pill{display:inline-block;font:600 13px var(--mono);padding:3px 10px;border-radius:6px;background:var(--chip);border:1px solid var(--strong)}
+/* control */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:24px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.gates{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gates li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;font-size:15.5px}
+.gates li::before{content:"";flex:none;width:10px;height:10px;margin-top:7px;border-radius:3px;background:var(--acc)}
+.bars{display:grid;gap:14px}
+.bar{display:grid;gap:6px}
+.bar div{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.bar div span{color:var(--ink3);font-family:var(--mono);font-size:14px;text-align:right}
+.bar i{display:block;height:10px;border-radius:6px;background:var(--chip);overflow:hidden}
+.bar i b{display:block;height:100%;border-radius:6px;background:var(--acc)}
+.bar:has(i)+.bar:not(:has(i)){border-top:1px solid var(--line);padding-top:14px}
+.scale{font-size:13px;color:var(--ink3);margin:0}
+/* cost */
+.spend{display:grid;gap:18px;margin-top:22px}
+.goal{padding:18px 20px}
+.goal header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.goal header b{font-size:16px}
+.goal header span{font-family:var(--mono);color:var(--ink3);font-size:14px}
+.split{display:flex;height:26px;border-radius:8px;overflow:hidden;gap:2px}
+.split b{display:block}
+.who-paid{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;font:14px var(--mono)}
+/* devices */
+.devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:24px}
+.devs div{padding:20px}
+.devs svg{width:64px;height:48px;display:block;margin-bottom:12px;color:var(--ink)}
+.devs p{font-size:15px;margin:0}
+/* commands */
+.cmds{margin-top:22px;overflow:hidden}
+.cmds header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}
+.cmds header span{color:var(--ink3);font-size:14px}
+pre{margin:0;padding:16px 18px;font:14px/1.7 var(--mono);color:var(--ink);overflow-x:auto}
+pre em{font-style:normal;color:var(--ink3)}
+.install{margin-top:14px}
+footer.band{padding-block:28px;color:var(--ink3);font-size:14px;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.st,.lk{transition:none}}
+</style>
+</head>
+<body>
+<nav class="scroll" aria-label="Sections">
+  <b><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3.4" fill="var(--acc)"/></svg>orchy</b>
+  <a href="#goal">One goal</a><a href="#crew">The crew</a><a href="#where">Where it runs</a><a href="#talk">Talking to it</a><a href="#control">Your control</a><a href="#cost">Cost</a><a href="#devices">Devices</a><a href="#use">Everyday use</a>
+</nav>
+
+<header class="band">
+  <div class="in hero">
+    <div>
+      <h1>A crew of AI agents works on your code. You watch, steer and approve.</h1>
+      <p class="lede">orchy runs on your Mac in the background. You give a room a goal in plain words. A Director plans it, an Engineer builds it inside a virtual machine, a Reviewer checks it, and nothing leaves your Mac until you say yes.</p>
+      <div class="facts"><span>Runs while the app is closed</span><span>Every step and dollar shown</span><span>Pull requests only on your approval</span></div>
+    </div>
+    <figure class="shot">
+      <img src="room.png" width="2160" height="1350" alt="An orchy room: crew progress, tasks, queue and spend on the left; a timeline of the crew and the room's conversation in the middle; on the right, a card asking to open a pull request, and the Engineer's live run.">
+      <figcaption>A room in the middle of a goal. The Director waits on you to approve a pull request while the Engineer starts the next task.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band alt" id="goal">
+  <div class="in">
+    <h2>One goal, from your words to a merged pull request</h2>
+    <p>Take a small goal: add a <code>--json</code> option to a project's <code>export</code> command. Step through what happens, or press Play. The names are the default crew's; you can rename them.</p>
+    <div class="flow">
+      <div class="panel stage">
+        <div class="wrapx"><svg viewBox="0 0 940 300" role="img" aria-label="The path of a goal: you, Morgan the Director, then Kai and Rowan inside the room's virtual machine, then a card for you, then GitHub.">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+          <rect x="318" y="58" width="334" height="186" rx="18" fill="var(--deep)" stroke="var(--strong)" stroke-dasharray="6 6"/>
+          <text x="334" y="84" font-size="14" fill="var(--ink3)">Room's virtual machine</text>
+          <text x="485" y="272" font-size="12.5" fill="var(--ink3)" text-anchor="middle">its own branch · no keys · your Mac out of reach</text>
+          <g style="color:var(--ink3)">
+            <path id="l1" class="lk" d="M112 150H178" marker-end="url(#ah)"/>
+            <path id="l2" class="lk" d="M262 150H364" marker-end="url(#ah)"/>
+            <path id="l3" class="lk" d="M446 150H522" marker-end="url(#ah)"/>
+            <path id="l3b" class="lk" d="M556 190C536 214 454 214 434 190" marker-end="url(#ah)"/>
+            <path id="l4" class="lk" d="M606 150H708" marker-end="url(#ah)"/>
+            <path id="l5" class="lk" d="M792 150H850" marker-end="url(#ah)"/>
+          </g>
+          <text x="485" y="234" font-size="12" fill="var(--ink3)" text-anchor="middle" id="sendback" opacity="0">or sent back, with evidence</text>
+          <g id="s0" class="st"><circle class="ring" cx="70" cy="150" r="40" fill="var(--panel)" stroke="var(--you)" stroke-width="2.5"/><text x="70" y="157" text-anchor="middle" font-size="18" font-weight="600" fill="var(--you)">You</text><text x="70" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">a goal</text></g>
+          <g id="s1" class="st"><circle class="ring" cx="220" cy="150" r="40" fill="var(--panel)" stroke="var(--mor)" stroke-width="2.5"/><text x="220" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--mor)">M</text><text x="220" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">Morgan plans</text></g>
+          <g id="s2" class="st"><circle class="ring" cx="405" cy="150" r="40" fill="var(--panel)" stroke="var(--kai)" stroke-width="2.5"/><text x="405" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--kai)">K</text><text x="405" y="114" text-anchor="middle" font-size="13" fill="var(--ink3)">Kai builds</text></g>
+          <g id="s3" class="st"><circle class="ring" cx="564" cy="150" r="40" fill="var(--panel)" stroke="var(--row)" stroke-width="2.5"/><text x="564" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--row)">R</text><text x="564" y="114" text-anchor="middle" font-size="13" fill="var(--ink3)">Rowan reviews</text></g>
+          <g id="s4" class="st"><rect class="ring" x="712" y="112" width="80" height="76" rx="12" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.5"/><text x="752" y="146" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Needs</text><text x="752" y="164" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">you</text><text x="752" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">a card</text></g>
+          <g id="s5" class="st"><circle class="ring" cx="892" cy="150" r="40" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/><path d="M892 128a22 22 0 0 0-7 42.9c1.1.2 1.5-.5 1.5-1v-3.8c-6.1 1.3-7.4-2.6-7.4-2.6-1-2.5-2.4-3.2-2.4-3.2-2-1.4.2-1.3.2-1.3 2.2.1 3.4 2.3 3.4 2.3 2 3.4 5.2 2.4 6.5 1.8.2-1.4.8-2.4 1.4-3-4.9-.5-10-2.4-10-10.8 0-2.4.9-4.4 2.3-5.9-.2-.6-1-2.8.2-5.8 0 0 1.8-.6 6 2.2a20.7 20.7 0 0 1 11 0c4.2-2.8 6-2.2 6-2.2 1.2 3 .4 5.2.2 5.8 1.4 1.5 2.3 3.5 2.3 5.9 0 8.4-5.1 10.3-10 10.8.8.7 1.5 2 1.5 4.1v6c0 .6.4 1.3 1.5 1A22 22 0 0 0 892 128z" fill="var(--ink)"/><text x="892" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">GitHub</text></g>
+        </svg></div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <div class="ctl"><button id="prev">Back</button><button id="play" class="go">Play</button><button id="next">Next</button></div>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </div>
+    <div class="result">
+      <div class="panel"><span class="big">10–20 min</span><small>for a small fix, from your message to a reviewed commit</small></div>
+      <div class="panel"><span class="big">$0.60–2</span><small>for the whole crew, paid by use</small></div>
+      <div class="panel"><span class="big">1 click</span><small>from you, to open the pull request</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="crew">
+  <div class="in">
+    <h2>The crew: each member has a name, a job and a model</h2>
+    <p>A new room for a repository starts with a Director, an Engineer and a Reviewer. The crew decides how to do the work. You decide what they work on, what it may cost, and anything that leaves the room. You can rename, add, remove or re-model anyone while the room runs.</p>
+    <div class="crew">
+      <article class="panel who"><header><span class="av" style="background:var(--mor)">M</span><div><b>Morgan</b><small>Director</small></div></header>
+        <p>Turns your ask into a goal, splits it into tasks with acceptance criteria, assigns them, and chases what's stuck. The only one who messages you unprompted.</p>
+        <ul><li>Answers your questions in the room</li><li>Raises a card when something needs you</li><li>Never does long work itself, so it stays quick</li></ul>
+        <span class="tag">Claude Opus · medium effort</span></article>
+      <article class="panel who"><header><span class="av" style="background:var(--kai)">K</span><div><b>Kai</b><small>Engineer</small></div></header>
+        <p>Writes the code on the task's own branch, inside the room's virtual machine, with a full coding tool: it edits files, installs what it needs and runs the tests.</p>
+        <ul><li>Fixes what breaks and proves it with a check</li><li>Asks a peer before asking you</li><li>Parks unrelated bugs on a Noticed list</li></ul>
+        <span class="tag">Claude Opus · high effort</span></article>
+      <article class="panel who"><header><span class="av" style="background:var(--row)">R</span><div><b>Rowan</b><small>Reviewer</small></div></header>
+        <p>Checks the change against the task's criteria in a clean checkout, runs the tests again, and passes it or sends it back with evidence.</p>
+        <ul><li>Reviews only what the task changed</li><li>Can run on another company's model, to catch other mistakes</li></ul>
+        <span class="tag">Claude Opus · high effort</span></article>
+      <article class="panel who"><header><span class="av" style="background:var(--qui)">Q</span><div><b>Quinn</b><small>Tech Lead, when needed</small></div></header>
+        <p>Plans the tasks Morgan finds hard, writes their contracts and unblocks Kai. Joins a room for bigger or riskier goals, and stays out of small ones to save cost.</p>
+        <ul><li>Re-plans a task that runs over budget</li><li>Approves edits to files outside the plan</li></ul>
+        <span class="tag">Claude Opus · high effort</span></article>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="where">
+  <div class="in">
+    <h2>Where each part runs: the agents' hands are boxed in</h2>
+    <p>orchy itself and the crew's conversation live on your Mac. Everything an agent does with its hands, from editing files to running tests, happens in the room's virtual machine. The thinking happens at Anthropic.</p>
+    <div class="panel map wrapx">
+      <svg viewBox="0 0 980 430" role="img" aria-label="Your Mac runs orchyd, which holds the chat, tasks, budgets and your key. The room's virtual machine does the coding and reaches only orchyd. orchyd calls Anthropic with the real key, pushes to GitHub only after you approve, and your other devices reach it over Tailscale.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect x="20" y="20" width="560" height="390" rx="20" fill="none" stroke="var(--strong)" stroke-width="2"/>
+        <text x="40" y="48" font-size="17" font-weight="600" fill="var(--ink)">Your Mac</text>
+        <rect x="40" y="62" width="250" height="264" rx="14" fill="var(--panel)" stroke="var(--acc)" stroke-width="2"/>
+        <text x="60" y="102" font-size="16" font-weight="600" fill="var(--ink)">orchy (orchyd)</text>
+        <g font-size="14" fill="var(--ink2)"><text x="60" y="134">The crew's chat and tasks</text><text x="60" y="162">The room's full record</text><text x="60" y="190">Budgets and the kill switch</text><text x="60" y="218">Your API key, in the Keychain</text><text x="60" y="246">Your GitHub sign-in</text><text x="60" y="274">Web page, app, notifications</text></g>
+        <text x="60" y="304" font-size="12.5" fill="var(--ink3)">runs in the background from login</text>
+        <rect x="350" y="118" width="210" height="172" rx="14" fill="var(--deep)" stroke="var(--strong)" stroke-dasharray="6 6" stroke-width="2"/>
+        <text x="370" y="148" font-size="16" font-weight="600" fill="var(--ink)">Room's VM</text>
+        <g font-size="14" fill="var(--ink2)"><text x="370" y="178">Kai's coding tool</text><text x="370" y="202">A checkout per task</text><text x="370" y="226">Tests and builds</text><text x="370" y="250">Rowan's clean checkout</text><text x="370" y="274">A fake key only</text></g>
+        <g style="color:var(--ink3)" stroke="currentColor" stroke-width="2" fill="none">
+          <path d="M292 200H346" marker-end="url(#ar)" marker-start="url(#ar)"/>
+          <path d="M292 92H718" marker-end="url(#ar)"/>
+          <path d="M292 312H718" marker-end="url(#ar)" stroke="var(--acc)" stroke-width="2.5"/>
+          <path d="M722 388H165V328" marker-end="url(#ar)"/>
+        </g>
+        <text x="319" y="192" font-size="12" fill="var(--ink3)" text-anchor="middle">steps</text>
+        <text x="320" y="82" font-size="13" fill="var(--ink3)">every model call, with the real key</text>
+        <text x="320" y="304" font-size="13" fill="var(--ink)">push, only after you approve</text>
+        <text x="300" y="380" font-size="13" fill="var(--ink3)">over Tailscale, your login only</text>
+        <rect x="724" y="60" width="236" height="96" rx="14" fill="var(--panel)" stroke="var(--strong)"/>
+        <text x="744" y="96" font-size="16" font-weight="600" fill="var(--ink)">Anthropic</text>
+        <text x="744" y="124" font-size="14" fill="var(--ink2)">Claude does the thinking</text>
+        <rect x="724" y="266" width="236" height="90" rx="14" fill="var(--panel)" stroke="var(--strong)"/>
+        <text x="744" y="300" font-size="16" font-weight="600" fill="var(--ink)">GitHub</text>
+        <text x="744" y="328" font-size="14" fill="var(--ink2)">Pull requests, auto-merge</text>
+        <rect x="724" y="364" width="236" height="50" rx="14" fill="var(--panel)" stroke="var(--strong)"/>
+        <text x="744" y="394" font-size="15" font-weight="600" fill="var(--ink)">Other Macs and phone</text>
+      </svg>
+    </div>
+    <div class="notes">
+      <div class="panel"><b>Your key never enters a VM</b>The VM's coding tool gets a placeholder. orchy swaps in the real key on the way out and counts every token.</div>
+      <div class="panel"><b>The VM can't publish</b>It has no GitHub login. orchy pushes a branch and opens the pull request only for a card you approved.</div>
+      <div class="panel"><b>Your own checkout is untouched</b>The crew works on a branch of its own, in its own copy, until a pull request merges.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="talk">
+  <div class="in">
+    <h2>Talking to a room: three kinds of message</h2>
+    <p>The room never blocks you. Pick a kind at the bottom of the room, or let Morgan sort it. @mention anyone to talk to them directly.</p>
+    <div class="talk">
+      <div class="panel"><span class="pill">Ask</span><div class="msg">@kai why did the login test fail?</div><p>A question. Someone answers, and the work carries on unchanged.</p></div>
+      <div class="panel"><span class="pill">Queue</span><div class="msg">export --csv drops the last row. Fix it and add a test.</div><p>New work. It goes on the room's Queue, and the crew starts it when the current goal is done. Mark it urgent to jump the line.</p></div>
+      <div class="panel"><span class="pill">Steer</span><div class="msg">Keep the old flag working too.</div><p>About the work under way. The working agent reads it at its next safe point and adjusts, or stops if you say so.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="control">
+  <div class="in">
+    <h2>You stay in control: gates for anything that leaves, limits on spending</h2>
+    <div class="two">
+      <div>
+        <h3>Only you can approve</h3>
+        <p>These come to you as a card in the room and a notification, with what was found, what was tried and a recommendation. Nothing is ever approved automatically.</p>
+        <ul class="gates">
+          <li class="panel">Opening a pull request, pushing or merging</li>
+          <li class="panel">Spending past a budget</li>
+          <li class="panel">Deleting anything, or anything outward-facing</li>
+          <li class="panel">New goals, their order, and who is on the crew</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Limits that stop the spending</h3>
+        <p>Each has a default you can change per room. When one is reached, the work stops and you're told why.</p>
+        <div class="bars" id="limits"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="cost">
+  <div class="in">
+    <h2>What it costs: under two dollars for a small fix</h2>
+    <p>Agents are paid by use, with an Anthropic API key you give orchy, not a Claude subscription. Each room shows what every goal, agent and model cost. An idle or paused crew costs nothing. Two examples of small goals:</p>
+    <div class="spend" id="goals"></div>
+    <p style="margin-top:18px">The Engineer costs the most, because it reads and writes the code. A goal that is sent back for another round costs more, and a bigger goal more again. To be safe, set a monthly limit for the key in the Anthropic Console as well as orchy's own caps.</p>
+  </div>
+</section>
+
+<section class="band alt" id="devices">
+  <div class="in">
+    <h2>One Mac runs the rooms. Your other devices join it.</h2>
+    <div class="devs">
+      <div class="panel"><svg viewBox="0 0 64 48" aria-hidden="true"><rect x="10" y="6" width="44" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="18" y="40" width="28" height="5" rx="2" fill="var(--acc)"/></svg><h3>The Mac with the rooms</h3><p>Runs orchy and every crew. It keeps running with the app closed, and starts again when you log in.</p></div>
+      <div class="panel"><svg viewBox="0 0 64 48" aria-hidden="true"><rect x="12" y="8" width="40" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M4 40h56" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><h3>Your other Macs</h3><p>Install orchy and its setup page finds the first Mac. They get the same app, notifications and commands, and each keeps copies of your rooms.</p></div>
+      <div class="panel"><svg viewBox="0 0 64 48" aria-hidden="true"><rect x="22" y="3" width="20" height="42" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="38" r="2.5" fill="var(--acc)"/></svg><h3>Your iPhone</h3><p>Open orchy from the Home Screen. Cards arrive as notifications, and approving one needs Face ID.</p></div>
+      <div class="panel"><svg viewBox="0 0 64 48" aria-hidden="true"><path d="M14 36c-7 0-10-5-10-10s4-10 10-10c2-6 8-10 14-10 8 0 14 6 15 13 7 0 13 4 13 11s-5 9-11 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M26 34l6 6 10-12" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>If a Mac is lost</h3><p>A new Mac can take the rooms over, from the old one or from a copy another Mac kept. Choose "Bring my rooms here" in setup.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="use">
+  <div class="in">
+    <h2>Everyday use</h2>
+    <p>Most days you never open Terminal: you answer cards and add work in the room, on the Mac or your phone. These are for when you want them.</p>
+    <div class="panel cmds">
+      <header><span>In Terminal</span><button data-copy="cmds">Copy</button></header>
+<pre id="cmds">orchy --status                        <em># how every room is</em>
+orchy pause                           <em># stop every crew and the spending</em>
+orchy resume                          <em># carry on</em>
+orchy queue my-app add "Update Go"    <em># work for later</em>
+orchy-tui                             <em># the rooms in your terminal</em>
+orchy --install                       <em># update orchy</em></pre>
+    </div>
+    <div class="panel cmds install">
+      <header><span>Install on a new Mac</span><button data-copy="inst">Copy</button></header>
+<pre id="inst">curl -fsSL https://raw.githubusercontent.com/ghostnet-labs/orchy/main/bootstrap.sh | bash</pre>
+    </div>
+    <p style="margin-top:14px">It opens a setup page that walks through your key, the virtual machines, GitHub and your other devices. <a href="https://github.com/ghostnet-labs/orchy">orchy on GitHub</a></p>
+  </div>
+</section>
+
+<footer class="band"><div class="in">Times and costs are typical of small goals on Claude Opus; yours depend on the goal, the project and the models you pick. The walkthrough's messages are examples. Limits show orchy's defaults for a new room.</div></footer>
+
+<script>
+{
+const steps=[
+ {t:"You set a goal",d:"In plain words, from the room or your phone. It goes on the Queue.",who:"You",c:"--you",log:"Add a --json option to the export command, with a test."},
+ {t:"Morgan plans it",d:"Splits it into tasks, writes what done means and an estimate, and hands them out.",who:"Morgan",c:"--mor",log:"T-1 add --json to export. Done when it prints valid JSON, a test covers it and the suite passes."},
+ {t:"Kai builds it in the VM",d:"On the task's own branch, with a full coding tool. It runs the project's tests.",who:"Kai",c:"--kai",log:"Added --json and a test for it. The whole suite passes. Ready for review."},
+ {t:"Rowan reviews it",d:"In a clean checkout, against the criteria. It runs the tests again, and sends work back with evidence if needed.",who:"Rowan",c:"--row",log:"Passed T-1 against its criteria. The suite passes in a clean checkout."},
+ {t:"A card comes to you",d:"With the exact title and description of the pull request, what was checked, and what it cost. Also as a notification.",who:"Morgan",c:"--mor",log:"Open the pull request \u201cfeat(export): add a --json option\u201d?"},
+ {t:"You approve, orchy publishes",d:"orchy pushes the branch, opens the pull request with auto-merge, and follows its checks until it merges.",who:"You",c:"--you",log:"Approved. The pull request opened, its checks passed, and it merged."}
+];
+const ids=["s0","s1","s2","s3","s4","s5"],links=["l1","l2","l3","l4","l5"],lit=[[],[0],[1],[2],[3],[4]];
+const $=i=>document.getElementById(i);
+const list=$("steps"),log=$("log");
+list.innerHTML=steps.map((s,i)=>`<li><button data-i="${i}"><i>${i+1}</i><div><b>${s.t}</b><span>${s.d}</span></div></button></li>`).join("");
+let at=0,timer=null;
+const show=n=>{
+  at=Math.max(0,Math.min(steps.length-1,n));
+  $("prev").disabled=at===0;$("next").disabled=at===steps.length-1;
+  ids.forEach((id,i)=>{$(id).classList.toggle("on",i===at||(at===5&&i===4));$(id).classList.toggle("done",i<at)});
+  links.forEach((id,i)=>{const on=lit[at].includes(i);$(id).classList.toggle("on",on);$(id).classList.toggle("done",!on&&i<at-1)});
+  $("l3b").classList.toggle("maybe",at===3);$("sendback").setAttribute("opacity",at===3?1:0);
+  list.querySelectorAll("button").forEach((b,i)=>{b.classList.toggle("on",i===at);b.classList.toggle("done",i<at)});
+  const wrap=document.querySelector("#goal .wrapx");
+  if(wrap.scrollWidth>wrap.clientWidth){const n=$(ids[at]).getBoundingClientRect(),w=wrap.getBoundingClientRect();wrap.scrollBy({left:n.left+n.width/2-(w.left+w.width/2),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}
+  const s=steps[at];log.innerHTML=`<b style="color:var(${s.c})">${s.who}</b> ${s.log.replace(/&/g,"&amp;").replace(/</g,"&lt;")}`;
+};
+const stop=()=>{clearInterval(timer);timer=null;$("play").textContent="Play"};
+$("prev").onclick=()=>{stop();show(at-1)};
+$("next").onclick=()=>{stop();show(at+1)};
+$("play").onclick=()=>{if(timer)return stop();$("play").textContent="Pause";if(at===steps.length-1)show(0);timer=setInterval(()=>at===steps.length-1?stop():show(at+1),2600)};
+list.onclick=e=>{const b=e.target.closest("button");if(b){stop();show(+b.dataset.i)}};
+addEventListener("keydown",e=>{if(e.target.closest("input,textarea"))return;if(e.key==="ArrowRight"&&document.activeElement.closest("#goal")){stop();show(at+1)}if(e.key==="ArrowLeft"&&document.activeElement.closest("#goal")){stop();show(at-1)}});
+show(0);
+
+// Money limits drawn to scale against the $20 daily cap, for a goal of two tasks estimated at $2 and $1.
+const limits=[["Room's daily spending cap","$20 a day",20],["A goal's budget","its tasks + 25%: $3.75",3.75],["A task's budget","1.5\u00d7 its estimate: $3",3],["Fix attempts per problem","3, then a peer"],["Agent-to-agent replies without progress","8, then Morgan steps in"]];
+$("limits").innerHTML=limits.map(([a,b,v])=>`<div class="bar"><div>${a}<span>${b}</span></div>${v?`<i><b style="width:${v/20*100}%"></b></i>`:""}</div>`).join("")+`<p class="scale">Bars to scale, for a goal of two tasks estimated at $2 and $1.</p>`;
+
+const goals=[{t:"A small fix, passed first time",m:"about 13 min · $1.34",p:[["Kai",.95,"--kai"],["Rowan",.25,"--row"],["Morgan",.14,"--mor"]]},{t:"A small change, sent back once",m:"about 21 min · $2.05",p:[["Whole crew",2.05,"--ink3"]]}];
+const max=2.05;
+$("goals").innerHTML=goals.map(g=>`<div class="panel goal"><header><b>${g.t}</b><span>${g.m}</span></header><div class="split" style="width:${(g.p.reduce((s,x)=>s+x[1],0)/max*100).toFixed(1)}%">${g.p.map(([n,v,c])=>`<b style="flex:${v};background:var(${c})"></b>`).join("")}</div><p class="who-paid">${g.p.map(([n,v,c])=>`<span style="color:var(${c})">${n} $${v.toFixed(2)}</span>`).join("")}</p></div>`).join("");
+
+document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent.replace(/ +#.*$/gm,""));b.textContent="Copied"}catch{b.textContent="Select and copy"}setTimeout(()=>b.textContent="Copy",1800)});
+}
+</script>
+</body>
+</html>

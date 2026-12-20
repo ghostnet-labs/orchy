@@ -1,5 +1,7 @@
 # Orchy UI mockups
 
+`how-orchy-works.html` is the visual guide for new users: one goal step by step, the crew, where each part runs, limits, cost and devices. It is plain HTML and opens in any browser. Keep it in step with the README when defaults or the crew change.
+
 Design-canvas sources for the orchy UI, kept for reference. They were drawn in a claude.ai artifact and need its runtime to render, so a browser shows them only in part.
 
 - `MCStageLive.dc.html`: **the chosen design**, Mission control D (Stage with a live run panel).

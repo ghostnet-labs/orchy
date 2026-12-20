@@ -8,6 +8,8 @@ You say what you want. Morgan, the Director, splits it into tasks. Kai, the Engi
 
 One Mac runs the rooms. Your other Macs and your phone can open them from anywhere, over your own Tailscale network.
 
+For a visual tour, with one goal you can step through, open [design/how-orchy-works.html](design/how-orchy-works.html) in a browser after cloning.
+
 ## What you need
 
 - A Mac with Apple silicon. Rooms that work on code need macOS 26 or later; the rest works from macOS 14.
