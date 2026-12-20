@@ -24,6 +24,12 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	if !ok {
 		t.Skip("set ORCHY_VM=linux or macos to boot a real VM")
 	}
+	if image := os.Getenv("ORCHY_IMAGE"); image != "" { // one just built, before it takes the usual one's place
+		was := Golden[kind]
+		Golden[kind] = image
+		defer func() { Golden[kind] = was }()
+	}
+
 	src := t.TempDir()
 	sh(t, src, `git init -q -b main; echo one > a.txt; git add .; git commit -qm "feat: start"`)
 	var asked []string

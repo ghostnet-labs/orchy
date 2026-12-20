@@ -214,7 +214,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux, post func(path, where string, d
 	here("/api/setup/brief", func(r *http.Request) (any, error) {
 		rooms, err := s.real()
 		_, undone := os.Stat(s.file("setup.json"))
-		return map[string]any{"needed": len(rooms) == 0 && undone != nil && s.Moved == nil, "moved": s.Moved}, err
+		// Rooms that came from another Mac still lack its keys and repositories.
+		_, own := os.Stat(s.file("repos.json"))
+		return map[string]any{"needed": undone != nil && (len(rooms) == 0 || own == nil) && s.Moved == nil, "moved": s.Moved}, err
 	})
 	here("/api/setup/found", func(r *http.Request) (any, error) { return s.found(r.Context()) })
 	post("/api/setup/{do}", "mac", func(r *http.Request, body []byte) (any, error) {

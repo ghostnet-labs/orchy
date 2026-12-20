@@ -236,9 +236,9 @@ function Wizard() {
             <p>Your rooms work from these folders on this Mac.</p>
             <For each={s().repos}>{(r) => (
               <div class="su-mac"><div><b class="m">{r.path}</b><Progress part={r} ready="Here."><span class="m">{r.from || "It came from nowhere orchy knows"}</span></Progress></div>
-                <Show when={!r.ready && r.from}><button class="approve small" disabled={busy() || r.busy || !s().github.ready} onClick={() => run("clone", { path: r.path })}>Clone it</button></Show></div>
+                <Show when={!r.ready && r.from}><button class="approve small" disabled={busy() || r.busy} onClick={() => run("clone", { path: r.path })}>Clone it</button></Show></div>
             )}</For>
-            <Show when={!s().github.ready}><p class="hintline">Connect GitHub first.</p></Show>
+            <Show when={!s().github.ready}><p class="hintline">Private ones need GitHub connected first.</p></Show>
           </Match>
 
           <Match when={step()?.id === "devices"}>

@@ -39,9 +39,11 @@ func (s *setup) follows() {
 // opens orchy's own page, where the rest is set up.
 func (s *setup) place(from string) error {
 	s.build = func(to string) error { return os.CopyFS(to, os.DirFS(from)) }
+	s.wizard = s.of == nil
 	if err := s.install(true); err != nil {
 		return err
 	}
+	s.say("orchy is installed, and starts when you log in.")
 	s.pathHint()
 	if s.of != nil || s.open == nil {
 		return nil

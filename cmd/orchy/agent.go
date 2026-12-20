@@ -37,6 +37,7 @@ type setup struct {
 	home    string   // where the app reads which orchyd it is for, if not this Mac's
 	of      *url.URL // the orchyd on another Mac this one follows, if it does
 	out     io.Writer
+	wizard  bool                    // the page sets the rest up
 	release bool                    // built for others, not from a checkout on this Mac
 	in      io.Reader               // where the person answers; nil for their terminal
 	build   func(to string) error   // puts the programs in a folder
@@ -152,6 +153,9 @@ func (s *setup) fromCheckout(to string) error {
 	if _, err := exec.LookPath("cargo"); err != nil {
 		s.say("  Skipped orchy-tui, the terminal app: it needs Rust (brew install rustup).")
 		return nil
+	}
+	if home, err := os.UserHomeDir(); err == nil { // or it names this Mac's folders
+		os.Setenv("RUSTFLAGS", "--remap-path-prefix="+home+"=~")
 	}
 	if err := run("tui", "cargo", "build", "--release", "--quiet"); err != nil {
 		return err
@@ -319,6 +323,9 @@ func (s *setup) install(now bool) error {
 	}
 	for range 60 {
 		if _, err := s.rooms(); err == nil {
+			if s.wizard {
+				return nil // its page goes through the rest
+			}
 			if s.of == nil {
 				s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
 				s.missing()

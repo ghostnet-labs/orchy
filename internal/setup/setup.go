@@ -202,7 +202,7 @@ func (s *Setup) GetTools() {
 			`do shell script (item 1 of argv) with prompt "orchy needs your password once, to install the program that keeps its virtual machines off your network." with administrator privileges`,
 			"-e", "end run", "--", script).CombinedOutput()
 		if err != nil {
-			if strings.Contains(string(out), "-128") {
+			if strings.Contains(string(out), "-128") || len(out) == 0 {
 				return errors.New("The password window was closed, so Softnet isn't installed. Try again when you're ready.")
 			}
 			return fmt.Errorf("Softnet couldn't be installed: %s", strings.TrimSpace(string(out)))
@@ -499,8 +499,10 @@ func (s *Setup) Clone(path, from string) {
 		}
 		say(func(p *Part) { p.Doing = "cloning" })
 		c := exec.CommandContext(ctx, "git", "clone", "--quiet", "--", from, path)
-		if m := onGitHub.FindStringSubmatch(from); m != nil && s.find("gh") != "" { // with their sign-in, whatever the address was
+		if m := onGitHub.FindStringSubmatch(from); m != nil && s.GitHub().Ready { // with their sign-in, whatever the address was
 			c = exec.CommandContext(ctx, s.find("gh"), "repo", "clone", m[1], path, "--", "--quiet")
+		} else if m != nil { // a public one needs none, nor an SSH key this Mac lacks
+			c = exec.CommandContext(ctx, "git", "clone", "--quiet", "--", "https://github.com/"+m[1]+".git", path)
 		}
 		c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 		if out, err := c.CombinedOutput(); err != nil {
