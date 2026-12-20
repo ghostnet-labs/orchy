@@ -4,7 +4,9 @@ A standing crew of AI agents, each on its own model, that coordinate work in roo
 
 Each room has a crew and, usually, a repository. A Director takes your goals and splits them into tasks, an Engineer does them in a virtual machine that reaches nothing but orchy, and a Reviewer checks the result. You talk to them, see every step and what it costs, and approve anything that leaves your Mac, such as a pull request.
 
-One Mac runs the rooms. Your other Macs and your phone open them from anywhere.
+One Mac runs the rooms. Your other Macs and your phone open them from anywhere, over your own Tailscale network.
+
+Agents are paid for by use, on your own API key. Every room, goal and agent has a spending limit that stops it, $20 a day for a new room. Agents make mistakes: read what a card shows before you approve it.
 
 ## Get it
 
@@ -34,3 +36,9 @@ orchy --help
 ## How it is made
 
 [PLAN.md](PLAN.md) has the idea and every decision in order, [ROADMAP.md](ROADMAP.md) what is built, and [AGENTS.md](AGENTS.md) how to work on the code. UI mockups are in [design/](design/README.md).
+
+## Licence
+
+[MIT](LICENSE). Found a security problem? See [SECURITY.md](SECURITY.md).
+
+orchy downloads [Tart](https://github.com/openai/tart) and [Softnet](https://github.com/openai/softnet) for its virtual machines when you set them up; they come under their own licences. The licences of what is built into orchy are in the app, in `~/Applications/Orchy.app/Contents/Resources/Licenses.txt`.
