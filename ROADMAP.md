@@ -115,7 +115,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread
 - [x] Task board (todo, doing, review, blocked, done) and each task's own thread
 - [x] The room's views as tabs: Mission control, Crew, Settings (in place of a rail)
-- [x] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, work-in-progress limit, effort and context caps per role, needs-you reminder; seeded with PLAN's Default numbers
+- [x] Settings screen: keys, budgets, limits (hop, attempts, consults), heartbeat interval, needs-you reminder (effort and context caps are per member, in Crew); seeded with PLAN's Default numbers
 - [x] Mac notifications for needs-you, with a reminder, page open or not (phone in v0.5)
 - [x] Composer: Ask, Queue, Steer with hints, @mentions, slash commands, ⌘↵
 - [x] Making a room: name, repository and base branch, starting with you and Morgan
@@ -140,7 +140,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] TUI room view in Rust and Ratatui (design TUIStage, in `tui/`): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop (asks first), `tab` next run, footer keys (`P` pauses the room), `--no-motion` and `NO_COLOR`, 256-colour fallback for SSH, and layouts for 170, 100 and 80 columns
 - [x] TUI: `i` inspector, `C` crew editor with `+` to add a member; settings through `orchy crew`. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
 - [x] Crew graph on the web, under Crew progress once there are four agents
-- [x] Theme tokens file (`design/theme.json`) shared by the web CSS and the TUI colours
+- [x] Theme tokens file (`design/themes.json`) shared by the web CSS and the TUI colours
 
 ## v0.3 Many rooms
 
@@ -151,7 +151,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Single-room views linked to the fleet: room tabs, switcher, fleet totals, "waiting in other rooms" line; TUI `g0`–`g9`
 - [x] Global daily cap over room caps; rate limits held per provider for every room (room priority is below)
 - [x] Start a room with another room's crew and settings
-- [x] Pause, archive, restore and delete rooms independently; Pause all
+- [x] Pause, archive, restore and delete rooms independently, all from a room's own Settings; Pause all
 - [x] Archived rooms searched along with the rest, from ⌘K
 - [x] Governor queues macOS rooms beyond the two macOS VMs that can run at once
 - [x] Room priority reordered by drag (web) or `J`/`K` (TUI); the governor guarantees the top room a minimum share (for example 30 percent)
@@ -199,7 +199,6 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [ ] supernova's setup offers orchy
 - [x] The whole of orchy on another Mac: app, notifications, menu bar item, commands and terminal view, following the Mac with the rooms and updating from it
 - [x] Menu bar item in Swift showing what waits on you and each room's status; off until you turn it on in Settings
-- Skipped 2026-12-19, the person's decision: an install hook in supernova, which is public while orchy is private. A new Mac gets orchy with `orchy --install` instead
 
 ## v0.6 Rooms beyond code
 

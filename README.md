@@ -1,44 +1,77 @@
 # orchy
 
-A standing crew of AI agents, each on its own model, that coordinate work in rooms you can join, steer and leave running.
+Crews of AI agents that work on your projects on your own Mac, in rooms you can join, steer and leave running.
 
-Each room has a crew and, usually, a repository. A Director takes your goals and splits them into tasks, an Engineer does them in a virtual machine that reaches nothing but orchy, and a Reviewer checks the result. You talk to them, see every step and what it costs, and approve anything that leaves your Mac, such as a pull request.
+![A room in orchy: the crew's progress and tasks on the left, the conversation in the middle, and on the right a pull request waiting for approval](design/room.png)
 
-One Mac runs the rooms. Your other Macs and your phone open them from anywhere, over your own Tailscale network.
+You say what you want. Morgan, the Director, splits it into tasks. Kai, the Engineer, does them in a virtual machine that reaches nothing but orchy. Rowan, the Reviewer, checks the result. You see every step and what it costs, and nothing leaves your Mac, such as a pull request, until you approve it.
 
-Agents are paid for by use, on your own API key. Every room, goal and agent has a spending limit that stops it, $20 a day for a new room. Agents make mistakes: read what a card shows before you approve it.
+One Mac runs the rooms. Your other Macs and your phone can open them from anywhere, over your own Tailscale network.
 
-## Get it
+## What you need
 
-You need a Mac with Apple silicon (macOS 26 or later for rooms that work on code) and an Anthropic API key.
+- A Mac with Apple silicon. Rooms that work on code need macOS 26 or later; the rest works from macOS 14.
+- An [Anthropic API key](https://platform.claude.com/settings/keys). Agents are paid for by use, on your account: a small bug fix has cost between $0.60 and $2. Every room, goal and agent has a spending limit that stops it, $20 a day for a new room.
+- About 5 GB of disk for the Linux virtual machine. Projects that only build on a Mac need a macOS one, a 35 GB download.
 
-**The first Mac.** Run this in Terminal ([what it does](bootstrap.sh)):
+Optional: a GitHub account, for pull requests; [Tailscale](https://tailscale.com), for your phone and other Macs; an OpenAI key, for a Reviewer from another company than the Engineer.
+
+## Install it
+
+Run this in Terminal ([what it does](bootstrap.sh)):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ghostnet-labs/orchy/main/bootstrap.sh | bash
 ```
 
-It installs orchy and opens its setup in your browser, which goes through the rest one step at a time. Stop whenever you like; running it again goes on from there.
+It opens orchy in your browser, at http://127.0.0.1:7477, where the setup goes through the rest one step at a time: your key, the virtual machines, GitHub, your other devices. It asks for your Mac password once, to install what keeps the virtual machines off your network. Stop whenever you like; it goes on from there.
 
-**Another Mac, for the same rooms.** On the first one, open a room's Settings and find "Your phone and other computers". It has one command to run on the other Mac. That Mac then gets the same app, notifications, menu bar item and commands, updates itself, and keeps copies of your rooms.
+## Give a crew its first job
 
-**A new Mac in place of the first.** Run the same command on it and choose "Bring my rooms here". It takes them over from the old Mac, which then follows the new one. If the old one is gone, one of your other Macs puts its copy there.
+1. Make a room: give it a name and the folder of a git repository on your Mac, or its address on GitHub.
+2. At the bottom of the room, choose **Queue** and say what you want, in plain words: "`export --csv` drops the last row. Fix it and add a test." Start with something small that your tests cover.
+3. Watch, or leave. Morgan plans it and says what it should take. Use **Ask** for a question, and **Steer** to change work that is under way.
+4. When something needs you, a card comes up in the room, and as a notification. Read what it shows before you approve it: agents make mistakes.
 
-## Use it
+The crew never touches your own checkout. Its work is on a branch of its own until you approve a pull request for it.
+
+## Everyday commands
 
 ```sh
-orchy --status                 # how every room is
-orchy-tui                      # the rooms in your terminal
-orchy queue <room> add "…"     # work for later
+orchy --status                        # how every room is
+orchy pause                           # stop every crew, and the spending; orchy resume goes on
+orchy queue my-app add "Update Go"    # work for later
+orchy-tui                             # the rooms in your terminal
+orchy --install                       # update orchy
 orchy --help
 ```
 
+If your terminal can't find `orchy`, add this to `~/.zprofile` and open a new window: `export PATH="$HOME/.local/bin:$PATH"`.
+
+## More Macs
+
+- **Another Mac, for the same rooms.** On the first one, open a room's Settings and find "Your phone and other computers". It has one command to run on the other Mac, which then gets the same app, notifications and commands, updates itself, and keeps copies of your rooms.
+- **A new Mac in place of the first.** Install orchy on it and choose "Bring my rooms here". It takes them over from the old Mac. If that one is gone, another of your Macs puts its copy there.
+- **Only one Mac?** Nothing copies your rooms by itself then. `orchy backup <file>` does.
+
+## If something is wrong
+
+- **An agent doesn't answer.** The room says why when it stopped at a limit. Otherwise see `orchy --status`, and the log in `~/Library/Logs/orchy/orchyd.log`.
+- **Something in the setup didn't finish.** A room's Settings has "Open setup", which shows what is missing.
+- **It is a bug.** [Open an issue](https://github.com/ghostnet-labs/orchy/issues), without anything private from your rooms. For a security problem, see [SECURITY.md](SECURITY.md).
+
+## Remove it
+
+`orchy --uninstall` stops orchy and removes it. These stay until you delete them yourself:
+
+- your rooms, in `~/Library/Application Support/orchy`
+- the virtual machines: `tart list` shows them, and `tart delete <name>` deletes one
+- your key: `security delete-generic-password -s orchy-anthropic`
+
 ## How it is made
 
-[PLAN.md](PLAN.md) has the idea and every decision in order, [ROADMAP.md](ROADMAP.md) what is built, and [AGENTS.md](AGENTS.md) how to work on the code. UI mockups are in [design/](design/README.md).
+[AGENTS.md](AGENTS.md) is where to start working on the code, for people and agents alike. [PLAN.md](PLAN.md) says how orchy is meant to work and why, [LOG.md](LOG.md) has every decision in order, and [ROADMAP.md](ROADMAP.md) what is built. It is one person's project: suggestions are welcome, and may wait.
 
 ## Licence
 
-[MIT](LICENSE). Found a security problem? See [SECURITY.md](SECURITY.md).
-
-orchy downloads [Tart](https://github.com/openai/tart) and [Softnet](https://github.com/openai/softnet) for its virtual machines when you set them up; they come under their own licences. The licences of what is built into orchy are in the app, in `~/Applications/Orchy.app/Contents/Resources/Licenses.txt`.
+[MIT](LICENSE). orchy downloads [Tart](https://github.com/openai/tart) and [Softnet](https://github.com/openai/softnet) for its virtual machines when you set them up; they come under their own licences. The licences of what is built into orchy are in the app, in `~/Applications/Orchy.app/Contents/Resources/Licenses.txt`.

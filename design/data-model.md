@@ -1,15 +1,15 @@
 # Data model
 
-Status: approved 2026-12-17 (PLAN open question 10). The wire format is in `proto/orchy/v1/`.
+Status: approved 2026-12-17, corrected to what was built 2026-12-20. The wire format is in `proto/orchy/v1/`.
 
 The v0.1 rule: this model covers every feature in ROADMAP.md from day one, so later releases add behaviour and screens, never migrations. Fields and events for later features exist now and simply go unused until then.
 
 ## Storage
 
-- **One SQLite database per room** (`rooms/<room-id>.sqlite`, WAL mode), plus **one index database** (`orchy.sqlite`) for what spans rooms: the room list and priorities, global settings and caps, crew templates, the rate-limit governor's state, and UI layouts per device.
-- Both live in orchy's data folder (`~/Library/Application Support/orchy/`), never in a repository.
+- **One SQLite database per room** (`rooms/<room-id>.sqlite`, WAL mode), in orchy's data folder (`~/Library/Application Support/orchy/`), never in a repository. The folder is the list of rooms; there is no index.
+- **What spans rooms** is in small JSON files beside them, such as `limits.json` (caps and each key's month) and `phone.json` (other devices' access). Layouts are kept in each browser.
 - **IDs** are ULIDs (sortable by time). **Money** is integer micro-dollars. **Times** are UTC.
-- Archiving a room closes its database and keeps the file; deleting a room deletes the file after your confirmation.
+- Archiving a room keeps its file; deleting it deletes the file.
 
 ## The event log: the record
 
@@ -48,37 +48,13 @@ Nothing is ever updated or deleted in this table. Everything else in the databas
 
 ### What stays out of the event log
 
-- **Live output** of runs (terminal lines, tool output) is high-volume, so it goes to a separate `run_output` table (`run_id`, `seq`, `stream`, `bytes`) that is streamed to clients live and kept for 30 days by default. The run's summary, result and cost are events.
-- **Model request and response bodies** for the Inspector are kept in `run_payloads`, compressed, 30 days by default.
+- **Live output** of runs (terminal lines, tool output) is high-volume, so it goes to a separate `run_output` table that is streamed to clients live. The run's summary, result and cost are events. It is kept as long as the room.
+- **What a run was shown,** for the Inspector, is in `run_context`.
 
 ## Views (built from the log)
 
-| View | Built from | Used by |
-|---|---|---|
-| `members` | member events | roster, crew progress, routing |
-| `queue`, `goals` | queue and goal events | Queue panel, header progress |
-| `tasks` | task events | board, task graph, contracts, estimates against actuals |
-| `threads`, `messages` | message, status, consult events | room stream, task threads |
-| `notices` | notice events | Noticed list |
-| `decisions` | decision events | context for every wake, Brief me |
-| `approvals` | approval events | needs-you cards and inbox |
-| `runs`, `run_steps` | run events | flight recorder, live run panel, Inspector |
-| `spend` | run events, per agent per day | caps, burn, forecast, models panel |
-| `summaries`, `notes` | memory events | context building |
-| `search` | messages, notices, decisions, run summaries | full-text search (SQLite FTS5) for `search_history` and ⌘K |
-
-Views update in the same transaction that appends the event, so a client never sees an event without its view change.
-
-## The index database
-
-| Table | Holds |
-|---|---|
-| `rooms` | id, name, colour, repo binding, priority, state, isolation (macOS VM, Linux VM), file path |
-| `settings` | global daily cap, provider keys (references to Keychain items, never the keys), defaults |
-| `templates` | crew templates: members with names, roles, models, effort, prompts, budgets |
-| `governor` | per provider key: recent usage, share by room |
-| `layouts` | UI layouts per room and per device |
+`members` and `messages` are tables, updated in the same transaction that appends the event, so a client never sees an event without its view change. Everything else (board, Queue, decisions, cards, spend) is worked out from the events when it is needed: for agents in `internal/crew/state.go`, for the page in `web/src/lib/state.ts`, for the terminal in `tui/src/state.rs`.
 
 ## Clients and resume
 
-A client subscribes to a room with the last `seq` it saw. `orchyd` sends a snapshot of the views it needs, then every event after that `seq`, then live events and live output as they happen. A client that falls too far behind gets a fresh snapshot instead of a long replay.
+A client subscribes to a room with the last `seq` it saw. `orchyd` sends every event after it, then live events and live output as they happen. The client folds them into what it shows, so it can also show the room as it was at any earlier time.
