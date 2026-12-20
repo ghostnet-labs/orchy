@@ -26,11 +26,11 @@ import (
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
 
-// The person's phone. It reaches orchyd through `tailscale serve`, which runs
-// on this Mac, takes connections from the person's own network only, and says
-// who each is from. From there they can read, talk and pause. Approving takes
-// Face ID, with a passkey that was made with a code shown on the Mac, and
-// everything else is done on the Mac.
+// The person's phone and other computers. They reach orchyd through `tailscale
+// serve`, which runs on this Mac, takes connections from the person's own
+// network only, and says who each is from. They may do what can be done here,
+// but approving takes Face ID or Touch ID, with a passkey that was made with a
+// code shown on this Mac.
 
 // phone is what is kept of it, in phone.json.
 type phone struct {
@@ -135,21 +135,15 @@ func (s *Server) onlyMine(next http.Handler) http.Handler {
 	})
 }
 
-// fromAway reports why a command can't be given from the phone, or "".
+// fromAway reports why a command can't be given from another device, or "". The
+// person's devices may all do the same, but approving there takes a passkey.
 func fromAway(c *pb.Command) string {
-	switch a := c.Action.(type) {
-	case *pb.Command_SendMessage, *pb.Command_PauseRoom, *pb.Command_ResumeRoom, *pb.Command_PauseAll, *pb.Command_ResumeAll,
-		*pb.Command_PauseMember, *pb.Command_ResumeMember, *pb.Command_SteerRun, *pb.Command_StopRun, *pb.Command_BriefMe,
-		*pb.Command_QueueAdd, *pb.Command_QueueReorder, *pb.Command_QueueEdit, *pb.Command_QueueCancel, *pb.Command_QueueMarkUrgent, *pb.Command_QueueHold,
-		*pb.Command_PromoteNotice, *pb.Command_DismissNotice:
-		return ""
-	case *pb.Command_AnswerApproval:
-		if x := a.AnswerApproval.Answer; x == pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD || x == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
-			return ""
+	if a, ok := c.Action.(*pb.Command_AnswerApproval); ok {
+		if x := a.AnswerApproval.GetAnswer(); x != pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD && x != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
+			return "approving from another device takes Face ID or Touch ID"
 		}
-		return "approving from another device takes Face ID or Touch ID"
 	}
-	return "that can only be done on the Mac orchy runs on"
+	return ""
 }
 
 // webAuthn is set up for the name the phone knows the Mac by.

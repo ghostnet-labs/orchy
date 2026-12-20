@@ -4,7 +4,7 @@ import { MemberState, Role } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { waiting } from "../lib/derive";
 import { hueOf } from "../lib/look";
-import { answerCard, phone } from "../lib/phone";
+import { answerCard } from "../lib/phone";
 import { looking, room } from "../lib/state";
 import { NeedsYou } from "./Right";
 import { setView } from "../lib/view";
@@ -27,8 +27,7 @@ export default function BrowserView() {
   const [wrong, setWrong] = createSignal("");
   const [starting, setStarting] = createSignal(false);
   let ws: WebSocket | undefined, stage!: HTMLDivElement, image!: HTMLImageElement;
-  const away = () => !!phone()?.here; // on the phone
-  const mine = () => room.held.on && !away() && !looking();
+  const mine = () => room.held.on && !looking();
   const send = (x: object) => ws?.readyState === 1 && ws.send(JSON.stringify(x));
 
   createEffect(on(() => room.id, (id) => {
@@ -116,7 +115,7 @@ export default function BrowserView() {
         <header class="webbar">
           <span class="webdot" style={{ background: status().dot }} /><strong>{status().text}</strong>
           <Show when={shot() && document.fullscreenEnabled}><button class="chip" onClick={fill}>Full screen</button></Show>
-          <Show when={!away() && !looking()}>
+          <Show when={!looking()}>
             <Show when={room.held.on} fallback={<button class="chip" onClick={take}>Take over</button>}>
               <button class="approve small" onClick={back}>Hand back to {who()}</button>
             </Show>
@@ -133,7 +132,7 @@ export default function BrowserView() {
         <footer class="hintline">
           <Show when={wrong()} fallback={mine()
             ? "It's a whole Chrome: use its tabs, address bar and menus. Only the websites on the list open. Pasting works. Nothing you do is recorded, and no agent sees it until you hand it back. F6 leaves it."
-            : away() ? "You can watch from here. Taking over is done on the Mac orchy runs on." : "You're watching. Nothing is ordered, paid or sent without your card."}>
+            : "You're watching. Nothing is ordered, paid or sent without your card."}>
             <span class="fielderr" role="alert">{wrong()}</span>
           </Show>
         </footer>

@@ -82,16 +82,16 @@ func TestOnlyTheOwnersDevicesGetIn(t *testing.T) {
 	}
 }
 
-func TestWhatThePhoneMayDo(t *testing.T) {
+func TestOnlyApprovingFromAwayTakesMore(t *testing.T) {
 	approve := &pb.Command{Action: &pb.Command_AnswerApproval{AnswerApproval: &pb.AnswerApproval{Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}}
 	choose := &pb.Command{Action: &pb.Command_AnswerApproval{AnswerApproval: &pb.AnswerApproval{Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION}}}
 	hold := &pb.Command{Action: &pb.Command_AnswerApproval{AnswerApproval: &pb.AnswerApproval{Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD}}}
-	for _, no := range []*pb.Command{approve, choose, {}, {Action: &pb.Command_UpdateRoomSettings{}}, {Action: &pb.Command_DeleteRoom{}}, {Action: &pb.Command_UpsertMember{}}, {Action: &pb.Command_SetDailyCap{}}, {Action: &pb.Command_ForkRun{}}} {
+	for _, no := range []*pb.Command{approve, choose, {Action: &pb.Command_AnswerApproval{}}} {
 		if fromAway(no) == "" {
-			t.Errorf("%T was allowed", no.Action)
+			t.Errorf("%v was allowed without a passkey", no)
 		}
 	}
-	for _, yes := range []*pb.Command{hold, say("hi").GetCommand(), {Action: &pb.Command_PauseAll{}}} {
+	for _, yes := range []*pb.Command{hold, say("hi").GetCommand(), {Action: &pb.Command_PauseAll{}}, {Action: &pb.Command_UpdateRoomSettings{}}, {Action: &pb.Command_SetDailyCap{}}} {
 		if why := fromAway(yes); why != "" {
 			t.Errorf("%T: %s", yes.Action, why)
 		}

@@ -20,8 +20,7 @@ type Browser interface {
 
 // serveBrowser is the live view: pictures one way, and the person's mouse and
 // keys the other while they have the browser. What they type goes straight
-// through; it is in no log and no room's record. The phone only watches, since
-// a click could place an order, which there takes Face ID.
+// through; it is in no log and no room's record.
 func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	var b Browser
 	held := func() bool { return false }
@@ -32,9 +31,8 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this room has no browser", http.StatusNotFound)
 		return
 	}
-	away := isPhone(r.Context())
 	var from []string
-	if p, err := s.phone(); err == nil && away {
+	if p, err := s.phone(); err == nil && isPhone(r.Context()) {
 		from = []string{p.Host}
 	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: from})
@@ -73,9 +71,6 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch {
-		case away:
-			say(map[string]string{"error": "the browser can only be used on the Mac orchy runs on"})
-			continue
 		case !held():
 			say(map[string]string{"error": "take the browser over first"})
 			continue

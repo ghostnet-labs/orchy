@@ -13,7 +13,7 @@ export function PhoneCard() {
         <Show when={phone()?.host} fallback={<>
           <p class="hintline" style={{ margin: 0 }}>Open orchy on your iPhone or another computer from anywhere, over your own Tailscale network. Once Tailscale is signed in on both, run this on this Mac:</p>
           <pre class="cmd">orchy phone on</pre></>}>
-          <p class="hintline" style={{ margin: 0 }}>Open <b class="m">https://{phone()!.host}</b> there. On an iPhone, also choose Share, then Add to Home Screen. You can read, talk and pause from there. Approving takes Face ID or Touch ID, and everything else is done here.</p>
+          <p class="hintline" style={{ margin: 0 }}>Open <b class="m">https://{phone()!.host}</b> there. On an iPhone, also choose Share, then Add to Home Screen. You can do everything from there that you can here, except that approving takes Face ID or Touch ID.</p>
           <div class="keyrow"><span>Passkeys that can approve</span><span class="m">{phone()!.passkeys}</span></div>
           <div class="keyrow"><span>Devices that get notifications</span><span class="m">{phone()!.notified}</span></div>
           <Show when={code()}><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><p class="hintline" style={{ margin: 0 }}>Type this into orchy on the other device. It works once, for five minutes.</p></Show>

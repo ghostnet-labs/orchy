@@ -20,7 +20,7 @@ type conn struct {
 	s    *Server
 	ws   *websocket.Conn
 	json bool
-	away bool // it is the person's phone
+	away bool // it is on another of the person's devices
 
 	wmu  sync.Mutex
 	mu   sync.Mutex
