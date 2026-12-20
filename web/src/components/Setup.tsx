@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { type Found, type Part, act, ask, brief, find, look, setup, takeBack, want } from "../lib/setup";
 import { setView } from "../lib/view";
 
@@ -73,10 +73,12 @@ function Wizard() {
 
   // Rooms that came from another Mac: there is nothing left to choose.
   createEffect(() => { if (s().rooms && way() !== "fresh") choose("fresh"); });
-  // Look for other Macs for as long as they matter and none is found.
+  // Look for other Macs until this one is to start fresh. The memo keeps each
+  // look at this Mac from starting another search.
+  const online = createMemo(() => !!s().net.host);
   createEffect(() => {
-    if (way() !== "bring" && way() !== "join") return;
-    if (!s().net.host) { setMacs(null); return; }
+    if (way() === "fresh") return;
+    if (!online()) { setMacs(null); return; }
     const seek = async () => { const x = await find(); if (typeof x !== "string") setMacs(x); };
     seek();
     const t = setInterval(seek, 8000);
@@ -114,6 +116,14 @@ function Wizard() {
     </Show>
   );
 
+  // Using another Mac's rooms: its name takes this choice's place once it is
+  // found, so nothing moves under the pointer.
+  const Other = () => (
+    <Show when={macs()?.length === 1 && macs()![0]} fallback={<button onClick={() => choose("join")}><b>Use rooms on another Mac</b><span>They stay where they are. This Mac gets the same app, notifications and commands.</span></button>}>
+      {(x) => <button class="found" disabled={busy()} onClick={() => join(x())}><b>Use the rooms on {x().mac}</b><span>{x().rooms.join(", ") || "No rooms yet"}. They stay there. This Mac gets the same app, notifications and commands.</span></button>}
+    </Show>
+  );
+
   return (
     <main class="su">
       <aside class="su-side">
@@ -137,10 +147,15 @@ function Wizard() {
 
           <Match when={way() === ""}>
             <h2>What is this Mac for?</h2>
+            <p class="m" role="status">{!online() ? "Already have orchy on another Mac? Turn on Tailscale here and this page finds it."
+              : !macs() ? "Looking for orchy on your other Macs…"
+              : macs()!.length ? `Found orchy on ${macs()!.map((x) => x.mac).join(" and ")}.`
+              : "No other Mac with orchy is on. If you have one, wake it first."}</p>
             <div class="su-ways">
+              <Show when={online()}><Other /></Show>
               <button onClick={() => choose("fresh")}><b>Start fresh</b><span>Rooms will run on this Mac. Choose this if you've never used orchy.</span></button>
               <button onClick={() => choose("bring")}><b>Bring my rooms here</b><span>This Mac replaces the one they run on, whether that one still works or not.</span></button>
-              <button onClick={() => choose("join")}><b>Use rooms on another Mac</b><span>They stay where they are. This Mac gets the same app, notifications and commands.</span></button>
+              <Show when={!online()}><Other /></Show>
             </div>
           </Match>
 

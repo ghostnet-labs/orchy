@@ -52,7 +52,7 @@ If your terminal can't find `orchy`, add this to `~/.zprofile` and open a new wi
 
 ## More Macs
 
-- **Another Mac, for the same rooms.** On the first one, open a room's Settings and find "Your phone and other computers". It has one command to run on the other Mac, which then gets the same app, notifications and commands, updates itself, and keeps copies of your rooms.
+- **Another Mac, for the same rooms.** On the first one, open a room's Settings, find "Your phone and other computers" and let your devices in. On the other Mac, sign in to Tailscale and install orchy with the command above. Its page finds the first Mac, if that is awake, and offers its rooms. The other Mac then gets the same app, notifications and commands, updates itself, and keeps copies of your rooms. The first Mac's Settings also has one command that does all this without the page.
 - **A new Mac in place of the first.** Install orchy on it and choose "Bring my rooms here". It takes them over from the old Mac. If that one is gone, another of your Macs puts its copy there.
 - **Only one Mac?** Nothing copies your rooms by itself then. `orchy backup <file>` does.
 

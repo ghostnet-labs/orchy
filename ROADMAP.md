@@ -196,7 +196,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] A new Mac set up by `bootstrap.sh` and a wizard in the browser: key, VMs and their images, GitHub, other devices
 - [x] Copies of the rooms on every Mac that follows; rooms brought to a new Mac from the old one or from a copy, and the old one stops
 - [x] Public, under the MIT licence, with `main` protected
-- [ ] supernova's setup offers orchy
+- [x] supernova's setup offers orchy, once, on a new Mac
 - [x] The whole of orchy on another Mac: app, notifications, menu bar item, commands and terminal view, following the Mac with the rooms and updating from it
 - [x] Menu bar item in Swift showing what waits on you and each room's status; off until you turn it on in Settings
 
