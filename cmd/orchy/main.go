@@ -82,7 +82,7 @@ Examples:
   orchy --status
   git pull && orchy --install
   orchy pause
-  orchy queue supernova add "Update the Go toolchain"
+  orchy queue my-app add "Update the Go toolchain"
   orchy --uninstall
 `
 

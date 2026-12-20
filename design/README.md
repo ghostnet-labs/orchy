@@ -1,6 +1,6 @@
 # Orchy UI mockups
 
-Design-canvas sources for the orchy UI, kept for reference. The live canvas is https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE; these files need its runtime to render.
+Design-canvas sources for the orchy UI, kept for reference. They were drawn in a claude.ai artifact and need its runtime to render, so a browser shows them only in part.
 
 - `MCStageLive.dc.html`: **the chosen design**, Mission control D (Stage with a live run panel).
 - `MCStage`, `MCCockpit`, `MCFocus`: Mission control variants A, B and C.

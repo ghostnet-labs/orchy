@@ -177,7 +177,7 @@ func checkRepo(ctx context.Context, b *pb.RepoBinding) (repo, branch string, err
 		path = filepath.Join(home, path[2:])
 	}
 	if !filepath.IsAbs(path) {
-		return "", "", fmt.Errorf("give the repository's full path, such as ~/dev/supernova, or its URL")
+		return "", "", fmt.Errorf("give the repository's full path, such as ~/dev/my-app, or its URL")
 	}
 	if exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Run() != nil {
 		return "", "", fmt.Errorf("%s isn't a git repository with a branch %q", repo, branch)

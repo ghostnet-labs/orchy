@@ -1,6 +1,6 @@
 # Orchy: plan
 
-Status: planning, started 2026-12-17 in supernova and moved to its own private repository, `ghostnet-labs/orchy`, the same day. Update this file as decisions land; it is the record of what we agreed.
+Status: planning, started 2026-12-17 in supernova and moved to its own repository, `ghostnet-labs/orchy`, the same day. Update this file as decisions land; it is the record of what we agreed.
 
 ## The idea
 
@@ -8,7 +8,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 
 ## Decided
 
-- Name: orchy, in its own private repository, `ghostnet-labs/orchy`. supernova's setup doesn't install it, as supernova is public.
+- Name: orchy, in its own repository, `ghostnet-labs/orchy`, beside supernova.
 - About five agent roles plus the user per room; one interface runs many rooms (see Rooms).
 - Each agent has its own model, from any provider (Anthropic, OpenAI, ...).
 - Agents run as a background service, so closing the chat doesn't stop them.
@@ -259,7 +259,7 @@ Costs: v0.1 takes longer (images, mounts, networking, the runner); each macOS VM
 
 ## UI
 
-Mockups: https://claude.ai/artifact/NudhhwMHuDwF1pH1eXEyxE (web and TUI "mission control"). The first pass looked like a generic chat app and was dropped: orchy should feel like professional instrument software, not a chat room with extras.
+Mockups: [design/mockups/](design/README.md) (web and TUI "mission control"). The first pass looked like a generic chat app and was dropped: orchy should feel like professional instrument software, not a chat room with extras.
 
 ### Look
 
@@ -387,7 +387,7 @@ Cost of this choice: three languages and toolchains (Go, Rust, Node for the web 
 - Two providers mean two bills and two sets of rate limits. Pay per token has no flat-rate ceiling, so the budgets are the only cap.
 - Unattended agents with a shell: VMs, worktrees, allowlists, no keys inside, and no push without you.
 - Agents agree politely and loop, and reviewers rubber-stamp. Mitigations: the hop limit, a reviewer that must cite evidence (test output), different model families.
-- The repository is private, so room prompts and crew setups can reflect real projects; making it public later means checking history for anything private first.
+- What is in this repository is for strangers to read, so prompts and crew setups here stay general; those of real projects stay in the rooms.
 - The OpenAI model is `gpt-6.3-astra` (confirmed 2026-12-17 from OpenAI's model page and launch coverage; released 2026-12-11). It is reached through the Responses API, which orchy's OpenAI adapter uses.
 
 ## Open questions (ranked by what blocks building)
