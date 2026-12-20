@@ -1,7 +1,9 @@
 #!/bin/sh
-# Block commits that add a secret.
+# Block commits that add a secret, or a private term from the untracked
+# .local/denylist (see check-denylist).
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is not installed, so the secret scan cannot run" >&2
   exit 1
 fi
-exec gitleaks git --pre-commit --staged --redact --no-banner --log-level warn .
+gitleaks git --pre-commit --staged --redact --no-banner --log-level warn . || exit 1
+exec "$(dirname "$0")/check-denylist" --staged
