@@ -53,7 +53,11 @@ export default function Tabs() {
       </Show>
       <div class="viewbar">
       <Show when={isScreen(view())}>
-        <div class="layouts m" role="radiogroup" aria-label="Screen"><For each={Object.entries(screens)}>{([v, s]) => <button role="radio" aria-checked={view() === v} title={s.about} onClick={() => setView(v as Screen)}>{s.label.toLowerCase()}</button>}</For></div>
+        <label class="layout" title={screens[view() as Screen].about}><span class="lbl">View</span>
+          <select aria-label="View" onChange={(e) => setView(e.currentTarget.value as Screen)}>
+            <For each={Object.entries(screens)}>{([v, s]) => <option value={v} selected={view() === v}>{s.label}</option>}</For>
+          </select>
+        </label>
       </Show>
       <div class="views" role="tablist" aria-label="Views">
         <For each={views.filter(([v]) => v !== "web" || hasBrowser())}>{([v, label]) => (

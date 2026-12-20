@@ -417,9 +417,12 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
 .recorder canvas { touch-action: none; border-radius: 3px; }
 
 /* Layouts */
-.layouts { display: flex; margin-bottom: 7px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.layouts button { white-space: nowrap; background: none; border: 0; color: var(--muted); font-size: 10.5px; padding: 3px 9px; cursor: pointer; }
-.layouts button[aria-checked="true"] { background: var(--line); color: var(--fg); }
+.layout { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.layout .lbl { color: var(--muted); }
+.layout select { appearance: none; -webkit-appearance: none; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; color: var(--fg); font: 500 12px var(--sans); height: 27px; padding: 0 28px 0 10px; cursor: pointer; }
+.layout select:hover { border-color: var(--muted); }
+.layout select:focus-visible { outline: none; border-color: var(--lime); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lime) 25%, transparent); }
+.layout::after { content: ""; position: absolute; right: 11px; top: 50%; width: 5px; height: 5px; border: solid var(--fg-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .count { margin-left: 7px; font-size: 10px; background: var(--line-strong); border-radius: 999px; padding: 1px 6px; }
 
 /* Work */
@@ -572,10 +575,11 @@ kbd { font-family: var(--mono); font-size: 10.5px; opacity: .65; margin-left: 4p
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .brand { font-size: 0; gap: 0; }
   .tabs { padding: 0 8px; gap: 6px; }
-  .roomtabs, .views, .layouts { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .roomtabs, .views { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .roomtab { height: 42px; }
   .roomtab .key, .chip kbd, .approve kbd, .hint { display: none; }
   .views button { white-space: nowrap; padding: 10px 12px; font-size: 13px; }
+  .layout select { height: 40px; font-size: 16px; } /* 16px, or iOS zooms in on a tap */
   .cols { padding: 10px; }
   .cols > .col { display: contents; }
   .cols .needs { order: -3; }
