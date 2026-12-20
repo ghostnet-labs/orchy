@@ -13,9 +13,13 @@ import (
 // read, and only in internal/server/account.go.
 const Admin = "anthropic-admin"
 
-// Add is the command that stores a provider's key; the person runs it.
+// starts is how each provider's keys begin.
+var starts = map[string]string{"anthropic": "sk-ant-", "openai": "sk-", Admin: "sk-ant-admin"}
+
+// Add is the command that stores or replaces a provider's key; the person runs
+// it. It asks for "password data", which is easy to take for the Mac's own.
 func Add(provider string) string {
-	return fmt.Sprintf("security add-generic-password -s orchy-%s -a orchy -w", provider)
+	return fmt.Sprintf("security add-generic-password -U -s orchy-%s -a orchy -w", provider)
 }
 
 // Present reports whether a provider's key exists, without reading it.
@@ -30,5 +34,17 @@ func Get(provider string) (string, error) {
 	if err != nil || key == "" {
 		return "", fmt.Errorf("orchy has no %s key. Add it in Terminal with: %s", provider, Add(provider))
 	}
+	if err := check(provider, key); err != nil {
+		return "", err
+	}
 	return key, nil
+}
+
+// check keeps anything that isn't a key, such as the Mac's password, from being
+// sent to a provider.
+func check(provider, key string) error {
+	if !strings.HasPrefix(key, starts[provider]) {
+		return fmt.Errorf("what's in the Keychain as orchy-%s isn't that kind of key, which starts with %s, so orchy didn't send it. Run `%s` in Terminal to replace it", provider, starts[provider], Add(provider))
+	}
+	return nil
 }

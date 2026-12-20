@@ -33,6 +33,7 @@ type KeyCost struct {
 const (
 	anthropicAPI  = "https://api.anthropic.com"
 	reportEvery   = 10 * time.Minute // it changes a few times a day
+	retryEvery    = time.Minute      // after a problem, such as a key to replace
 	reportTimeout = 15 * time.Second
 )
 
@@ -50,7 +51,11 @@ type account struct {
 func (s *Server) accountReport(ctx context.Context, from, now time.Time) (*Report, string) {
 	s.reportMu.Lock()
 	defer s.reportMu.Unlock()
-	if a := &s.account; !a.from.Equal(from) || now.Sub(a.asked) >= reportEvery {
+	every := reportEvery
+	if s.account.problem != "" {
+		every = retryEvery
+	}
+	if a := &s.account; !a.from.Equal(from) || now.Sub(a.asked) >= every {
 		if !a.from.Equal(from) {
 			a.report = nil
 		}
@@ -71,7 +76,7 @@ var errNoRedirect = errors.New("Anthropic sent the request elsewhere")
 func (s *Server) fetchReport(ctx context.Context, from, now time.Time) (*Report, error) {
 	key, err := s.AdminKey()
 	if err != nil {
-		return nil, errors.New("the admin key can't be read from the Keychain")
+		return nil, err
 	}
 	// Never follow the request, and the key with it, to another address.
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return errNoRedirect }}

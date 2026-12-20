@@ -80,6 +80,13 @@ func TestTheWholeAccountsCostComesFromAnthropic(t *testing.T) {
 	if u := look(11 * time.Minute); u.Report == nil || !strings.Contains(u.Problem, "expired") {
 		t.Errorf("after it expired: %+v", u)
 	}
+	before := asked
+	if look(11*time.Minute + 30*time.Second); asked != before {
+		t.Error("asked again at once after a problem")
+	}
+	if look(12*time.Minute + time.Second); asked != before+1 {
+		t.Error("a replaced key would have to wait")
+	}
 	// The key never follows a redirect.
 	status = 302
 	if u := look(22 * time.Minute); u.Problem == "" || leaked {

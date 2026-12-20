@@ -178,9 +178,9 @@ export default function SettingsPage() {
           )}</For>
           <div class="keyrow"><span>Anthropic account, for its total cost</span>
             <span class="m" style={{ color: keyUsage()[0]?.admin ? "var(--green)" : "var(--muted)" }}>{keyUsage()[0]?.admin ? "✓ in Keychain (orchy-anthropic-admin)" : "not added"}</span></div>
-          <Show when={keyUsage().length && !keyUsage()[0].admin}>
-            <p class="hintline" style={{ margin: "0 0 4px" }}>Optional. An ordinary key can't see what the account has spent in all; an <a href="https://platform.claude.com/keys/admin-keys" target="_blank" rel="noreferrer">admin key</a> can. If that page isn't found, yours is probably an individual account: first choose Convert to team in the Console's <a href="https://platform.claude.com/settings/organization" target="_blank" rel="noreferrer">Organization settings</a>, which is not the Team plan on claude.ai. The key could also manage the account, so give it an expiry. orchy only ever reads the cost report and the names of your keys with it. Add it in Terminal:</p>
-            <pre class="cmd">security add-generic-password -s orchy-anthropic-admin -a orchy -w</pre>
+          <Show when={keyUsage().length && (!keyUsage()[0].admin || keyUsage()[0].problem)}>
+            <p class="hintline" style={{ margin: "0 0 4px" }}>Optional. An ordinary key can't see what the account has spent in all; an <a href="https://platform.claude.com/keys/admin-keys" target="_blank" rel="noreferrer">admin key</a> can. If that page isn't found, yours is probably an individual account: first choose Convert to team in the Console's <a href="https://platform.claude.com/settings/organization" target="_blank" rel="noreferrer">Organization settings</a>, which is not the Team plan on claude.ai. The key could also manage the account, so give it an expiry. orchy only ever reads the cost report and the names of your keys with it. Add it in Terminal. Where it asks for "password data", paste the key, not your Mac's password:</p>
+            <pre class="cmd">security add-generic-password -U -s orchy-anthropic-admin -a orchy -w</pre>
           </Show>
           <For each={keyUsage().filter((u) => u.installed)}>{(u) => (
             <label class="setting">
@@ -198,9 +198,9 @@ export default function SettingsPage() {
             </label>
           )}</For>
           <Show when={present() && Object.values(present()!).some((v) => !v)}>
-            <p class="hintline" style={{ margin: "8px 0 4px" }}>Add a missing key in Terminal; it prompts for the key, so it never lands in your shell history:</p>
+            <p class="hintline" style={{ margin: "8px 0 4px" }}>Add a missing key in Terminal; where it asks for "password data", paste the key, not your Mac's password:</p>
             <For each={Object.entries(present()!).filter(([, v]) => !v)}>{([id]) => (
-              <pre class="cmd">security add-generic-password -s orchy-{id} -a orchy -w</pre>
+              <pre class="cmd">security add-generic-password -U -s orchy-{id} -a orchy -w</pre>
             )}</For>
           </Show>
         </section>

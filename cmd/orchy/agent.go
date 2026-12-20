@@ -329,7 +329,7 @@ func (s *setup) allowNotifications() {
 // missing names what rooms need and this Mac lacks. orchyd runs without them.
 func (s *setup) missing() {
 	if !keys.Present("anthropic") {
-		s.say("  No Anthropic key yet, so agents can't think. Add it with: %s", keys.Add("anthropic"))
+		s.say("  No Anthropic key yet, so agents can't think. Add it with: %s\n  Where it asks for \"password data\", paste the key, not your Mac's password.", keys.Add("anthropic"))
 	}
 	for tool, why := range map[string]string{"tart": "rooms that work on code can't start their VM", "softnet": "rooms that work on code can't start their VM", "gh": "pull requests can't be opened"} {
 		if _, err := exec.LookPath(tool); err != nil {
