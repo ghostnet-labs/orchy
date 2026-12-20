@@ -35,7 +35,7 @@ func main() {
 	home, _ := os.UserHomeDir()
 	addr := flag.String("addr", "127.0.0.1:7477", "address to serve on; orchyd answers only on this machine")
 	dataDir := flag.String("data-dir", filepath.Join(home, "Library", "Application Support", "orchy"), "where room databases live")
-	demoRooms := flag.Bool("demo", false, "play scripted crews in three demo rooms, for building and checking the UIs")
+	demoRooms := flag.Bool("demo", false, "play scripted crews in three demo rooms, for building and checking the UIs; unless told otherwise on 127.0.0.1:7482 and in a folder of its own, and no agent runs")
 	of := flag.String("of", "", "follow the orchyd at this https address instead of running rooms: show its notifications and menu bar item here, and take commands to it")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), `Usage:
@@ -50,6 +50,16 @@ Options:
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *demoRooms { // away from the person's own rooms, which may be running
+		given := map[string]bool{}
+		flag.Visit(func(f *flag.Flag) { given[f.Name] = true })
+		if !given["addr"] {
+			*addr = "127.0.0.1:7482"
+		}
+		if !given["data-dir"] {
+			*dataDir = filepath.Join(os.TempDir(), "orchy-demo")
+		}
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -80,18 +90,21 @@ Options:
 	defer s.Close()
 	s.Programs, s.App = installedIn(), notify.App()
 	s.Moved, s.Restart = server.ReadMoved(*dataDir), stop
-	s.Setup = setup.New(ctx)
+	if !*demoRooms { // it would set up this Mac, and change its key
+		s.Setup = setup.New(ctx)
+	}
 	if web.Dist() == nil {
 		log.Print("the web UI isn't built (cd web && npm run build); serving the API only")
 	}
 	working, stopWork := context.WithCancel(ctx)
 	defer stopWork()
 	crews := &sync.WaitGroup{}
-	if s.Moved == nil {
+	switch {
+	case s.Moved != nil:
+		log.Printf("the rooms are on %s now; nothing is worked on here", s.Moved.Mac)
+	case !*demoRooms:
 		crews = startCrews(working, s, *dataDir, *addr)
 		go s.TellOld(ctx)
-	} else {
-		log.Printf("the rooms are on %s now; nothing is worked on here", s.Moved.Mac)
 	}
 	s.OnStop = func() { stopWork(); crews.Wait() }
 	menu := notify.NewMenu(ctx, "http://"+*addr+"/")

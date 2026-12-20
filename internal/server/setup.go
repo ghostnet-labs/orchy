@@ -192,7 +192,8 @@ func tryKey(ctx context.Context, key string) error {
 }
 
 func (s *Server) setupRoutes(mux *http.ServeMux, post func(path, where string, do func(r *http.Request, body []byte) (any, error))) {
-	if s.Setup == nil {
+	if s.Setup == nil { // a demo, which leaves this Mac alone
+		mux.Handle("GET /api/setup/", http.NotFoundHandler())
 		return
 	}
 	here := func(path string, do func(r *http.Request) (any, error)) {
