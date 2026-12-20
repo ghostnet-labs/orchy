@@ -83,6 +83,7 @@ type task struct {
 	model                  string      // another than its owner's, if the person moved it onto one
 	back                   hands.Point // the step its next run goes back to, if the person chose one
 	planned                time.Time   // when its contract was last set
+	planner                string      // who set it
 }
 
 // pull is a task's pull request, once there is one.
@@ -305,7 +306,22 @@ func (s *state) cleanFor(t *task) bool {
 	return t.goal != s.vmGoal && over
 }
 
-// planner is who writes contracts and unblocks tasks.
+// leadPlanned reports whether a task's contract is the Tech Lead's, or waits for
+// them. They read the code first, so the files it lists are all it may change.
+func (s *state) leadPlanned(t *task) bool {
+	l := s.lead()
+	return l != nil && (len(t.contract.GetCriteria()) == 0 || s.root(t.planner) == l.id)
+}
+
+// plannerOf is who answers for what a task has to deliver: whoever planned it.
+func (s *state) plannerOf(t *task) *member {
+	if d := s.director(); d != nil && t != nil && !s.leadPlanned(t) {
+		return d
+	}
+	return s.planner()
+}
+
+// planner is who unblocks tasks, and plans the ones the Director leaves to them.
 func (s *state) planner() *member {
 	if l := s.lead(); l != nil {
 		return l
@@ -479,7 +495,7 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_TaskCreated:
 		x := b.TaskCreated
-		s.tasks = append(s.tasks, &task{id: x.TaskId, goal: x.GoalId, title: x.Title, owner: x.OwnerId, state: pb.TaskState_TASK_STATE_TODO, contract: x.Contract, deps: x.DependsOn, planned: at})
+		s.tasks = append(s.tasks, &task{id: x.TaskId, goal: x.GoalId, title: x.Title, owner: x.OwnerId, state: pb.TaskState_TASK_STATE_TODO, contract: x.Contract, deps: x.DependsOn, planned: at, planner: ev.ActorId})
 		say(false, " created %s for %s: %s", x.TaskId, s.nameOf(x.OwnerId), x.Title)
 	case *pb.Event_TaskAssigned:
 		if t := s.task(b.TaskAssigned.TaskId); t != nil {
@@ -492,7 +508,7 @@ func (s *state) apply(ev *pb.Event) {
 			if len(t.contract.GetCriteria()) > 0 {
 				again = " again"
 			}
-			t.contract, t.planned = b.TaskContractSet.Contract, at
+			t.contract, t.planned, t.planner = b.TaskContractSet.Contract, at, ev.ActorId
 			say(false, " planned %s%s", t.id, again)
 		}
 	case *pb.Event_TaskEstimateChanged:

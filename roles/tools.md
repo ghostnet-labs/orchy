@@ -35,7 +35,7 @@ An agent's final text is its message, posted to the room as it ends its wake, so
 
 | Tool | Arguments | Does |
 |---|---|---|
-| `create_task` | goal, title, owner, contract? | Adds a task; until a Tech Lead joins, with its contract |
+| `create_task` | goal, title, owner, contract? | Adds a task with its contract, or with why the Tech Lead should write it (`lead_plans`) |
 | `assign_task` | task, owner | Changes the owner |
 | `set_task_state` | task, state, reason | todo, doing, review, blocked, done |
 | `add_to_queue` | text, minutes, cost_usd | Puts your Queue message on the Queue with an estimate, and says its place in line |
@@ -61,7 +61,7 @@ An agent's final text is its message, posted to the room as it ends its wake, so
 |---|---|---|
 | Agent SDK built-ins: Read, Edit, Write, Bash, Grep, Glob | as the SDK defines | Inside the VM, in the task's worktree only; `canUseTool` refuses paths outside it and edits to files outside the contract |
 | `commit` | message | Commits on the task's branch, through the repository's own hooks |
-| `request_file` | path, why | Asks the Tech Lead to approve an unplanned file |
+| `request_file` | path, why | Asks whoever planned the task to approve an unplanned file |
 | `finish_task` | summary, check, notices[] | Hands the task to the Reviewer |
 
 **Reviewer (Rowan)**
@@ -85,7 +85,7 @@ An agent's final text is its message, posted to the room as it ends its wake, so
 
 Everyone: `no_reply`, `search_history`, `note`, `notice`, `ask_peer`, `answer_consult`. The Director: `add_to_queue`, `start_goal` (which sets the active goal aside for an urgent item), `finish_goal`, `create_task`, `assign_task`, `set_task_state`, `record_decision`, `pause_agent`, `request_approval` (decisions only), `request_pr` (proposes a pull request, or a fix to one that is open; `orchyd` opens or pushes it if you approve), and `read_diff`, `read_file` and `run_check` so it can check work when there is no Reviewer. The Engineer: the Agent SDK's `Bash`, `Read`, `Edit`, `Write`, `Glob` and `Grep`, plus `post_status`, `record_fix` and `finish_task`; it commits with git itself, so there is no `commit` tool. The Reviewer: `read_diff`, `read_file` (for both `read_code` and `grep_code`), `run_check` and `verdict`.
 
-The Tech Lead, or the Director without one: `write_contract`, `approve_file`. The Tech Lead also has `set_task_state`, `create_task`, `read_diff`, `read_file` and `run_check`. Everyone but the Director also has `escalate`, the Engineer `request_file` when there is a Tech Lead, and the Director `dismiss_notice`.
+The Tech Lead, or the Director without one: `write_contract`, `approve_file`. The Tech Lead also has `set_task_state`, `create_task`, `read_diff`, `read_file` and `run_check`. Everyone but the Director also has `escalate`, the Engineer `request_file`, and the Director `dismiss_notice`.
 
 The Operator: `browse`, `read_page`, `click`, `type_text`, `choose`, `scroll`, `go_back`, `hand_over` (gives the person the browser to sign in, answer a CAPTCHA or enter a code or payment details), `request_press` (proposes a final button, which `orchyd` presses if you approve), `request_site` and `finish_errand`. Passwords, codes and card fields are refused to it, and so is any button that looks like it orders, pays, sends, agrees or deletes.
 

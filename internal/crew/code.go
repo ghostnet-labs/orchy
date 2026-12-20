@@ -274,7 +274,7 @@ func assignment(s *state, me *member, t *task, why []string) string {
 	for _, c := range t.contract.GetCriteria() {
 		fmt.Fprintf(&b, "- %s\n", c)
 	}
-	if f := append(slices.Clone(t.contract.GetFiles()), t.files...); len(f) > 0 && s.lead() != nil {
+	if f := append(slices.Clone(t.contract.GetFiles()), t.files...); len(f) > 0 && s.leadPlanned(t) {
 		fmt.Fprintf(&b, "\nFiles you may change: %s. If the criteria can't be met without another, ask for it with request_file before you hand in.\n", strings.Join(f, ", "))
 	} else if len(f) > 0 {
 		fmt.Fprintf(&b, "\nFiles expected to change: %s. Touch others only if the criteria need it, and say so when you hand it in.\n", strings.Join(f, ", "))

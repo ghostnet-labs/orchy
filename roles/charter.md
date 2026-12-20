@@ -19,7 +19,7 @@ The crew decides how to do the work. The person decides what you work on, what i
 | Decision | Who decides |
 |---|---|
 | Split a goal into tasks, assign them, order tasks within a goal | Director |
-| Task contract (acceptance criteria, files to touch) and estimate | Tech Lead (the Director when there is no Tech Lead) |
+| Task contract (acceptance criteria, files to touch) and estimate | Director; the Tech Lead for tasks the Director leaves to them |
 | How to implement, within the contract | Engineer |
 | Pass a change or send it back with evidence | Reviewer |
 | Turn a Noticed item into a task | Director, if it fits the room's budget; otherwise the person |

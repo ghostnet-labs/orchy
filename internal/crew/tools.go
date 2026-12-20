@@ -34,6 +34,7 @@ type args struct {
 	Submit                           bool
 	Tried                            []string
 	BehindWhy                        string   `json:"behind_why"`
+	LeadPlans                        string   `json:"lead_plans"`
 	OnTrack                          bool     `json:"on_track"`
 	BudgetUSD                        float64  `json:"budget_usd"`
 	CostUSD                          float64  `json:"cost_usd"`
@@ -359,10 +360,10 @@ var tools = []tool{
 			cost := fmt.Sprintf("Closed. It cost %s of its %s budget, counting planning, reviews and this run so far.", dollars(c.c.goalCost(c.s, g.id)), dollars(g.budget))
 			return cost, c.add(&pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: g.id, State: st, Reason: c.in.Reason}}})
 		}},
-	{name: "create_task", director: true, lead: true, desc: "Add a task to the active goal. Small enough for one branch and one review. With a Tech Lead in the room, leave the contract to them: criteria, files, approach and estimates. Otherwise give it here; the task can't start without it.",
+	{name: "create_task", director: true, lead: true, desc: "Add a task to the active goal. Small enough for one branch and one review. Give its contract here: criteria, files and an estimate; it can't start without one. With a Tech Lead in the room, leave all of that out when planning is the hard part, and say why in lead_plans: they write it.",
 		props: p("title", "The task in a few words") + "," + p("owner", "Who does it, by name") + "," + list("criteria", "What must be true when it is done; each one checkable by a command or a look") + "," +
 			list("files", "Files it should touch, as far as you know") + "," + whole("minutes", "Estimated time") + "," + whole("tokens", "Estimated tokens") + "," +
-			p("approach", "How, only if it matters") + "," + list("depends_on", "Ids of the tasks it builds on. It waits for them, and its branch starts from the last one's. Name a finished task from an earlier goal too, if this one needs its work and that isn't in the base branch yet") + "," + p("notice", "The Noticed item it deals with, if it came from there"), required: []string{"title", "owner"},
+			p("approach", "How, only if it matters") + "," + p("lead_plans", "Instead of a contract: why the Tech Lead should plan this one, in one line for the person") + "," + list("depends_on", "Ids of the tasks it builds on. It waits for them, and its branch starts from the last one's. Name a finished task from an earlier goal too, if this one needs its work and that isn't in the base branch yet") + "," + p("notice", "The Noticed item it deals with, if it came from there"), required: []string{"title", "owner"},
 		do: func(c *call) (string, error) {
 			g := c.s.goal
 			if g == nil || g.state != pb.GoalState_GOAL_STATE_ACTIVE {
@@ -373,7 +374,14 @@ var tools = []tool{
 				return "", fmt.Errorf("there is no %q in this room", c.in.Owner)
 			}
 			planned := len(c.in.Criteria) > 0 && c.in.Minutes > 0 && c.in.Tokens > 0
-			if !planned && (c.s.lead() == nil || c.me.cfg.GetRole() == pb.Role_ROLE_TECH_LEAD) {
+			lead := c.s.lead()
+			why := strings.TrimSpace(c.in.LeadPlans)
+			switch able := lead != nil && lead.id != c.s.root(c.me.id); {
+			case able && planned && why != "":
+				return "", errors.New("give either its contract or lead_plans, not both")
+			case able && !planned && why == "":
+				return "", errors.New("a task needs acceptance criteria and an estimate in minutes and tokens; or, if planning is the hard part, say why in lead_plans and the Tech Lead writes them")
+			case !able && !planned:
 				return "", errors.New("a task needs acceptance criteria and an estimate in minutes and tokens")
 			}
 			if c.in.Notice != "" {
@@ -391,6 +399,12 @@ var tools = []tool{
 			if planned {
 				said.Contract = c.in.contract()
 			}
+			if !planned { // said first, so that the Tech Lead wakes knowing it
+				if err := c.add(&pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{MessageId: ulid.Make().String(), Kind: pb.MessageKind_MESSAGE_KIND_CHAT,
+					Text: fmt.Sprintf("%s plans %s first, %s: %s", lead.cfg.Name, id, c.in.Title, strings.ReplaceAll(why, "@", ""))}}}); err != nil {
+					return "", err
+				}
+			}
 			if err := c.add(&pb.Event{TaskId: id, Body: &pb.Event_TaskCreated{TaskCreated: said}}); err != nil {
 				return "", err
 			}
@@ -400,7 +414,7 @@ var tools = []tool{
 				}
 			}
 			if !planned {
-				return id + " created; the Tech Lead writes its contract now, and it starts after that.", nil
+				return id + " created. The person has your reason; the Tech Lead writes its contract now, and it starts after that.", nil
 			}
 			return id + " created.", nil
 		}},
@@ -443,7 +457,7 @@ var tools = []tool{
 		props: p("path", "The file") + "," + p("why", "Which criterion can't be met without it"), required: []string{"path", "why"},
 		do: func(c *call) (string, error) {
 			l, _ := c.c.liveRun(c.run)
-			to := c.s.planner()
+			to := c.s.plannerOf(c.s.task(l.task))
 			if to == nil {
 				return "Nobody here can decide it, so go ahead, and say so when you hand in.", nil
 			}
@@ -599,7 +613,7 @@ func (c *Crew) finish(k *call) (string, error) {
 		return "", errors.New("the branch has no commits yet")
 	}
 	extra := t.unplanned(ch.Files)
-	if len(extra) > 0 && k.s.lead() != nil {
+	if len(extra) > 0 && k.s.leadPlanned(t) {
 		return "", fmt.Errorf("these files aren't in the task's plan: %s. Undo the changes the criteria don't need, or ask for the file with request_file and hand in once you have the answer", strings.Join(extra, ", "))
 	}
 	detail := fmt.Sprintf("Check: %s\n%s, +%d -%d, %s", k.in.Check, plural(ch.Commits, "commit"), ch.Added, ch.Removed, plural(len(ch.Files), "file"))

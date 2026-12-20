@@ -133,6 +133,37 @@ func TestATechLeadPlansWhatTheDirectorCreates(t *testing.T) {
 	}
 }
 
+func TestTheDirectorChoosesWhatTheTechLeadPlans(t *testing.T) {
+	task := func(title string, more map[string]any) map[string]any {
+		more["title"], more["owner"] = title, "Morgan"
+		return more
+	}
+	morgan := model.NewFake(
+		model.Calls("1", "create_task", task("neither", map[string]any{})),
+		model.Calls("2", "create_task", task("easy", map[string]any{"criteria": []string{"tests pass"}, "files": []string{"a.go"}, "minutes": 5, "tokens": 5000})),
+		model.Calls("3", "create_task", task("hard", map[string]any{"lead_plans": "two formats have to agree"})),
+		model.Says("Both are made."))
+	quinn := model.NewFake(model.Says("Reading."))
+	s := workshop(t, &bench{}, morgan, quinn, 5)
+	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "rowan", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_OPENAI, Model: "x"}}}})
+	s.write("go")
+	s.until("Morgan", 1, said("morgan", "Both are made."))
+	s.until("Quinn", 1, said("rowan", "Reading."))
+	st := fold(s.events())
+	if len(st.tasks) != 2 || st.leadPlanned(st.tasks[0]) || !st.leadPlanned(st.tasks[1]) {
+		t.Fatalf("%d tasks", len(st.tasks))
+	}
+	if st.plannerOf(st.tasks[0]).id != "morgan" || st.plannerOf(st.tasks[1]).id != "rowan" {
+		t.Error("questions go to someone who didn't plan it")
+	}
+	if n := len(quinn.Calls()); n != 1 {
+		t.Errorf("Quinn woke %d times", n)
+	}
+	if got := quinn.Calls()[0].Messages[0].Text; !strings.Contains(got, "two formats have to agree") {
+		t.Errorf("Quinn wasn't told why:\n%s", got)
+	}
+}
+
 func TestNoticedThingsAreListedOnceAndSettled(t *testing.T) {
 	s := play(t, 20,
 		model.Calls("1", "notice", map[string]any{"what": "a typo", "where": "a.go"}),
@@ -152,9 +183,16 @@ func TestNoticedThingsAreListedOnceAndSettled(t *testing.T) {
 
 func TestASteerGoesToWhoeverPlansTheTask(t *testing.T) {
 	quinn := model.NewFake(model.Says("Changed."))
-	s := workshop(t, &bench{}, model.NewFake(), quinn, 5)
+	s := workshop(t, &bench{}, model.NewFake(model.Says("Green it is.")), quinn, 5)
 	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "rowan", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_OPENAI, Model: "x"}}}})
-	s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_STEER, Text: "make it blue"}}})
+	s.add("morgan", &pb.Event{TaskId: "T-1", Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", OwnerId: "morgan", Title: "paint", Contract: &pb.Contract{Criteria: []string{"red"}}}}})
+	steer := func(text string) {
+		s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_STEER, Text: text}}})
+	}
+	steer("make it green")
+	s.until("Morgan", 1, said("morgan", "Green it is."))
+	s.add("rowan", &pb.Event{TaskId: "T-1", Body: &pb.Event_TaskContractSet{TaskContractSet: &pb.TaskContractSet{TaskId: "T-1", Contract: &pb.Contract{Criteria: []string{"green"}}}}})
+	steer("make it blue")
 	s.until("Quinn", 1, said("rowan", "Changed."))
 	if got := quinn.Calls()[0].Messages[0].Text; !strings.Contains(got, "write_contract") || !strings.Contains(got, "make it blue") {
 		t.Errorf("Quinn woke to:\n%s", got)

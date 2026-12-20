@@ -44,7 +44,7 @@ orchy's own repo stays private on GitHub's free plan, which gives private repos 
 | Role | Job | Model (example) |
 |---|---|---|
 | Director | Owns goals with you, turns your asks into objectives, breaks them into tasks and assigns them, chases blocked work, runs the Queue, the standup and digest, triages the Noticed list, and makes the calls below your gates. The only agent that messages you unprompted; never does long work itself | Claude Opus 5.5 |
-| Tech Lead | Designs each task, writes acceptance criteria, unblocks the Engineer | OpenAI model of your choice |
+| Tech Lead | Plans the tasks the Director finds hard, writes their acceptance criteria, unblocks the Engineer | OpenAI model of your choice |
 | Engineer | Writes code in a worktree through a coding harness, on a branch | Claude Opus 5.5 |
 | Reviewer | Reviews diffs, runs the tests, approves or sends back with evidence | OpenAI model of your choice |
 | You | Member: @mention anyone, answer questions, approve gates | - |
@@ -62,7 +62,7 @@ The crew decides how to do the work; you decide what they work on, what it may c
 | Decision | Who decides |
 |---|---|
 | Split a goal into tasks, assign them, order tasks within a goal | Director |
-| Task contract (acceptance criteria, files to touch) and estimate | Tech Lead (Director in v0.1) |
+| Task contract (acceptance criteria, files to touch) and estimate | Director; the Tech Lead for tasks the Director leaves to them |
 | How to implement, within the contract | Engineer |
 | Pass a change or send it back with evidence | Reviewer |
 | Turn a Noticed item into a task | Director, if it fits the room's budget; otherwise you |
@@ -129,11 +129,11 @@ Rules around the ladder:
 
 Agents will always find more bugs. Finding them is fine; chasing them is not.
 
-- **A fixed contract per task.** The Tech Lead writes the acceptance criteria and the files the task should touch before work starts. Done means the criteria pass, nothing more.
+- **A fixed contract per task.** The Director, or the Tech Lead for a hard one, writes the acceptance criteria and the files the task should touch before work starts. Done means the criteria pass, nothing more.
 - **The blocker test.** For anything found along the way: does it stop this task's criteria from passing? Yes: it's a blocker, fix it in the task (the ladder above). No: post it to the Noticed list and carry on.
 - **The Noticed list is a parking lot, not the board.** No agent works an item on it until the Director or you promote it to a task. Items are deduplicated and linked to the task that found them.
 - **Blocker depth limit of one.** If fixing a blocker turns up another blocker, the Engineer stops and the Tech Lead re-plans the task (split it, change the approach, or escalate). No chains of fix-the-fix.
-- **Files outside the plan need a reason.** Editing a file the task didn't list needs the Tech Lead's OK in the thread; the Reviewer flags unexplained ones.
+- **Files outside the plan need a reason.** Editing a file the Tech Lead's plan didn't list needs their OK in the thread; the Reviewer flags unexplained ones in any task.
 - **The Reviewer reviews the diff against the criteria.** Problems in code the task didn't change go to the Noticed list, not back to the Engineer.
 - **Budget overrun means re-scope, not more effort.** Past its token or attempt budget, a task goes back to the Tech Lead to cut or split, instead of grinding on.
 - **Limit work in progress.** The Director keeps one active objective at a time (configurable) and triages the Noticed list when a task finishes. You see it in the daily digest, never as an interruption.
@@ -146,7 +146,7 @@ The room never blocks you. Your messages are stored and shown at once, and each 
 - **Three kinds of message,** which the Director sorts (or you pick with a button or slash command):
   - **Ask:** a question or chat. Answered; the work doesn't change.
   - **Queue:** new work. It goes on the Queue, and the Director replies with its place in line.
-  - **Steer:** about the active task. It goes to the working agent's inbox and is read at the next safe point, between steps of its loop. A note is taken into account; a change of what's wanted goes to the Tech Lead to update the task's contract; stop pauses or cancels the task now.
+  - **Steer:** about the active task. It goes to the working agent's inbox and is read at the next safe point, between steps of its loop. A note is taken into account; a change of what's wanted goes to whoever planned the task to update its contract; stop pauses or cancels the task now.
 - **The Queue** is your ordered list of objectives, separate from the Noticed list (what agents found). You add, reorder, edit and cancel items from the web UI, TUI or CLI (`orchy queue`). When the active objective finishes, the Director starts the next one.
 - **Urgent** jumps the line: the Director pauses the active task at a safe point, commits its work in progress to the task's branch, runs the urgent item, then resumes. Use it sparingly, since switching costs work.
 - **Parallel objectives:** raise the work-in-progress limit; the Engineer fans the tasks out to subagents (see below). Each task has its own worktree, so they don't collide, but spend grows with each one.
@@ -158,7 +158,7 @@ Every agent reports on its own, often and plainly, without being asked.
 - **When:** at each milestone (started, step done, blocked, consulting a peer, finished) and on a heartbeat while it has active work (every 15 minutes by default, set per room).
 - **One fixed shape:** done since last update, doing now, next, on track or behind, ETA. Short enough to read at a glance.
 - **Nothing new is still an update:** "No change since 14:05, still running the test suite, on track." orchyd writes these from the task's events, with no model call, so they cost nothing.
-- **Behind is measured, not self-reported.** The Tech Lead gives each task an estimate (time and tokens); orchyd compares it with the actuals and marks the task behind. The agent's update must then say so and why, and what it's doing about it.
+- **Behind is measured, not self-reported.** Whoever plans a task gives it an estimate (time and tokens); orchyd compares it with the actuals and marks the task behind. The agent's update must then say so and why, and what it's doing about it.
 - **Where they go:** in full to the task's thread and the status view; the room stream gets one compact row per update, and heartbeat rows are muted and hidden by the Status filter, so the room stays readable. The Director rolls them into a short digest for you on a schedule you set.
 
 ## Agents as leads of their own work
@@ -533,3 +533,4 @@ Note: this Mac's Xcode Command Line Tools (26.6) are older than macOS 27, which 
 - 2026-12-18: trial of Google Chrome with a window in the browser's VM, still saying it is automated. Walmart let it in and showed prices. Smith's opened, but Akamai, which guards the site, refused its product list: a reset connection while automated, and a 403 from AkamaiGHost for the same Chrome in the VM with nothing driving it. Allowing every host the page asked for changed nothing, and the search works in a browser on this Mac, so neither orchy's fence nor the home address is the cause.
 - 2026-12-18: a room's browser is now Google Chrome in a window, on a screen of its own in the VM (Debian 13, no desktop), and the Browser tab shows that whole screen. Taking over gives the person Chrome itself: tabs, address bar, menus, pop-ups and the page's own questions, which they answer. Handing back, the agent goes on from the tab left in front. Pictures come from the screen and not from the page, and the person's mouse and keys go to the screen. Chrome is kept from saving passwords and cards, since an agent uses the same one. It goes on telling sites that a program drives it, as Chrome does by itself; the person asked why, and a site decides on that. Costs: a larger image, and no copying out of the VM to the Mac. Walmart showed it prices in one trial, and in the next asked whether it was a person; that check loads from px-cloud.net and px-cdn.net, so the Operator now asks once for what a check needs before handing it over.
 - 2026-12-19: supernova's setup won't install orchy, as supernova is public and orchy is private. On a new Mac it is installed separately.
+- 2026-12-19: the Director decides when the Tech Lead plans. It writes simple tasks' contracts itself and leaves a task to the Tech Lead, saying why in the room, when a quick look doesn't give the files or a check, several tasks have to fit together, or a wrong start would be costly to undo. The person can ask for the Tech Lead's plan or to skip it. Requests for other files and Steers go to whoever planned the task; blocked tasks still go to the Tech Lead. The cost: the Director can misjudge, and then the Tech Lead comes in only once the Engineer is stuck; and in a task the Director planned, a file outside the list is flagged to the Reviewer, not refused.

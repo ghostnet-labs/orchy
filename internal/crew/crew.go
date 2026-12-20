@@ -437,8 +437,10 @@ func (c *Crew) note(ev *pb.Event) {
 		}
 		if fromPerson && len(woken) == 0 {
 			d := s.director()
-			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_STEER && s.lead() != nil {
-				d = s.lead() // who decides what a task has to deliver
+			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_STEER && slices.ContainsFunc(s.tasks, func(t *task) bool {
+				return t.goal == s.goalNow() && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED && s.leadPlanned(t)
+			}) {
+				d = s.lead() // who decides what it has to deliver
 			}
 			if d == nil {
 				c.unanswered = true

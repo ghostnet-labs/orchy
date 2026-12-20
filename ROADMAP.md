@@ -135,7 +135,8 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Urgent items preempt at a safe point (work in progress committed to the task branch), then resume
 - [x] Director's digest at the hour you set; the Noticed list comes up in it
 - [x] One goal at a time, fixed (the setting was dropped: nothing could work on two)
-- [x] A Steer that changes what's wanted goes to the Tech Lead to update the task contract
+- [x] A Steer that changes what's wanted goes to whoever planned the task, to update its contract
+- [x] The Director plans simple tasks and leaves the hard ones to the Tech Lead, saying why
 - [x] TUI room view in Rust and Ratatui (design TUIStage, in `tui/`): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop (asks first), `tab` next run, footer keys (`P` pauses the room), `--no-motion` and `NO_COLOR`, 256-colour fallback for SSH, and layouts for 170, 100 and 80 columns
 - [x] TUI: `i` inspector, `C` crew editor with `+` to add a member; settings through `orchy crew`. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
 - [x] Crew graph on the web, under Crew progress once there are four agents
