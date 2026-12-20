@@ -101,6 +101,8 @@ func (s *setup) fromCheckout(to string) error {
 		}
 		return nil
 	}
+	// Homebrew's rustup doesn't put cargo on PATH.
+	os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/opt/rustup/bin")
 	s.say("Building from %s", src)
 	if _, err := os.Stat(filepath.Join(src, "web", "node_modules")); err != nil {
 		if err := run("web", "npm", "ci"); err != nil {
@@ -144,12 +146,15 @@ func (s *setup) fromCheckout(to string) error {
 		if err := run("mac", "cp", "orchy.icns", filepath.Join(app, "Contents", "Resources")); err != nil {
 			return err
 		}
+		if s.release { // what it is built with asks for its licences to go along
+			if err := run("", "scripts/notices.py", filepath.Join(app, "Contents", "Resources", "Licenses.txt")); err != nil {
+				return err
+			}
+		}
 		if err := run("mac", "codesign", "--force", "--sign", "-", app); err != nil {
 			return err
 		}
 	}
-	// Homebrew's rustup doesn't put cargo on PATH.
-	os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/opt/rustup/bin")
 	if _, err := exec.LookPath("cargo"); err != nil {
 		s.say("  Skipped orchy-tui, the terminal app: it needs Rust (brew install rustup).")
 		return nil
