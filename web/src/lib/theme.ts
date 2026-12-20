@@ -9,19 +9,20 @@ export type Colours = Record<string, string>;
 const [own, setOwn] = createSignal<Colours | null>(null);
 export const all = createMemo<Record<string, Colours>>(() => (own() ? { ...themes, yours: { ...themes.graphite, ...own()! } } : themes));
 
-export type Card = "crew" | "tasks" | "queue" | "noticed" | "spend" | "usage" | "recorder" | "room" | "needs" | "run";
-export const cards: Record<Card, string> = { crew: "Crew progress", tasks: "Tasks", queue: "Queue", noticed: "Noticed", spend: "Spend today", usage: "API usage", recorder: "Flight recorder", room: "Room", needs: "Needs you", run: "Live run" };
+export type Card = "crew" | "tasks" | "queue" | "noticed" | "recorder" | "room" | "needs" | "run";
+export const cards: Record<Card, string> = { crew: "Crew progress", tasks: "Tasks", queue: "Queue", noticed: "Noticed", recorder: "Flight recorder", room: "Room", needs: "Needs you", run: "Live run" };
 export type Look = { theme: string; size: number; compact: boolean; columns: Card[][]; hidden: Card[]; widths: [number, number]; screens: Partial<Record<Screen, string>> };
 export const usual: Look = {
   theme: "graphite", size: 100, compact: false, hidden: [], widths: [340, 440], screens: {},
-  columns: [["crew", "tasks", "queue", "noticed", "spend", "usage"], ["recorder", "room"], ["needs", "run"]],
+  columns: [["crew", "tasks", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]],
 };
 
 const KEY = "orchy-look";
 const read = (k: string): Partial<Look> => { try { return JSON.parse(localStorage.getItem(k) ?? "{}"); } catch { return {}; } };
-// A card added since the layout was saved shows up where it usually is.
+// A card added since the layout was saved shows up where it usually is, and
+// one orchy no longer has is left out.
 function whole(l: Partial<Look>): Look {
-  const out = { ...usual, ...l, columns: (l.columns ?? usual.columns).map((c) => [...c]) };
+  const out = { ...usual, ...l, columns: (l.columns ?? usual.columns).map((c) => c.filter((x) => x in cards)), hidden: (l.hidden ?? []).filter((x) => x in cards) };
   usual.columns.forEach((c, i) => c.forEach((x) => { if (!out.columns.some((y) => y.includes(x))) out.columns[i].push(x); }));
   return out;
 }

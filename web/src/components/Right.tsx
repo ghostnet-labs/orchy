@@ -9,7 +9,7 @@ import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
-import { focusComposer } from "./Stream";
+import { Said, focusComposer } from "./Stream";
 import { view } from "../lib/view";
 
 const typing = () => {
@@ -22,6 +22,7 @@ const typing = () => {
 export function NeedsYou() {
   const a = () => waiting()[0];
   const [wrong, setWrong] = createSignal("");
+  const [raw, setRaw] = createSignal(false);
   const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => { if (a() && !looking()) setWrong(await answerCard(room.id, a()!.id, answer, chosenOption)); };
   const others = () => a()!.options.map((text, i) => ({ text, i })).filter((o) => o.i !== a()!.recommended);
   onMount(() => {
@@ -37,20 +38,23 @@ export function NeedsYou() {
     <Show when={a()} fallback={
       <section class="pnl needs calm" aria-label="Needs you">
         <div class="pnl-head"><span class="lbl">Needs you · 0</span></div>
-        <p style={{ margin: "10px 0 0", color: "var(--fg-3)", "font-size": "12.5px" }}>Nothing is waiting on you. The crew brings decisions here with a recommendation.</p>
+        <p style={{ margin: "10px 0 0", color: "var(--fg-3)", "font-size": "13.5px" }}>Nothing is waiting on you. The crew brings decisions here with a recommendation.</p>
       </section>
     }>
       <section class="pnl needs" aria-label="Needs you">
         <div class="pnl-head">
           <span class="lbl" style={{ color: "var(--lime)" }}>Needs you · {waiting().length}</span>
-          <span class="m" style={{ "font-size": "11px", color: "var(--fg-3)" }}>{nameOf(room, a()!.actor)} · waiting {dur(now() - a()!.at)}</span>
+          <span class="m" style={{ "font-size": "12px", color: "var(--fg-3)" }}>{nameOf(room, a()!.actor)} · waiting {dur(now() - a()!.at)}</span>
         </div>
         <h2>{a()!.summary}</h2>
         <Show when={a()!.pr}>{(pr) => (
           <div class="pr">
-            <div class="m route"><span>{pr().head}</span> → <span>{pr().base}</span> at {pr().commit.slice(0, 7)}</div>
-            {/* As written, not rendered: this is exactly what will be published. */}
-            <pre tabindex="0" aria-label="The pull request's description">{pr().body}</pre>
+            <div class="m route"><span><span>{pr().head}</span> → <span>{pr().base}</span> at {pr().commit.slice(0, 7)}</span>
+              <button class="rawbtn" aria-pressed={raw()} title="The description exactly as it will be published" onClick={() => setRaw(!raw())}>{raw() ? "Formatted" : "Raw"}</button></div>
+            {/* Formatted to read; Raw shows exactly what will be published. */}
+            <Show when={raw()} fallback={<div class="said prbody" tabindex="0" aria-label="The pull request's description"><Said text={pr().body} /></div>}>
+              <pre tabindex="0" aria-label="The pull request's description, as it will be published">{pr().body}</pre>
+            </Show>
           </div>
         )}</Show>
         <div class="evidence m"><For each={a()!.evidence}>{(e) => <span>{e}</span>}</For></div>
@@ -100,7 +104,7 @@ export function LiveRun() {
       <Show when={r()} fallback={<><div class="pnl-head"><span class="lbl">Live run</span></div><p style={{ color: "var(--fg-3)" }}>No runs yet.</p></>}>
         <div class="pnl-head">
           <span class="lbl">Live run</span>
-          <span class="m" style={{ "font-size": "11px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
+          <span class="m" style={{ "font-size": "12px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
           <span class="m badge" style={{ color: badge().c }}>{badge().t}</span>
         </div>
         <div style={{ display: "flex", "align-items": "flex-end", gap: "12px" }}>
@@ -108,7 +112,7 @@ export function LiveRun() {
             <div style={{ "font-size": "16px", "font-weight": 600, color: hueOf(member()) }}>
               {member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · {task() ? `${task()!.id} ${task()!.title}` : "turn"}</span>
             </div>
-            <div class="m" style={{ "font-size": "11px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}</div>
+            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}</div>
           </div>
           <div class="figures m">
             <div><div class="lbl">Elapsed</div><div>{dur(elapsed())}</div></div>

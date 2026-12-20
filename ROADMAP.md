@@ -109,7 +109,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 
 **Web UI (SolidJS, embedded in the binary): design D, core panels**
 - [x] Graphite look: tokens, Geist and Geist Mono, agent hues and letter tiles, states written out, Reduce Motion respected
-- [x] Header: room, live clock, goal progress bar, tokens per minute, cap meter, ⌘K (basic: jump and actions), Pause
+- [x] Header: live clock, goal progress bar, today's spend against the cap (opens Spend and models), ⌘K (basic: jump and actions), Pause
 - [x] Crew progress: bar, state and ETA per agent
 - [x] Flight recorder (live, 1 h window; Canvas): runs per lane, now line, overrun hatching; click a run to follow it
 - [x] Room stream with message kinds (CHAT, QUEUE, STATUS, HEARTBEAT, EVENT, CONSULT, FIXED, BEHIND, NEEDS YOU), kind filters, typing indicator; a CONSULT row expands to its thread

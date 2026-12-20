@@ -10,7 +10,7 @@ import Graph from "./Graph";
 export function CrewProgress() {
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Crew progress">
-      <div class="pnl-head" style={{ "margin-bottom": "4px" }}><span class="lbl">Crew progress</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>task · eta</span></div>
+      <div class="pnl-head" style={{ "margin-bottom": "4px" }}><span class="lbl">Crew progress</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>task · eta</span></div>
       <Graph />
       <For each={agents()}>{(m) => {
         const run = () => runOf(m.id);
@@ -34,7 +34,7 @@ export function CrewProgress() {
               <span class="crew-name">{m.name} <span style={{ color: "var(--muted)", "font-weight": 400 }}>· {roleName[m.role]}</span></span>
               <span class="crew-task">{what()}</span>
             </div>
-            <span class="m" style={{ "font-size": "11px", "text-align": "right", color: eta().c }}>{eta().t}</span>
+            <span class="m" style={{ "font-size": "12px", "text-align": "right", color: eta().c }}>{eta().t}</span>
             <span class="bar crew-bar"><span class={run() ? "run" : "grow"} style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": colour() }} /></span>
           </div>
         );
@@ -44,7 +44,7 @@ export function CrewProgress() {
 }
 
 const columns: [TaskState, string][] = [
-  [TaskState.DOING, "doing"], [TaskState.REVIEW, "review"], [TaskState.BLOCKED, "blocked"], [TaskState.TODO, "todo"], [TaskState.DONE, "done"],
+  [TaskState.DOING, "Doing"], [TaskState.REVIEW, "Review"], [TaskState.BLOCKED, "Blocked"], [TaskState.TODO, "To do"], [TaskState.DONE, "Done"],
 ];
 
 // Task board for the active goal, and older tasks whose pull request is still open.
@@ -56,14 +56,14 @@ export function Board() {
   };
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Tasks">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>{room.goal ? `${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal"}</span></div>
+      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.goal ? `${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal"}</span></div>
       <div class="board">
         <For each={columns}>{([state, label]) => {
           const tasks = () => shown().filter((t) => t.state === state);
           return (
             <Show when={tasks().length}>
               <div class="board-col">
-                <span class="lbl" style={{ "font-size": "9.5px", "padding-top": "3px" }}>{label} {tasks().length}</span>
+                <span class="lbl" style={{ "font-size": "12px", "padding-top": "2px" }}>{label} {tasks().length}</span>
                 <div>
                   <For each={tasks()}>{(t) => (
                     <div class="task" title={t.files.join(", ")}>
@@ -100,7 +100,7 @@ export function Spend() {
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Spend">
       <div class="pnl-head" style={{ "margin-bottom": "8px" }}>
         <span class="lbl">Spend today</span>
-        <span class="m" style={{ "font-size": "11px", color: "var(--fg-3)" }}>{money(burn())}/h</span>
+        <span class="m" style={{ "font-size": "12px", color: "var(--fg-3)" }}>{money(burn())}/h</span>
       </div>
       <div class="m" style={{ display: "flex", "align-items": "baseline", gap: "6px", "margin-bottom": "8px" }}>
         <span style={{ "font-size": "20px" }}>{money(spentToday())}</span>
@@ -110,7 +110,7 @@ export function Spend() {
       <For each={byAgent()}>{({ m, usd }) => (
         <div class="task" style={{ "justify-content": "space-between" }}>
           <span style={{ color: hueOf(m) }}>{m.name}</span>
-          <span class="m" style={{ color: "var(--fg-3)", "font-size": "11px" }}>{shortModel(m.model)} · {money(usd)}</span>
+          <span class="m" style={{ color: "var(--fg-3)", "font-size": "12px" }}>{shortModel(m.model)} · {money(usd)}</span>
         </div>
       )}</For>
     </section>

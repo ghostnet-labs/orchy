@@ -43,7 +43,7 @@ export default function KeyUsage() {
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="API usage">
       <div class="pnl-head" style={{ "margin-bottom": "8px" }}>
         <span class="lbl">API usage</span>
-        <span class="m" style={{ "font-size": "11px", color: "var(--fg-3)" }}>this month · all rooms</span>
+        <span class="m" style={{ "font-size": "12px", color: "var(--fg-3)" }}>this month · all rooms</span>
       </div>
       <For each={keyUsage().filter((u) => u.installed)} fallback={<p class="hintline" style={{ margin: 0 }}>No API keys installed yet.</p>}>{(u) => {
         const parts = (): [string, number][] => u.report

@@ -283,6 +283,8 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 
 **Kept (2026-12-20):** the screens are Mission control (All), Cockpit, Constellation and Desks. Focus, Score and Briefing were built, tried and removed, to keep the app simpler; Briefing's catch-up lives on as Brief me.
 
+**Easier to read (2026-12-20):** text a size up and labels in plain sentence case; spend in one place (a line in the header that opens Spend and models, where today's spend by agent and tokens a minute now live); Pause turns red only while the room is paused; the room opens on Main (what's said, decided and asked, and tasks moving) with the rest under All; the flight recorder is one thin lane until expanded; and a pull request's description is shown formatted, with Raw for exactly what will be published.
+
 ### Mission control is the pick (2026-12-17)
 
 Mission control is the default screen, by a wide margin. Constellation's crew graph was liked too and comes back inside variant A. Three layout variants are on the canvas, each with live motion (a ticking clock and counters, striped bars on running work, bars and gauges that fill on load, glowing edges for live traffic, a blinking caret on live output), all stopped under Reduce Motion:

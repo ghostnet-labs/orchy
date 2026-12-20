@@ -2,9 +2,10 @@ import { For, Show, createMemo, createResource } from "solid-js";
 import { Provider, Role, RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { GoalState } from "../gen/orchy/v1/events_pb";
 import { command, models } from "../lib/conn";
-import { agents, capToday, now, spentToday } from "../lib/derive";
+import { agents, capToday, now, spentToday, tokensPerMin } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
+import { Spend } from "./Crew";
 import { configOf } from "./CrewEditor";
 import KeyUsage from "./KeyUsage";
 
@@ -62,8 +63,9 @@ export default function Costs() {
   };
   return (
     <main class="page costs">
-      <header class="page-head"><div><h1>Spend and models</h1><p>{money(spentToday())} today of {money(cap())}, {money(burn())} in the last hour. {capAt()}</p></div></header>
+      <header class="page-head"><div><h1>Spend and models</h1><p>{money(spentToday())} today of {money(cap())}, {money(burn())} in the last hour, {tokens(Math.round(tokensPerMin()))} tokens a minute now. {capAt()}</p></div></header>
       <div class="costgrid">
+        <Spend />
         <section class="pnl card" aria-label="Last 14 days">
           <span class="lbl">Last 14 days</span>
           <div class="days" role="img" aria-label={days().map((d) => `${new Date(d.from).toLocaleDateString()}: ${money(d.usd)}`).join(", ")}>

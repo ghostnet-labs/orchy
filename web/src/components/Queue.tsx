@@ -27,7 +27,7 @@ export function Queue() {
   }
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Queue">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>{room.queue.length ? `${room.queue.length} waiting` : "after this goal"}</span></div>
+      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.queue.length ? `${room.queue.length} waiting` : "after this goal"}</span></div>
       <ol class="queue">
         <For each={room.queue}>{(q, i) => (
           <li classList={{ urgent: q.urgent }}>
@@ -66,7 +66,7 @@ export function Noticed() {
   return (
     <Show when={room.notices.length}>
       <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Noticed">
-        <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Noticed</span><span class="m" style={{ "font-size": "10.5px", color: "var(--muted)" }}>left alone for now</span></div>
+        <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Noticed</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>left alone for now</span></div>
         <ul class="queue">
           <For each={room.notices}>{(n) => (
             <li>

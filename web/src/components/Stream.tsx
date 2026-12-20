@@ -14,17 +14,19 @@ const kindColour: Record<Kind, string> = {
   HEARTBEAT: "var(--faint)", EVENT: "var(--muted)", CONSULT: "var(--fg)", FIXED: "var(--green)", BEHIND: "var(--amber)",
   "NEEDS YOU": "var(--lime)", DECIDED: "var(--violet)",
 };
+// The room opens on what people say, what was decided and asked, and tasks
+// moving; status lines, fixes and the like are under All.
 const filters: [string, (r: Row) => boolean][] = [
+  ["Main", (r) => ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT", "DECIDED", "NEEDS YOU"].includes(r.kind) || !!r.lead],
   ["All", () => true],
-  ["Chat", (r) => ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST"].includes(r.kind)],
   ["Status", (r) => ["STATUS", "BEHIND"].includes(r.kind)], // heartbeats stay out of Status
   ["Consults", (r) => r.kind === "CONSULT"],
   ["Fixes", (r) => r.kind === "FIXED"],
   ["Decisions", (r) => r.kind === "DECIDED" || r.kind === "NEEDS YOU"],
 ];
 
-// The little markdown agents write: paragraphs, - bullets with indented ones
-// under them, **bold** and `code`. Built as text nodes, so nothing an agent
+// The little markdown agents write: paragraphs, # headings, - bullets with
+// indented ones under them, **bold** and `code`. Built as text nodes, so nothing an agent
 // writes can become markup.
 export function Said(p: { text: string }) {
   const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x) =>
@@ -34,6 +36,8 @@ export function Said(p: { text: string }) {
     i % 2 ? [`\0${part.replace(/^\n|\n$/g, "")}`] : part.split("\n").map((l) => l.trimEnd()).filter(Boolean));
   return <For each={lines()}>{(l, i) => {
     if (l[0] === "\0") return <pre class="block">{l.slice(1)}</pre>;
+    const heading = /^#{1,6}\s+(.*)$/.exec(l);
+    if (heading) return <span class="h" classList={{ first: i() === 0 }}>{inline(heading[1])}</span>;
     const bullet = /^(\s*)([-*•]|\d+\.)\s+/.exec(l);
     if (bullet) {
       const under = bullet[1].replace(/\t/g, "  ").length >= 2;

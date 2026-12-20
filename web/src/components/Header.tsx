@@ -1,8 +1,9 @@
 import { For, Show, createMemo } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
 import { command, online } from "../lib/conn";
-import { capToday, goalTasks, now, spentToday, tokensPerMin } from "../lib/derive";
-import { clock, money, tokens } from "../lib/look";
+import { capToday, goalTasks, now, spentToday } from "../lib/derive";
+import { clock, money } from "../lib/look";
+import { setView } from "../lib/view";
 import { looking, room } from "../lib/state";
 import { missed, openBrief } from "./Brief";
 import { openPalette } from "./Palette";
@@ -44,19 +45,16 @@ export default function Header() {
               </span>
             )}</For>
           </div>
-          <span class="m" style={{ "font-size": "11.5px", color: "var(--fg-3)" }}>{pct()}%{eta() ? ` · ETA ${clock(eta())}` : ""}</span>
+          <span class="m" style={{ "font-size": "12.5px", color: "var(--fg-3)" }}>{pct()}%{eta() ? ` · ETA ${clock(eta())}` : ""}</span>
         </div>
       </Show>
-      <div class="meters m">
-        <span>TOK/MIN <b>{tokens(Math.round(tokensPerMin()))}</b></span>
-        <span style={{ display: "flex", "align-items": "center", gap: "8px" }}>
-          CAP <span class="bar" style={{ width: "90px" }}><span class="grow" style={{ width: `${capPct()}%`, background: capPct() > 85 ? "var(--amber)" : "var(--lime)" }} /></span>
-          <b>{money(spentToday())}/{money(cap())}</b>
-        </span>
-      </div>
+      <button class="meters" onClick={() => setView("costs")} title="Spend and models">
+        Today <b>{money(spentToday())}</b><span class="dim">of {money(cap())}</span>
+        <span class="bar" style={{ width: "72px" }}><span class="grow" style={{ width: `${capPct()}%`, background: capPct() > 85 ? "var(--amber)" : "var(--lime)" }} /></span>
+      </button>
       <Show when={room.id}><button class="chip" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button></Show>
       <button class="chip find" onClick={openPalette}>Find<kbd>⌘K</kbd></button>
-      <Show when={room.id}><button class={`chip ${room.paused ? "" : "danger"}`} onClick={() =>
+      <Show when={room.id}><button class={`chip ${room.paused ? "danger" : ""}`} onClick={() =>
         command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } })}>
         {room.paused ? "Resume room" : "Pause room"}
       </button></Show>

@@ -1,7 +1,6 @@
 import { For, Match, Show, Switch, createSignal } from "solid-js";
 import { look, change, type Card } from "../lib/theme";
-import { Board, CrewProgress, Spend } from "./Crew";
-import KeyUsage from "./KeyUsage";
+import { Board, CrewProgress } from "./Crew";
 import { Noticed, Queue } from "./Queue";
 import Recorder from "./Recorder";
 import { LiveRun, NeedsYou } from "./Right";
@@ -11,7 +10,7 @@ function One(p: { card: Card }) {
   return (
     <Switch>
       <Match when={p.card === "crew"}><CrewProgress /></Match><Match when={p.card === "tasks"}><Board /></Match><Match when={p.card === "queue"}><Queue /></Match>
-      <Match when={p.card === "noticed"}><Noticed /></Match><Match when={p.card === "spend"}><Spend /></Match><Match when={p.card === "usage"}><KeyUsage /></Match>
+      <Match when={p.card === "noticed"}><Noticed /></Match>
       <Match when={p.card === "recorder"}><Recorder /></Match><Match when={p.card === "room"}><Stream /></Match>
       <Match when={p.card === "needs"}><NeedsYou /></Match><Match when={p.card === "run"}><LiveRun /></Match>
     </Switch>
