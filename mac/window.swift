@@ -11,7 +11,7 @@ var window: Window? // set in the copy that has it
 let asked = Notification.Name((Bundle.main.bundleIdentifier ?? "orchy") + ".show")
 
 /// Shows orchy at a page, or as it was left, in whichever copy has the window.
-func show(_ url: URL?) {
+func show(_ url: URL?, behind: Bool = false) {
     if let window {
         window.show(url)
     } else if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").first(where: { $0 != .current && $0.activationPolicy == .regular }) {
@@ -24,8 +24,13 @@ func show(_ url: URL?) {
         new.arguments = ["--window", (url ?? bar.base).absoluteString]
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: new)
     } else {
-        window = Window(url ?? front)
+        window = Window(url ?? front, behind: behind)
     }
+}
+
+/// When the app on the disk was built, which is another than this one's after an update.
+private func built() -> Date? {
+    (try? FileManager.default.attributesOfItem(atPath: Bundle.main.executablePath ?? ""))?[.modificationDate] as? Date
 }
 
 final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
@@ -33,9 +38,11 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     private let web = WKWebView()
     private var page: URL
     private var up = false // orchy's page is on screen
+    private let born = built()
     private var tint: NSKeyValueObservation?
 
-    init(_ page: URL) {
+    /// `behind` for one that takes the place of a window the person isn't in.
+    init(_ page: URL, behind: Bool = false) {
         self.page = page
         super.init()
         NSApp.setActivationPolicy(.regular)
@@ -55,7 +62,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
             self?.show(($0.object as? String).flatMap { $0.isEmpty ? nil : ownPage($0) })
         }
         load()
-        show(nil)
+        if behind { frame.orderBack(nil) } else { show(nil) }
     }
 
     func show(_ url: URL?) {
@@ -113,8 +120,26 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     func webView(_: WKWebView, didFinish _: WKNavigation!) {
         up = web.url?.host == page.host
         colour()
+        if up, built() != born { return again() }
         guard up, home.scheme == "https" else { return } // the Mac with the rooms asks in its setup
         center.getNotificationSettings { if $0.authorizationStatus == .notDetermined { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } } }
+    }
+
+    /// The app was updated under this window, whose page has just been loaded anew:
+    /// the new app takes its place once it is gone, on the same page of orchy, and
+    /// no further forward.
+    private func again() {
+        guard !frame.isMiniaturized else { return }
+        let front = frame.isKeyWindow
+        web.evaluateJavaScript("JSON.parse(sessionStorage.getItem('orchy-fresh') ?? 'null')?.view ?? document.documentElement.dataset.view ?? ''") { view, _ in
+            var url = self.web.url ?? self.page
+            if let view = view as? String, !view.isEmpty { url.append(queryItems: [URLQueryItem(name: "view", value: view)]) }
+            let new = Process()
+            new.executableURL = URL(fileURLWithPath: "/bin/sh")
+            new.arguments = ["-c", "while kill -0 $0 2>/dev/null; do sleep 0.1; done; exec open -n \"$@\"", String(getpid())]
+                + (front ? [] : ["-g"]) + [Bundle.main.bundlePath, "--args", "--window", url.absoluteString] + (front ? [] : ["--behind"])
+            if (try? new.run()) != nil { NSApp.terminate(nil) }
+        }
     }
 
     func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError problem: Error) {

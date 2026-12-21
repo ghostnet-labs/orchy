@@ -9,6 +9,7 @@ import {
 import type { Event } from "../gen/orchy/v1/events_pb";
 import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
+import { lookForNew } from "./fresh";
 import { step } from "./steps";
 import { applyEvents, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
 
@@ -103,16 +104,7 @@ function arrived() {
   });
 }
 
-// A page can stay open for weeks while orchyd is updated under it. After a break
-// it looks whether orchyd now has another; reloading is the person's to do, since
-// it would lose what is half written.
-let dropped = false;
-export const [outdated, setOutdated] = createSignal(false);
-async function lookForNew() {
-  const mine = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src");
-  const page = await fetch("/", { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""), () => "");
-  if (mine && page) setOutdated(!page.includes(mine));
-}
+let dropped = false; // orchyd may have been updated meanwhile
 
 function open(attempt: number) {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);

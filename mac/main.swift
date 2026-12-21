@@ -70,7 +70,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
             bar = Bar(ownPage(args[1]))
             return
         case ("--window", _):
-            show(args.count > 1 ? ownPage(args[1]) : nil)
+            show(args.count > 1 ? ownPage(args[1]) : nil, behind: args.last == "--behind")
             if window != nil { return }
         case ("--link", 2):
             carryOut { try await link(code: args[1]) }

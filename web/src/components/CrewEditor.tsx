@@ -4,6 +4,7 @@ import { command, keys, models } from "../lib/conn";
 import { duty, hue, kilo, roleName, shortModel, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
 import { small } from "../lib/view";
+import { hold, holdHere } from "../lib/fresh";
 
 // What a provider's agents start with; orchyd lists the rest, with prices.
 const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-6", [Provider.OPENAI]: "gpt-6.3-astra" };
@@ -62,7 +63,7 @@ export default function CrewEditor() {
   };
 
   return (
-    <div class="page crewpage">
+    <div class="page crewpage" data-knows>
       <header class="page-head">
         <div>
           <h1>Crew · {room.name}</h1>
@@ -87,6 +88,7 @@ export default function CrewEditor() {
 
 // What was changed and not saved when the page was left, for coming back to.
 const unsaved: Record<string, Draft> = {};
+hold(() => Object.keys(unsaved).length > 0);
 
 function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?: boolean; onDone?: () => void }) {
   const key = `${room.id} ${p.draft.id}`;
@@ -103,6 +105,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
   };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => change({ [k]: v });
   const dirty = () => p.fresh || JSON.stringify(d()) !== JSON.stringify(draftOf(p.member!));
+  holdHere(() => !!dirty());
   const colour = () => hue(d().role);
 
   async function save() {

@@ -7,6 +7,8 @@ export type Attached = { id: string; name: string; type: string; size: number };
 export type Coming = Attached & { key: number; busy: boolean; bad: string };
 const [all, setAll] = createSignal<Record<string, Coming[]>>({}); // by room, as what is half written
 export const coming = () => all()[room.id] ?? [];
+/** Whether any room has files for a message that isn't sent. */
+export const waiting = () => Object.values(all()).some((l) => l.length);
 const change = (id: string, f: (l: Coming[]) => Coming[]) => setAll({ ...all(), [id]: f(all()[id] ?? []) });
 export const drop = (key: number) => change(room.id, (l) => l.filter((x) => x.key !== key));
 export const clear = () => change(room.id, () => []);

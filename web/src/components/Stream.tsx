@@ -3,7 +3,8 @@ import { MessageKind } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { pinBottom } from "../lib/pin";
 import { agents, runOf } from "../lib/derive";
-import { attach, clear, coming } from "../lib/attach";
+import { attach, clear, coming, waiting } from "../lib/attach";
+import { hold } from "../lib/fresh";
 import { Coming, Sent } from "./Attached";
 import { Files } from "./Changes";
 import { setOpen } from "./Detail";
@@ -156,6 +157,7 @@ export function Stream(p: { quiet?: boolean }) {
 
 let input!: HTMLTextAreaElement;
 const drafts: Record<string, string> = {}; // what was half written in each room
+hold(() => Object.values(drafts).some((x) => x.trim()) || waiting());
 /** Puts the person in the box, wherever they are. What they write needs no kind: the Director sorts it. */
 export const focusComposer = (text = "") => {
   setWatching("");

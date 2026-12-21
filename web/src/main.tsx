@@ -36,7 +36,8 @@ import OrchySettings from "./components/OrchySettings";
 import RoomSettings from "./components/RoomSettings";
 import SetupWizard, { MovedAway } from "./components/Setup";
 import Tabs from "./components/Tabs";
-import { connect, online, outdated, rooms, switchRoom } from "./lib/conn";
+import { connect, online, rooms, switchRoom } from "./lib/conn";
+import { hold, keepFresh, outdated, reload } from "./lib/fresh";
 import { isIPhone, onHomeScreen } from "./lib/phone";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
@@ -68,13 +69,14 @@ function Page() {
 function App() {
   keepSeen();
   applyLook();
+  keepFresh();
   return (
     <Show when={!brief()?.moved} fallback={<MovedAway />}>
     <Show when={!settingUp()} fallback={<SetupWizard />}>
     <div class="app" classList={{ looking: looking() > 0, mob: small() }}>
       <Show when={small()} fallback={<><Tabs /><Show when={!away() && rooms().length}><RoomBar /></Show></>}><Mobile><Page /></Mobile></Show>
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
-      <Show when={online() && outdated()}><div class="banner new" role="status">orchy was updated. <button class="linkbtn" onClick={() => location.reload()}>Show the new version</button></div></Show>
+      <Show when={online() && outdated()}><div class="banner new" role="status">orchy was updated. It reloads by itself once you pause. <button class="linkbtn" onClick={reload}>Reload now</button></div></Show>
       <Show when={!small()}><PhoneSetup /><Page /></Show>
       <Detail />
       <Brief />
@@ -89,6 +91,8 @@ function App() {
 
 // A notification clicked while orchy's own window shows this page (mac/window.swift).
 addEventListener("orchy-room", (e) => { switchRoom((e as CustomEvent<string>).detail); setView(home()); });
+
+hold(settingUp); // the wizard is somewhere in its steps
 
 // Known before anything is drawn, so that a new Mac opens on its setup.
 ask().then(() => { render(() => <App />, document.getElementById("root")!); connect(); });

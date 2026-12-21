@@ -6,6 +6,7 @@ import { room, type Settings } from "../lib/state";
 import { PutAway } from "./Archive";
 import { RepoPick, type Repo } from "./RepoPick";
 import { Cell, Sect } from "./Sect";
+import { hold, holdHere } from "../lib/fresh";
 import { tell } from "../lib/toast";
 import { setView, small } from "../lib/view";
 
@@ -77,6 +78,7 @@ const registries: [string, string[]][] = [
 
 // What was changed and not saved when the page was left, for coming back to.
 let unsaved: { room: string; form: Settings } | null = null;
+hold(() => unsaved !== null);
 
 // What holds for the room on screen. Models, effort and context limits are per
 // member, in Crew; what holds for every room is in OrchySettings.tsx.
@@ -92,6 +94,7 @@ export default function RoomSettings() {
   createEffect(() => { shown = room.id; });
   createEffect(on(() => room.id, () => setMsg(null)));
   const dirty = () => JSON.stringify(form()) !== JSON.stringify(room.settings);
+  holdHere(() => !!room.settings && dirty());
   const put = (key: Field["key"], v: number) => { setForm({ ...form(), [key]: v }); setMsg(null); };
   const named = (f: Field, v: number) => f.choices?.find(([n]) => n === v)?.[1].toLowerCase() ?? v.toLocaleString("en-US");
   // What a value was before a change that isn't saved, or what it usually is.
@@ -120,7 +123,7 @@ export default function RoomSettings() {
   const others = () => form().registries.filter((h) => !registries.some(([, hosts]) => hosts.includes(h)));
 
   return (
-    <div class="page setpage">
+    <div class="page setpage" data-knows>
       <header class="page-head">
         <div>
           <h1>Room settings · {room.name}</h1>
