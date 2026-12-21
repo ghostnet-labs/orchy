@@ -1,12 +1,12 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { Gate, OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
-import { command } from "../lib/conn";
+import { command, output } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
-import { looking, nameOf, room } from "../lib/state";
+import { applyOutput, looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
 import { Said, focusComposer } from "./Stream";
@@ -94,8 +94,14 @@ export function LiveRun() {
   const elapsed = () => (r() ? (r()!.end || now()) - r()!.start : 0);
   // How long since the last step ended: a test suite can print nothing for minutes.
   const onStep = () => { const last = r()!.steps.at(-1); return now() - Math.max(r()!.start, last ? last.at + last.ms : 0); };
-  // Scale: the larger of the estimate and the elapsed time, plus headroom.
-  const span = createMemo(() => Math.max((task()?.estMin ?? 0) * 60_000, elapsed()) * 1.15 || 60_000);
+  const est = () => (task()?.estMin ?? 0) * 60_000;
+  // Scale: while it runs, the larger of the estimate and the elapsed time, plus
+  // headroom; then just the time it took, or a quick run would be all at one end.
+  const span = createMemo(() => (r() && !running(r()!) ? elapsed() : Math.max(est(), elapsed()) * 1.15) || 60_000);
+  // A run that ended before the page opened hasn't sent its output.
+  createEffect(on(() => (r() && r()!.end && !r()!.out.length && !looking() ? r()!.id : ""), (id) => { if (id) output(id).then((all) => all.forEach(applyOutput)); }));
+  // A phone has room for the last few steps, in words; Inspect has them all.
+  const steps = () => (small() ? r()!.steps.slice(-6) : r()!.steps);
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - r()!.start) / span()) * 100))}%`;
   const badge = () => {
     if (!r()) return { t: "", c: "" };
@@ -110,12 +116,12 @@ export function LiveRun() {
           <span class="m roomy" style={{ "font-size": "12px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
           <span class="m badge" style={{ color: badge().c }}>{badge().t}</span>
         </div>
-        <div style={{ display: "flex", "align-items": "flex-end", gap: "12px" }}>
+        <div class="runhead">
           <div style={{ flex: 1, "min-width": 0 }}>
             <div style={{ "font-size": "16px", "font-weight": 600, color: hueOf(member()) }}>
-              {member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · {task() ? `${task()!.id} ${task()!.title}` : "turn"}</span>
+              <span class="roomy">{member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · </span></span><span style={{ color: "var(--fg)" }}>{task() ? `${task()!.id} ${task()!.title}` : "turn"}</span>
             </div>
-            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}</div>
+            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}{est() ? ` · estimated ${dur(est()).replace(" 00s", "")}` : ""}</div>
           </div>
           <div class="figures m">
             <div><div class="lbl">Elapsed</div><div>{dur(elapsed())}</div></div>
@@ -124,31 +130,34 @@ export function LiveRun() {
           </div>
         </div>
         <div class="trace">
-          <Show when={task()?.estMin}>
-            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${(task()!.estMin * 60_000) / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />
+          <Show when={est() && est() < span()}>
+            <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${est() / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />
           </Show>
           <Show when={running(r()!)}>
-            <div style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "var(--lime)", "box-shadow": "0 0 8px var(--lime)", "z-index": 1 }} />
+            <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "var(--lime)", "box-shadow": "0 0 8px var(--lime)", "z-index": 1 }} />
           </Show>
-          <For each={r()!.steps}>{(s) => {
+          <Show when={steps().length < r()!.steps.length}><button class="linkbtn" onClick={() => setOpen({ run: r()!.id })}>See all {r()!.steps.length} steps</button></Show>
+          <For each={steps()}>{(s) => {
             const [i, c] = icon(s.tool, s.failed);
             return (
               <div class="trace-row">
                 <span class="i m" style={{ color: c }}>{i}</span>
                 <span class="n" title={s.summary}>{s.tool} {s.summary}</span>
                 <div class="lane"><span class="grow" style={{ left: pos(s.at), width: `${Math.max(0.8, (s.ms / span()) * 100)}%`, background: c }} /></div>
+                <span class="m took">{s.ms >= 60_000 ? dur(s.ms) : s.ms >= 1000 ? `${Math.round(s.ms / 1000)}s` : `${s.ms}ms`}</span>
               </div>
             );
           }}</For>
         </div>
-        <div class="term m" role="log" aria-label="Live output" ref={pin.box} onScroll={pin.onScroll}>
-          <div class="term-head"><span>live output · step {r()!.steps.length}</span><span>stdout + stderr</span></div>
+        <div class="term m" classList={{ over: !running(r()!) }} role="log" aria-label="Live output" ref={pin.box} onScroll={pin.onScroll}>
+          <div class="term-head"><span>{running(r()!) ? `live output · step ${r()!.steps.length}` : "output"}</span><span>stdout + stderr</span></div>
           <div ref={pin.content}>
             <For each={r()!.out}>{(l, i) => (
               <div class={i() === r()!.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "var(--fg-2)" }}>
                 {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
               </div>
             )}</For>
+            <Show when={!running(r()!) && !r()!.out.length}><div style={{ color: "var(--fg-3)" }}>It printed nothing.</div></Show>
             <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "var(--green)", "vertical-align": "-2px" }} />
               <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step</span></Show>
             </div></Show>

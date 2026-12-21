@@ -193,6 +193,29 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, parts)
 	})
+	// What a run printed. The page is sent it live only for runs still going.
+	mux.HandleFunc("GET /api/output", func(w http.ResponseWriter, r *http.Request) {
+		rm, err := s.Room(r.URL.Query().Get("room"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		chunks, err := rm.Output(r.Context(), r.URL.Query().Get("run"), 200)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		type chunk struct {
+			Seq    int64  `json:"seq"`
+			Stream int32  `json:"stream"`
+			Data   []byte `json:"data"`
+		}
+		out := make([]chunk, 0, len(chunks))
+		for _, c := range chunks {
+			out = append(out, chunk{c.Seq, int32(c.Stream), c.Data})
+		}
+		writeJSON(w, out)
+	})
 	mux.HandleFunc("GET /api/diff", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

@@ -4,7 +4,7 @@
 import { create, fromBinary, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import { createMemo, createSignal } from "solid-js";
 import {
-  ClientFrameSchema, ServerFrameSchema, type CommandResult, type CommandSchema,
+  ClientFrameSchema, OutputChunkSchema, ServerFrameSchema, type CommandResult, type CommandSchema, type OutputChunk,
 } from "../gen/orchy/v1/client_pb";
 import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
@@ -25,6 +25,12 @@ export const search = (q: string): Promise<Found[]> => fetch(`/api/search?q=${en
 
 /** What a task of the room on screen has changed, as a diff. */
 export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(roomId)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+
+/** What a run printed, for one that ended before the page was open. */
+export const output = async (run: string): Promise<OutputChunk[]> => {
+  const got: { seq: number; stream: number; data: string }[] = await fetch(`/api/output?room=${encodeURIComponent(roomId)}&run=${encodeURIComponent(run)}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  return got.map((c) => create(OutputChunkSchema, { roomId, runId: run, seq: BigInt(c.seq), stream: c.stream, data: Uint8Array.from(atob(c.data), (x) => x.charCodeAt(0)) }));
+};
 
 export const [online, setOnline] = createSignal(false);
 const [every, setEvery] = createSignal<RoomSummary[]>([]);

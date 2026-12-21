@@ -231,3 +231,27 @@ func TestThePersonMakesARoomWithADirector(t *testing.T) {
 		t.Errorf("summary %+v", sum)
 	}
 }
+
+// The page asks for this when it opens a run that is over: only runs still
+// going have their output sent.
+func TestWhatARunPrintedCanBeReadAfterItEnds(t *testing.T) {
+	s, url := start(t)
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AppendOutput(context.Background(), "run1", pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte("ok\n")); err != nil {
+		t.Fatal(err)
+	}
+	for run, want := range map[string]string{"run1": `[{"seq":1,"stream":1,"data":"b2sK"}]`, "run2": "[]"} {
+		res, err := http.Get(url + "/api/output?room=demo&run=" + run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if got := strings.TrimSpace(string(body)); got != want {
+			t.Errorf("%s: got %s, want %s", run, got, want)
+		}
+	}
+}
