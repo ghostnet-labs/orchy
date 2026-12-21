@@ -88,7 +88,7 @@ export default function Palette() {
     <Show when={shown()}>
       <div class="scrim" onClick={close} />
       <div class="palette" role="dialog" aria-modal="true" aria-label="Find anything">
-        <input ref={(el) => queueMicrotask(() => el.focus())} placeholder="Find a room, task or action, or anything said" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={`p-${at()}`}
+        <input ref={(el) => queueMicrotask(() => el.focus())} placeholder="Find a room, task or action, or anything said" autocomplete="off" autocapitalize="none" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={`p-${at()}`}
           value={q()} onInput={(e) => type(e.currentTarget.value)} onKeyDown={keys} />
         <div id="palette-list" role="listbox">
           <For each={items()} fallback={<p class="dim">Nothing matches.</p>}>{(x, i) => (

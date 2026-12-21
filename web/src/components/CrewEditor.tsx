@@ -197,7 +197,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         </label>
         <Show when={p.fresh}>
           <label class="wide">Handle (for @mentions)
-            <input value={d().id} onInput={(e) => set("id", e.currentTarget.value)} />
+            <input value={d().id} autocapitalize="none" autocorrect="off" onInput={(e) => set("id", e.currentTarget.value)} />
           </label>
         </Show>
       </div>

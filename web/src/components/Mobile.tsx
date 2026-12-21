@@ -227,13 +227,39 @@ export default function Mobile(p: { children: JSX.Element }) {
     if (!v) return;
     const fit = () => {
       if (v.scale > 1.01) return; // zoomed in by hand
-      document.documentElement.style.setProperty("--tall", `${v.height}px`);
-      setTyping(innerHeight - v.height > 120);
+      const root = document.documentElement;
+      let full = root.clientHeight; // not innerHeight, which on an iPhone shrinks with the keyboard
+      if (root.classList.contains("homeapp")) {
+        // Once a keyboard has been up there, iOS goes on giving a shorter height
+        // until the app is closed, so the tallest it has given is the screen's.
+        const key = `orchy-full-${v.width}`;
+        full = Math.max(v.height, Number(sessionStorage.getItem(key)));
+        sessionStorage.setItem(key, String(full));
+        root.style.setProperty("--full", `${full}px`);
+      }
+      const under = full - v.height;
+      setTyping(under > 120);
+      for (const [name, px] of [["--tall", v.height], ["--under", under]] as const) if (typing()) root.style.setProperty(name, `${px}px`); else root.style.removeProperty(name);
       scrollTo(0, 0);
+      seen();
     };
+    // What is written in stays above the keyboard; the box in the chat always is.
+    const seen = () => {
+      const el = document.activeElement;
+      if (typing() && el?.matches("input, select, textarea") && el.id !== "composer") requestAnimationFrame(() => { el.scrollIntoView({ block: "center" }); scrollTo(0, 0); });
+    };
+    // Typing before the keyboard is all the way up has iOS push the page off the
+    // top. It never scrolls as a whole, so it can always go back.
+    const settle = () => { if (v.scale <= 1.01 && (scrollY || v.offsetTop)) scrollTo(0, 0); };
     fit();
     v.addEventListener("resize", fit);
-    onCleanup(() => { v.removeEventListener("resize", fit); document.documentElement.style.removeProperty("--tall"); });
+    v.addEventListener("scroll", settle);
+    addEventListener("scroll", settle);
+    document.addEventListener("focusin", seen);
+    onCleanup(() => {
+      v.removeEventListener("resize", fit); v.removeEventListener("scroll", settle); removeEventListener("scroll", settle); document.removeEventListener("focusin", seen);
+      for (const x of ["--tall", "--under", "--full"]) document.documentElement.style.removeProperty(x);
+    });
   });
   const live = () => (!online() ? { t: "Offline", c: "var(--red)" } : room.paused ? { t: "Paused", c: "var(--amber)" } : { t: "Live", c: "var(--lime)" });
   const any = () => rooms().length > 0;
@@ -252,7 +278,7 @@ export default function Mobile(p: { children: JSX.Element }) {
         <Show when={picking()}><RoomMenu close={() => setPicking(false)} /></Show>
       </header>
       <Show when={picking()}><div class="scrim low" onClick={() => setPicking(false)} /></Show>
-      <div class="mhead">
+      <div class="mhead" hidden={typing() && view() === "chat"}>
         <Show when={over() && any()}><button class="icbtn" aria-label="Back" onClick={back}><Icon n="back" /></button></Show>
         <h1>{title()}</h1>
         <Show when={view() === "chat"}><FilterPick /></Show>

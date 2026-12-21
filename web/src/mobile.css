@@ -7,7 +7,7 @@
   /* Opened from the Home Screen (main.tsx), iOS starts the page right below the
      status bar, so the inset is 0, and blurs about the first 32 px of it. Nothing
      to read goes there. */
-  :root { --top: env(safe-area-inset-top, 0px); }
+  :root { --top: env(safe-area-inset-top, 0px); --full: 100dvh; }
   :root.homeapp { --top: calc(env(safe-area-inset-top, 0px) + 24px); }
   .roomy { display: none; }
   input, select, textarea { font-size: 16px !important; } /* smaller, and iOS zooms in */
@@ -15,7 +15,7 @@
   /* A tap answers at once, and nothing but words can be selected. */
   button, a, select, .tabbar, .mtop, .mhead { touch-action: manipulation; -webkit-tap-highlight-color: transparent; } button, .tabbar, .mtop, .mhead, .lbl { user-select: none; -webkit-user-select: none; }
   :is(.chip, .approve, .icbtn, .segbar button, .tabbar button):active { opacity: .65; }
-  .mob { height: calc(var(--tall, 100dvh) / var(--zoom, 1)); min-height: 0; overflow: hidden; font-size: 15px; }
+  .mob { height: calc(var(--tall, var(--full)) / var(--zoom, 1)); min-height: 0; overflow: hidden; font-size: 15px; }
   .note { display: block; font-size: 13.5px; color: var(--fg-3); }
   .note.warn { color: var(--amber); }
   .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -32,13 +32,14 @@
   .mroom b { font-size: 17px; font-weight: 650; } .mroom .swatch { width: 10px; height: 10px; } .mroom .ic { width: 18px; color: var(--fg-3); }
   .mroom .ic { transition: transform .18s ease-out; } .picking .mroom .ic { transform: rotate(180deg); }
   .mtop.picking { position: relative; z-index: 18; } /* over the dimmed page, as the menu hangs from it */
-  .roommenu { position: absolute; top: 100%; left: 0; right: 0; max-height: calc((var(--tall, 100dvh) - var(--top)) / var(--zoom, 1) - 110px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-bar); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-strong); border-radius: 0 0 18px 18px; box-shadow: 0 18px 40px -12px rgb(0 0 0 / .6); animation: drop .18s ease-out; }
+  .roommenu { position: absolute; top: 100%; left: 0; right: 0; max-height: calc((var(--tall, var(--full)) - var(--top)) / var(--zoom, 1) - 110px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-bar); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-strong); border-radius: 0 0 18px 18px; box-shadow: 0 18px 40px -12px rgb(0 0 0 / .6); animation: drop .18s ease-out; }
   .roommenu .mrow { padding: 10px 16px; min-height: 56px; } .roommenu .mrow > .ic { width: 20px; margin-left: -5px; margin-right: -5px; }
   @keyframes drop { from { transform: translateY(-10px); opacity: 0 } }
   .mlive { font-size: 13.5px; padding: 0 6px; }
   .then { color: var(--blue); border-color: var(--blue); }
   .icbtn { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: none; border: 0; color: var(--fg-2); }
   .mhead { flex: none; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 6px 16px 0; }
+  .mhead[hidden] { display: none; }
   .mhead h1 { flex: 1; min-width: 0; margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
   .mhead .icbtn { margin-left: -14px; }
   .mpick { height: 44px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius, 10px); background: var(--chip); color: var(--fg); font: inherit; }
@@ -79,7 +80,7 @@
 
   /* What rises over the page */
   .scrim.low { z-index: 16; }
-  .sheet { position: fixed; z-index: 17; inset: auto 0 0; max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - max(40px, var(--top))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; animation: rise .18s ease-out; }
+  .sheet { position: fixed; z-index: 17; inset: auto 0 calc(100% - var(--full)); max-height: calc(var(--tall, var(--full)) / var(--zoom, 1) - max(40px, var(--top))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; animation: rise .18s ease-out; }
   @keyframes rise { from { transform: translateY(30px); opacity: 0 } }
   .sheet > header { position: relative; margin-top: -8px; padding-top: 14px; touch-action: none; } .sheet > header::before { content: ""; position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--line-strong); }
   .sheet > * { flex: none; } .sheet > header { display: flex; align-items: center; justify-content: space-between; } .sheet h2 { margin: 0; font-size: 18px; } .sheet > header .icbtn { margin-right: -12px; }
@@ -93,12 +94,13 @@
   .trace :is(.lane, .mark) { display: none; } .trace-row { height: auto; min-height: 32px; gap: 8px; } .trace-row .n { flex: 1; width: auto; min-width: 0; font-size: 14px; } .trace .took { display: block; flex: none; font-size: 13px; color: var(--fg-3); } .trace .linkbtn { min-height: 40px; }
   .chip { min-height: 44px; border-radius: var(--radius, 10px); font-size: 15px; }
   /* What slides over is a page here, with the way back where every page has it. */
-  .drawer { border: 0; background: var(--bg); padding: calc(52px + var(--top)) 16px calc(28px + env(safe-area-inset-bottom)); font-size: 15px; overscroll-behavior: contain; } .drawer h2 { font-size: 22px; padding: 0; } .drawer .facts { font: 13.5px/1.5 var(--sans); } .drawer section > .lbl { font-size: 14px; }
+  .drawer, .scrim { bottom: calc(100% - var(--full)); }
+  .drawer { border: 0; background: var(--bg); padding: calc(52px + var(--top)) 16px calc(28px + env(safe-area-inset-bottom) + var(--under, 0px)); scroll-padding: calc(52px + var(--top)) 0 var(--under, 0px); font-size: 15px; overscroll-behavior: contain; } .drawer h2 { font-size: 22px; padding: 0; } .drawer .facts { font: 13.5px/1.5 var(--sans); } .drawer section > .lbl { font-size: 14px; }
   .drawer .close { position: fixed; z-index: 1; top: 0; left: 0; right: 0; width: auto; height: calc(50px + var(--top)); padding: var(--top) 0 0 10px; display: flex; align-items: center; gap: 2px; border-radius: 0; background: var(--bg); color: var(--fg-2); font-size: 0; } .drawer .close::after { content: "Back"; font: 500 16px var(--sans); }
   .drawer .close::before, .more { content: ""; width: 24px; height: 24px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / contain; }
   .more { display: block; width: 18px; height: 18px; color: var(--fg-3); transform: rotate(-90deg); flex: none; } .more.up { transform: rotate(90deg); } .more.on { transform: rotate(180deg); }
   .drawer footer { flex-wrap: wrap; }
-  .palette { top: calc(8px + var(--top)); max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - 24px - var(--top)); } .palette button { padding: 12px 10px; font-size: 15px; } .palette button .m { font-size: 13px; }
+  .palette { top: calc(8px + var(--top)); max-height: calc(var(--tall, var(--full)) / var(--zoom, 1) - 24px - var(--top)); } .palette button { padding: 12px 10px; font-size: 15px; } .palette button .m { font-size: 13px; }
 
   /* Needs you */
   .needs.calm { padding: 13px 14px; } .needs.calm .lbl { font-size: 15px; }
@@ -117,7 +119,7 @@
   .srow { display: flow-root; padding: 12px 0; } .srow .tile { float: left; width: 30px; height: 30px; border-radius: 8px; font-size: 14px; }
   .srow .t, .srow .k { float: right; width: auto; font: 13px/1.6 var(--sans); letter-spacing: 0; } .srow .k { margin-right: 8px; text-transform: lowercase; font-weight: 600; } .srow .k::first-letter { text-transform: uppercase; }
   .srow .k:is([data-kind="CHAT"], [data-kind="ASK"], [data-kind="EVENT"]) { display: none; }
-  .srow .x, .srow .x.saying { margin-left: 42px; font-size: 15px; line-height: 1.5; } .by { font-size: 15px; } .srow .x .msg { clear: right; } .srow .x.oneline .msg { clear: none; }
+  .srow .x, .srow .x.saying { display: block; margin-left: 42px; font-size: 15px; line-height: 1.5; } .by { font-size: 15px; } .srow .x .msg { clear: right; } .srow .x.oneline .msg { clear: none; }
   .composer { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; background: var(--bg-bar); } .composer-row { gap: 8px; } .composer textarea { min-height: 46px; padding-block: 11px !important; } .composer .mpick { height: 46px; flex: none; }
   .composer .send { width: 46px; height: 46px; flex: none; padding: 0; background: var(--lime); border: 0; } .send span { display: none; }
   .send::before { content: ""; display: block; width: 20px; height: 20px; margin: auto; background: var(--on); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain; }

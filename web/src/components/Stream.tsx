@@ -173,8 +173,14 @@ export function Composer() {
     setDraft(input.value); input.focus();
   };
 
-  // As tall as what is in it, up to a few lines.
-  const fit = () => { input.style.height = "auto"; input.style.height = `${Math.min(150, input.scrollHeight + 2)}px`; };
+  // As tall as what is in it, up to a few lines. Its row keeps its height while it
+  // is measured, or the room above would lose its place at the bottom.
+  const fit = () => {
+    const row = input.parentElement!;
+    row.style.height = `${row.offsetHeight}px`;
+    input.style.height = "auto"; input.style.height = `${Math.min(150, input.scrollHeight + 2)}px`;
+    row.style.height = "";
+  };
   createEffect(on(() => room.id, (id) => { input.value = drafts[id] ?? ""; setDraft(input.value); setError(""); queueMicrotask(fit); }));
 
   async function submit() {

@@ -93,7 +93,7 @@ The change that touches the most places, so a good map of the rest:
 ### The page and the terminal app
 
 - A room can be shown on several screens, listed in `web/src/lib/view.ts`. A screen puts decisions on it with `NeedsYou`, never a copy of its own, so that a card always shows everything it approves.
-- Up to 600 px wide the page is another shell, `web/src/components/Mobile.tsx` with `mobile.css`: five tabs, and pages listed in `lib/view.ts`. A new page needs a way in from there too, mostly a row in `More`, and a new panel needs `panel` from `lib/steps.ts`, or swiping back would skip it.
+- Up to 600 px wide the page is another shell, `web/src/components/Mobile.tsx` with `mobile.css`: five tabs, and pages listed in `lib/view.ts`. A new page needs a way in from there too, mostly a row in `More`, and a new panel needs `panel` from `lib/steps.ts`, or swiping back would skip it. Chrome at phone width shows neither the keyboard nor what iOS does around it: try anything with a field in the iPhone Simulator, in Safari and added to the Home Screen, which differ.
 - The colours of both screens are in `design/themes.json`. `web/vite.config.ts` and `tui/build.rs` read it.
 
 ### Rooms, Macs and phones

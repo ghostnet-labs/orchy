@@ -34,7 +34,7 @@ export default function NewRoom() {
           Morgan plans, Kai writes the code in a VM, Rowan checks it{present()?.openai ? ". Rowan runs on OpenAI, the others on Claude Opus 5.5" : ", all on Claude Opus 5.5"}. Without a repository it's just you and Morgan. Name a website or more, and Wren can use them for you in a browser of its own.
         </p>
         <form onSubmit={submit} class="newroom">
-          <label><span>Name</span><input ref={name} required maxlength="63" autocomplete="off" placeholder="my-app" autofocus={!small()} /></label>
+          <label><span>Name</span><input ref={name} required maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="my-app" autofocus={!small()} /></label>
           <label><span>Repository</span><input ref={repo} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="~/dev/my-app (optional)" class="m" /></label>
           <label><span>Base branch</span><input ref={branch} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="main" class="m" /></label>
           <label><span>Websites</span><input ref={sites} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="example.com (optional)" class="m" /></label>
