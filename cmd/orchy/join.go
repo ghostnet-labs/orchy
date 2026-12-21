@@ -36,7 +36,7 @@ func (s *setup) follows() {
 }
 
 // place installs the programs in a folder, as bootstrap.sh leaves them, and
-// opens orchy's own page, where the rest is set up.
+// opens orchy's window, where the rest is set up.
 func (s *setup) place(from string) error {
 	s.build = func(to string) error { return os.CopyFS(to, os.DirFS(from)) }
 	s.wizard = s.of == nil
@@ -48,7 +48,7 @@ func (s *setup) place(from string) error {
 	if s.of != nil || s.open == nil {
 		return nil
 	}
-	s.say("Opening http://%s in your browser. Everything else is set up there.", s.addr)
+	s.say("Opening it. Everything else is set up there. In a browser it is at http://%s.", s.addr)
 	return s.open("http://" + s.addr + "/")
 }
 

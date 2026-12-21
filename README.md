@@ -26,7 +26,7 @@ Run this in Terminal ([what it does](bootstrap.sh)):
 curl -fsSL https://raw.githubusercontent.com/ghostnet-labs/orchy/main/bootstrap.sh | bash
 ```
 
-It opens orchy in your browser, at http://127.0.0.1:7477, where the setup goes through the rest one step at a time: your key, the virtual machines, GitHub, your other devices. It asks for your Mac password once, to install what keeps the virtual machines off your network. Stop whenever you like; it goes on from there. From then on, orchy is also an app with its own window: Orchy, in the Applications folder of your home folder.
+It opens orchy, where the setup goes through the rest one step at a time: your key, the virtual machines, GitHub, your other devices. It asks for your Mac password once, to install what keeps the virtual machines off your network. Stop whenever you like; it goes on from there. The app is called Orchy, in the Applications folder of your home folder. The same page opens in any browser, at http://127.0.0.1:7477.
 
 ## Give a crew its first job
 
@@ -54,7 +54,7 @@ If your terminal can't find `orchy`, add this to `~/.zprofile` and open a new wi
 
 ## More Macs
 
-- **Another Mac, for the same rooms.** On the first one, open a room's Settings, find "Your phone and other computers" and let your devices in. On the other Mac, sign in to Tailscale and install orchy with the command above. Its page finds the first Mac, if that is awake, and offers its rooms. The other Mac then gets the same app, notifications and commands, updates itself, and keeps copies of your rooms. The first Mac's Settings also has one command that does all this without the page.
+- **Another Mac, for the same rooms.** On the first one, open a room's Settings, find "Your phone and other computers" and let your devices in. On the other Mac, sign in to Tailscale and install orchy with the command above. It finds the first Mac, if that is awake, and offers its rooms. The other Mac then gets the same app, notifications and commands, updates itself, and keeps copies of your rooms. Approving there takes Touch ID: the app asks once for a code that the first Mac shows. A browser on it works too, with a passkey. The first Mac's Settings also has one command that does all this without the page.
 - **A new Mac in place of the first.** Install orchy on it and choose "Bring my rooms here". It takes them over from the old Mac. If that one is gone, another of your Macs puts its copy there.
 - **Only one Mac?** Nothing copies your rooms by itself then. `orchy backup <file>` does.
 

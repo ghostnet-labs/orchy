@@ -1,5 +1,5 @@
 import { Show, createEffect, createSignal } from "solid-js";
-import { addPasskey, canNotify, getApp, hasApp, isIPhone, leaveToApp, notifyMe, onHomeScreen, onMac, phone, phoneDo, refetchPhone, subscribed, tryNotification, unlock } from "../lib/phone";
+import { addPasskey, canApprove, canNotify, getApp, hasApp, isIPhone, later, leaveToApp, notifyMe, onHomeScreen, onMac, phone, phoneDo, putOff, refetchPhone, subscribed, tryNotification, unlock } from "../lib/phone";
 
 // The one command that puts orchy on another Mac, to copy.
 function GetApp() {
@@ -28,8 +28,8 @@ export function PhoneCard() {
         <Show when={phone()?.host} fallback={<>
           <p class="hintline" style={{ margin: 0 }}>Open orchy on your iPhone or another computer from anywhere, over your own Tailscale network. Once Tailscale is signed in on both, run this on this Mac:</p>
           <pre class="cmd">orchy phone on</pre></>}>
-          <p class="hintline" style={{ margin: 0 }}>Open <b class="m">https://{phone()!.host}</b> there. On an iPhone, also choose Share, then Add to Home Screen. <Show when={!hasApp}>For the app, notifications and the orchy commands on another Mac, run this in Terminal there:</Show></p>
-          <Show when={!hasApp}><GetApp /></Show>
+          <p class="hintline" style={{ margin: 0 }}>On your iPhone, open <b class="m">https://{phone()!.host}</b>, then choose Share and Add to Home Screen. Any browser on your devices can open that address too. <Show when={!(hasApp && phone()!.here)}>To put the orchy app on another Mac, run this in Terminal there:</Show></p>
+          <Show when={!(hasApp && phone()!.here)}><GetApp /></Show>
           <p class="hintline" style={{ margin: 0 }}>You can do everything from there that you can here, except that approving takes Face ID or Touch ID. <Show when={phone()!.here}>To let another device approve, open Settings on the Mac orchy runs on.</Show></p>
           <div class="keyrow"><span>Passkeys and linked Macs that can approve</span><span class="m">{phone()!.passkeys + phone()!.touchid}</span></div>
           <div class="keyrow"><span>Devices that get notifications</span><span class="m">{phone()!.notified + phone()!.macs}</span></div>
@@ -54,10 +54,10 @@ export function PhoneSetup() {
   const [code, setCode] = createSignal("");
   const [msg, setMsg] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  // "Later" is a week, not until the app is next opened.
-  const [later, setLater] = createSignal(Date.now() - Number(localStorage.getItem("orchy-setup-later") ?? 0) < 7 * 86_400_000);
+  // On a Mac the app comes first; a browser does as well for whoever prefers it.
+  const [browser, setBrowser] = createSignal(localStorage.getItem("orchy-browser") === "1");
   const run = async (f: () => Promise<string>) => { setBusy(true); setMsg(await f()); setBusy(false); };
-  const step = () => (isIPhone && !onHomeScreen() ? "home" : !phone()!.passkeys ? "key" : hasApp ? "" : canNotify() && (subscribed() === false || !phone()!.notified) ? (onMac ? "app" : "push") : "");
+  const step = () => (isIPhone && !onHomeScreen() ? "home" : onMac && !hasApp && !browser() && subscribed() === false ? "app" : !canApprove() ? "key" : !hasApp && canNotify() && (subscribed() === false || !phone()!.notified) ? "push" : "");
   createEffect(() => { if (hasApp && subscribed()) leaveToApp(); });
   return (
     <Show when={phone()?.here && !later() && step()}>
@@ -70,11 +70,11 @@ export function PhoneSetup() {
             <button class="approve small" disabled={busy() || code().replace(/\D/g, "").length !== 6}>Set up {unlock}</button>
           </form>
         </Show>
-        <Show when={step() === "app"}><h2>Put orchy on this Mac</h2><p>You get its app, notifications, menu bar item and commands, as on the Mac your rooms are on. Paste this into Terminal, then choose Allow when macOS asks about notifications.</p><GetApp />
-          <button class="chip" disabled={busy()} onClick={() => run(notifyMe)}>Only notify me in this browser</button></Show>
+        <Show when={step() === "app"}><h2>Put orchy on this Mac</h2><p>As an app with its own window, notifications, a menu bar item and the orchy commands. Paste this into Terminal, then choose Allow when macOS asks about notifications.</p><GetApp />
+          <button class="chip" onClick={() => { localStorage.setItem("orchy-browser", "1"); setBrowser(true); }}>Use this browser instead</button></Show>
         <Show when={step() === "push"}><h2>Get told when you're needed</h2><p>A notification for each decision waiting on you, and one reminder.</p><button class="approve small" disabled={busy()} onClick={() => run(notifyMe)}>Turn on notifications</button></Show>
         <Show when={msg()}><p class="fielderr" role="alert">{msg()}</p></Show>
-        <button class="chip" onClick={() => { localStorage.setItem("orchy-setup-later", String(Date.now())); setLater(true); }}>Later</button>
+        <button class="chip" onClick={() => putOff(true)}>Later</button>
       </section>
     </Show>
   );

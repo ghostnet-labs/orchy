@@ -67,6 +67,9 @@ final class Bar: NSObject, NSMenuDelegate {
         (pause.target, pause.representedObject) = (self, all ? "resumeAll" : "pauseAll")
         menu.addItem(pause)
         add(menu, "Open orchy", nil)
+        let browser = NSMenuItem(title: "Open in browser", action: #selector(openBrowser), keyEquivalent: "")
+        browser.target = self
+        menu.addItem(browser)
     }
 
     private func add(_ menu: NSMenu, _ title: String, _ room: String?) {
@@ -77,9 +80,10 @@ final class Bar: NSObject, NSMenuDelegate {
 
     @objc private func openPage(_ from: NSMenuItem) {
         let room = from.representedObject as? String
-        let start = base.scheme == "https" ? front : base
-        show(room.map { start.appending(queryItems: [URLQueryItem(name: "room", value: $0)]) })
+        show(room.map { base.appending(queryItems: [URLQueryItem(name: "room", value: $0)]) })
     }
+
+    @objc private func openBrowser() { NSWorkspace.shared.open(base.scheme == "https" ? front : base) }
 
     @objc private func pauseAll(_ from: NSMenuItem) {
         guard let what = from.representedObject as? String, var url = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }

@@ -6,15 +6,16 @@
 import AppKit
 import UserNotifications
 
-/// The orchyd this is for: this Mac's, or the one orchy join wrote down.
-let home: URL = {
+/// The orchyd this is for: this Mac's, or the one on another Mac it follows.
+/// Read each time, since a window can be open while that changes.
+var home: URL {
     let file = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/orchy/home")
     if let text = try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
        let url = URL(string: text + "/"), url.scheme == "https", url.host != nil { return url }
     return URL(string: "http://127.0.0.1:7477/")!
-}()
+}
 /// The page itself; app=1 says this Mac has the app, so it needn't be offered.
-let front = home.scheme == "https" ? home.appending(queryItems: [URLQueryItem(name: "app", value: "1")]) : home
+var front: URL { home.scheme == "https" ? home.appending(queryItems: [URLQueryItem(name: "app", value: "1")]) : home }
 var bar: Bar? // set while this is the menu bar item, which stays
 var clicked = Date.distantPast // when a notification last was
 let center = UNUserNotificationCenter.current()
@@ -27,6 +28,7 @@ func end(_ problem: String? = nil) -> Never {
 /// Only orchyd's own pages, whatever a notification says.
 func ownPage(_ text: String?) -> URL {
     guard let text, let url = URL(string: text), let host = url.host else { return front }
+    let home = home
     let ours = home.scheme == "https" ? url.scheme == "https" && host == home.host : url.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)
     return ours ? url : front
 }
@@ -56,14 +58,10 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
             // Removing has no reply; asking for what is left waits until it is done.
             center.getDeliveredNotifications { _ in end() }
         case (nil, _):
-            // Opened by hand, or started by a click, which arrives in a moment:
-            // a window goes to its page then, but a browser tab can't.
-            if home.scheme == "https" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(front) }
-            } else {
-                show(nil)
-                if window != nil { return }
-            }
+            // Opened by hand, or started by a click, which arrives in a moment and
+            // takes the window to its page.
+            show(nil)
+            if window != nil { return }
         default:
             end("this is run by orchyd")
         }
@@ -100,7 +98,10 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         done()
         clicked = Date()
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
-            open(ownPage(response.notification.request.content.userInfo["link"] as? String))
+            let page = ownPage(response.notification.request.content.userInfo["link"] as? String)
+            // macOS brings the copy it told to the front just after this. The menu
+            // bar's waits for that, or the window would come up without the keys.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (bar == nil ? 0 : 0.3)) { self.open(page) }
         } else if bar == nil && window == nil {
             end()
         }

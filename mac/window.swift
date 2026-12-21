@@ -2,8 +2,8 @@
 // the app that has the window is an ordinary app and ends when it is closed;
 // the menu bar item is another copy, which orchyd restarts with itself.
 //
-// Only the Mac with the rooms has one. Another Mac approves on the page with a
-// passkey, which macOS lets browsers alone use, so orchy opens in one there.
+// On a Mac that follows another, approving takes Touch ID. macOS lets browsers
+// alone use passkeys, so there the page has the app sign instead (touchid.swift).
 import AppKit
 import WebKit
 
@@ -12,9 +12,7 @@ let asked = Notification.Name((Bundle.main.bundleIdentifier ?? "orchy") + ".show
 
 /// Shows orchy at a page, or as it was left, in whichever copy has the window.
 func show(_ url: URL?) {
-    if home.scheme == "https" {
-        NSWorkspace.shared.open(url ?? front)
-    } else if let window {
+    if let window {
         window.show(url)
     } else if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").first(where: { $0 != .current && $0.activationPolicy == .regular }) {
         DistributedNotificationCenter.default().postNotificationName(asked, object: url?.absoluteString ?? "", userInfo: nil, deliverImmediately: true)
@@ -30,7 +28,7 @@ func show(_ url: URL?) {
     }
 }
 
-final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     private let frame = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     private let web = WKWebView()
     private var page: URL
@@ -43,6 +41,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         NSApp.setActivationPolicy(.regular)
         NSApp.mainMenu = menus()
         (web.navigationDelegate, web.uiDelegate, frame.delegate) = (self, self, self)
+        web.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "orchy")
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page
         (frame.backgroundColor, frame.appearance) = (NSColor(srgbRed: 0.04, green: 0.043, blue: 0.051, alpha: 1), NSAppearance(named: .darkAqua))
         // The title bar takes the colour of the page, whatever its theme.
@@ -77,8 +76,12 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         (frame.backgroundColor, frame.appearance) = (colour, NSAppearance(named: colour.brightnessComponent > 0.5 ? .aqua : .darkAqua))
     }
 
-    private func load() { web.load(URLRequest(url: page, cachePolicy: .reloadRevalidatingCacheData)) }
+    private func load() {
+        page = ownPage(page.absoluteString) // the rooms may be on another Mac by now
+        web.load(URLRequest(url: page, cachePolicy: .reloadRevalidatingCacheData))
+    }
     @objc private func reload() { if up { web.reload() } else { load() } }
+    @objc private func browser() { NSWorkspace.shared.open(up ? web.url ?? page : page) }
 
     func windowWillClose(_: Notification) { NSApp.terminate(nil) }
 
@@ -87,28 +90,69 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     /// orchy's own pages stay here; a link to anywhere else goes to the browser.
     func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        let ours = url.scheme == "about" || (url.scheme == page.scheme && url.host == page.host && url.port == page.port)
-        if ours && action.targetFrame != nil { return decisionHandler(.allow) }
+        func same(_ x: URL) -> Bool { url.scheme == x.scheme && url.host == x.host && url.port == x.port }
+        if action.targetFrame != nil {
+            if url.scheme == "about" || same(page) { return decisionHandler(.allow) }
+            // This Mac has just begun to follow another, or to run the rooms itself.
+            if action.targetFrame?.isMainFrame == true, action.navigationType != .linkActivated, same(home) {
+                page = url
+                return decisionHandler(.allow)
+            }
+        }
         if action.navigationType == .linkActivated && ["https", "http", "x-apple.systempreferences"].contains(url.scheme) { NSWorkspace.shared.open(url) }
         decisionHandler(.cancel)
+    }
+
+    /// Tailscale answers for orchyd while that is down.
+    func webView(_: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        guard response.isForMainFrame, let status = (response.response as? HTTPURLResponse)?.statusCode, status >= 500 else { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        wait()
     }
 
     func webView(_: WKWebView, didFinish _: WKNavigation!) {
         up = web.url?.host == page.host
         colour()
+        guard up, home.scheme == "https" else { return } // the Mac with the rooms asks in its setup
+        center.getNotificationSettings { if $0.authorizationStatus == .notDetermined { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } } }
     }
 
     func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError problem: Error) {
         guard (problem as NSError).domain == NSURLErrorDomain, (problem as NSError).code != NSURLErrorCancelled else { return }
+        wait()
+    }
+
+    private func wait() {
         up = false
+        let (what, why) = page.scheme == "https" ? ("The Mac with your rooms can't be reached", "This opens as soon as it can. Is that Mac awake, and Tailscale on?")
+            : ("orchy isn't answering", "This opens as soon as it does. It can take a moment after an update.")
         web.loadHTMLString("""
             <body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#0A0B0D;color:#E6E8EB;font:15px -apple-system">
-            <p style="margin:0 0 6px;font-weight:600">orchy isn't answering</p><p style="margin:0;color:#9BA1A8">This opens as soon as it does. It can take a moment after an update.</p>
+            <p style="margin:0 0 6px;font-weight:600">\(what)</p><p style="margin:0;color:#9BA1A8">\(why)</p>
             """, baseURL: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if !self.up { self.load() } }
     }
 
     func webViewWebContentProcessDidTerminate(_: WKWebView) { up = false; load() }
+
+    // ---- Approving ----
+
+    /// What the page asks of the app: whether this Mac is linked, to link it, or
+    /// to approve a card. Only orchy's own page may, and the prompt's words come
+    /// from the other Mac, not from the page.
+    func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        let from = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, from.protocol == home.scheme, from.host == home.host, let x = message.body as? [String: Any] else { return (nil, "that isn't orchy's page") }
+        do {
+            switch x["do"] as? String {
+            case "linked": break
+            case "link": try await link(code: x["code"] as? String ?? "")
+            case "approve": try await approve(room: x["room"] as? String ?? "", card: x["card"] as? String ?? "", option: x["option"] as? Int)
+            default: return (nil, "the app can't do that")
+            }
+            return (["linked": linked, "problem": ""], nil)
+        } catch { return (["linked": linked, "problem": (error as? Problem)?.text ?? error.localizedDescription], nil) }
+    }
 
     // ---- The menus, for the keys everyone expects ----
 
@@ -120,7 +164,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
                 guard let x else { menu.addItem(.separator()); continue }
                 let item = NSMenuItem(title: x.0, action: x.1, keyEquivalent: x.2)
                 item.keyEquivalentModifierMask = x.3
-                if x.1 == #selector(reload) { item.target = self }
+                if [#selector(reload), #selector(browser)].contains(x.1) { item.target = self }
                 menu.addItem(item)
             }
             let holder = NSMenuItem()
@@ -133,7 +177,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         add("Edit", [("Undo", Selector(("undo:")), "z", .command), ("Redo", Selector(("redo:")), "z", [.command, .shift]), nil,
                      ("Cut", #selector(NSText.cut(_:)), "x", .command), ("Copy", #selector(NSText.copy(_:)), "c", .command),
                      ("Paste", #selector(NSText.paste(_:)), "v", .command), ("Select All", #selector(NSText.selectAll(_:)), "a", .command)])
-        add("View", [("Reload", #selector(reload), "r", .command), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
+        add("View", [("Reload", #selector(reload), "r", .command), ("Open in Browser", #selector(browser), "", []), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
         add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", .command), ("Zoom", #selector(NSWindow.performZoom(_:)), "", []), ("Close", #selector(NSWindow.performClose(_:)), "w", .command)])
         return bar
     }

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Puts orchy on this Mac, then opens its setup in the browser, where the rest is
-# done one step at a time.
+# Puts orchy on this Mac, then opens it: the rest is done there, one step at a
+# time.
 #
 #   curl -fsSL https://raw.githubusercontent.com/ghostnet-labs/orchy/main/bootstrap.sh | bash
 #

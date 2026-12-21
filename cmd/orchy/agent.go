@@ -41,7 +41,7 @@ type setup struct {
 	release bool                    // built for others, not from a checkout on this Mac
 	in      io.Reader               // where the person answers; nil for their terminal
 	build   func(to string) error   // puts the programs in a folder
-	open    func(page string) error // shows a page to the person; nil not to
+	open    func(page string) error // shows a page to the person, in the app if it is there; nil not to
 }
 
 func standard() (*setup, error) {
@@ -53,7 +53,12 @@ func standard() (*setup, error) {
 	s := &setup{label: label, addr: "127.0.0.1:7477", bin: filepath.Join(home, ".local", "bin"), app: notify.App(), out: os.Stdout,
 		plist: filepath.Join(home, "Library", "LaunchAgents", label+".plist"), home: filepath.Join(home, "Library", "Application Support", "orchy", "home"), log: filepath.Join(home, "Library", "Logs", "orchy", "orchyd.log")}
 	s.build = s.fromCheckout
-	s.open = func(page string) error { return exec.Command("open", page).Run() }
+	s.open = func(page string) error {
+		if _, err := os.Stat(s.app); err == nil { // which shows that page itself
+			page = s.app
+		}
+		return exec.Command("open", page).Run()
+	}
 	s.follows()
 	return s, nil
 }

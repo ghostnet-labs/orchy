@@ -1,5 +1,5 @@
-// Approving from orchy-tui on a Mac that follows another. This Mac has a key in
-// its Secure Enclave that macOS uses only after Touch ID, or the Mac's password.
+// Approving on a Mac that follows another, from orchy-tui or orchy's window,
+// neither of which can use a passkey. This Mac has a key in its Secure Enclave that macOS uses only after Touch ID, or the Mac's password.
 // The app asks the Mac with the rooms what is being approved, so that the prompt
 // says what is true whichever program asked for it.
 import CryptoKit
@@ -21,7 +21,9 @@ private func post(_ path: String, _ body: [String: Any]) async throws -> [String
     do { (data, response) = try await URLSession.shared.data(for: request) } catch { throw Problem(text: "\(home.host ?? "the other Mac") can't be reached") }
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
         let said = String(decoding: data.prefix(300), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        throw Problem(text: said, unlinked: said == "this Mac isn't linked")
+        let unlinked = said == "this Mac isn't linked"
+        if unlinked { try? FileManager.default.removeItem(at: keptAt) } // the other Mac forgot it
+        throw Problem(text: said, unlinked: unlinked)
     }
     return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
 }
@@ -38,6 +40,9 @@ func link(code: String) async throws {
     try JSONEncoder().encode(Kept(id: id, key: key.dataRepresentation)).write(to: keptAt, options: .atomic)
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: keptAt.path)
 }
+
+/// Whether this Mac has such a key.
+var linked: Bool { FileManager.default.fileExists(atPath: keptAt.path) }
 
 /// Approves one card, or picks one of its options, once the person has touched
 /// the sensor.

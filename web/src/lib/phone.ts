@@ -1,6 +1,6 @@
 // orchy on the person's phone or another of their computers: whether this page
 // is on one, Face ID or Touch ID for approving, and notifications.
-import { createResource } from "solid-js";
+import { createResource, createSignal } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { command } from "./conn";
 
@@ -26,7 +26,16 @@ if (asked.searchParams.has("app")) {
   asked.searchParams.delete("app");
   history.replaceState(history.state, "", asked);
 }
-export const hasApp = onMac && localStorage.getItem("orchy.app") === "1";
+// In the app's own window, which can't use passkeys: the app signs instead.
+type Said = { linked: boolean; problem: string };
+const app = (window as { webkit?: { messageHandlers?: { orchy?: { postMessage(x: object): Promise<Said> } } } }).webkit?.messageHandlers?.orchy;
+const [linked, setLinked] = createSignal(true);
+const viaApp = async (x: object): Promise<string> => { const said = await app!.postMessage(x); setLinked(said.linked); return said.problem; };
+if (app) viaApp({ do: "linked" }).catch(() => {});
+/** Whether this device can approve. */
+export const canApprove = () => (app ? linked() : !!phone()?.passkeys);
+
+export const hasApp = onMac && (!!app || localStorage.getItem("orchy.app") === "1");
 /** What puts orchy on another Mac. */
 export const getApp = () => `curl -fsS https://${phone()?.host}/mac | sh`;
 
@@ -36,9 +45,19 @@ export const unlock = isIPhone ? "Face ID" : onMac ? "Touch ID" : "a passkey";
 // worth its browser's words.
 const plain = (e: unknown) => (e instanceof DOMException && e.name === "NotAllowedError" ? `${unlock[0].toUpperCase()}${unlock.slice(1)} didn't go through, so nothing was sent.` : e instanceof Error ? e.message : String(e));
 
-/** Makes this phone's passkey, with the code the Mac shows. Returns what went wrong, or "". */
+// "Later" is a week, not until the app is next opened.
+const [later, setLater] = createSignal(Date.now() - Number(localStorage.getItem("orchy-setup-later") ?? 0) < 7 * 86_400_000);
+export { later };
+export const putOff = (on: boolean) => { if (on) localStorage.setItem("orchy-setup-later", String(Date.now())); else localStorage.removeItem("orchy-setup-later"); setLater(on); };
+
+/** Makes this phone's passkey, or the app's key, with the code the Mac shows. Returns what went wrong, or "". */
 export async function addPasskey(code: string): Promise<string> {
   try {
+    if (app) {
+      const bad = await viaApp({ do: "link", code });
+      await refetchPhone();
+      return bad;
+    }
     const { id, options } = await post<{ id: string; options: PublicKeyCredentialCreationOptionsJSON }>("/api/phone/passkey", { code });
     const made = (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })) as PublicKeyCredential;
     await post(`/api/phone/passkey/done?id=${id}`, JSON.stringify(made.toJSON()));
@@ -55,6 +74,11 @@ export async function answerCard(room: string, approval: string, answer: Approva
     return r.ok ? "" : r.message;
   }
   try {
+    if (app) {
+      const bad = await viaApp({ do: "approve", room, card: approval, ...(answer === ApprovalAnswer.CHOOSE_OPTION ? { option } : {}) });
+      if (!linked()) { putOff(false); return "This Mac can't approve yet. Set up Touch ID in the box on this page."; }
+      return bad;
+    }
     const { id, options } = await post<{ id: string; options: PublicKeyCredentialRequestOptionsJSON }>("/api/phone/answer", { room, approval, option, choose: answer === ApprovalAnswer.CHOOSE_OPTION });
     const signed = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })) as PublicKeyCredential;
     await post(`/api/phone/answer/done?id=${id}`, JSON.stringify(signed.toJSON()));
