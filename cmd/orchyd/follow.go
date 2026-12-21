@@ -39,7 +39,7 @@ func followAnother(ctx context.Context, of *url.URL, ln net.Listener, dataDir st
 	log.Printf("orchyd at http://%s follows %s", ln.Addr(), of)
 	(&follow.Mac{Of: of, Version: version, Menu: menu.Set,
 		Post: func(n server.Notice) error {
-			return notify.Post(ctx, n.ID, n.Room, n.Title, n.Body, follow.Page(of, n.Room))
+			return notify.Post(ctx, n.ID, n.Room, n.Title, n.Body, follow.Page(of, n.Room), n.Card)
 		},
 		Remove: func(id string) error { return notify.Remove(ctx, id) },
 		Update: func(ctx context.Context, version string) error {

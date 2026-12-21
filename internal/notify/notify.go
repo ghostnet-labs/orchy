@@ -52,9 +52,14 @@ func run(ctx context.Context, app string, args ...string) error {
 }
 
 // Post shows a notification that opens link when clicked. A later one with the
-// same id takes its place.
-func Post(ctx context.Context, id, room, title, body, link string) error {
-	return run(ctx, App(), "--post", id, room, title, body, link)
+// same id takes its place. One for a card, whose id is the notification's, can
+// also hold it or ask why.
+func Post(ctx context.Context, id, room, title, body, link string, card bool) error {
+	args := []string{"--post", id, room, title, body, link}
+	if card {
+		args = append(args, "card")
+	}
+	return run(ctx, App(), args...)
 }
 
 // Remove takes one off the screen.

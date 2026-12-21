@@ -86,15 +86,10 @@ final class Bar: NSObject, NSMenuDelegate {
     @objc private func openBrowser() { NSWorkspace.shared.open(base.scheme == "https" ? front : base) }
 
     @objc private func pauseAll(_ from: NSMenuItem) {
-        guard let what = from.representedObject as? String, var url = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
-        (url.scheme, url.path, url.queryItems) = (base.scheme == "https" ? "wss" : "ws", "/ws", [URLQueryItem(name: "json", value: "1")])
-        let ws = URLSession.shared.webSocketTask(with: url.url!)
-        ws.resume()
-        ws.send(.string("{\"requestId\":\"menu\",\"command\":{\"\(what)\":{}}}")) { _ in
-            ws.receive { _ in // it is done once it answers
-                ws.cancel(with: .normalClosure, reason: nil)
-                DispatchQueue.main.async { self.look() }
-            }
+        guard let what = from.representedObject as? String else { return }
+        Task { @MainActor in
+            _ = await tell([what: [String: Any]()])
+            self.look()
         }
     }
 }

@@ -192,13 +192,14 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 				}))
 			}
 			c.Notify = func(id, title, body string) {
-				s.Show(server.Notice{ID: id, Room: r.ID, Title: title, Body: body, Card: !strings.HasPrefix(id, "near:")})
+				card := !strings.HasPrefix(id, "near:")
+				s.Show(server.Notice{ID: id, Room: r.ID, Title: title, Body: body, Card: card})
 				go func() {
 					if err := s.Push(ctx, r.ID, title, body); err != nil {
 						log.Printf("room %s: the phone wasn't notified: %v", r.ID, err)
 					}
 				}()
-				if err := notify.Post(ctx, id, r.ID, title, body, "http://"+addr+"/?room="+r.ID); err != nil {
+				if err := notify.Post(ctx, id, r.ID, title, body, "http://"+addr+"/?room="+r.ID, card); err != nil {
 					log.Printf("room %s: %v", r.ID, err)
 				}
 			}
@@ -221,7 +222,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 				if err := s.Push(orchyd, "", title, body); err != nil {
 					log.Printf("the phone wasn't notified: %v", err)
 				}
-				if err := notify.Post(orchyd, id, "", title, body, "http://"+addr+"/"); err != nil {
+				if err := notify.Post(orchyd, id, "", title, body, "http://"+addr+"/", false); err != nil {
 					log.Print(err)
 				}
 			}); err != nil && orchyd.Err() == nil {
