@@ -426,7 +426,12 @@ impl Room {
                     pb::MessageKind::Digest => Kind::Digest,
                     _ => Kind::Chat,
                 };
-                self.row(at, kind, actor, b.text);
+                let mut text = b.text;
+                if !b.attachments.is_empty() {
+                    let names: Vec<_> = b.attachments.iter().map(|f| f.name.as_str()).collect();
+                    text = format!("{text} [attached: {}]", names.join(", ")).trim_start().to_string();
+                }
+                self.row(at, kind, actor, text);
             }
             Body::StatusPosted(s) => {
                 let eta = s.eta.as_ref().map_or(0, millis);

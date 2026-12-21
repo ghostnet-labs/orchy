@@ -121,10 +121,11 @@ type live struct {
 	handed    string // who the person gave its task to
 	recorded  int64  // how much of it is in the record already, in case it never finishes
 	usage     model.Usage
-	context   int64  // tokens in its latest model call
-	fresh     bool   // it was just summed up, so the next call is smaller
-	capped    string // the cap that ended it
-	finished  bool   // its task was handed in
+	context   int64        // tokens in its latest model call
+	look      []model.File // what it asked to see, for its next model call
+	fresh     bool         // it was just summed up, so the next call is smaller
+	capped    string       // the cap that ended it
+	finished  bool         // its task was handed in
 	change    hands.Change
 	check     string
 }
@@ -425,7 +426,7 @@ func (c *Crew) note(ev *pb.Event) {
 		if ev.ActorId == daemon {
 			return
 		}
-		text, woken := b.MessagePosted.Text, map[string]bool{}
+		text, woken := withFiles(b.MessagePosted), map[string]bool{}
 		for _, m := range mention.FindAllStringSubmatch(text, -1) {
 			if to := s.find(m[1]); to != nil && !woken[to.id] {
 				woken[to.id] = true
@@ -995,7 +996,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 	first := brief(s, me, why, time.Now())
 	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput,
-		Messages: []model.Message{{Role: model.User, Text: first}}}
+		Messages: []model.Message{{Role: model.User, Text: first, Files: c.pictures(ctx, s)}}}
 
 	if cfg.Provider == pb.Provider_PROVIDER_OPENAI {
 		req.MaxTokens = maxOutputOpenAI
@@ -1078,7 +1079,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 		if quiet {
 			return nil
 		}
-		req.Messages = append(req.Messages, model.Message{Role: model.User, ToolResults: results})
+		req.Messages = append(req.Messages, model.Message{Role: model.User, ToolResults: results, Files: c.asked(run)})
 		// A few steps at least since the last time, or it would only sum up.
 		if full := c.contextOf(run); full > int64(compactAt(me)) && len(req.Messages) >= 5 {
 			if err := c.Allow(ctx, run); err != nil {
@@ -1231,7 +1232,7 @@ func (c *Crew) compact(ctx context.Context, run string, p pb.Provider, to model.
 	if resp.Stop != model.EndTurn || text == "" {
 		return false, nil
 	}
-	req.Messages = []model.Message{{Role: model.User, Text: first + "\n\n## What you have done in this turn so far\nYou wrote this when your context was full. Carry on from it.\n\n" + text}}
+	req.Messages = []model.Message{{Role: model.User, Files: req.Messages[0].Files, Text: first + "\n\n## What you have done in this turn so far\nYou wrote this when your context was full. Carry on from it.\n\n" + text}}
 	return true, nil
 }
 

@@ -275,6 +275,8 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, out)
 	})
+	mux.HandleFunc("POST /api/files", s.addFile)
+	mux.HandleFunc("GET /api/files/{id}", s.serveFile)
 	mux.HandleFunc("GET /api/menubar", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.MenuBar()) })
 	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })
 	if s.ui != nil {

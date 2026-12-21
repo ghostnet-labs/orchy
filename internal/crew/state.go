@@ -22,6 +22,7 @@ const (
 
 // state is the room as an agent needs to see it, folded from its events.
 type state struct {
+	files              []sent // what the person attached, oldest first
 	name, repo, branch string
 	isolation          pb.Isolation
 	settings           *pb.RoomSettings
@@ -231,6 +232,13 @@ type approval struct {
 }
 
 type consult struct{ id, from, to, question string }
+
+// sent is a file the person sent, and the message it came with.
+type sent struct {
+	*pb.Attachment
+	seq  int64
+	with string
+}
 
 type line struct {
 	seq  int64
@@ -536,7 +544,10 @@ func (s *state) apply(ev *pb.Event) {
 		if k := b.MessagePosted.Kind; ev.ActorId == person && k != pb.MessageKind_MESSAGE_KIND_CHAT {
 			kind = " (" + short(k.String()) + ")"
 		}
-		say(true, "%s: %s", kind, b.MessagePosted.Text)
+		say(true, "%s: %s", kind, withFiles(b.MessagePosted))
+		for _, f := range b.MessagePosted.Attachments {
+			s.files = append(s.files, sent{f, ev.Seq, b.MessagePosted.Text})
+		}
 	case *pb.Event_StatusPosted:
 		x := b.StatusPosted
 		track := "on track"

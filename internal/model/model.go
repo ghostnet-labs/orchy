@@ -43,9 +43,25 @@ type Message struct {
 	Text        string
 	ToolCalls   []ToolCall   // assistant turns
 	ToolResults []ToolResult // user turns
+	Files       []File       // user turns; shown before the text
 	// Raw is the provider's own form of an assistant turn (Response.Raw). Send it
 	// back unchanged: a model's thinking is only valid in the turn it came in.
 	Raw any
+}
+
+// File is a picture or a PDF for the model to look at.
+type File struct {
+	Name, Type string
+	Data       []byte
+}
+
+// Shows reports whether a model can be shown a file of a media type as it is.
+func Shows(kind string) bool {
+	switch kind {
+	case "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf":
+		return true
+	}
+	return false
 }
 
 type Tool struct {

@@ -2,7 +2,7 @@ import { asOne } from "../lib/steps";
 import { For, Show, createResource, createSignal, onCleanup } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { MemberState } from "../gen/orchy/v1/common_pb";
-import { cap, command, rooms, switchRoom, type RoomSummary } from "../lib/conn";
+import { cap, place, rooms, switchRoom, type RoomSummary } from "../lib/conn";
 import { now } from "../lib/derive";
 import { dur, hue, money, stateName } from "../lib/look";
 import { answerCard } from "../lib/phone";
@@ -36,11 +36,6 @@ export default function Fleet() {
     { k: "Behind", v: String(rooms().filter((r) => r.behind).length), n: rooms().some((r) => r.behind) ? "past an estimate" : "all on track" },
     { k: "Spent today", v: money(spent()), n: limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour` },
   ];
-  async function place(id: string, to: number) {
-    const ids = rooms().map((r) => r.id);
-    ids.splice(to, 0, ...ids.splice(ids.indexOf(id), 1));
-    for (const [i, x] of ids.entries()) if (rooms().find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
-  }
   const inbox = () => rooms().flatMap((r) => r.waiting.map((c) => ({ ...c, room: r }))).sort((a, b) => a.at.localeCompare(b.at));
   const [wrong, setWrong] = createSignal("");
   const answer = async (c: ReturnType<typeof inbox>[number], a: ApprovalAnswer, chosenOption = c.recommended) => setWrong(await answerCard(c.room.id, c.id, a, chosenOption));

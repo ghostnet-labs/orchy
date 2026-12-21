@@ -1,8 +1,10 @@
-import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { MessageKind } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { pinBottom } from "../lib/pin";
 import { agents, runOf } from "../lib/derive";
+import { attach, clear, coming } from "../lib/attach";
+import { Coming, Sent } from "./Attached";
 import { Files } from "./Changes";
 import { setOpen } from "./Detail";
 import { clock, dayOf, hueOf } from "../lib/look";
@@ -87,6 +89,7 @@ export function Entry(p: { r: Row }) {
           )}</For>
         </dl>
       )}</Show>
+      <Show when={p.r.files}><Sent of={p.r.files!} /></Show>
       <Show when={p.r.changed}><Files of={p.r.changed!} most={6} /></Show>
       <Show when={p.r.link}><a class="m" href={p.r.link} target="_blank" rel="noreferrer">{p.r.link!.replace("https://", "")} ↗</a></Show>
       <Show when={p.r.replies?.length}>
@@ -190,6 +193,7 @@ export function Composer() {
   // ↑ goes back through what was sent and ↓ forward again, to what was half
   // written, which `drafts` keeps meanwhile. In the middle of a text they move
   // the cursor, as ever.
+  let picker!: HTMLInputElement;
   let back = 0; // how many messages back the box shows; 0 is the person's own draft
   const recall = (e: KeyboardEvent) => {
     const [from, to, end] = [input.selectionStart, input.selectionEnd, input.value.length];
@@ -205,28 +209,51 @@ export function Composer() {
   createEffect(on(() => room.id, (id) => { back = 0; input.value = drafts[id] ?? ""; setDraft(input.value); setError(""); queueMicrotask(fit); }));
 
   async function submit() {
-    const text = input.value.trim();
-    if (!text) return;
+    const text = input.value.trim(), files = coming();
+    if (!text && !files.length) return;
+    if (files.some((f) => f.busy)) { setError("One moment: a file is still being added."); return; }
+    const attachments = files.filter((f) => f.id).map((f) => f.id);
+    if (!text && !attachments.length) return;
     setError("");
     const [, slash, rest] = /^\/(\w+)\s*([^]*)$/.exec(text) ?? [];
     let res;
     if (slash === "pause") res = await command({ case: "pauseRoom", value: { reason: rest } });
     else if (slash === "resume") res = await command({ case: "resumeRoom", value: {} });
-    else if (slash === "queue") res = await command({ case: "sendMessage", value: { kind: MessageKind.QUEUE, text: rest } });
-    else if (slash === "steer") res = await command({ case: "sendMessage", value: { kind: MessageKind.STEER, text: rest } });
+    else if (slash === "queue") res = await command({ case: "sendMessage", value: { kind: MessageKind.QUEUE, text: rest, attachments } });
+    else if (slash === "steer") res = await command({ case: "sendMessage", value: { kind: MessageKind.STEER, text: rest, attachments } });
     else if (slash) { setError(`/${slash} isn't a command: try /pause, /resume, /queue or /steer`); return; }
-    else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text } });
+    else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text, attachments } });
     if (!res.ok) { setError(res.message); return; }
+    if (slash !== "pause" && slash !== "resume") clear();
     if (!back) drafts[room.id] = ""; // one sent again leaves what was half written
     back = 0; input.value = drafts[room.id] ?? ""; setDraft(input.value); fit();
   }
 
+  // Files can be dropped anywhere on the room.
+  const [over, setOver] = createSignal(false);
+  const holds = (e: DragEvent) => [...e.dataTransfer?.types ?? []].includes("Files");
+  let form!: HTMLFormElement;
+  onMount(() => {
+    const box = form.closest<HTMLElement>(".roomp") ?? form;
+    const on: [string, (e: DragEvent) => void][] = [
+      ["dragover", (e) => { if (holds(e)) { e.preventDefault(); setOver(true); } }],
+      ["dragleave", (e) => { if (!box.contains(e.relatedTarget as Node)) setOver(false); }],
+      ["drop", (e) => { if (holds(e)) { e.preventDefault(); setOver(false); attach([...e.dataTransfer!.files]); input.focus(); } }],
+    ];
+    on.forEach(([k, f]) => box.addEventListener(k, f as EventListener));
+    onCleanup(() => on.forEach(([k, f]) => box.removeEventListener(k, f as EventListener)));
+  });
+
   return (
-    <form class="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    <form class="composer" ref={form} classList={{ over: over() }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <Coming />
       <div class="composer-row">
+        <button type="button" class="chip clip" aria-label="Attach files" title="Attach pictures or files. You can paste or drop them here too." onClick={() => picker.click()}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" /></svg></button>
+        <input ref={picker} type="file" multiple hidden aria-hidden="true" tabindex="-1" onChange={(e) => { attach([...e.currentTarget.files ?? []]); e.currentTarget.value = ""; input.focus(); }} />
         <label for="composer" class="sr">Message the room</label>
         <textarea id="composer" ref={input} rows="1" autocomplete="off" placeholder={small() ? "Message the room" : "@agent, /command, or plain words"}
           onInput={(e) => { back = 0; setDraft(drafts[room.id] = e.currentTarget.value); setError(""); fit(); }}
+          onPaste={(e) => { const files = [...e.clipboardData?.files ?? []]; if (files.length) { e.preventDefault(); attach(files); } }}
           onKeyDown={(e) => {
             // On a phone Return starts a line, as in its own messages; the button sends.
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !small()) { e.preventDefault(); submit(); }

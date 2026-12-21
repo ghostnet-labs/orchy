@@ -43,6 +43,7 @@ export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: str
   lead?: string; about?: string; // "passed T-2", and its title
   task?: string; detail?: string; // the task it happened on, and the evidence behind it
   changed?: Changed[]; // the files of what was handed in
+  files?: { id: string; name: string; type: string; size: number }[]; // what the person attached
   status?: Status };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
@@ -309,7 +310,7 @@ function fold(r: Room, ev: Event) {
       }
       case "messagePosted":
         if (r.runs[ev.runId]) r.runs[ev.runId].writing = "";
-        row(r, ev, kindName[b.value.kind] ?? "CHAT", b.value.text, { thread: ev.threadId || undefined });
+        row(r, ev, kindName[b.value.kind] ?? "CHAT", b.value.text, { thread: ev.threadId || undefined, files: b.value.attachments.length ? b.value.attachments.map((f) => ({ id: f.id, name: f.name, type: f.type, size: num(f.size) })) : undefined });
         break;
       case "statusPosted": {
         const s = b.value, eta = s.eta ? timestampMs(s.eta) : 0;

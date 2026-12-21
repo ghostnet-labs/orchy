@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -203,6 +204,7 @@ type Hands struct {
 	machine Machine
 	conn    *websocket.Conn
 	ready   chan struct{} // closed once the runner has connected
+	files   []File        // of the job about to start
 	run     string        // the coding run under way
 	model   string        // and its model
 	events  chan Event
@@ -408,6 +410,7 @@ func (h *Hands) gateway() http.Handler {
 	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return h.roomTools() }, nil))
 	mux.HandleFunc("GET /code.bundle", h.sendCode)
 	mux.HandleFunc("PUT /work/{id}", h.takeWork)
+	mux.HandleFunc("GET /files/{n}", h.sendFile)
 	return mux
 }
 
@@ -632,6 +635,20 @@ func (h *Hands) sendCode(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filepath.Join(h.cfg.Dir, "code"+h.cfg.Worker+".bundle"))
 }
 
+// sendFile gives the VM one of the files of the job it is about to start.
+func (h *Hands) sendFile(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	files := h.files
+	h.mu.Unlock()
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil || n < 0 || n >= len(files) {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Write(files[n].Data)
+}
+
 // takeWork stores a bundle the VM uploads. Collect asked for it by this id.
 func (h *Hands) takeWork(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
@@ -659,7 +676,14 @@ type Job struct {
 	Role, Prompt  string
 	Author        string // the agent, if the person's clone names nobody
 	Back          Point  // where to go back to first, if anywhere
+	Files         []File // put in ~/attachments
 	CompactAt     int    // the tokens of context at which it is summed up
+}
+
+// File is one the person attached, by a name that is safe in a shell.
+type File struct {
+	Name string
+	Data []byte
 }
 
 // Point is the moment just after a step of a coding run. Its machine keeps the
@@ -712,6 +736,21 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 		pwd`, job.Task, h.repo.base, job.Branch, job.Start, name, email)
 	if err != nil {
 		return end, err
+	}
+
+	if len(job.Files) > 0 {
+		h.mu.Lock()
+		h.files = job.Files
+		h.mu.Unlock()
+		names := make([]string, len(job.Files))
+		for i, f := range job.Files {
+			names[i] = f.Name
+		}
+		if _, err := h.must(ctx, "getting the attached files", `
+			mkdir -p "$HOME/attachments"; i=0
+			for name in "$@"; do curl -sf "$ORCHYD/files/$i" -o "$HOME/attachments/$name"; i=$((i+1)); done`, names...); err != nil {
+			return end, err
+		}
 	}
 
 	events, ended := make(chan Event, 4096), make(chan Event, 1)

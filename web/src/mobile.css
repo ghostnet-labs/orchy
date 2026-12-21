@@ -8,6 +8,7 @@
      status bar, so the inset is 0, and blurs about the first 32 px of it. Nothing
      to read goes there. */
   :root { --top: env(safe-area-inset-top, 0px); --full: 100dvh; }
+  .homeapp .viewer { padding-top: var(--top); }
   :root.homeapp { --top: calc(env(safe-area-inset-top, 0px) + 24px); }
   .roomy { display: none; }
   input, select, textarea { font-size: 16px !important; } /* smaller, and iOS zooms in */
@@ -120,6 +121,7 @@
   .srow .k:is([data-kind="CHAT"], [data-kind="ASK"], [data-kind="EVENT"]) { display: none; }
   .srow .x, .srow .x.saying { display: block; margin-left: 42px; font-size: 15px; line-height: 1.5; } .by { font-size: 15px; } .srow .x .msg { clear: right; } .srow .x.oneline .msg { clear: none; }
   .composer { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; background: var(--bg-bar); } .composer-row { gap: 8px; } .composer textarea { min-height: 46px; padding-block: 11px !important; } .composer .mpick { height: 46px; flex: none; }
+  .composer .clip { width: 40px; height: 46px; background: none; border: 0; margin: 0 -4px 0 -6px; } .composer .clip .ic { width: 22px; height: 22px; }
   .composer .send { width: 46px; height: 46px; flex: none; padding: 0; background: var(--lime); border: 0; } .send span { display: none; }
   .send::before { content: ""; display: block; width: 20px; height: 20px; margin: auto; background: var(--on); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain; }
   .hint { font-size: 13.5px; } .hint:not(:has(.err, .mentions)) { display: none; } .mentions button { min-height: 40px; padding: 0 14px; font-size: 15px; }

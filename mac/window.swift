@@ -135,6 +135,14 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
 
     func webViewWebContentProcessDidTerminate(_: WKWebView) { up = false; load() }
 
+    /// The page asks for files to attach.
+    func webView(_: WKWebView, runOpenPanelWith wants: WKOpenPanelParameters, initiatedByFrame _: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        (panel.allowsMultipleSelection, panel.canChooseDirectories) = (wants.allowsMultipleSelection, false)
+        panel.prompt = "Attach"
+        panel.beginSheetModal(for: frame) { done($0 == .OK ? panel.urls : nil) }
+    }
+
     // ---- Approving ----
 
     /// What the page asks of the app: whether this Mac is linked, to link it, or

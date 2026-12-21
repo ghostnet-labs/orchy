@@ -112,6 +112,7 @@ message SendMessage {
   MessageKind kind = 1;
   string text = 2;
   string thread_id = 3;
+  repeated string attachments = 4; // ids from POST /api/files
 }
 
 message AnswerApproval {

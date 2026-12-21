@@ -384,6 +384,17 @@ func TestALongRunIsSummedUpWhereItWasAskedTo(t *testing.T) {
 	}
 }
 
+func TestAttachedFilesAreInTheMachine(t *testing.T) {
+	h, _, _ := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	j, got := job("r1", `RUN cat "$HOME/attachments/a.txt" "$HOME/attachments/b-c.txt"`), ""
+	j.Files = []File{{"a.txt", []byte("one ")}, {"b-c.txt", []byte("two")}}
+	if _, err := h.Code(ctx, j, func(ev Event) { got += ev.Output }); err != nil || got != "one two" {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
 func TestEachTaskHasItsOwnMachine(t *testing.T) {
 	h, _, _ := setup(t, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
-import { command, rooms, switchRoom } from "../lib/conn";
+import { command, place, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
 import { home, isScreen, screens, setView, view, type Screen, type View } from "../lib/view";
 import { browserWaits, hasBrowser } from "./Browser";
@@ -76,15 +76,48 @@ export default function Tabs() {
     addEventListener("keydown", key);
     onCleanup(() => removeEventListener("keydown", key));
   });
+  // A room's tab is dragged along the row to its place; the others make way.
+  const [held, setHeld] = createSignal<{ id: string; by: number; to: number; width: number } | null>(null);
+  let dragged = false; // so that letting go doesn't also open the room
+  const grab = (e: PointerEvent, id: string) => {
+    dragged = false;
+    if (e.button !== 0 || e.pointerType === "touch" || rooms().length < 2) return;
+    const row = (e.currentTarget as HTMLElement).parentElement!;
+    const boxes = [...row.querySelectorAll<HTMLElement>("[role=tab]")].map((el) => el.getBoundingClientRect());
+    const from = rooms().findIndex((r) => r.id === id), mine = boxes[from];
+    const move = (m: PointerEvent) => {
+      const by = Math.max(boxes[0].left - mine.left, Math.min(boxes.at(-1)!.right - mine.right, m.clientX - e.clientX));
+      if (!held() && Math.abs(m.clientX - e.clientX) < 5) return;
+      dragged = true;
+      // One is passed once the edge that leads is over its middle.
+      const to = boxes.filter((b, i) => i !== from && b.left + b.width / 2 < (i < from ? mine.left : mine.right) + by).length;
+      setHeld({ id, by, to, width: mine.width + 2 });
+    };
+    const done = (keep: boolean) => {
+      const h = held();
+      stop.abort(); setHeld(null);
+      if (keep && h && h.to !== from) place(id, h.to);
+    };
+    const stop = new AbortController(), on = { signal: stop.signal };
+    addEventListener("pointermove", move, on); addEventListener("pointerup", () => done(true), on); addEventListener("pointercancel", () => done(false), on);
+    addEventListener("keydown", (k) => { if (k.key === "Escape") { k.stopPropagation(); done(false); } }, { ...on, capture: true });
+  };
+  const shift = (id: string, i: number) => {
+    const h = held();
+    if (!h) return undefined;
+    if (h.id === id) return `translateX(${h.by}px)`;
+    const from = rooms().findIndex((r) => r.id === h.id);
+    return i > from && i <= h.to ? `translateX(${-h.width}px)` : i < from && i >= h.to ? `translateX(${h.width}px)` : "translateX(0)";
+  };
   const elsewhere = () => rooms().filter((r) => r.id !== room.id).reduce((n, r) => n + r.needs, 0);
   return (
     <nav class="tabs" aria-label="Rooms and views">
       <div class="roomtabs" role="tablist" aria-label="Rooms">
         <button class="roomtab all" aria-pressed={view() === "fleet"} onClick={() => setView("fleet")}>All rooms<span class="m key">⌘0</span></button>
         <For each={rooms()}>{(r, i) => (
-          <button role="tab" aria-selected={r.id === room.id && !away()} class="roomtab" onClick={() => { switchRoom(r.id); if (away()) setView(home()); }}
-            style={{ "border-top-color": r.id === room.id && !away() ? r.colour : "transparent", opacity: r.paused ? 0.55 : 1 }}
-            title={r.goal ? `${r.name}: ${r.goal}` : r.name}>
+          <button role="tab" aria-selected={r.id === room.id && !away()} class="roomtab" classList={{ held: held()?.id === r.id, makeway: !!held() && held()!.id !== r.id }} onPointerDown={(e) => grab(e, r.id)} onClick={() => { if (dragged) return; switchRoom(r.id); if (away()) setView(home()); }}
+            style={{ transform: shift(r.id, i()), "border-top-color": r.id === room.id && !away() ? r.colour : "transparent", opacity: r.paused ? 0.55 : 1 }}
+            title={(r.goal ? `${r.name}: ${r.goal}` : r.name) + (rooms().length > 1 ? "\nDrag to reorder. The first room gets the shared daily cap first." : "")}>
             <span class="swatch" style={{ background: r.colour }} />
             {r.name}
             <Show when={r.needs}><span class="needsbadge m">{r.needs}</span></Show>

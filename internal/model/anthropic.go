@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -135,6 +136,14 @@ func toParam(m Message) (anthropic.BetaMessageParam, error) {
 	var blocks []anthropic.BetaContentBlockParamUnion
 	for _, r := range m.ToolResults { // results come before any text
 		blocks = append(blocks, anthropic.NewBetaToolResultBlock(r.CallID, r.Content, r.IsError))
+	}
+	for _, f := range m.Files {
+		data := base64.StdEncoding.EncodeToString(f.Data)
+		if f.Type == "application/pdf" {
+			blocks = append(blocks, anthropic.NewBetaDocumentBlock(anthropic.BetaBase64PDFSourceParam{Data: data}))
+		} else {
+			blocks = append(blocks, anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{Data: data, MediaType: anthropic.BetaBase64ImageSourceMediaType(f.Type)}))
+		}
 	}
 	if m.Text != "" {
 		blocks = append(blocks, anthropic.NewBetaTextBlock(m.Text))

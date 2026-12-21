@@ -55,6 +55,16 @@ CREATE TABLE IF NOT EXISTS run_context (
 	run_id TEXT PRIMARY KEY,
 	parts  BLOB NOT NULL
 );
+
+-- What the person attached to messages. One that was never sent goes after a day.
+CREATE TABLE IF NOT EXISTS files (
+	id   TEXT PRIMARY KEY,
+	name TEXT    NOT NULL,
+	type TEXT    NOT NULL,
+	data BLOB    NOT NULL,
+	at   INTEGER NOT NULL DEFAULT (unixepoch()),
+	sent INTEGER NOT NULL DEFAULT 0
+);
 `
 
 // Room is one room's database. Appends are serialised; reads run alongside them (WAL).

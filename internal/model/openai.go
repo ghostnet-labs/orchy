@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -117,6 +118,18 @@ func toItems(m Message) ([]responses.ResponseInputItemUnionParam, error) {
 		item := responses.ResponseInputItemParamOfFunctionCallOutput(out)
 		item.OfFunctionCallOutput.CallID = openai.String(r.CallID)
 		items = append(items, item)
+	}
+	if len(m.Files) > 0 {
+		var shown responses.ResponseInputMessageContentListParam
+		for _, f := range m.Files {
+			data := "data:" + f.Type + ";base64," + base64.StdEncoding.EncodeToString(f.Data)
+			if f.Type == "application/pdf" {
+				shown = append(shown, responses.ResponseInputContentUnionParam{OfInputFile: &responses.ResponseInputFileParam{FileData: openai.String(data), Filename: openai.String(f.Name)}})
+			} else {
+				shown = append(shown, responses.ResponseInputContentUnionParam{OfInputImage: &responses.ResponseInputImageParam{ImageURL: openai.String(data), Detail: responses.ResponseInputImageDetailAuto}})
+			}
+		}
+		items = append(items, responses.ResponseInputItemParamOfMessage(shown, responses.EasyInputMessageRoleUser))
 	}
 	if m.Text != "" {
 		items = append(items, responses.ResponseInputItemParamOfMessage(m.Text, responses.EasyInputMessageRoleUser))

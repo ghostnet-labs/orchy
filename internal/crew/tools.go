@@ -130,6 +130,8 @@ var tools = []tool{
 			}
 			return strings.Join(hits, "\n"), nil
 		}},
+	{name: "read_attachment", desc: "Read a file the person attached to a message, or see a picture or PDF of theirs again.",
+		props: p("item", "Its name, as the room's talk gives it"), required: []string{"item"}, do: readAttachment},
 	{name: "note", desc: "Keep something in your own notes; you see them every time you wake. For what you will need later and the record won't show.",
 		props: p("text", "The note, short"), required: []string{"text"},
 		do: func(c *call) (string, error) {

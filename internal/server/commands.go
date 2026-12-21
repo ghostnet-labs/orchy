@@ -129,8 +129,16 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 	switch a := cmd.Action.(type) {
 	case *pb.Command_SendMessage:
 		text := strings.TrimSpace(a.SendMessage.Text)
-		if text == "" {
+		ids := distinct(a.SendMessage.Attachments)
+		if text == "" && len(ids) == 0 {
 			return &pb.CommandResult{Message: "the message is empty"}
+		}
+		if len(ids) > filesMost {
+			return &pb.CommandResult{Message: "a message can carry up to 10 files"}
+		}
+		files, err := r.SendFiles(ctx, ids)
+		if err != nil {
+			return done(err)
 		}
 		kind := a.SendMessage.Kind
 		if kind == pb.MessageKind_MESSAGE_KIND_UNSPECIFIED {
@@ -142,7 +150,7 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		}
 		ev.ThreadId = a.SendMessage.ThreadId
 		ev.Body = &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
-			MessageId: ulid.Make().String(), Kind: kind, Text: text, Mentions: mentions}}
+			MessageId: ulid.Make().String(), Kind: kind, Text: text, Mentions: mentions, Attachments: files}}
 	case *pb.Command_AnswerApproval:
 		x := a.AnswerApproval
 		ev.Body = &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{

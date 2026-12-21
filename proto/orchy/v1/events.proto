@@ -383,6 +383,15 @@ message MessagePosted {
   MessageKind kind = 2;
   string text = 3;
   repeated string mentions = 4;
+  repeated Attachment attachments = 5; // from the person
+}
+
+// A file the person sent with a message. The room keeps what is in it.
+message Attachment {
+  string id = 1;
+  string name = 2;
+  string type = 3; // its media type, by what is in it
+  int64 size = 4;
 }
 
 message StatusPosted {

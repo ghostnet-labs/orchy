@@ -14,6 +14,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/oklog/ulid/v2"
+
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/room"
@@ -89,8 +91,8 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	if len(x.Sites) > 0 && !slices.ContainsFunc(crew, func(ev *pb.Event) bool { return ev.GetMemberJoined().GetConfig().GetRole() == pb.Role_ROLE_OPERATOR }) {
 		evs = append(evs, join("wren", "Wren", pb.Role_ROLE_OPERATOR, pb.Effort_EFFORT_MEDIUM, 5, 200_000))
 	}
-	for _, ev := range evs {
-		ev.ActorId = Person
+	for _, ev := range append(evs, hellos(evs, repo != "")...) {
+		ev.ActorId = cmp.Or(ev.ActorId, Person)
 		if _, err := r.Append(ctx, ev); err != nil {
 			return "", err
 		}
@@ -119,6 +121,35 @@ func join(id, name string, role pb.Role, effort pb.Effort, usd, ctxCap int64) *p
 func coders() []*pb.Event {
 	return []*pb.Event{join("kai", "Kai", pb.Role_ROLE_ENGINEER, pb.Effort_EFFORT_HIGH, 12, 0),
 		join("rowan", "Rowan", pb.Role_ROLE_REVIEWER, pb.Effort_EFFORT_HIGH, 5, 200_000)}
+}
+
+// hellos has everyone who joins say who they are and what they do. The words are
+// written here, so they cost nothing.
+func hellos(joined []*pb.Event, repo bool) (out []*pb.Event) {
+	for _, ev := range joined {
+		m := ev.GetMemberJoined()
+		var does string
+		switch m.GetConfig().GetRole() {
+		case pb.Role_ROLE_DIRECTOR:
+			does = "the Director. Tell me what you want in plain words: I turn it into tasks, hand them out and keep them moving. I come to you when something needs your decision."
+			if !repo {
+				does += " This room has no repository yet. Choose one in Settings and an Engineer and a Reviewer join us."
+			}
+		case pb.Role_ROLE_TECH_LEAD:
+			does = "the Tech Lead. I read the code and plan the hard tasks: what each one has to deliver, how it's checked and how long it should take."
+		case pb.Role_ROLE_ENGINEER:
+			does = "the Engineer. I write the code and test it, in a virtual machine of our own. Nothing I make leaves it until you approve."
+		case pb.Role_ROLE_REVIEWER:
+			does = "the Reviewer. I check every change against what was asked, and send it back with the evidence if it falls short."
+		case pb.Role_ROLE_OPERATOR:
+			does = "the Operator. I do things on websites: look things up, compare, fill in forms. I stop before anything is ordered, paid or sent, so you can decide."
+		default:
+			continue
+		}
+		out = append(out, &pb.Event{ActorId: m.MemberId, Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
+			MessageId: ulid.Make().String(), Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: "I'm " + m.Config.Name + ", " + does}}})
+	}
+	return out
 }
 
 // setRepo gives a room another repository, as long as no task was ever made in
@@ -157,9 +188,9 @@ func (s *Server) setRepo(ctx context.Context, r *room.Room, to *pb.RepoBinding) 
 	if !codes {
 		next = append(next, slices.DeleteFunc(coders(), func(ev *pb.Event) bool { return here[ev.GetMemberJoined().MemberId] })...)
 	}
-	for _, ev := range next {
+	for _, ev := range append(next, hellos(next, true)...) {
 		if err == nil {
-			ev.ActorId = Person
+			ev.ActorId = cmp.Or(ev.ActorId, Person)
 			_, err = r.Append(ctx, ev)
 		}
 	}

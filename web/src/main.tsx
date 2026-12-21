@@ -26,6 +26,7 @@ import Costs from "./components/Costs";
 import Constellation from "./components/Constellation";
 import Desks from "./components/Desks";
 import { Cockpit } from "./components/Modes";
+import { Viewer } from "./components/Attached";
 import Work from "./components/Work";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
@@ -76,6 +77,7 @@ function App() {
       <Detail />
       <Brief />
       <Customize />
+      <Viewer />
       <Show when={room.paused}><div class="sr" role="status">The room is paused.</div></Show>
     </div>
     </Show>

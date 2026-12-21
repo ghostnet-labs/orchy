@@ -230,6 +230,10 @@ func TestThePersonMakesARoomWithADirector(t *testing.T) {
 	if sum, _ := r.Summarize(context.Background()); sum.Name != "My App!" {
 		t.Errorf("summary %+v", sum)
 	}
+	evs, _ := r.Since(context.Background(), 0, -1)
+	if got := evs[len(evs)-1]; got.ActorId != "morgan" || !strings.HasPrefix(got.GetMessagePosted().GetText(), "I'm Morgan, the Director.") {
+		t.Errorf("the Director didn't say hello: %v", got)
+	}
 }
 
 // The page asks for this when it opens a run that is over: only runs still

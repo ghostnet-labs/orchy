@@ -20,8 +20,6 @@ export type RoomSummary = { id: string; name: string; colour: string; needs: num
   crew: { name: string; role: number; state: number }[];
   waiting: { id: string; by: string; summary: string; options: string[] | null; recommended: number; pr: boolean; at: string }[] };
 
-/** A message found in any room. */
-
 /** What a task of the room on screen has changed, as a diff. */
 export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(roomId)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
 
@@ -35,6 +33,13 @@ export const [online, setOnline] = createSignal(false);
 const [every, setEvery] = createSignal<RoomSummary[]>([]);
 /** The rooms in use, the ones you put in order first, and the ones put away. */
 export const rooms = createMemo(() => every().filter((r) => !r.archived).sort((a, b) => (a.priority || Infinity) - (b.priority || Infinity) || a.name.localeCompare(b.name)));
+/** Puts a room at a place in the order, which shows at once. */
+export async function place(id: string, to: number) {
+  const was = rooms(), ids = was.map((r) => r.id);
+  ids.splice(to, 0, ...ids.splice(ids.indexOf(id), 1));
+  setEvery(every().map((r) => (ids.includes(r.id) ? { ...r, priority: ids.indexOf(r.id) + 1 } : r)));
+  for (const [i, x] of ids.entries()) if (was.find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
+}
 export const archived = createMemo(() => every().filter((r) => r.archived));
 let ws: WebSocket | undefined;
 let roomId = "";
