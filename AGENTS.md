@@ -30,7 +30,7 @@ When a decision changes, change PLAN.md and add a line at the end of LOG.md: wha
 | `internal/setup`, `internal/follow`, `internal/backup`, `internal/programs` | the setup wizard's work; other Macs; copies; what is installed |
 | `web/` | the page, in SolidJS |
 | `tui/` | the terminal app, in Rust |
-| `mac/` | notifications, the menu bar item and Touch ID, in Swift |
+| `mac/` | notifications, the menu bar item, the window and Touch ID, in Swift |
 | `proto/` | the schema all of them share; `gen/go/` and `web/src/gen/` are made from it |
 | `images/` | what the VMs start from |
 

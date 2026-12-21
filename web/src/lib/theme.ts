@@ -56,6 +56,7 @@ export function applyLook() {
     for (const k of ["sans", "radius"]) root.style.removeProperty(`--${k}`);
     for (const [k, v] of Object.entries(c)) root.style.setProperty(`--${k}`, v);
     root.style.colorScheme = light(c.bg) ? "light" : "dark";
+    document.querySelector<HTMLMetaElement>("meta[name=theme-color]")!.content = c.bg; // for the bars around the page
     root.style.setProperty("--zoom", String(look().size / 100));
     root.classList.toggle("compact", look().compact);
   });

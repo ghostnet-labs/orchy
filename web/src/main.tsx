@@ -35,12 +35,12 @@ import NewRoom from "./components/NewRoom";
 import SettingsPage from "./components/Settings";
 import SetupWizard, { MovedAway } from "./components/Setup";
 import Tabs from "./components/Tabs";
-import { connect, online, rooms } from "./lib/conn";
+import { connect, online, outdated, rooms, switchRoom } from "./lib/conn";
 import { isIPhone, onHomeScreen } from "./lib/phone";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
 import { ask, brief, settingUp } from "./lib/setup";
-import { small, view } from "./lib/view";
+import { home, setView, small, view } from "./lib/view";
 
 // The pages that every size has; the rest of a phone's are in Mobile.tsx.
 function Page() {
@@ -72,6 +72,7 @@ function App() {
     <div class="app" classList={{ looking: looking() > 0, mob: small() }}>
       <Show when={small()} fallback={<Header />}><Mobile><Page /></Mobile></Show>
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
+      <Show when={online() && outdated()}><div class="banner new" role="status">orchy was updated. <button class="linkbtn" onClick={() => location.reload()}>Show the new version</button></div></Show>
       <Show when={!small()}><PhoneSetup /><Tabs /><Page /></Show>
       <Detail />
       <Brief />
@@ -83,6 +84,9 @@ function App() {
     </Show>
   );
 }
+
+// A notification clicked while orchy's own window shows this page (mac/window.swift).
+addEventListener("orchy-room", (e) => { switchRoom((e as CustomEvent<string>).detail); setView(home()); });
 
 // Known before anything is drawn, so that a new Mac opens on its setup.
 ask().then(() => { render(() => <App />, document.getElementById("root")!); connect(); });

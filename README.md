@@ -26,7 +26,7 @@ Run this in Terminal ([what it does](bootstrap.sh)):
 curl -fsSL https://raw.githubusercontent.com/ghostnet-labs/orchy/main/bootstrap.sh | bash
 ```
 
-It opens orchy in your browser, at http://127.0.0.1:7477, where the setup goes through the rest one step at a time: your key, the virtual machines, GitHub, your other devices. It asks for your Mac password once, to install what keeps the virtual machines off your network. Stop whenever you like; it goes on from there.
+It opens orchy in your browser, at http://127.0.0.1:7477, where the setup goes through the rest one step at a time: your key, the virtual machines, GitHub, your other devices. It asks for your Mac password once, to install what keeps the virtual machines off your network. Stop whenever you like; it goes on from there. From then on, orchy is also an app with its own window: Orchy, in the Applications folder of your home folder.
 
 ## Give a crew its first job
 

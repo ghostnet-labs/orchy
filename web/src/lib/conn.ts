@@ -78,11 +78,23 @@ export function switchRoom(id: string) {
 
 const subscribe = () => roomId !== "" && send({ case: "subscribe", value: { roomId, afterSeq: newest(), includeLiveOutput: true } });
 
+// A page can stay open for weeks while orchyd is updated under it. After a break
+// it looks whether orchyd now has another; reloading is the person's to do, since
+// it would lose what is half written.
+let dropped = false;
+export const [outdated, setOutdated] = createSignal(false);
+async function lookForNew() {
+  const mine = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src");
+  const page = await fetch("/", { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""), () => "");
+  if (mine && page) setOutdated(!page.includes(mine));
+}
+
 function open(attempt: number) {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     setOnline(true);
+    if (dropped) lookForNew();
     attempt = 0;
     subscribe();
   };
@@ -108,6 +120,7 @@ function open(attempt: number) {
     }
   };
   ws.onclose = () => {
+    dropped = true;
     setOnline(false);
     setTimeout(() => open(attempt + 1), Math.min(500 * 2 ** attempt, 8000));
   };

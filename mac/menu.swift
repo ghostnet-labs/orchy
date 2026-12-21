@@ -14,7 +14,7 @@ struct Room: Decodable {
 
 final class Bar: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let base: URL
+    let base: URL
     private var rooms: [Room] = []
     private var answers = true
 
@@ -39,12 +39,12 @@ final class Bar: NSObject, NSMenuDelegate {
             DispatchQueue.main.async {
                 self.answers = got != nil
                 self.rooms = (got ?? []).filter { !$0.archived }
-                self.show()
+                self.draw()
             }
         }.resume()
     }
 
-    private func show() {
+    private func draw() {
         let needs = rooms.reduce(0) { $0 + $1.waiting.count }
         let busy = rooms.contains { $0.busy > 0 && !$0.paused }
         item.button?.title = needs > 0 ? " \(needs)" : ""
@@ -78,7 +78,7 @@ final class Bar: NSObject, NSMenuDelegate {
     @objc private func openPage(_ from: NSMenuItem) {
         let room = from.representedObject as? String
         let start = base.scheme == "https" ? front : base
-        NSWorkspace.shared.open(room.map { start.appending(queryItems: [URLQueryItem(name: "room", value: $0)]) } ?? start)
+        show(room.map { start.appending(queryItems: [URLQueryItem(name: "room", value: $0)]) })
     }
 
     @objc private func pauseAll(_ from: NSMenuItem) {

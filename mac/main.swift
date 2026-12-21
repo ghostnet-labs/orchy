@@ -2,7 +2,7 @@
 // page a clicked one is about. orchyd runs it for each one and it ends at
 // once; macOS starts it again for a click. It is also the menu bar item, while
 // the person has that on (menu.swift), and asks for Touch ID when orchy-tui
-// approves (touchid.swift). It has no window of its own.
+// approves (touchid.swift). Opened by hand, it is orchy's window (window.swift).
 import AppKit
 import UserNotifications
 
@@ -25,7 +25,7 @@ func end(_ problem: String? = nil) -> Never {
 }
 
 /// Only orchyd's own pages, whatever a notification says.
-func page(_ text: String?) -> URL {
+func ownPage(_ text: String?) -> URL {
     guard let text, let url = URL(string: text), let host = url.host else { return front }
     let ours = home.scheme == "https" ? url.scheme == "https" && host == home.host : url.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)
     return ours ? url : front
@@ -42,8 +42,11 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         case ("--post", 6):
             post(id: args[1], room: args[2], title: args[3], body: args[4], link: args[5])
         case ("--menu", 2):
-            bar = Bar(page(args[1]))
+            bar = Bar(ownPage(args[1]))
             return
+        case ("--window", _):
+            show(args.count > 1 ? ownPage(args[1]) : nil)
+            if window != nil { return }
         case ("--link", 2):
             carryOut { try await link(code: args[1]) }
         case ("--approve", 3), ("--approve", 4):
@@ -53,12 +56,18 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
             // Removing has no reply; asking for what is left waits until it is done.
             center.getDeliveredNotifications { _ in end() }
         case (nil, _):
-            // Started by a click, which arrives in a moment, or opened by hand.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(front) }
+            // Opened by hand, or started by a click, which arrives in a moment:
+            // a window goes to its page then, but a browser tab can't.
+            if home.scheme == "https" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.open(front) }
+            } else {
+                show(nil)
+                if window != nil { return }
+            }
         default:
             end("this is run by orchyd")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (args.first == "--approve" ? 110 : 60)) { end("macOS didn't answer") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (args.first == "--approve" ? 110 : 60)) { end(args.isEmpty || args.first == "--window" ? nil : "macOS didn't answer") }
     }
 
     /// Opened by hand while it is the menu bar item: macOS asks the one that runs
@@ -66,9 +75,9 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     /// opens its own page.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         if bar != nil {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if clicked.timeIntervalSinceNow < -2 { self.open(front) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if clicked.timeIntervalSinceNow < -2 { self.open(nil) } }
         }
-        return false
+        return window != nil // which comes back from the Dock
     }
 
     func post(id: String, room: String, title: String, body: String, link: String) {
@@ -82,17 +91,17 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         }
     }
 
-    func open(_ url: URL) {
-        NSWorkspace.shared.open(url)
-        if bar == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { end() } }
+    func open(_ url: URL?) {
+        show(url)
+        if bar == nil && window == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { end() } }
     }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         done()
         clicked = Date()
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
-            open(page(response.notification.request.content.userInfo["link"] as? String))
-        } else if bar == nil {
+            open(ownPage(response.notification.request.content.userInfo["link"] as? String))
+        } else if bar == nil && window == nil {
             end()
         }
     }

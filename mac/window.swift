@@ -1,0 +1,140 @@
+// orchy's own window: its page, as an app with a place in the Dock. A copy of
+// the app that has the window is an ordinary app and ends when it is closed;
+// the menu bar item is another copy, which orchyd restarts with itself.
+//
+// Only the Mac with the rooms has one. Another Mac approves on the page with a
+// passkey, which macOS lets browsers alone use, so orchy opens in one there.
+import AppKit
+import WebKit
+
+var window: Window? // set in the copy that has it
+let asked = Notification.Name((Bundle.main.bundleIdentifier ?? "orchy") + ".show")
+
+/// Shows orchy at a page, or as it was left, in whichever copy has the window.
+func show(_ url: URL?) {
+    if home.scheme == "https" {
+        NSWorkspace.shared.open(url ?? front)
+    } else if let window {
+        window.show(url)
+    } else if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").first(where: { $0 != .current && $0.activationPolicy == .regular }) {
+        DistributedNotificationCenter.default().postNotificationName(asked, object: url?.absoluteString ?? "", userInfo: nil, deliverImmediately: true)
+        NSApp.yieldActivation(to: other)
+        other.activate()
+    } else if let bar {
+        let new = NSWorkspace.OpenConfiguration()
+        new.createsNewApplicationInstance = true
+        new.arguments = ["--window", (url ?? bar.base).absoluteString]
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: new)
+    } else {
+        window = Window(url ?? front)
+    }
+}
+
+final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+    private let frame = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    private let web = WKWebView()
+    private var page: URL
+    private var up = false // orchy's page is on screen
+    private var tint: NSKeyValueObservation?
+
+    init(_ page: URL) {
+        self.page = page
+        super.init()
+        NSApp.setActivationPolicy(.regular)
+        NSApp.mainMenu = menus()
+        (web.navigationDelegate, web.uiDelegate, frame.delegate) = (self, self, self)
+        web.setValue(false, forKey: "drawsBackground") // no white flash before the page
+        (frame.backgroundColor, frame.appearance) = (NSColor(srgbRed: 0.04, green: 0.043, blue: 0.051, alpha: 1), NSAppearance(named: .darkAqua))
+        // The title bar takes the colour of the page, whatever its theme.
+        tint = web.observe(\.themeColor) { [weak self] _, _ in self?.colour() }
+        (frame.title, frame.titleVisibility, frame.titlebarAppearsTransparent) = ("orchy", .hidden, true)
+        (frame.contentView, frame.contentMinSize) = (web, NSSize(width: 390, height: 560))
+        frame.isReleasedWhenClosed = false
+        frame.center()
+        frame.setFrameAutosaveName("orchy")
+        DistributedNotificationCenter.default().addObserver(forName: asked, object: nil, queue: .main) { [weak self] in
+            self?.show(($0.object as? String).flatMap { $0.isEmpty ? nil : ownPage($0) })
+        }
+        load()
+        show(nil)
+    }
+
+    func show(_ url: URL?) {
+        if let url {
+            page = url
+            // The page changes room by itself, which keeps what is half written.
+            if up, let room = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "room" })?.value {
+                web.callAsyncJavaScript("dispatchEvent(new CustomEvent('orchy-room', { detail: room }))", arguments: ["room": room], in: nil, in: .page)
+            } else if !up { load() }
+        }
+        if frame.isMiniaturized { frame.deminiaturize(nil) }
+        frame.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func colour() {
+        guard up, let colour = web.themeColor?.usingColorSpace(.sRGB) else { return }
+        (frame.backgroundColor, frame.appearance) = (colour, NSAppearance(named: colour.brightnessComponent > 0.5 ? .aqua : .darkAqua))
+    }
+
+    private func load() { web.load(URLRequest(url: page, cachePolicy: .reloadRevalidatingCacheData)) }
+    @objc private func reload() { if up { web.reload() } else { load() } }
+
+    func windowWillClose(_: Notification) { NSApp.terminate(nil) }
+
+    // ---- The page ----
+
+    /// orchy's own pages stay here; a link to anywhere else goes to the browser.
+    func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        let ours = url.scheme == "about" || (url.scheme == page.scheme && url.host == page.host && url.port == page.port)
+        if ours && action.targetFrame != nil { return decisionHandler(.allow) }
+        if action.navigationType == .linkActivated && ["https", "http", "x-apple.systempreferences"].contains(url.scheme) { NSWorkspace.shared.open(url) }
+        decisionHandler(.cancel)
+    }
+
+    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+        up = web.url?.host == page.host
+        colour()
+    }
+
+    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError problem: Error) {
+        guard (problem as NSError).domain == NSURLErrorDomain, (problem as NSError).code != NSURLErrorCancelled else { return }
+        up = false
+        web.loadHTMLString("""
+            <body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#0A0B0D;color:#E6E8EB;font:15px -apple-system">
+            <p style="margin:0 0 6px;font-weight:600">orchy isn't answering</p><p style="margin:0;color:#9BA1A8">This opens as soon as it does. It can take a moment after an update.</p>
+            """, baseURL: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if !self.up { self.load() } }
+    }
+
+    func webViewWebContentProcessDidTerminate(_: WKWebView) { up = false; load() }
+
+    // ---- The menus, for the keys everyone expects ----
+
+    private func menus() -> NSMenu {
+        let bar = NSMenu()
+        func add(_ title: String, _ items: [(String, Selector, String, NSEvent.ModifierFlags)?]) {
+            let menu = NSMenu(title: title)
+            for x in items {
+                guard let x else { menu.addItem(.separator()); continue }
+                let item = NSMenuItem(title: x.0, action: x.1, keyEquivalent: x.2)
+                item.keyEquivalentModifierMask = x.3
+                if x.1 == #selector(reload) { item.target = self }
+                menu.addItem(item)
+            }
+            let holder = NSMenuItem()
+            holder.submenu = menu
+            bar.addItem(holder)
+            if title == "Window" { NSApp.windowsMenu = menu }
+        }
+        add("orchy", [("Hide orchy", #selector(NSApplication.hide(_:)), "h", .command), ("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), nil,
+                      ("Quit orchy", #selector(NSApplication.terminate(_:)), "q", .command)])
+        add("Edit", [("Undo", Selector(("undo:")), "z", .command), ("Redo", Selector(("redo:")), "z", [.command, .shift]), nil,
+                     ("Cut", #selector(NSText.cut(_:)), "x", .command), ("Copy", #selector(NSText.copy(_:)), "c", .command),
+                     ("Paste", #selector(NSText.paste(_:)), "v", .command), ("Select All", #selector(NSText.selectAll(_:)), "a", .command)])
+        add("View", [("Reload", #selector(reload), "r", .command), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
+        add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", .command), ("Zoom", #selector(NSWindow.performZoom(_:)), "", []), ("Close", #selector(NSWindow.performClose(_:)), "w", .command)])
+        return bar
+    }
+}
