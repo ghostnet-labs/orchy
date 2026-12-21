@@ -48,7 +48,7 @@ This Mac may be running the person's own orchy, with real rooms, on 127.0.0.1:74
 | Changed | Run |
 |---|---|
 | Go | `go vet ./... && go test ./...` |
-| The page | `cd web && npm run build`, which checks types; then look at it in the demo, wide and at phone width |
+| The page | `cd web && npm run build`, which checks types; then look at it in the demo, wide and at phone width. Before a release, also in orchy's own window on a Mac (a VM with the build in it) and then in the iPhone Simulator: neither draws or scrolls quite as a desktop browser does |
 | The terminal app | `cd tui && cargo fmt --check && cargo clippy --all-targets && cargo test`; then look at it at about 190×48, 120×40 and 80×24 |
 | `proto/` | `buf build && buf lint && buf generate && buf breaking --against '.git#branch=main'`; commit what it writes to `gen/go/` and `web/src/gen/` with the change |
 | `internal/hands`, `internal/vm` | also boot a real VM: `ORCHY_VM=linux go test ./internal/hands -run RealVM -v`, and `macos` (about 30 and 90 seconds, nothing spent) |
@@ -69,7 +69,7 @@ The change that touches the most places, so a good map of the rest:
 
 1. `proto/orchy/v1/events.proto`: a field in `RoomSettings`, then `buf generate`. Rooms made before it read 0, so 0 has to mean something sensible.
 2. `internal/server/create.go`: its default, in `DefaultSettings`. `internal/server/commands.go`: its limits, in `checkSettings`.
-3. `web/src/lib/state.ts`: the `Settings` type and `setSettings`. `web/src/components/Settings.tsx`: `defaults`, a row in `groups`, and `save`.
+3. `web/src/lib/state.ts`: the `Settings` type and `setSettings`. `web/src/components/RoomSettings.tsx`: `defaults`, a row in `groups`, and `save`.
 4. `internal/demo/demo.go`: the demo rooms' value.
 5. Where it is used, mostly `internal/crew`, from `settings`. PLAN.md lists the defaults.
 

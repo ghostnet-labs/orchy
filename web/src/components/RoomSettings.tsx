@@ -144,7 +144,7 @@ export default function RoomSettings() {
           <For each={g.fields}>{(f) => (
             <Cell field label={f.label} note={aside(f)} help={f.help}>
               <Show when={f.choices} fallback={
-                <input type="number" step={f.step} min={f.min} max={f.max} value={form()[f.key]} onInput={(e) => put(f.key, Number(e.currentTarget.value))} />}>
+                <input type="number" inputmode={f.step < 1 ? "decimal" : "numeric"} step={f.step} min={f.min} max={f.max} value={form()[f.key]} onInput={(e) => put(f.key, Number(e.currentTarget.value))} />}>
                 <select onChange={(e) => put(f.key, Number(e.currentTarget.value))}><For each={f.choices}>{([v, name]) => <option value={v} selected={v === form()[f.key]}>{name}</option>}</For></select>
               </Show>
               <Show when={f.unit}><span class="unit">{f.unit}</span></Show>

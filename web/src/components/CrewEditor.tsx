@@ -177,10 +177,10 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
           </div>
         </label>
         <label>Budget, $/day
-          <input type="number" min="0" step="0.5" value={d().budget} onInput={(e) => set("budget", Number(e.currentTarget.value))} />
+          <input type="number" inputmode="decimal" min="0" step="0.5" value={d().budget} onInput={(e) => set("budget", Number(e.currentTarget.value))} />
         </label>
         <label>Context limit, tokens
-          <input type="number" min="0" step="1000" value={d().ctxCap} onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
+          <input type="number" inputmode="numeric" min="0" step="1000" value={d().ctxCap} onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
           <span class="hintline">{d().role === Role.ENGINEER ? `Sums itself up at ${kilo(Math.max(100_000, d().ctxCap || 200_000))}. Lower is cheaper; higher forgets less. At least 100k, and 0 for the usual 200k.`
             : `Shown up to this much as a turn begins. A turn that grows past ${kilo(Math.max(100_000, d().ctxCap || 200_000))} is summed up.`}</span>
         </label>

@@ -41,12 +41,12 @@ export default function OrchySettings() {
       <Show when={!small() || view() === "app"}>
         <Sect half title="Money" about="What all rooms may spend between them.">
           <Cell field label="Daily cap, all rooms" help={<>At this, every room stops. 0 leaves it to each room's own cap. Spent today: ${(all()?.spent ?? 0).toFixed(2)}.<Show when={capMsg()}> <span class={capMsg() === "Saved." ? "okmsg" : "fielderr"}>{capMsg()}</span></Show></>}>
-            <input type="number" min="0" step="5" value={all()?.limit ?? 0} onChange={(e) => saveCap(Number(e.currentTarget.value))} /><span class="unit">dollars</span>
+            <input type="number" inputmode="decimal" min="0" step="5" value={all()?.limit ?? 0} onChange={(e) => saveCap(Number(e.currentTarget.value))} /><span class="unit">dollars</span>
           </Cell>
           <For each={keyUsage().filter((u) => u.installed)}>{(u) => (
             <Cell label={`Your ${providerName[u.provider]} monthly limit`} wide help={<>Shows what is left and tells you at 80%; it stops nothing. Copy it from <a href="https://platform.claude.com/spending/spend-limits" target="_blank" rel="noreferrer">your spend limits</a>, with day 1. For credits from a Claude plan, use their amount and your billing day. Without the account key, enter what is really left under API usage.<Show when={limitMsg()}> <span class={limitMsg() === "Saved." ? "okmsg" : "fielderr"}>{limitMsg()}</span></Show></>}>
-              <input type="number" min="0" step="10" aria-label={`${providerName[u.provider]} monthly limit, in dollars`} value={u.limit} onChange={(e) => saveLimit(u.provider, Number(e.currentTarget.value), u.day)} /><span class="unit">dollars, starting over on day</span>
-              <input class="short" type="number" min="1" max="31" step="1" aria-label={`Day of the month ${providerName[u.provider]}'s limit starts over`} value={u.day} onChange={(e) => saveLimit(u.provider, u.limit, Number(e.currentTarget.value))} />
+              <input type="number" inputmode="decimal" min="0" step="10" aria-label={`${providerName[u.provider]} monthly limit, in dollars`} value={u.limit} onChange={(e) => saveLimit(u.provider, Number(e.currentTarget.value), u.day)} /><span class="unit">dollars</span>
+              <span class="cday"><span class="unit">from day</span><input class="short" type="number" inputmode="numeric" min="1" max="31" step="1" aria-label={`Day of the month ${providerName[u.provider]}'s limit starts over`} value={u.day} onChange={(e) => saveLimit(u.provider, u.limit, Number(e.currentTarget.value))} /><span class="unit">of the month</span></span>
             </Cell>
           )}</For>
         </Sect>
