@@ -21,8 +21,6 @@ export type RoomSummary = { id: string; name: string; colour: string; needs: num
   waiting: { id: string; by: string; summary: string; options: string[] | null; recommended: number; pr: boolean; at: string }[] };
 
 /** A message found in any room. */
-export type Found = { room: string; name: string; seq: number; at: string; actor: string; text: string };
-export const search = (q: string): Promise<Found[]> => fetch(`/api/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => []);
 
 /** What a task of the room on screen has changed, as a diff. */
 export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(roomId)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");

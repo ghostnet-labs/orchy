@@ -11,7 +11,6 @@ import { Changes } from "./Changes";
 import { Board } from "./Crew";
 import { openCustomize } from "./Customize";
 import { open as detail } from "./Detail";
-import { openPalette } from "./Palette";
 import { PhoneSetup } from "./Phone";
 import { asOne, panel } from "../lib/steps";
 import { tell, toast } from "../lib/toast";
@@ -23,7 +22,7 @@ import { FilterPick, Stream, focusComposer } from "./Stream";
 const paths = {
   now: "M3 12h4l3-8 4 16 3-8h4", chat: "M4 5h16v11H9l-5 4z", work: "M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10",
   crew: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.8 3.5 5.5",
-  more: "M4 7h16M4 12h16M4 17h16", find: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21", back: "M15 5l-7 7 7 7", down: "M6 9l6 6 6-6", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18",
+  more: "M4 7h16M4 12h16M4 17h16", back: "M15 5l-7 7 7 7", down: "M6 9l6 6 6-6", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18",
   spend: "M12 3v18M16.5 7.5C16 6 14.3 5.2 12 5.2c-2.6 0-4.5 1.2-4.5 3.2 0 4.4 9.5 2.2 9.5 6.8 0 2-2 3.4-5 3.4-2.6 0-4.5-1-5-2.8", replay: "M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 8v4.5l3 2",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4", pause: "M9 5v14M15 5v14", play: "M7 5l12 7-12 7z", add: "M12 5v14M5 12h14", rooms: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   look: "M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16", devices: "M8 3h8v18H8zM11 18h2", edit: "M4 20h4L19 9l-4-4L4 16z", web: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16",
@@ -275,7 +274,6 @@ export default function Mobile(p: { children: JSX.Element }) {
         <Show when={looking()} fallback={<span class="mlive" role="status" style={{ color: live().c }}>{live().t}</span>}>
           <button class="chip then" onClick={() => travel(0)}>{clock(now())}, back to now</button>
         </Show>
-        <button class="icbtn" aria-label="Find" onClick={openPalette}><Icon n="find" /></button>
         <Show when={picking()}><RoomMenu close={() => setPicking(false)} /></Show>
       </header>
       <Show when={picking()}><div class="scrim low" onClick={() => setPicking(false)} /></Show>

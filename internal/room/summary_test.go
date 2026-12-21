@@ -42,7 +42,6 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 	add("kai", "r1", &pb.Event{Body: &pb.Event_RunStep{RunStep: &pb.RunStep{}}})
 	add("kai", "r1", &pb.Event{Body: &pb.Event_RunFinished{RunFinished: &pb.RunFinished{Cost: &pb.Money{Micros: 250_000}}}})
 	add("morgan", "", &pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{ApprovalId: "a", Summary: "Ship it?", Options: []string{"Yes"}}}})
-	add("you", "", &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Text: "100% blue_paint"}}})
 
 	s, err := r.Summarize(ctx)
 	if err != nil || s.Goal != "slow" || s.Done != 1 || s.Total != 2 || s.Cap != 5 || s.Spent != 0.25 || s.Hour != 0.25 ||
@@ -51,10 +50,5 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 	}
 	if old := r.summary(nil, time.Now()); old.Cap != 0 {
 		t.Errorf("%+v", old)
-	}
-	for q, n := range map[string]int{"BLUE 100%": 1, "blue%paint": 0, "blue_": 1, "red": 0, " ": 0} {
-		if got, err := r.Search(ctx, q, 5); err != nil || len(got) != n {
-			t.Errorf("%q found %v, %v", q, got, err)
-		}
 	}
 }

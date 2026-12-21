@@ -107,7 +107,6 @@ pub struct App {
     pub inspecting: Option<usize>, // the followed or marked run, from this line
     pub crew: Option<usize>,       // the crew editor, on this member
     pub fork: Option<usize>,       // the followed run on another model: which
-    pub find: Option<Jump>,        // what was said, in any room
     pub removing: bool,            // them, awaiting y
     pub usage: Vec<crate::net::KeyUsage>,
     pub models: Vec<crate::net::Model>,
@@ -151,7 +150,6 @@ impl App {
             inspecting: None,
             crew: None,
             fork: None,
-            find: None,
             removing: false,
             usage: vec![],
             models: vec![],
@@ -480,8 +478,6 @@ impl App {
                 }
                 _ => self.fork = None,
             }
-        } else if self.find.is_some() {
-            self.find_key(k);
         } else if let Some((room, run)) = self.stopping.take() {
             if k.code == KeyCode::Char('y')
                 && let Some(i) = self.rooms.iter().position(|r| r.id == room)
@@ -500,7 +496,6 @@ impl App {
                     let name = theme::next();
                     self.say(format!("theme: {name}"), true);
                 }
-                (KeyCode::Char('/'), _) => self.find = Some(Jump { query: Input::default(), sel: 0 }),
                 (KeyCode::Char('g'), _) => self.jump = Some(Jump { query: Input::default(), sel: 0 }),
                 (KeyCode::Char('a'), _) => self.answer(pb::ApprovalAnswer::Approve),
                 (KeyCode::Char('h'), _) => self.answer(pb::ApprovalAnswer::Hold),
@@ -556,43 +551,6 @@ impl App {
     fn leave(&mut self) {
         if let Some(r) = self.cur.and_then(|i| self.rooms.get_mut(i)) {
             r.seen = r.last_seq;
-        }
-    }
-
-    /// Rows with every word typed, newest first: room, row.
-    pub fn found(&self) -> Vec<(usize, &crate::state::Row)> {
-        let Some(f) = &self.find else { return vec![] };
-        let words: Vec<String> = f.query.text.to_lowercase().split_whitespace().map(String::from).collect();
-        if words.is_empty() {
-            return vec![];
-        }
-        let has = |r: &crate::state::Row| {
-            let text = r.text.to_lowercase();
-            words.iter().all(|w| text.contains(w))
-        };
-        let mut all: Vec<_> = self.rooms.iter().enumerate().flat_map(|(i, r)| r.rows.iter().filter(|x| has(x)).map(move |x| (i, x))).collect();
-        all.sort_by_key(|(_, x)| std::cmp::Reverse(x.at));
-        all.truncate(40);
-        all
-    }
-
-    fn find_key(&mut self, k: KeyEvent) {
-        let hits: Vec<usize> = self.found().iter().map(|f| f.0).collect();
-        let Some(f) = &mut self.find else { return };
-        match k.code {
-            KeyCode::Esc => self.find = None,
-            KeyCode::Down => f.sel = (f.sel + 1).min(hits.len().saturating_sub(1)),
-            KeyCode::Up => f.sel = f.sel.saturating_sub(1),
-            KeyCode::Enter => {
-                if let Some(i) = hits.get(f.sel) {
-                    self.find = None;
-                    self.open(*i);
-                }
-            }
-            _ => {
-                f.query.key(&k);
-                f.sel = 0;
-            }
         }
     }
 
@@ -963,15 +921,9 @@ pub mod tests {
     }
 
     #[test]
-    fn what_was_said_is_found_and_runs_forked() {
+    fn a_run_is_carried_on_with_another_model() {
         let (mut a, mut rx) = app();
-        let say = |text: &str| Body::MessagePosted(pb::MessagePosted { text: text.into(), kind: pb::MessageKind::Chat as i32, ..Default::default() });
-        a.rooms[0].apply(ev(2, "rowan", say("use a Blue button")));
-        a.rooms[1].apply(ev(1, "rowan", say("blue is fine")));
-        press(&mut a, "/blue but");
-        assert_eq!(a.found().len(), 1);
-        press(&mut a, "\n");
-        assert_eq!((a.cur, a.find.is_none()), (Some(0), true));
+        a.open(0);
         a.models = vec![crate::net::Model { id: "claude-fable-5-2".into(), provider: "anthropic".into() }];
         a.rooms[0].apply(pb::Event { run_id: "x".into(), ..ev(3, "rowan", Body::RunStarted(pb::RunStarted::default())) });
         press(&mut a, "f\n\x1b");

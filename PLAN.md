@@ -89,7 +89,7 @@ One `orchyd` runs any number of rooms, and one web UI or TUI manages them all.
 - **A room** is a crew, a repo binding (repo, base branch, reference checkout), its own queue, board, ledger, budget and Noticed list. Rooms are isolated: an agent sees only its own room.
 - **Fleet view:** the home screen across rooms, one row per room with its active goal and progress bar, live agents, needs-you count, spend today against its cap, and whether it is on track; click into any room's mission control.
 - **One inbox for needs-you** across all rooms, each card tagged with its room, so you answer everything from one place.
-- **Switching:** a room switcher in the top bar, `⌘1`–`⌘9` (web) and `g` then a number (TUI), and rooms in the ⌘K palette. Notifications say which room they come from.
+- **Switching:** a room switcher in the top bar, `⌘1`–`⌘9` (web) and `g` then a number (TUI). Notifications say which room they come from.
 - **Shared limits:** a global daily cap over every room's cap, and one rate-limit governor per provider key, since all rooms share the same keys. When rooms compete, it shares capacity by room priority, which you set, rather than first come first served.
 - **Crews are reused:** a new room can start with another room's crew and settings.
 - **Pause, archive or delete a room** without touching the others; archived rooms keep their database file and stay searchable.
@@ -332,7 +332,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 - **Burn and forecast:** live burn rate, cost per goal against its budget, and when today's cap will be hit at the current rate.
 - **Models panel:** per agent the model, p50 latency, tokens, cost, cache hit rate and refusals or fallbacks; swap a model live and compare before and after.
 - **Brief me:** the Director writes a catch-up of everything since you last looked, with links into the recorder.
-- **Command palette (⌘K):** every action and every object (agents, tasks, runs, files, decisions) is searchable and reachable by keyboard; full-text search over the room history.
+- **Command palette (⌘K; built, and removed 2026-12-21 as unused):** every action and every object (agents, tasks, runs, files, decisions) is searchable and reachable by keyboard; full-text search over the room history.
 - **One-key decisions:** a needs-you card carries its evidence (review, tests, diff, cost) and answers with one key: approve, hold, or ask why.
 
 ### Message kinds in the room stream

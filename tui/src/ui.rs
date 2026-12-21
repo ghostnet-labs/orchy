@@ -58,9 +58,6 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if app.fork.is_some() {
         fork(f, app);
     }
-    if app.find.is_some() {
-        find(f, app);
-    }
 }
 
 // ---- Shared pieces ----
@@ -589,35 +586,6 @@ fn fork(f: &mut Frame, app: &App) {
     lines(f, inner, l);
 }
 
-/// What was said in any room.
-fn find(f: &mut Frame, app: &App) {
-    let Some(j) = &app.find else { return };
-    let hits = app.found();
-    let h = f.area().height.saturating_sub(4).min(hits.len() as u16 + 5).max(6);
-    let w = f.area().width.saturating_sub(4).min(110);
-    let inner = popup(f, w, h, vec![s("find", HI), s(" · what was said and done, in every room", DIM)]);
-    let mut l = vec![Line::from(vec![s("› ", LIME), s(j.query.text.clone(), HI)]), Line::from(s("─".repeat(inner.width as usize), LINE))];
-    let shown = (h as usize).saturating_sub(4).max(1);
-    let from = (j.sel + 1).saturating_sub(shown);
-    for (n, (i, x)) in hits.iter().enumerate().skip(from).take(shown) {
-        let r = &app.rooms[*i];
-        let on = n == j.sel;
-        l.push(Line::from(vec![
-            b(if on { "› " } else { "  " }, LIME),
-            s(format!("{} ", hhmm(x.at)), DIM),
-            s(format!("{} ", fit(&r.name, 12)), r.colour),
-            s(
-                fit(&format!("{} {}", r.name_of(&x.actor), x.text.replace('\n', " ")), (inner.width as usize).saturating_sub(22)),
-                if on { HI } else { FG },
-            ),
-        ]));
-    }
-    if hits.is_empty() && !j.query.text.trim().is_empty() {
-        l.push(Line::from(s("  nothing matches", DIM)));
-    }
-    lines(f, inner, l);
-}
-
 /// The room's crew, changed as you press.
 fn crew(f: &mut Frame, app: &App) {
     let (Some(room), Some(at)) = (app.room(), app.crew) else { return };
@@ -644,7 +612,7 @@ fn crew(f: &mut Frame, app: &App) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 28] = [
+    const KEYS: [(&str, &str); 27] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -659,7 +627,6 @@ fn help(f: &mut Frame) {
         ("i", "what the followed or marked run cost and did"),
         ("f", "carry the followed run on with another model, or ask a turn again"),
         ("b", "be caught up on what happened since you last left the room"),
-        ("/", "find anything said, in any room"),
         ("c", "the next theme"),
         ("C", "the crew: change models and effort, pause, add, remove"),
         ("J  K", "in the fleet: put the selected room lower or higher"),

@@ -17,7 +17,6 @@ addEventListener("keyup", (e) => { if (e.key === "Meta" || e.key === "Control") 
 addEventListener("blur", () => keys(false));
 import { Detail } from "./components/Detail";
 import Fleet from "./components/Fleet";
-import Palette from "./components/Palette";
 import { PhoneSetup } from "./components/Phone";
 import BrowserView, { hasBrowser } from "./components/Browser";
 import Brief, { keepSeen } from "./components/Brief";
@@ -77,7 +76,6 @@ function App() {
       <Detail />
       <Brief />
       <Customize />
-      <Palette />
       <Show when={room.paused}><div class="sr" role="status">The room is paused.</div></Show>
     </div>
     </Show>

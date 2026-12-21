@@ -156,7 +156,7 @@ export default function SettingsPage() {
           <span class="lbl" style={{ color: "var(--fg)" }}>Look</span>
           <div class="setting">
             <span class="setting-top"><span>{theme()[0].toUpperCase() + theme().slice(1)}, text at {look().size}%</span><button class="chip" onClick={openCustomize}>Change</button></span>
-            <span class="hintline">The theme, text size and spacing, and which cards Mission control shows and where.</span>
+            <span class="hintline">The theme, text size and spacing, and which cards Mission control shows and where. Hold ⌘ to see every shortcut.</span>
           </div>
         </section></Show>
         <Show when={part("settings")}><For each={groups}>{(g) => (

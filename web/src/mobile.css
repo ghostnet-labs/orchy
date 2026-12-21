@@ -100,7 +100,6 @@
   .drawer .close::before, .more { content: ""; width: 24px; height: 24px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / contain; }
   .more { display: block; width: 18px; height: 18px; color: var(--fg-3); transform: rotate(-90deg); flex: none; } .more.up { transform: rotate(90deg); } .more.on { transform: rotate(180deg); }
   .drawer footer { flex-wrap: wrap; }
-  .palette { top: calc(8px + var(--top)); max-height: calc(var(--tall, var(--full)) / var(--zoom, 1) - 24px - var(--top)); } .palette button { padding: 12px 10px; font-size: 15px; } .palette button .m { font-size: 13px; }
 
   /* Needs you */
   .needs.calm { padding: 13px 14px; } .needs.calm .lbl { font-size: 15px; }
