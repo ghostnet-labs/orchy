@@ -594,6 +594,24 @@ impl Room {
         self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0 });
     }
 
+    /// What the person has sent here, the newest first and each once, as they
+    /// would type it again.
+    pub fn sent(&self) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for r in self.rows.iter().rev().filter(|r| r.actor == "you") {
+            let text = match r.kind {
+                Kind::Chat | Kind::Ask => r.text.clone(),
+                Kind::Queue => format!("/queue {}", r.text),
+                Kind::Steer => format!("/steer {}", r.text),
+                _ => continue,
+            };
+            if !out.contains(&text) {
+                out.push(text);
+            }
+        }
+        out
+    }
+
     /// A row worth showing only when it happens live, not for the room's past.
     fn news(&mut self, at: i64, actor: String, text: String) {
         if self.loaded {

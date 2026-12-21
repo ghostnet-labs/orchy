@@ -159,6 +159,9 @@ export const focusComposer = (text = "") => {
   queueMicrotask(() => { input.value = text.startsWith("@") && !input.value.startsWith(text) ? text + input.value.replace(/^@\S+\s*/, "") : text || input.value; input.dispatchEvent(new InputEvent("input", { bubbles: true })); input.focus(); });
 };
 
+/** What the person has sent here, the newest first, as they would type it again. */
+const sent = () => [...new Set(room.rows.filter((r) => r.actor === "you" && ["CHAT", "ASK", "QUEUE", "STEER"].includes(r.kind)).map((r) => (r.kind === "QUEUE" ? "/queue " : r.kind === "STEER" ? "/steer " : "") + r.text).reverse())];
+
 export function Composer() {
   const [error, setError] = createSignal("");
   const [draft, setDraft] = createSignal("");
@@ -181,7 +184,23 @@ export function Composer() {
     input.style.height = "auto"; input.style.height = `${Math.min(150, input.scrollHeight + 2)}px`;
     row.style.height = "";
   };
-  createEffect(on(() => room.id, (id) => { input.value = drafts[id] ?? ""; setDraft(input.value); setError(""); queueMicrotask(fit); }));
+
+  // ↑ goes back through what was sent and ↓ forward again, to what was half
+  // written, which `drafts` keeps meanwhile. In the middle of a text they move
+  // the cursor, as ever.
+  let back = 0; // how many messages back the box shows; 0 is the person's own draft
+  const recall = (e: KeyboardEvent) => {
+    const [from, to, end] = [input.selectionStart, input.selectionEnd, input.value.length];
+    if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || e.isComposing || from !== to || (from !== 0 && !(back && from === end))) return;
+    const all = sent(), next = back + (e.key === "ArrowUp" ? 1 : -1);
+    if (next < 0 || next > all.length) return;
+    e.preventDefault();
+    back = next;
+    input.value = back ? all[back - 1] : drafts[room.id] ?? "";
+    setDraft(input.value); setError(""); fit();
+    input.setSelectionRange(input.value.length, input.value.length);
+  };
+  createEffect(on(() => room.id, (id) => { back = 0; input.value = drafts[id] ?? ""; setDraft(input.value); setError(""); queueMicrotask(fit); }));
 
   async function submit() {
     const text = input.value.trim();
@@ -196,7 +215,8 @@ export function Composer() {
     else if (slash) { setError(`/${slash} isn't a command: try /pause, /resume, /queue or /steer`); return; }
     else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text } });
     if (!res.ok) { setError(res.message); return; }
-    input.value = ""; drafts[room.id] = ""; setDraft(""); fit();
+    if (!back) drafts[room.id] = ""; // one sent again leaves what was half written
+    back = 0; input.value = drafts[room.id] ?? ""; setDraft(input.value); fit();
   }
 
   return (
@@ -204,10 +224,11 @@ export function Composer() {
       <div class="composer-row">
         <label for="composer" class="sr">Message the room</label>
         <textarea id="composer" ref={input} rows="1" autocomplete="off" placeholder={small() ? "Message the room" : "@agent, /command, or plain words"}
-          onInput={(e) => { setDraft(drafts[room.id] = e.currentTarget.value); setError(""); fit(); }}
+          onInput={(e) => { back = 0; setDraft(drafts[room.id] = e.currentTarget.value); setError(""); fit(); }}
           onKeyDown={(e) => {
             // On a phone Return starts a line, as in its own messages; the button sends.
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !small()) { e.preventDefault(); submit(); }
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") recall(e);
             if (e.key === "Tab" && suggestions().length) { e.preventDefault(); complete(suggestions()[0].name); }
           }} />
         <button class="chip send" type="submit" aria-label="Send" onMouseDown={(e) => e.preventDefault()}><span>Send</span> <kbd>↵</kbd></button>

@@ -99,6 +99,8 @@ pub struct App {
     pub scrub: Option<String>, // the run marked in the recorder
     pub composing: bool,
     pub input: Input,
+    back: usize,   // how many sent messages back the composer shows; 0 is the draft
+    draft: String, // what was half written, meanwhile
     pub jump: Option<Jump>,
     pub help: bool,
     pub reading: Option<usize>,    // the pull request on the card, from this line
@@ -141,6 +143,8 @@ impl App {
             scrub: None,
             composing: false,
             input: Input::default(),
+            back: 0,
+            draft: String::new(),
             jump: None,
             help: false,
             reading: None,
@@ -545,6 +549,7 @@ impl App {
         self.cur = Some(i);
         (self.scroll, self.out_scroll, self.scrub) = (0, 0, None);
         self.input.set("");
+        self.back = 0;
     }
 
     /// Remembers how far the person has read the room on screen.
@@ -730,10 +735,31 @@ impl App {
                 }
             }
             KeyCode::Enter => self.submit(),
+            KeyCode::Up => self.recall(self.back + 1),
+            KeyCode::Down if self.back > 0 => self.recall(self.back - 1),
             _ => {
-                self.input.key(&k);
+                let was = self.input.text.len();
+                if self.input.key(&k) && self.input.text.len() != was {
+                    self.back = 0;
+                }
             }
         }
+    }
+
+    /// Puts a message the person sent here before in the composer, or, at 0, what
+    /// was half written.
+    fn recall(&mut self, back: usize) {
+        let Some(r) = self.room() else { return };
+        let sent = r.sent();
+        if back > sent.len() {
+            return;
+        }
+        let text = if back > 0 { sent[back - 1].clone() } else { std::mem::take(&mut self.draft) };
+        if self.back == 0 {
+            self.draft = std::mem::take(&mut self.input.text);
+        }
+        self.input.set(&text);
+        self.back = back;
     }
 
     fn submit(&mut self) {
@@ -767,7 +793,10 @@ impl App {
             }
         };
         if self.command(i, action) {
-            self.input.set("");
+            // One sent again leaves what was half written.
+            let draft = if self.back > 0 { std::mem::take(&mut self.draft) } else { String::new() };
+            self.input.set(&draft);
+            self.back = 0;
             (self.composing, self.scroll) = (false, 0);
         }
     }
@@ -977,6 +1006,36 @@ pub mod tests {
         press(&mut a, "ro\tis it ready?\n");
         let got = sent(&mut rx);
         assert!(matches!(&got[..], [Action::SendMessage(m)] if m.text == "@rowan is it ready?"), "{got:?}");
+    }
+
+    #[test]
+    fn the_arrows_bring_back_what_was_sent() {
+        let (mut a, mut rx) = app();
+        let said =
+            |kind: pb::MessageKind, text: &str| Body::MessagePosted(pb::MessagePosted { kind: kind as i32, text: text.into(), ..Default::default() });
+        for (n, who, body) in [
+            (2, "you", said(pb::MessageKind::Chat, "first")),
+            (3, "morgan", said(pb::MessageKind::Chat, "an answer")),
+            (4, "you", said(pb::MessageKind::Queue, "later")),
+            (5, "you", said(pb::MessageKind::Chat, "first")),
+        ] {
+            a.rooms[0].apply(ev(n, who, body));
+        }
+        a.open(0);
+        press(&mut a, "\nhalf");
+        let arrow = |a: &mut App, code, want: &str| {
+            a.key(KeyEvent::new(code, KeyModifiers::NONE));
+            assert_eq!(a.input.text, want);
+        };
+        arrow(&mut a, KeyCode::Up, "first");
+        arrow(&mut a, KeyCode::Up, "/queue later");
+        arrow(&mut a, KeyCode::Up, "/queue later"); // nothing older
+        arrow(&mut a, KeyCode::Down, "first");
+        arrow(&mut a, KeyCode::Down, "half");
+        arrow(&mut a, KeyCode::Up, "first");
+        press(&mut a, "\n");
+        assert!(matches!(&sent(&mut rx)[..], [Action::SendMessage(m)] if m.text == "first"));
+        assert_eq!(a.input.text, "half");
     }
 
     #[test]
