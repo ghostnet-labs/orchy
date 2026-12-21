@@ -36,7 +36,7 @@ button.ticket { cursor: pointer; } button.ticket:hover { background: var(--chip)
 .desks > .needs h2 { grid-area: 2 / 1; margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.015em; } .desks > .needs .evidence { grid-area: 4 / 1; margin: 2px 0 0; }
 .desks > .needs .pr { grid-area: 3 / 1; margin: 4px 0; background: var(--panel); border-radius: 0; border: 0; } .desks > .needs .pr .m { color: var(--fg-3) !important; } .desks > .needs .pr pre, .desks > .needs .pr .prbody { max-height: 92px; }
 .desks > .needs .others { grid-area: 1 / 2 / 4 / 3; margin: 0; align-self: end; } .desks > .needs .answers { grid-area: 4 / 2; } .desks > .needs .fielderr { color: var(--on); }
-.desks > .needs button { border-radius: 0; border: 2px solid var(--on); background: transparent; color: var(--on); font-weight: 700; padding: 9px 16px; } .desks > .needs button.approve { background: var(--on); color: var(--lime); padding: 10px 24px; white-space: nowrap; }
+.desks > .needs button { border-radius: 0; border: 2px solid var(--on); background: transparent; color: var(--on); font-weight: 700; padding: 9px 16px; } .desks > .needs .rawbtn { border: 1px solid var(--line-strong); color: var(--fg-3); font-weight: 400; padding: 1px 7px; } .desks > .needs button.approve { background: var(--on); color: var(--lime); padding: 10px 24px; white-space: nowrap; }
 
 /* ---- Constellation: a star chart ---- */
 .constellation { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--bg) radial-gradient(color-mix(in srgb, var(--line-strong) 55%, transparent) 1px, transparent 1px) 0 0 / 28px 28px; }
@@ -68,6 +68,12 @@ button.ticket { cursor: pointer; } button.ticket:hover { background: var(--chip)
   .huds { width: 250px; } .sky { left: 272px; width: calc(100% - 544px); } .lensbar { max-width: calc(100% - 560px); grid-template-columns: auto auto; } .lensbar .lbl, .lensbar p { display: none; }
 }
 @media (max-width: 860px) {
-  .desks { overflow-y: auto; } .floor { flex: none; flex-direction: column; overflow: visible; } .desk, .desk.wide { flex: none; border-right: 0; border-bottom: 2px solid var(--fg); overflow: visible; } .desk .qadd { position: static; } .desks > .needs { order: -1; display: block; max-height: none; } .desks > .needs .answers, .desks > .needs .others { margin-top: 10px; } .till { min-width: 130px; }
+  .desks { overflow-y: auto; } .floor { flex: none; flex-direction: column; overflow: visible; } .desk, .desk.wide { flex: none; border-right: 0; border-bottom: 2px solid var(--fg); overflow: visible; } .desk .qadd { position: static; } .desks > .needs { order: -1; display: flex; flex-direction: column; align-items: stretch; max-height: none; } .desks > .needs .answers, .desks > .needs .others { margin-top: 10px; align-self: stretch; } .till { min-width: 130px; }
   .constellation { display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow-y: auto; } .sky { position: static; width: 100%; flex: none; height: auto; overflow: hidden; aspect-ratio: 1; order: 1; } .lensbar { position: relative; top: 0; left: 0; transform: none; order: 0; max-width: 100%; width: auto; justify-content: space-between; } .huds { position: static; width: auto; overflow: visible; order: 2; } .huds.left { order: -1; } .say { position: relative; bottom: auto; left: auto; transform: none; width: auto; order: 3; flex: none; }
+}
+/* A phone shows the graph at under half size, so its words grow; helpers stand too close together for that. A swipe up or down scrolls the page. */
+@media (max-width: 600px) {
+  .sky { touch-action: pan-y; }
+  .node:not(.helper) .name { font-size: 28px; transform: translateY(8px); } .node:not(.helper) .m { font: 24px var(--sans); transform: translateY(20px); } .node:not(.helper) .tag { transform: translateY(32px); }
+  .lensbar button { padding: 9px 9px; }
 }

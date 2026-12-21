@@ -30,7 +30,7 @@ export default function Header() {
       </div>
       <div class={`live m ${online() ? "" : "off"}`} role="status">
         <span class={`dot ${online() && !room.paused ? "pulse" : ""}`} />
-        {looking() ? "THEN" : !online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
+        {looking() ? "THEN" : !online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} <span classList={{ wide: !looking() }}>{clock(now(), true)}</span>
       </div>
       <Show when={room.goal}>
         <div class="goal" title={room.goal!.title} aria-label={`Goal ${room.goal!.title}, ${pct()}% done`}>
@@ -48,15 +48,15 @@ export default function Header() {
           <span class="m" style={{ "font-size": "12.5px", color: "var(--fg-3)" }}>{pct()}%{eta() ? ` · ETA ${clock(eta())}` : ""}</span>
         </div>
       </Show>
-      <button class="meters" onClick={() => setView("costs")} title="Spend and models">
-        Today <b>{money(spentToday())}</b><span class="dim">of {money(cap())}</span>
+      <button class="meters" onClick={() => setView("costs")} title="Spend and models" aria-label={`Today ${money(spentToday())} of ${money(cap())}`}>
+        <span class="wide">Today</span> <b>{money(spentToday())}</b><span class="dim">of {money(cap())}</span>
         <span class="bar" style={{ width: "72px" }}><span class="grow" style={{ width: `${capPct()}%`, background: capPct() > 85 ? "var(--amber)" : "var(--lime)" }} /></span>
       </button>
       <Show when={room.id}><button class="chip" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button></Show>
       <button class="chip find" onClick={openPalette} title="Find anything (⌘K). Hold ⌘ to see every shortcut.">Find<kbd>⌘K</kbd></button>
       <Show when={room.id}><button class={`chip ${room.paused ? "danger" : ""}`} onClick={() =>
         command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } })}>
-        {room.paused ? "Resume room" : "Pause room"}
+        {room.paused ? "Resume" : "Pause"}<span class="wide">&nbsp;room</span>
       </button></Show>
     </header>
   );

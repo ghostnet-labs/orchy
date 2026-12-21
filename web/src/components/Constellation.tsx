@@ -105,7 +105,7 @@ export default function Constellation() {
             const task = () => room.tasks[runOf(m.id)?.task ?? ""];
             const busy = () => m.state === MemberState.WORKING || m.state === MemberState.THINKING;
             return (
-              <g class="node" classList={{ picked: chosen()?.id === m.id, busy: busy() }} transform={`translate(${spots()[m.id].x} ${spots()[m.id].y})`} role="button" tabindex="0" aria-label={`${m.name}, ${r().text}`} aria-pressed={chosen()?.id === m.id}
+              <g class="node" classList={{ picked: chosen()?.id === m.id, busy: busy(), helper: !!m.parent }} transform={`translate(${spots()[m.id].x} ${spots()[m.id].y})`} role="button" tabindex="0" aria-label={`${m.name}, ${r().text}`} aria-pressed={chosen()?.id === m.id}
                 onClick={() => setPicked(m.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPicked(m.id); } }}>
                 <circle class="halo" r={rad() + 14} fill={hueOf(m)} />
                 <circle class="body" r={rad()} />

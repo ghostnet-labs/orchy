@@ -104,7 +104,7 @@ export function LiveRun() {
       <Show when={r()} fallback={<><div class="pnl-head"><span class="lbl">Live run</span></div><p style={{ color: "var(--fg-3)" }}>No runs yet.</p></>}>
         <div class="pnl-head">
           <span class="lbl">Live run</span>
-          <span class="m" style={{ "font-size": "12px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
+          <span class="m wide" style={{ "font-size": "12px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
           <span class="m badge" style={{ color: badge().c }}>{badge().t}</span>
         </div>
         <div style={{ display: "flex", "align-items": "flex-end", gap: "12px" }}>

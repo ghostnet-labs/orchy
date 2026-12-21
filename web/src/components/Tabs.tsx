@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { command, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
 import { home, isScreen, screens, setView, view, type Screen, type View } from "../lib/view";
@@ -77,11 +77,21 @@ export default function Tabs() {
     addEventListener("keydown", key);
     onCleanup(() => removeEventListener("keydown", key));
   });
+  // On a phone both rows scroll sideways: keep the tab you are on in sight.
+  let nav!: HTMLElement;
+  createEffect(() => {
+    view(); room.id; rooms().length;
+    queueMicrotask(() => nav.querySelectorAll('[aria-selected="true"], [aria-pressed="true"]').forEach((tab) => {
+      const row = tab.closest(".roomtabs, .views"), t = tab.getBoundingClientRect(), r = row?.getBoundingClientRect();
+      const pinned = row?.querySelector<HTMLElement>(".all")?.offsetWidth ?? 0; // "All rooms" stays put on a phone
+      if (row && r) row.scrollLeft += t.left + t.width / 2 - r.left - (r.width + pinned) / 2;
+    }));
+  });
   const elsewhere = () => rooms().filter((r) => r.id !== room.id).reduce((n, r) => n + r.needs, 0);
   return (
-    <nav class="tabs" aria-label="Rooms and views">
+    <nav ref={nav} class="tabs" aria-label="Rooms and views">
       <div class="roomtabs" role="tablist" aria-label="Rooms">
-        <button class="roomtab" aria-pressed={view() === "fleet"} onClick={() => setView("fleet")}>All rooms <span class="m key">⌘0</span></button>
+        <button class="roomtab all" aria-pressed={view() === "fleet"} onClick={() => setView("fleet")}>All rooms <Show when={elsewhere()}><span class="needsbadge m phone" title="Waiting in other rooms">{elsewhere()}</span></Show><span class="m key">⌘0</span></button>
         <For each={rooms()}>{(r, i) => (
           <button role="tab" aria-selected={r.id === room.id && !away()} class="roomtab" onClick={() => { switchRoom(r.id); if (away()) setView(home()); }}
             style={{ "border-top-color": r.id === room.id && !away() ? r.colour : "transparent", opacity: r.paused ? 0.55 : 1 }}
