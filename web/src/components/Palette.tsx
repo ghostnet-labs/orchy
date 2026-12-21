@@ -4,6 +4,7 @@ import { archived, command, rooms, search, switchRoom, type Found } from "../lib
 import { agents } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { room, travel } from "../lib/state";
+import { asOne, panel } from "../lib/steps";
 import { all as themes, setTheme } from "../lib/theme";
 import { openBrief } from "./Brief";
 import { openCustomize } from "./Customize";
@@ -26,6 +27,7 @@ export default function Palette() {
   const [found, setFound] = createSignal<Found[]>([]);
   let was: Element | null = null, timer: number | undefined;
   const close = () => { setShown(false); setQ(""); setFound([]); setAt(0); (was as HTMLElement)?.focus?.(); };
+  panel("find", shown, (v) => { if (!v) close(); }, false);
   onMount(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (shown()) close(); else { was = document.activeElement; setShown(true); } }
@@ -33,7 +35,7 @@ export default function Palette() {
     addEventListener("keydown", key);
     onCleanup(() => { removeEventListener("keydown", key); clearTimeout(timer); });
   });
-  const go = (id: string) => { switchRoom(id); setView(home()); };
+  const go = (id: string) => asOne(() => { switchRoom(id); setView(home()); });
   const items = createMemo<Item[]>(() => {
     const all: Item[] = [
       ...rooms().filter((r) => r.id !== room.id).map((r) => ({ group: "Rooms", label: r.name, note: r.needs ? `${r.needs} waiting on you` : r.goal, run: () => go(r.id) })),
@@ -42,7 +44,8 @@ export default function Palette() {
       { group: "Go to", label: "Work: the task graph", run: () => setView("work") },
       { group: "Go to", label: "Spend and models", run: () => setView("costs") },
       { group: "Go to", label: small() ? "Edit the crew" : "Crew", run: () => setView("crew") },
-      { group: "Go to", label: "Settings", run: () => setView("settings") },
+      { group: "Go to", label: small() ? "Room settings" : "Settings", run: () => setView("settings") },
+      ...(small() ? [{ group: "Go to", label: "orchy settings", note: "every room's cap, keys", run: () => setView("app") }, { group: "Go to", label: "Phone and other devices", run: () => setView("devices") }] : []),
       { group: "Go to", label: "New room", run: () => setView("new") },
       { group: "Do", label: room.paused ? `Resume ${room.name}` : `Pause ${room.name}`, run: () => command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }) },
       { group: "Do", label: "Customize", note: "theme, text size, cards", run: openCustomize },

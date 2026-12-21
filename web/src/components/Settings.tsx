@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createResource, createSignal, on } from "solid-js";
+import { For, Show, createEffect, createResource, createSignal, on, onCleanup } from "solid-js";
 import { Isolation, Provider } from "../gen/orchy/v1/common_pb";
 import { cap, command, keys, menuBar } from "../lib/conn";
 import { room, type Settings } from "../lib/state";
@@ -6,7 +6,8 @@ import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
 import { PhoneCard } from "./Phone";
 import { brief, want } from "../lib/setup";
-import { setView } from "../lib/view";
+import { tell } from "../lib/toast";
+import { setView, small, view, type View } from "../lib/view";
 
 // PLAN's Default numbers.
 const defaults: Settings = {
@@ -48,6 +49,9 @@ const registries: [string, string[]][] = [
   ["RubyGems", ["rubygems.org", "index.rubygems.org"]],
 ];
 
+// What was changed and not saved when the page was left, for coming back to.
+let unsaved: { room: string; form: Settings } | null = null;
+
 // Room settings, seeded with PLAN's defaults. Effort and context caps are per
 // member, in Crew.
 export default function SettingsPage() {
@@ -55,8 +59,15 @@ export default function SettingsPage() {
   const [msg, setMsg] = createSignal<{ ok: boolean; text: string } | null>(null);
   const [present] = createResource(keys);
   // Load the room's settings, and again when another room is shown.
-  createEffect(on(() => room.settings, () => { if (room.settings) setForm({ ...room.settings }); }));
+  createEffect(on(() => room.settings, () => {
+    if (unsaved?.room === room.id) { setForm(unsaved.form); unsaved = null; } else if (room.settings) setForm({ ...room.settings });
+  }));
+  onCleanup(() => { if (room.settings && dirty()) { unsaved = { room: shown, form: form() }; if (small()) tell("Not saved yet, but kept for you"); } });
+  let shown = room.id;
+  createEffect(() => { shown = room.id; });
   createEffect(on(() => room.id, () => setMsg(null)));
+  // One page, or on a phone three: this room's, every room's, and the devices.
+  const part = (v: View) => !small() || view() === v;
   const dirty = () => JSON.stringify(form()) !== JSON.stringify(room.settings);
   const changed = (k: Field["key"]) => room.settings && form()[k] !== room.settings[k];
 
@@ -98,7 +109,7 @@ export default function SettingsPage() {
 
   return (
     <div class="page">
-      <header class="page-head">
+      <Show when={part("settings")}><header class="page-head">
         <div>
           <h1>Settings · {room.name}</h1>
           <p>{room.repo || "no repository"} · {room.branch || "—"} · {room.isolation === Isolation.MACOS_VM ? "macOS VM" : room.isolation === Isolation.LINUX_VM ? "Linux VM" : "—"}.
@@ -109,9 +120,9 @@ export default function SettingsPage() {
           <button class="chip" onClick={() => { setForm({ ...defaults, registries: form().registries, sites: form().sites }); setMsg(null); }}>Defaults</button>
           <button class="approve small" disabled={!dirty()} onClick={save}>Save</button>
         </div>
-      </header>
+      </header></Show>
       <div class="cards">
-        <For each={groups}>{(g) => (
+        <Show when={part("settings")}><For each={groups}>{(g) => (
           <section class="pnl card" aria-label={g.title}>
             <span class="lbl" style={{ color: "var(--fg)" }}>{g.title}</span>
             <For each={g.fields}>{(f) => (
@@ -144,8 +155,8 @@ export default function SettingsPage() {
               onChange={(e) => { const named = form().registries.filter((h) => !others().includes(h)); setForm({ ...form(), registries: [...named, ...e.currentTarget.value.toLowerCase().split(/[\s,]+/).filter(Boolean)] }); setMsg(null); }} />
             <span class="hintline">Host names, with commas between them.</span>
           </label>
-        </section>
-        <section class="pnl card" aria-label="All rooms">
+        </section></Show>
+        <Show when={part("app")}><section class="pnl card" aria-label="All rooms">
           <span class="lbl" style={{ color: "var(--fg)" }}>All rooms together</span>
           <label class="setting">
             <span class="setting-top">
@@ -205,15 +216,16 @@ export default function SettingsPage() {
             )}</For>
           </Show>
         </section>
-        <PhoneCard />
-        <Show when={brief()}>
+        </Show>
+        <Show when={part("devices")}><PhoneCard /></Show>
+        <Show when={part("app") && brief()}>
           <section class="pnl card" aria-label="This Mac">
             <span class="lbl" style={{ color: "var(--fg)" }}>This Mac</span>
             <p class="hintline" style={{ margin: 0 }}>Its sign-ins, virtual machines and repositories, one step at a time.</p>
             <div class="card-foot"><span style={{ flex: 1 }} /><button class="chip" onClick={() => want(true)}>Open setup</button></div>
           </section>
         </Show>
-        <PutAway />
+        <Show when={part("settings")}><PutAway /></Show>
       </div>
     </div>
   );

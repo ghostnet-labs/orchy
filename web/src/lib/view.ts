@@ -1,10 +1,11 @@
 // Which page is on screen, and the screens a room can be shown on.
 import { createSignal } from "solid-js";
+import { step } from "./steps";
 
 export type Screen = "mission" | "cockpit" | "constellation" | "desks";
 /** Pages only a phone has: a card or two of Mission control each, and the menu. */
-type Pocket = "chat" | "tasks" | "queue" | "team" | "recorder" | "more";
-const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"];
+type Pocket = "chat" | "tasks" | "queue" | "team" | "recorder" | "more" | "app" | "devices";
+const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"], parts: View[] = ["app", "devices"]; // parts of Settings
 export type View = Screen | Pocket | "fleet" | "web" | "work" | "costs" | "crew" | "settings" | "new";
 /** A room's screens: its name in the switcher, and what it is for. */
 export const screens: Record<Screen, { label: string; about: string }> = {
@@ -22,7 +23,7 @@ const [small, setSmall] = createSignal(phone.matches);
 export { small };
 phone.addEventListener("change", (e) => { // a window made narrower, or a phone turned on its side
   setSmall(e.matches);
-  if (e.matches) setView(view()); else if (pocket.includes(view())) setNow(home());
+  if (e.matches) setView(view()); else if ([...pocket, ...parts].includes(view())) setNow(home());
 });
 
 const KEY = "orchy-screen";
@@ -43,18 +44,23 @@ const [under, setUnder] = createSignal<View>("mission");
 export const tab = () => tabOf(view()) ?? tabOf(under())!;
 /** Whether the page is over a tab, with a way back to it. */
 export const over = () => !tabOf(view());
-export const back = () => setNow(under());
+export const back = () => { const was = now(); step(() => setNow(was)); setNow(under()); };
 // Each tab opens on the page last seen under it.
 const last: Partial<Record<Tab, View>> = {};
 export const openTab = (t: Tab) => setView(last[t] ?? tabs[t][0]);
 
 export function setView(v: View) {
-  if (small()) { const t = tabOf(v); if (t) { last[t] = v; setUnder(v); } }
+  if (v === now()) return;
+  if (small()) {
+    const was = now(), base = under();
+    step(() => { setUnder(base); setNow(was); });
+    const t = tabOf(v); if (t) { last[t] = v; setUnder(v); }
+  }
   else if (isScreen(v)) { setPicked(v); localStorage.setItem(KEY, v); }
   setNow(v);
 }
 
 /** Whether the page is one of the phone's own, Now included. */
 export const onPocket = () => view() === "mission" || pocket.includes(view());
-/** Whether the live run is up, over a phone's page. */
-export const [watching, setWatching] = createSignal(false);
+/** Whose run is up over a phone's page, if anyone's. */
+export const [watching, setWatching] = createSignal("");

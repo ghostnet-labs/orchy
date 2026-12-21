@@ -1,8 +1,9 @@
-import { For, Show, createResource, createSignal } from "solid-js";
+import { For, Show, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
 import { command, keys, models } from "../lib/conn";
-import { duty, hue, roleName, stateName } from "../lib/look";
+import { duty, hue, roleName, shortModel, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
+import { small } from "../lib/view";
 
 // What a provider's agents start with; orchyd lists the rest, with prices.
 const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-5", [Provider.OPENAI]: "gpt-6.3-astra" };
@@ -58,7 +59,7 @@ export default function CrewEditor() {
   };
 
   return (
-    <div class="page">
+    <div class="page crewpage">
       <header class="page-head">
         <div>
           <h1>Crew</h1>
@@ -81,8 +82,14 @@ export default function CrewEditor() {
   );
 }
 
+// What was changed and not saved when the page was left, for coming back to.
+const unsaved: Record<string, Draft> = {};
+
 function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?: boolean; onDone?: () => void }) {
-  const [d, setD] = createSignal<Draft>({ ...p.draft });
+  const key = `${room.id} ${p.draft.id}`;
+  const [d, setD] = createSignal<Draft>({ ...(!p.fresh && unsaved[key]) || p.draft });
+  delete unsaved[key];
+  onCleanup(() => { if (!p.fresh && room.members[p.draft.id] && dirty()) unsaved[key] = d(); });
   const [msg, setMsg] = createSignal<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = createSignal(false);
   const change = (v: Partial<Draft>) => {
@@ -111,8 +118,18 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
     if (!res.ok) setMsg({ ok: false, text: res.message });
   }
 
+  // On a phone each is a row until tapped, as five of these forms are a long way to scroll.
+  const [open, setOpen] = createSignal(!small() || !!p.fresh);
+  let card: HTMLElement | undefined;
+  onMount(() => { if (p.fresh && small()) card?.scrollIntoView({ block: "start" }); });
   return (
-    <section class="pnl card" style={{ "border-top": `2px solid ${colour()}` }} aria-label={`${d().name}, ${roleName[d().role]}`}>
+    <Show when={open() || !small()} fallback={
+      <button class="mrow alone" aria-expanded="false" onClick={() => setOpen(true)}>
+        <span class="tile" style={{ background: colour() }}>{d().name[0] ?? "?"}</span>
+        <span class="grow2"><b>{d().name}</b><span class="note one">{roleName[d().role]} · {shortModel(d().model)} · {effortsFor(d().model).find(([e]) => e === d().effort)?.[1]}</span></span>
+        <Show when={dirty()}><span class="note warn">Not saved</span></Show><span class="more" /></button>
+    }>
+    <section ref={card} class="pnl card" style={{ "border-top": `2px solid ${colour()}` }} aria-label={`${d().name}, ${roleName[d().role]}`}>
       <div class="card-head">
         <span class="tile big" style={{ background: colour() }}>{d().name[0] ?? "?"}</span>
         <div style={{ flex: 1, "min-width": 0 }}>
@@ -121,6 +138,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
             {p.fresh ? "new member" : `@${p.member!.id} · ${stateName[p.member!.state]}`}
           </div>
         </div>
+        <Show when={small() && !p.fresh}><button class="icbtn" aria-label={`Close ${d().name}`} aria-expanded="true" onClick={() => setOpen(false)}><span class="more up" /></button></Show>
       </div>
       <p class="duty">{duty[d().role]?.does} <span>Never {duty[d().role]?.never}.</span></p>
       <div class="fields">
@@ -202,5 +220,6 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         <button class="approve small" disabled={!dirty()} onClick={save}>{p.fresh ? "Add to crew" : "Save"}</button>
       </div>
     </section>
+    </Show>
   );
 }

@@ -4,6 +4,7 @@ import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
 import { clock, dur, hueOf, money, shortModel, tokens, took } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
+import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
 import { Entry, Said, focusComposer } from "./Stream";
 
@@ -24,6 +25,7 @@ export function Detail() {
     onCleanup(() => removeEventListener("keydown", key));
   });
   createEffect(() => { room.id; setOpen(null); }); // another room's things aren't here
+  panel("detail", open, setOpen, null);
   const task = () => { const o = open(); return o && "task" in o ? room.tasks[o.task] : undefined; };
   const run = () => { const o = open(); return o && "run" in o ? room.runs[o.run] : undefined; };
   return (
@@ -117,7 +119,7 @@ function RunDetail(p: { r: Run }) {
       <Seen run={p.r.id} done={p.r.end} />
       <Fork r={p.r} />
       <footer>
-        <button class="chip" onClick={() => { setPicked(p.r.id); setWatching(small()); setOpen(null); }}>Show its output</button>
+        <button class="chip" onClick={() => { setPicked(p.r.id); if (small()) setWatching(p.r.member); setOpen(null); }}>Show its output</button>
         <Show when={t()}><button class="chip" onClick={() => setOpen({ task: p.r.task })}>Open {p.r.task}</button></Show>
       </footer>
     </>

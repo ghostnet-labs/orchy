@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; }
 }
 .chip:hover { border-color: var(--line-strong); background: var(--line); }
 .chip:disabled { opacity: .45; cursor: default; }
-.chip.danger { color: var(--red); }
+.chip.danger { color: var(--red); } .chip.sure { background: var(--red); color: var(--on); font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* Motion, all of it off under Reduce Motion. */
@@ -111,6 +111,7 @@ button.qtext { cursor: text; }
 .qacts button:disabled { opacity: .3; cursor: default; }
 .after { background: none; border: 0; color: var(--fg-3); font-size: 12.5px; width: 54px; cursor: pointer; }
 .after option { background: var(--panel); color: var(--fg); }
+.word { display: none; }
 .qacts .now:hover { color: var(--amber); }
 .qacts .drop:hover { color: var(--red); }
 @media (hover: none) { .qacts { opacity: 1; } }
@@ -151,12 +152,12 @@ button.qtext { cursor: text; }
 
 /* Composer */
 .composer { padding: 10px 14px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
-.composer-row { display: flex; gap: 8px; align-items: center; }
+.composer-row { display: flex; gap: 8px; align-items: flex-end; }
 .modes { display: flex; font-size: 12px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; flex: none; }
 .modes button { background: none; border: 0; padding: 5px 10px; color: var(--fg-3); cursor: pointer; font-family: var(--mono); }
 .modes button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
-.composer input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 7px; color: var(--fg); font: inherit; height: 38px; padding: 0 12px; }
-.composer input:focus { border-color: var(--muted); outline: none; }
+.composer textarea { flex: 1; min-width: 0; resize: none; line-height: 1.45; padding-block: 8px !important; overflow-y: auto; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 7px; color: var(--fg); font: inherit; height: 38px; padding: 0 12px; }
+.composer textarea:focus { border-color: var(--muted); outline: none; }
 .hint { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; min-height: 15px; }
 :is(.x, .said) .li { display: flex; gap: 8px; margin-top: 5px; }
 :is(.x, .said) .li.under { margin: 2px 0 0 18px; color: var(--fg-2); font-size: .95em; }

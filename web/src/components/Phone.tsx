@@ -54,7 +54,8 @@ export function PhoneSetup() {
   const [code, setCode] = createSignal("");
   const [msg, setMsg] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const [later, setLater] = createSignal(false);
+  // "Later" is a week, not until the app is next opened.
+  const [later, setLater] = createSignal(Date.now() - Number(localStorage.getItem("orchy-setup-later") ?? 0) < 7 * 86_400_000);
   const run = async (f: () => Promise<string>) => { setBusy(true); setMsg(await f()); setBusy(false); };
   const step = () => (isIPhone && !onHomeScreen() ? "home" : !phone()!.passkeys ? "key" : hasApp ? "" : canNotify() && (subscribed() === false || !phone()!.notified) ? (onMac ? "app" : "push") : "");
   createEffect(() => { if (hasApp && subscribed()) leaveToApp(); });
@@ -73,7 +74,7 @@ export function PhoneSetup() {
           <button class="chip" disabled={busy()} onClick={() => run(notifyMe)}>Only notify me in this browser</button></Show>
         <Show when={step() === "push"}><h2>Get told when you're needed</h2><p>A notification for each decision waiting on you, and one reminder.</p><button class="approve small" disabled={busy()} onClick={() => run(notifyMe)}>Turn on notifications</button></Show>
         <Show when={msg()}><p class="fielderr" role="alert">{msg()}</p></Show>
-        <button class="chip" onClick={() => setLater(true)}>Later</button>
+        <button class="chip" onClick={() => { localStorage.setItem("orchy-setup-later", String(Date.now())); setLater(true); }}>Later</button>
       </section>
     </Show>
   );

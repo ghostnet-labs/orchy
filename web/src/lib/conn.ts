@@ -8,6 +8,7 @@ import {
 } from "../gen/orchy/v1/client_pb";
 import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
+import { step } from "./steps";
 import { applyEvent, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
 
 type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
@@ -62,6 +63,8 @@ export async function connect() {
 /** Shows another room: drops this one's subscription and replays that one. */
 export function switchRoom(id: string) {
   if (id === roomId) return;
+  const was = roomId;
+  step(() => { if (rooms().some((r) => r.id === was)) switchRoom(was); });
   if (roomId) send({ case: "unsubscribe", value: { roomId } });
   roomId = id;
   setPicked("");
@@ -69,7 +72,7 @@ export function switchRoom(id: string) {
   resetRoom(id);
   const url = new URL(location.href);
   url.searchParams.set("room", id);
-  history.replaceState(null, "", url);
+  history.replaceState(history.state, "", url);
   subscribe();
 }
 

@@ -3,6 +3,7 @@ import { Role, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { clock, hueOf } from "../lib/look";
 import { nameOf, room, travel } from "../lib/state";
+import { panel } from "../lib/steps";
 import { setOpen } from "./Detail";
 import { Said, focusComposer } from "./Stream";
 
@@ -32,6 +33,7 @@ export function keepSeen() {
 // Brief me: the Director's catch-up since you last looked, what was decided
 // without you, with a way to undo or discuss each, and what got finished.
 export default function Brief() {
+  panel("brief", shown, setShown, false);
   const from = () => room.rows.find((r) => r.seq > since())?.at;
   const digest = () => asked() ? room.rows.filter((r) => r.kind === "DIGEST" && r.seq > asked()).at(-1) : undefined;
   const decisions = () => room.decisions.filter((d) => d.seq > since() && d.actor !== "you");

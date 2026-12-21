@@ -1,6 +1,7 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { all, apart, cards, change, look, ownLook, setTheme, theme, usual, type Card } from "../lib/theme";
 import { room } from "../lib/state";
+import { panel } from "../lib/steps";
 import { small } from "../lib/view";
 
 const [shown, setShown] = createSignal(false);
@@ -10,6 +11,7 @@ export const openCustomize = () => setShown(true);
 // Every change shows at once and is kept in this browser.
 export default function Customize() {
   const [held, setHeld] = createSignal<Card | null>(null);
+  panel("look", shown, setShown, false);
   onMount(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && shown()) setShown(false); };
     addEventListener("keydown", esc);
@@ -25,7 +27,7 @@ export default function Customize() {
     <Show when={shown()}>
       <aside class="drawer custom" role="dialog" aria-label="Customize">
         <button class="close" aria-label="Close" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setShown(false)}>×</button>
-        <header><h2>Customize</h2><p class="facts m">kept in this browser</p></header>
+        <header><h2>{small() ? "Look and text size" : "Customize"}</h2><p class="facts m">kept in this browser</p></header>
         <section><span class="lbl">Theme</span>
           <div class="themes" role="radiogroup" aria-label="Theme"><For each={Object.entries(all())}>{([name, c]) => (
             <button role="radio" aria-checked={theme() === name} onClick={() => setTheme(name)} style={{ background: c.bg, color: c.fg, "border-color": theme() === name ? c.lime : c["line-strong"] }}>

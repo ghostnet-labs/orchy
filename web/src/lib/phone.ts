@@ -24,7 +24,7 @@ const asked = new URL(location.href);
 if (asked.searchParams.has("app")) {
   if (asked.searchParams.get("app") === "1") localStorage.setItem("orchy.app", "1"); else localStorage.removeItem("orchy.app");
   asked.searchParams.delete("app");
-  history.replaceState(null, "", asked);
+  history.replaceState(history.state, "", asked);
 }
 export const hasApp = onMac && localStorage.getItem("orchy.app") === "1";
 /** What puts orchy on another Mac. */

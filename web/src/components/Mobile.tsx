@@ -12,6 +12,8 @@ import { openCustomize } from "./Customize";
 import { open as detail } from "./Detail";
 import { openPalette } from "./Palette";
 import { PhoneSetup } from "./Phone";
+import { asOne, panel } from "../lib/steps";
+import { tell, toast } from "../lib/toast";
 import { Noticed, Queue } from "./Queue";
 import Recorder from "./Recorder";
 import { LiveRun, NeedsYou } from "./Right";
@@ -28,7 +30,7 @@ const paths = {
 const Icon = (p: { n: keyof typeof paths }) => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[p.n]} /></svg>;
 
 const names: Partial<Record<View, string>> = {
-  chat: "Chat", more: "More", recorder: "Replay", costs: "Spend and models", crew: "Edit the crew", settings: "Room settings", fleet: "All rooms", new: "New room", web: "Browser",
+  chat: "Chat", more: "More", recorder: "Replay", costs: "Spend and models", crew: "Edit the crew", settings: "Room settings", app: "orchy settings", devices: "Phone and other devices", fleet: "All rooms", new: "New room", web: "Browser",
 };
 const tabNames: Record<Tab, string> = { now: "Now", chat: "Chat", work: "Work", crew: "Crew", more: "More" };
 const segments: Partial<Record<Tab, [View, string][]>> = {
@@ -39,13 +41,13 @@ const segments: Partial<Record<Tab, [View, string][]>> = {
 const waitingElsewhere = () => rooms().filter((r) => r.id !== room.id && r.needs);
 const elsewhere = () => waitingElsewhere().reduce((n, r) => n + r.needs, 0);
 const here = () => rooms().find((r) => r.id === room.id)?.needs ?? 0;
-const pause = () => command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } });
+const pause = async () => { const was = room.paused, r = await command(was ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }); tell(r.ok ? `${room.name} ${was ? "carries on" : "is paused"}` : r.message); };
 const allPaused = () => rooms().every((r) => r.paused);
-const pauseAll = () => command({ case: allPaused() ? "resumeAll" : "pauseAll", value: {} } as Action);
+const pauseAll = async () => { const was = allPaused(), r = await command({ case: was ? "resumeAll" : "pauseAll", value: {} } as Action); tell(r.ok ? (was ? "Every room carries on" : "Every room is paused") : r.message); };
 const director = () => agents().find((m) => m.role === Role.DIRECTOR)?.name ?? "the Director";
 
 // Opens a room on the tab you are on, or on Now from a page that was the other room's.
-const enter = (id: string) => { const stay = !over() && tab() !== "more"; switchRoom(id); if (!stay) setView(home()); };
+const enter = (id: string) => { const stay = !over() && tab() !== "more"; asOne(() => { switchRoom(id); if (!stay) setView(home()); }); };
 
 // What rises from the bottom, over the page.
 function Sheet(p: { label: string; close: () => void; children: JSX.Element }) {
@@ -53,13 +55,26 @@ function Sheet(p: { label: string; close: () => void; children: JSX.Element }) {
     const was = document.activeElement as HTMLElement | null;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !detail()) p.close(); };
     addEventListener("keydown", esc);
-    onCleanup(() => { removeEventListener("keydown", esc); was?.focus?.(); });
+    onCleanup(() => { removeEventListener("keydown", esc); was?.focus?.({ preventScroll: true }); });
   });
+  // It follows a finger pulling its top down, and shuts if pulled far enough.
+  let sheet!: HTMLElement;
+  const grab = (e: PointerEvent) => {
+    if ((e.target as Element).closest("button")) return;
+    const el = e.currentTarget as HTMLElement, from = e.clientY;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => { sheet.style.transform = `translateY(${Math.max(0, m.clientY - from)}px)`; };
+    const up = (m: PointerEvent) => {
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      if (m.clientY - from > 80) p.close(); else sheet.style.transform = "";
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  };
   return (
     <>
       <div class="scrim low" onClick={p.close} />
-      <aside class="sheet" role="dialog" aria-modal="true" aria-label={p.label}>
-        <header><h2>{p.label}</h2><button class="icbtn" aria-label="Close" ref={(el) => queueMicrotask(() => el.focus())} onClick={p.close}><Icon n="close" /></button></header>
+      <aside class="sheet" ref={sheet} role="dialog" aria-modal="true" aria-label={p.label}>
+        <header onPointerDown={grab}><h2>{p.label}</h2><button class="icbtn" aria-label="Close" ref={(el) => queueMicrotask(() => el.focus())} onClick={p.close}><Icon n="close" /></button></header>
         {p.children}
       </aside>
     </>
@@ -92,12 +107,13 @@ function RoomMenu(p: { close: () => void }) {
 
 // An agent's run, live, and the ways to change it.
 function Watch() {
-  const who = () => room.members[followed()?.member ?? ""];
-  createEffect(on(() => room.id, () => setWatching(false), { defer: true }));
-  onCleanup(() => setWatching(false));
+  const who = () => room.members[watching()];
+  createEffect(on(() => room.id, () => setWatching(""), { defer: true }));
   return (
-    <Sheet label={who()?.name ?? "Live run"} close={() => setWatching(false)}>
-      <LiveRun />
+    <Sheet label={who()?.name ?? "Live run"} close={() => setWatching("")}>
+      <Show when={followed()?.member === watching()} fallback={<>
+        <p class="note">{roleName[who()?.role ?? 0]}. They haven't been needed yet.</p>
+        <button class="chip" onClick={() => focusComposer(`@${who()!.name.toLowerCase()} `)}>Message {who()?.name}</button></>}><LiveRun /></Show>
     </Sheet>
   );
 }
@@ -106,7 +122,8 @@ function Watch() {
 function Team() {
   const watch = (m: Member) => {
     const run = runOf(m.id) ?? room.runOrder.map((id) => room.runs[id]).filter((r) => r.member === m.id).at(-1);
-    if (run) { setPicked(run.id); setWatching(true); } else focusComposer(`@${m.name.toLowerCase()} `);
+    setPicked(run?.id ?? "");
+    setWatching(m.id);
   };
   return (
     <section class="rows" aria-label="Crew">
@@ -137,7 +154,8 @@ function GoalCard() {
       <section class="pnl goalcard" aria-label="Goal"><b>No goal yet</b><span class="note">Tell {director()} what you want done.</span><button class="chip" onClick={() => focusComposer("")}>Ask for something</button></section>
     }>
       <section class="pnl goalcard" aria-label="Goal">
-        <div class="split"><span class="lbl">{goalOver() ? "Last goal" : "Goal"}</span><Show when={goalTasks().length}><span class="note" style={{ color: late() ? "var(--amber)" : "var(--green)" }}>{goalOver() ? "Done" : late() ? `${late()} min behind` : "On time"}</span></Show></div>
+        <button class="cover" aria-label="See its tasks" onClick={() => setView("tasks")} />
+        <div class="split"><span class="lbl">{goalOver() ? "Last goal" : "Goal"}</span><Show when={goalTasks().length}><span class="note" style={{ color: late() ? "var(--amber)" : "var(--green)" }}>{goalOver() ? "Done" : late() ? `${late()} min behind` : "On time"}</span></Show><span class="more on" /></div>
         <h2>{room.goal!.title}</h2>
         <div class="segs" aria-hidden="true"><For each={goalTasks()}>{(t) => <span class="seg"><span classList={{ run: t.state === TaskState.DOING }} style={{ width: t.state === TaskState.TODO ? "0%" : "100%", "background-color": colour[t.state] }} /></span>}</For></div>
         <span class="note">{goalTasks().length ? `${done()} of ${plural(goalTasks().length, "task")} done` : "Being planned"}{goalEta() ? `, ${goalEta() > now() ? "ready about" : "was due about"} ${clock(goalEta())}` : ""}</span>
@@ -168,7 +186,6 @@ function Row(p: { n: keyof typeof paths; label: string; note?: string; dot?: boo
 
 // Everything that isn't a tab.
 function More() {
-  const devices = () => { setView("settings"); requestAnimationFrame(() => document.querySelector('[aria-label="Your other devices"]')?.scrollIntoView()); };
   return (
     <>
       <span class="lbl">In {room.name}</span>
@@ -185,7 +202,8 @@ function More() {
         <Row n="rooms" label="All rooms" note={String(rooms().length)} go={() => setView("fleet")} />
         <Row n="add" label="New room" go={() => setView("new")} />
         <Row n="look" label="Look and text size" go={openCustomize} />
-        <Row n="devices" label="Phone and other devices" go={devices} />
+        <Row n="devices" label="Phone and other devices" go={() => setView("devices")} />
+        <Row n="settings" label="orchy settings" go={() => setView("app")} />
         <Row n={allPaused() ? "play" : "pause"} label={allPaused() ? "Resume every room" : "Pause every room"} go={pauseAll} />
       </section>
     </>
@@ -198,7 +216,11 @@ export default function Mobile(p: { children: JSX.Element }) {
   const [picking, setPicking] = createSignal(false);
   const [typing, setTyping] = createSignal(false);
   let body!: HTMLDivElement;
-  createEffect(on(() => [view(), room.id], () => body.scrollTo(0, 0), { defer: true }));
+  // Each page is where it was left; a page opened over a tab starts at its top.
+  const left: Record<string, number> = {}, place = () => `${room.id} ${view()}`;
+  createEffect(on(place, (at) => body.scrollTo(0, over() ? 0 : left[at] ?? 0), { defer: true }));
+  panel("watch", watching, setWatching, "");
+  const go = (t: Tab) => (tab() === t && !over() ? body.scrollTo({ top: 0, behavior: "smooth" }) : openTab(t));
   // The page ends where the keyboard starts, and the tabs make room for it.
   onMount(() => {
     const v = visualViewport;
@@ -238,7 +260,7 @@ export default function Mobile(p: { children: JSX.Element }) {
       <Show when={!over() && segments[tab()]}>{(list) => (
         <div class="segbar" role="tablist" aria-label={tabNames[tab()]}><For each={list()}>{([v, label]) => <button role="tab" aria-selected={view() === v} onClick={() => setView(v)}>{label}</button>}</For></div>
       )}</Show>
-      <div class="mbody" classList={{ talking: view() === "chat" }} ref={body}>
+      <div class="mbody" classList={{ talking: view() === "chat" }} ref={body} onScroll={() => { left[place()] = body.scrollTop; }}>
         <Show when={any() && onPocket()} fallback={p.children}>
           <Show when={view() === "mission"}><Now /></Show>
           <Show when={view() === "chat"}><Stream /></Show>
@@ -252,12 +274,13 @@ export default function Mobile(p: { children: JSX.Element }) {
       </div>
       <Show when={any() && !typing()}>
         <nav class="tabbar" aria-label="Main"><For each={Object.keys(tabs) as Tab[]}>{(t) => (
-          <button aria-current={tab() === t ? "page" : undefined} onClick={() => openTab(t)}>
+          <button aria-current={tab() === t ? "page" : undefined} onClick={() => go(t)}>
             <Icon n={t} />{tabNames[t]}<Show when={t === "now" && here()}><span class="needsbadge">{here()}</span></Show>
           </button>
         )}</For></nav>
       </Show>
       <Show when={watching()}><Watch /></Show>
+      <div class="toast" classList={{ up: !!toast() }} role="status">{toast()}</div>
     </>
   );
 }

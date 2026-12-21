@@ -12,6 +12,9 @@
   .roomy { display: none; }
   input, select, textarea { font-size: 16px !important; } /* smaller, and iOS zooms in */
 
+  /* A tap answers at once, and nothing but words can be selected. */
+  button, a, select, .tabbar, .mtop, .mhead { touch-action: manipulation; -webkit-tap-highlight-color: transparent; } button, .tabbar, .mtop, .mhead, .lbl { user-select: none; -webkit-user-select: none; }
+  :is(.chip, .approve, .icbtn, .segbar button, .tabbar button):active { opacity: .65; }
   .mob { height: calc(var(--tall, 100dvh) / var(--zoom, 1)); min-height: 0; overflow: hidden; font-size: 15px; }
   .note { display: block; font-size: 13.5px; color: var(--fg-3); }
   .note.warn { color: var(--amber); }
@@ -50,6 +53,9 @@
   .mbody.talking { overflow: hidden; padding: 0; }
   .pad { padding: 14px; margin: 0; }
 
+  /* What a tap did, under the header, where it covers nothing you would tap next */
+  .toast { position: fixed; z-index: 19; left: 16px; right: 16px; top: calc(var(--top) + 54px); padding: 12px 16px; border-radius: var(--radius, 12px); background: var(--fg); color: var(--bg); font-weight: 550; text-align: center; pointer-events: none; opacity: 0; transform: translateY(-10px); transition: opacity .18s, transform .18s; } .toast.up { opacity: 1; transform: none; }
+
   /* The tabs */
   .tabbar { flex: none; display: flex; background: var(--bg-bar); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar button { flex: 1; min-height: 60px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: 0; color: var(--fg-3); font-size: 12.5px; font-weight: 600; }
@@ -66,12 +72,16 @@
   .mrow.alone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius, 12px); }
   .goalcard { padding: 14px; display: grid; gap: 9px; } .goalcard h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
   .goalcard .segs { width: auto; gap: 4px; } .goalcard .seg { height: 8px; } .goalcard .chip { justify-self: start; }
-  .split { display: flex; justify-content: space-between; gap: 10px; }
+  /* The whole of a card or a row opens what its words do. */
+  .goalcard { position: relative; } .cover { position: absolute; inset: 0; background: none; border: 0; border-radius: inherit; } .goalcard:has(.cover:active) { background: var(--line); }
+  :is(.board .task, .froom, .chain section) { position: relative; } :is(.board .task .opens, .fname, .chain .opens)::after { content: ""; position: absolute; inset: 0; } :is(.board .task, .chain section) a, .fmove { position: relative; z-index: 1; } :is(.board .task, .froom):has(:is(.opens, .fname):active) { background: var(--line); }
+  .split { display: flex; align-items: center; gap: 6px; } .split > :first-child { margin-right: auto; }
 
   /* What rises over the page */
   .scrim.low { z-index: 16; }
   .sheet { position: fixed; z-index: 17; inset: auto 0 0; max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - max(40px, var(--top))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; animation: rise .18s ease-out; }
   @keyframes rise { from { transform: translateY(30px); opacity: 0 } }
+  .sheet > header { position: relative; margin-top: -8px; padding-top: 14px; touch-action: none; } .sheet > header::before { content: ""; position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--line-strong); }
   .sheet > * { flex: none; } .sheet > header { display: flex; align-items: center; justify-content: space-between; } .sheet h2 { margin: 0; font-size: 18px; } .sheet > header .icbtn { margin-right: -12px; }
   .sheet .rows { background: var(--bg); }
   .setup { margin: 0; } .approve.small { min-height: 44px; }
@@ -82,11 +92,16 @@
   /* Each step and how long it took, as a chart has no room to say anything here. */
   .trace :is(.lane, .mark) { display: none; } .trace-row { height: auto; min-height: 32px; gap: 8px; } .trace-row .n { flex: 1; width: auto; min-width: 0; font-size: 14px; } .trace .took { display: block; flex: none; font-size: 13px; color: var(--fg-3); } .trace .linkbtn { min-height: 40px; }
   .chip { min-height: 44px; border-radius: var(--radius, 10px); font-size: 15px; }
-  .drawer { padding: calc(18px + var(--top)) 16px calc(28px + env(safe-area-inset-bottom)); } .drawer .close { top: calc(8px + var(--top)); right: 6px; width: 46px; height: 46px; }
+  /* What slides over is a page here, with the way back where every page has it. */
+  .drawer { border: 0; background: var(--bg); padding: calc(52px + var(--top)) 16px calc(28px + env(safe-area-inset-bottom)); font-size: 15px; overscroll-behavior: contain; } .drawer h2 { font-size: 22px; padding: 0; } .drawer .facts { font: 13.5px/1.5 var(--sans); } .drawer section > .lbl { font-size: 14px; }
+  .drawer .close { position: fixed; z-index: 1; top: 0; left: 0; right: 0; width: auto; height: calc(50px + var(--top)); padding: var(--top) 0 0 10px; display: flex; align-items: center; gap: 2px; border-radius: 0; background: var(--bg); color: var(--fg-2); font-size: 0; } .drawer .close::after { content: "Back"; font: 500 16px var(--sans); }
+  .drawer .close::before, .more { content: ""; width: 24px; height: 24px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / contain; }
+  .more { display: block; width: 18px; height: 18px; color: var(--fg-3); transform: rotate(-90deg); flex: none; } .more.up { transform: rotate(90deg); } .more.on { transform: rotate(180deg); }
   .drawer footer { flex-wrap: wrap; }
   .palette { top: calc(8px + var(--top)); max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - 24px - var(--top)); } .palette button { padding: 12px 10px; font-size: 15px; } .palette button .m { font-size: 13px; }
 
   /* Needs you */
+  .needs.calm { padding: 13px 14px; } .needs.calm .lbl { font-size: 15px; }
   .needs { display: flex; flex-direction: column; } .needs h2 { font-size: 17px; font-weight: 600; line-height: 1.35; }
   .needs .others { order: 1; margin: 8px 0 0; } .needs .others .chip { text-align: center; } .needs .fielderr { order: 2; } /* the recommended answer first */
   .answers { flex-wrap: wrap; gap: 8px; } .answers .approve { flex: 1 0 100%; min-height: 50px; font-size: 16px; } .answers .chip { flex: 1; }
@@ -103,7 +118,7 @@
   .srow .t, .srow .k { float: right; width: auto; font: 13px/1.6 var(--sans); letter-spacing: 0; } .srow .k { margin-right: 8px; text-transform: lowercase; font-weight: 600; } .srow .k::first-letter { text-transform: uppercase; }
   .srow .k:is([data-kind="CHAT"], [data-kind="ASK"], [data-kind="EVENT"]) { display: none; }
   .srow .x, .srow .x.saying { margin-left: 42px; font-size: 15px; line-height: 1.5; } .by { font-size: 15px; } .srow .x .msg { clear: right; } .srow .x.oneline .msg { clear: none; }
-  .composer { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; background: var(--bg-bar); } .composer-row { gap: 8px; } .composer input { height: 46px; } .composer .mpick { height: 46px; flex: none; }
+  .composer { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; background: var(--bg-bar); } .composer-row { gap: 8px; } .composer textarea { min-height: 46px; padding-block: 11px !important; } .composer .mpick { height: 46px; flex: none; }
   .composer .send { width: 46px; height: 46px; flex: none; padding: 0; background: var(--lime); border: 0; } .send span { display: none; }
   .send::before { content: ""; display: block; width: 20px; height: 20px; margin: auto; background: var(--on); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain; }
   .hint { font-size: 13.5px; } .hint:not(:has(.err, .mentions)) { display: none; } .mentions button { min-height: 40px; padding: 0 14px; font-size: 15px; }
@@ -114,14 +129,19 @@
   .board-col > div { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius, 12px); }
   .task { font-size: 15px; } .board .task { min-height: 50px; align-items: center; padding: 4px 14px; border-top: 1px solid var(--line); } .board .task:first-child { border-top: 0; } .board .task { padding: 10px 14px; } .board .task .prchip { padding: 4px 8px; } .task .m { font-size: 13px; }
   .queue li { flex-wrap: wrap; padding: 10px 0; font-size: 15px; } .qtext { font-size: 15px; } .qtext .where { font-size: 13px; }
-  .qacts { opacity: 1; width: 100%; justify-content: flex-end; gap: 6px; } .qacts button, .qacts .after { min-width: 44px; min-height: 40px; font: 15px var(--sans); border: 1px solid var(--line); border-radius: 8px; } .qacts .after { width: 84px; }
+  .queue li { border-top-color: var(--line); align-items: center; } button.qtext { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .qacts { opacity: 1; width: 100%; flex-wrap: wrap; gap: 6px; } .qacts button, .qacts .after { min-width: 44px; min-height: 44px; padding: 0 13px; font: 15px var(--sans); color: var(--fg); background: var(--chip); border: 1px solid var(--line-strong); border-radius: var(--radius, 10px); } .qacts .after { width: 132px; padding: 0 8px; } .qacts .drop { color: var(--red); } .word { display: inline; margin-left: 6px; }
   .queue input, .qadd input, .desk .qadd input { height: 46px; border-radius: var(--radius, 10px); }
   .chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .chain .waits { position: relative; margin-top: 6px; } .chain .waits::before { content: ""; position: absolute; left: 24px; top: -16px; height: 16px; width: 2px; background: var(--line-strong); }
   .chain section { padding: 12px 14px; display: grid; gap: 4px; border-left-width: 4px; } .chain .opens { min-height: 30px; font-size: 16px; font-weight: 600; } .chain .opens .m, .chain .files { color: var(--fg-3); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
 
+  /* Editing the crew: whom to add comes after who is there */
+  .crewpage { display: flex; flex-direction: column; } .crewpage .page-head > :last-child { order: 2; margin: 18px 0 0 !important; align-items: center; } .crewpage .hintline:first-child { flex-basis: 100%; font-size: 14px; font-weight: 600; } .crewpage .card-head .icbtn { margin-right: -8px; }
+
   /* The pages every size has */
   .mbody > :is(.page, .fleet, .desks, .constellation, .cockpit, .webview, .cols) { padding: 0; min-height: 0; overflow: visible; }
-  .page-head h1, .newroom h1 { display: none; } .page-head { display: contents; } .page-head p { margin-bottom: 14px; } .page-head > :last-child:not(:first-child) { margin-bottom: 14px; }
+  .page-head h1, #new-room { display: none; } .page > .pnl:has(.newroom) { padding: 0 !important; background: none; border: 0; } .page-head { display: contents; } .page-head p { margin-bottom: 14px; } .page-head > :last-child:not(:first-child) { margin-bottom: 14px; }
+  .page-head > div { flex-wrap: wrap; } .page-head :is(.okmsg, .fielderr) { flex-basis: 100%; font-size: 14px; }
   .page-head > :has(.approve) { position: sticky; top: -12px; z-index: 5; padding: 10px 0; background: var(--bg); } /* Save stays in reach */
   .fields input, .fields select, .setting input, .newroom input, .newroom select, .forkbox :is(input, select) { height: 44px; } .effort button { padding: 12px 0; font-size: 14px; }
   .cardcols, .two, .fields { grid-template-columns: 1fr; }

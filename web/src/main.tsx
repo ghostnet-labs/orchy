@@ -55,7 +55,7 @@ function Page() {
       <Match when={view() === "constellation"}><Constellation /></Match>
       <Match when={view() === "desks"}><Desks /></Match>
       <Match when={view() === "crew"}><CrewEditor /></Match>
-      <Match when={view() === "settings"}><SettingsPage /></Match>
+      <Match when={view() === "settings" || view() === "app" || view() === "devices"}><SettingsPage /></Match>
       <Match when={view() === "mission" || view() === "web"}>
         <Columns />
       </Match>

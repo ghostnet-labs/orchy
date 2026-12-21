@@ -10,7 +10,8 @@ import { applyOutput, looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
 import { Said, focusComposer } from "./Stream";
-import { small, view } from "../lib/view";
+import { tell } from "../lib/toast";
+import { setView, small, view } from "../lib/view";
 
 const typing = () => {
   const el = document.activeElement;
@@ -25,7 +26,15 @@ export function NeedsYou() {
   const [raw, setRaw] = createSignal(false);
   const [all, setAll] = createSignal(false); // on a phone, the description opened to its full length
   createEffect(on(() => a()?.id, () => setAll(false)));
-  const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => { if (a() && !looking()) setWrong(await answerCard(room.id, a()!.id, answer, chosenOption)); };
+  const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => {
+    const card = a();
+    if (!card || looking()) return;
+    const bad = await answerCard(room.id, card.id, answer, chosenOption);
+    setWrong(bad);
+    if (bad || !small()) return;
+    if (answer === ApprovalAnswer.ASK_WHY) { setView("chat"); tell(`${nameOf(room, card.actor)} will answer here`); } // the card stays on Now
+    else tell(answer === ApprovalAnswer.HOLD ? "On hold: they won't go ahead" : `You chose: ${card.options[chosenOption] || "Approve"}`);
+  };
   const others = () => a()!.options.map((text, i) => ({ text, i })).filter((o) => o.i !== a()!.recommended);
   onMount(() => {
     const key = (e: KeyboardEvent) => {
@@ -39,8 +48,8 @@ export function NeedsYou() {
   return (
     <Show when={a()} fallback={
       <section class="pnl needs calm" aria-label="Needs you">
-        <div class="pnl-head"><span class="lbl">Needs you · 0</span></div>
-        <p style={{ margin: "10px 0 0", color: "var(--fg-3)", "font-size": "13.5px" }}>Nothing is waiting on you. The crew brings decisions here with a recommendation.</p>
+        <div class="pnl-head"><span class="lbl">{small() ? "Nothing needs you" : "Needs you · 0"}</span></div>
+        <p class="roomy" style={{ margin: "10px 0 0", color: "var(--fg-3)", "font-size": "13.5px" }}>Nothing is waiting on you. The crew brings decisions here with a recommendation.</p>
       </section>
     }>
       <section class="pnl needs" aria-label="Needs you">
@@ -100,6 +109,9 @@ export function LiveRun() {
   const span = createMemo(() => (r() && !running(r()!) ? elapsed() : Math.max(est(), elapsed()) * 1.15) || 60_000);
   // A run that ended before the page opened hasn't sent its output.
   createEffect(on(() => (r() && r()!.end && !r()!.out.length && !looking() ? r()!.id : ""), (id) => { if (id) output(id).then((all) => all.forEach(applyOutput)); }));
+  // Asked twice, as what it was in the middle of is lost.
+  const [sure, setSure] = createSignal("");
+  const stop = () => { const id = r()!.id; if (sure() === id) { setSure(""); command({ case: "stopRun", value: { runId: id } }); } else { setSure(id); setTimeout(() => setSure(""), 4000); } };
   // A phone has room for the last few steps, in words; Inspect has them all.
   const steps = () => (small() ? r()!.steps.slice(-6) : r()!.steps);
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - r()!.start) / span()) * 100))}%`;
@@ -167,7 +179,7 @@ export function LiveRun() {
           <button class="chip" onClick={() => setOpen({ run: r()!.id })}>Inspect</button>
           <Show when={room.members[leadOf(r()!.member)]}>{(m) => <button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `)}>Message {m().name}</button>}</Show>
           <button class="chip" onClick={() => focusComposer("@rowan ")}>Ask a peer</button>
-          <button class="chip danger" disabled={!running(r()!)} onClick={() => command({ case: "stopRun", value: { runId: r()!.id } })}>Stop</button>
+          <button class="chip danger" classList={{ sure: sure() === r()!.id }} disabled={!running(r()!)} onClick={stop}>{sure() === r()!.id ? "Sure?" : "Stop"}</button>
         </div>
       </Show>
     </section>

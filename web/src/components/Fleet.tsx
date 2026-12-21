@@ -1,3 +1,4 @@
+import { asOne } from "../lib/steps";
 import { For, Show, createResource, createSignal, onCleanup } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { MemberState } from "../gen/orchy/v1/common_pb";
@@ -15,7 +16,7 @@ export default function Fleet() {
   const timer = setInterval(refetch, 10_000);
   onCleanup(() => clearInterval(timer));
   const [dragging, setDragging] = createSignal("");
-  const enter = (id: string) => { switchRoom(id); setView(home()); };
+  const enter = (id: string) => asOne(() => { switchRoom(id); setView(home()); });
   const sum = (f: (r: RoomSummary) => number) => rooms().reduce((n, r) => n + f(r), 0);
   const limit = () => all()?.today ?? 0;
   const spent = () => all()?.spent || sum((r) => r.spent);

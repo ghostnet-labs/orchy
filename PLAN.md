@@ -290,7 +290,8 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 - **Chat:** the room and the box to write in.
 - **Work:** the tasks, the Queue with what was noticed, and the graph as a list.
 - **Crew:** a list, or Desks, Constellation and Cockpit, here called Desks, Graph and Gauges. What needs you isn't repeated on them.
-- **More:** everything else: the browser, spend, replay, editing the crew, settings, pausing, all rooms, a new room, and the look.
+- **More:** everything else: the browser, spend, replay, editing the crew, settings (this room's, and orchy's own), pausing, all rooms, a new room, and the look.
+- **Getting around:** every page, panel and switch of room is a step that a swipe from the edge takes back, and each page is where it was left. What a tap opens comes from where the tap was. A whole card or row is what is tapped, not a word in it. What is half written or not saved is kept.
 
 ### Mission control is the pick (2026-12-17)
 
@@ -336,7 +337,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 
 ### Message kinds in the room stream
 
-Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, HEARTBEAT (muted), EVENT, CONSULT (expands to the thread), FIXED (cause, fix, check), BEHIND (amber, with the reason), NEEDS YOU (lime). Filters by kind. The composer has @mentions, slash commands and ⌘↵ to send.
+Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, HEARTBEAT (muted), EVENT, CONSULT (expands to the thread), FIXED (cause, fix, check), BEHIND (amber, with the reason), NEEDS YOU (lime). Filters by kind. The composer has @mentions, slash commands, ↵ to send and ⇧↵ for a new line (on a phone ↵ is a new line, and the button sends).
 
 ### TUI
 

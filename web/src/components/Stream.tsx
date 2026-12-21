@@ -149,12 +149,14 @@ export function Stream(p: { quiet?: boolean }) {
   );
 }
 
-let input!: HTMLInputElement;
+let input!: HTMLTextAreaElement;
+const drafts: Record<string, string> = {}; // what was half written in each room
 /** Puts the person in the box, wherever they are. What they write needs no kind: the Director sorts it. */
 export const focusComposer = (text = "") => {
-  setWatching(false);
+  setWatching("");
   if (!input?.isConnected) setView(small() ? "chat" : "mission"); // the screen you are on has nowhere to write
-  queueMicrotask(() => { input.value = text; input.dispatchEvent(new InputEvent("input", { bubbles: true })); input.focus(); });
+  // Starting to write to someone keeps what was half written.
+  queueMicrotask(() => { input.value = text.startsWith("@") && !input.value.startsWith(text) ? text + input.value.replace(/^@\S+\s*/, "") : text || input.value; input.dispatchEvent(new InputEvent("input", { bubbles: true })); input.focus(); });
 };
 
 export function Composer() {
@@ -171,11 +173,15 @@ export function Composer() {
     setDraft(input.value); input.focus();
   };
 
+  // As tall as what is in it, up to a few lines.
+  const fit = () => { input.style.height = "auto"; input.style.height = `${Math.min(150, input.scrollHeight + 2)}px`; };
+  createEffect(on(() => room.id, (id) => { input.value = drafts[id] ?? ""; setDraft(input.value); setError(""); queueMicrotask(fit); }));
+
   async function submit() {
     const text = input.value.trim();
     if (!text) return;
     setError("");
-    const [, slash, rest] = /^\/(\w+)\s*(.*)$/.exec(text) ?? [];
+    const [, slash, rest] = /^\/(\w+)\s*([^]*)$/.exec(text) ?? [];
     let res;
     if (slash === "pause") res = await command({ case: "pauseRoom", value: { reason: rest } });
     else if (slash === "resume") res = await command({ case: "resumeRoom", value: {} });
@@ -184,20 +190,21 @@ export function Composer() {
     else if (slash) { setError(`/${slash} isn't a command: try /pause, /resume, /queue or /steer`); return; }
     else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text } });
     if (!res.ok) { setError(res.message); return; }
-    input.value = ""; setDraft("");
+    input.value = ""; drafts[room.id] = ""; setDraft(""); fit();
   }
 
   return (
     <form class="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div class="composer-row">
         <label for="composer" class="sr">Message the room</label>
-        <input id="composer" ref={input} autocomplete="off" placeholder={small() ? "Message the room" : "@agent, /command, or plain words"}
-          onInput={(e) => { setDraft(e.currentTarget.value); setError(""); }}
+        <textarea id="composer" ref={input} rows="1" autocomplete="off" placeholder={small() ? "Message the room" : "@agent, /command, or plain words"}
+          onInput={(e) => { setDraft(drafts[room.id] = e.currentTarget.value); setError(""); fit(); }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
+            // On a phone Return starts a line, as in its own messages; the button sends.
+            if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !small()) { e.preventDefault(); submit(); }
             if (e.key === "Tab" && suggestions().length) { e.preventDefault(); complete(suggestions()[0].name); }
           }} />
-        <button class="chip send" type="submit"><span>Send</span> <kbd>⌘↵</kbd></button>
+        <button class="chip send" type="submit" aria-label="Send" onMouseDown={(e) => e.preventDefault()}><span>Send</span> <kbd>↵</kbd></button>
       </div>
       <div class="hint">
         <Show when={error()} fallback={
