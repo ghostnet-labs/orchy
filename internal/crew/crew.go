@@ -654,11 +654,26 @@ func (s *state) sortIt(to *member, k pb.MessageKind) string {
 	if s.goalNow() == "" && s.waitingGoal() == nil {
 		return "\n  Sort it yourself. A question or chat: answer it. New work: nothing is active, so start it with start_goal. If you can't tell which, ask them one short question."
 	}
-	change := "set that with write_contract if it changes what a task has to deliver, and its owner hears of it at once; if not, pass it on by mentioning the owner"
+	change := "set that with write_contract if it changes what a task has to deliver, and its owner hears of it at once; if not, pass it on to " + s.atOwner()
 	if l := s.lead(); l != nil && s.leadPlans() {
-		change = "pass it on to " + l.cfg.Name + " by mentioning them, as they planned the work"
+		change = "pass it on to " + l.cfg.Name + ", who planned the work, " + at(l)
 	}
 	return "\n  Sort it yourself. A question or chat: answer it, and the work doesn't change. A change to the active work: " + change + ". New work, apart from the active goal: put it on the Queue with add_to_queue. Say in your answer which you took it as when that isn't plain. If you can't tell, ask them one short question."
+}
+
+// at says how to reach someone. A name without the @ is only words.
+func at(m *member) string {
+	return "by writing @" + strings.ToLower(m.cfg.GetName()) + " in your message; without the @ they never see it"
+}
+
+// atOwner is the same for whoever has the active goal's next open task.
+func (s *state) atOwner() string {
+	for _, t := range s.tasks {
+		if m := s.members[t.owner]; m != nil && t.goal == s.goalNow() && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED {
+			return "its owner " + at(m)
+		}
+	}
+	return "its owner with an @ before their name; without it they never see it"
 }
 
 // leadPlans is whether the Tech Lead planned something still open in the active goal.
@@ -676,7 +691,7 @@ func sentAs(k pb.MessageKind) string {
 	case pb.MessageKind_MESSAGE_KIND_QUEUE:
 		return " (as Queue: new work for their Queue)"
 	case pb.MessageKind_MESSAGE_KIND_STEER:
-		return " (as a Steer, about the active task. If it changes what the task has to deliver, set that with write_contract, and its owner hears of it at once; if not, pass it on by mentioning them)"
+		return " (as a Steer, about the active task. If it changes what the task has to deliver, set that with write_contract, and its owner hears of it at once; if not, pass it on with an @ before their name, without which they never see it)"
 	}
 	return ""
 }

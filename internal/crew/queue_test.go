@@ -323,7 +323,7 @@ func TestAPlainMessageIsTheDirectorsToSort(t *testing.T) {
 	s.add("rowan", &pb.Event{TaskId: "T-1", Body: &pb.Event_TaskContractSet{TaskContractSet: &pb.TaskContractSet{TaskId: "T-1", Contract: &pb.Contract{Criteria: []string{"green"}}}}})
 	say(pb.MessageKind_MESSAGE_KIND_CHAT, "make it blue")
 	s.until("Morgan", 1, said("morgan", "Quinn has it."))
-	if got := wakes(1); !strings.Contains(got, "pass it on to Quinn") {
+	if got := wakes(1); !strings.Contains(got, "pass it on to Quinn") || !strings.Contains(got, "@quinn") {
 		t.Errorf("Morgan woke to:\n%s", got)
 	}
 	say(pb.MessageKind_MESSAGE_KIND_QUEUE, "a shed")
