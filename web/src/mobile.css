@@ -4,10 +4,11 @@
 @media (max-width: 600px) {
   html { -webkit-text-size-adjust: 100%; }
   html, body { overflow: hidden; overscroll-behavior: none; }
-  /* On the Home Screen, iOS blurs a band from the top of the screen to about 43 px
-     under the status bar, whatever the page does, so nothing to read goes there.
-     No status bar over the page, as in Safari, no band. */
-  :root { --bar: env(safe-area-inset-top, 0px); --top: calc(var(--bar) + min(34px, var(--bar))); }
+  /* Opened from the Home Screen (main.tsx), iOS starts the page right below the
+     status bar, so the inset is 0, and blurs about the first 32 px of it. Nothing
+     to read goes there. */
+  :root { --top: env(safe-area-inset-top, 0px); }
+  :root.homeapp { --top: calc(env(safe-area-inset-top, 0px) + 24px); }
   .roomy { display: none; }
   input, select, textarea { font-size: 16px !important; } /* smaller, and iOS zooms in */
 

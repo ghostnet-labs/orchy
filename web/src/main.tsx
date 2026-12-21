@@ -6,6 +6,10 @@ import "./mobile.css";
 import { Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 
+// As an app on an iPhone. Not every way of adding it says so, but Safari's own bars
+// would leave the page much shorter than the screen.
+if (isIPhone && (onHomeScreen() || screen.height - innerHeight < 70)) document.documentElement.classList.add("homeapp");
+
 // Shortcut hints show only while ⌘ (or Ctrl) is held, so they don't crowd the page.
 const keys = (on: boolean) => document.documentElement.classList.toggle("keys", on);
 addEventListener("keydown", (e) => { if (e.key === "Meta" || e.key === "Control") keys(true); });
@@ -32,6 +36,7 @@ import SettingsPage from "./components/Settings";
 import SetupWizard, { MovedAway } from "./components/Setup";
 import Tabs from "./components/Tabs";
 import { connect, online, rooms } from "./lib/conn";
+import { isIPhone, onHomeScreen } from "./lib/phone";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
 import { ask, brief, settingUp } from "./lib/setup";
