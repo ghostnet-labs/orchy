@@ -155,6 +155,10 @@ export function createRoom(name: string, url: string, baseBranch: string, isolat
   });
 }
 
+/** The git repositories on the Mac with the rooms, to make a room on. */
+export type RepoHere = { name: string; path: string; branch: string; branches: string[]; last: number };
+export const repos = (): Promise<RepoHere[]> => fetch("/api/repos").then((r) => (r.ok ? r.json() : []), () => []);
+
 /** The models to choose from, with their prices, from orchyd. */
 export type ModelChoice = { id: string; name: string; provider: string; note: string; in: number; out: number };
 export const models = (): Promise<ModelChoice[]> => fetch("/api/models").then((r) => r.json());

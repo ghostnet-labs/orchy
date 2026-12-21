@@ -981,7 +981,8 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if err != nil {
 		return err
 	}
-	sys, err := system(s, cfg.Role, c.hands != nil, rules(ctx, s.repo, s.branch))
+	about, rules := c.firstLook(ctx, s.repo, s.branch)
+	sys, err := system(s, cfg.Role, c.hands != nil, about, rules)
 	if err != nil {
 		return err
 	}

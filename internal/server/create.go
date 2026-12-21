@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -159,14 +160,11 @@ func checkRepo(ctx context.Context, b *pb.RepoBinding) (repo, branch string, err
 	if repo == "" {
 		return "", "", nil
 	}
-	if branch == "" {
-		branch = "main"
-	}
 	if strings.HasPrefix(branch, "-") || strings.ContainsAny(branch, " :") {
 		return "", "", fmt.Errorf("%q isn't a branch name", branch)
 	}
 	if strings.Contains(repo, "://") {
-		return repo, branch, nil
+		return repo, cmp.Or(branch, "main"), nil
 	}
 	path := repo
 	if strings.HasPrefix(path, "~/") {
@@ -178,6 +176,13 @@ func checkRepo(ctx context.Context, b *pb.RepoBinding) (repo, branch string, err
 	}
 	if !filepath.IsAbs(path) {
 		return "", "", fmt.Errorf("give the repository's full path, such as ~/dev/my-app, or its URL")
+	}
+	if branch == "" {
+		have, _ := branchesOf(ctx, path)
+		if len(have) == 0 {
+			return "", "", fmt.Errorf("%s isn't a git repository with a commit in it", repo)
+		}
+		branch = baseOf(ctx, path, have)
 	}
 	if exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Run() != nil {
 		return "", "", fmt.Errorf("%s isn't a git repository with a branch %q", repo, branch)

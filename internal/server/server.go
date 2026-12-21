@@ -272,6 +272,14 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, map[string]float64{"limit": float64(s.DailyCap()) / 1e6, "today": float64(today) / 1e6, "spent": float64(spent) / 1e6})
 	})
+	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, r *http.Request) {
+		out, err := reposHere(r.Context())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, out)
+	})
 	mux.HandleFunc("GET /api/menubar", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.MenuBar()) })
 	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })
 	if s.ui != nil {

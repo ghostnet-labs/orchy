@@ -30,7 +30,7 @@ It opens orchy, where the setup goes through the rest one step at a time: your k
 
 ## Give a crew its first job
 
-1. Make a room: give it a name and the folder of a git repository on your Mac, or its address on GitHub.
+1. Make a room: pick one of the git repositories on your Mac, or give a folder or an address on GitHub.
 2. At the bottom of the room, say what you want, in plain words: "`export --csv` drops the last row. Fix it and add a test." Start with something small that your tests cover.
 3. Watch, or leave. Morgan plans it and says what it should take. Write whenever you like: Morgan works out whether it's a question, new work or a change to what's under way.
 4. When something needs you, a card comes up in the room, and as a notification. Read what it shows before you approve it: agents make mistakes.
