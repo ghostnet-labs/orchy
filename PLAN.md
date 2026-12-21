@@ -143,7 +143,7 @@ Agents will always find more bugs. Finding them is fine; chasing them is not.
 The room never blocks you. Your messages are stored and shown at once, and each agent has its own inbox, so a long coding run never holds up a reply.
 
 - **Who answers:** the Director by default, or whoever you @mention. The Director never does long work itself, so it stays responsive, and status questions are answered from the board and ledger, cheaply.
-- **Three kinds of message,** which the Director sorts (or you pick with a button or slash command):
+- **Three kinds of message,** which the Director tells apart, so you just write (changed 2026-12-20; you used to pick one with a button). If it can't tell, it asks one short question. `/queue` and `/steer` still say it outright:
   - **Ask:** a question or chat. Answered; the work doesn't change.
   - **Queue:** new work. It goes on the Queue, and the Director replies with its place in line.
   - **Steer:** about the active task. It goes to the working agent's inbox and is read at the next safe point, between steps of its loop. A note is taken into account; a change of what's wanted goes to whoever planned the task to update its contract; stop pauses or cancels the task now.
@@ -336,7 +336,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 
 ### Message kinds in the room stream
 
-Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, HEARTBEAT (muted), EVENT, CONSULT (expands to the thread), FIXED (cause, fix, check), BEHIND (amber, with the reason), NEEDS YOU (lime). Filters by kind. The composer has Ask, Queue and Steer with a hint saying what each does, @mentions, slash commands and ⌘↵ to send.
+Each row has a time, a kind tag and the sender in its hue: CHAT, QUEUE, STATUS, HEARTBEAT (muted), EVENT, CONSULT (expands to the thread), FIXED (cause, fix, check), BEHIND (amber, with the reason), NEEDS YOU (lime). Filters by kind. The composer has @mentions, slash commands and ⌘↵ to send.
 
 ### TUI
 
@@ -344,8 +344,8 @@ Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStag
 
 - **Top bar:** room, live clock, the goal's progress bar in coloured blocks, tokens per minute, a cap meter, and a lime NEEDS YOU flag.
 - **Left:** `1` crew graph drawn in box characters, with a marching packet along live edges (the Engineer–Reviewer consult) and a pulsing review-passed edge; `2` crew progress, a `▰▱` bar, spinner and ETA per agent and subagent; spend, with burn sparkline, goal budget and a models table (model, p50, cost today).
-- **Centre:** `3` flight recorder in block characters with a lime now line and hatched overruns; `4` room stream with kind tags, a typing indicator and the Ask/Queue/Steer composer.
-- **Right:** needs-you card with a waiting timer, answered with `a`, `h` or `w`; `5` live run for the followed run: step trace against the estimate (`┆`) and now (`│`) markers with the running step shimmering, live elapsed, tokens and cost, and the output streaming like a terminal. Keys: `s` steer, `p` ask a peer, `f` fork onto another model, `x` stop, `i` inspector, `tab` follow the next run.
+- **Centre:** `3` flight recorder in block characters with a lime now line and hatched overruns; `4` room stream with kind tags, a typing indicator and the composer.
+- **Right:** needs-you card with a waiting timer, answered with `a`, `h` or `w`; `5` live run for the followed run: step trace against the estimate (`┆`) and now (`│`) markers with the running step shimmering, live elapsed, tokens and cost, and the output streaming like a terminal. Keys: `s` write to whoever is on it, `p` ask a peer, `f` fork onto another model, `x` stop, `i` inspector, `tab` follow the next run.
 - **Footer:** `^k` palette, `1`–`5` focus pane, `⇧tab` message kind, `b` brief me, `/` search history, `+` add member, `c` customize, `P` pause the room (shift, so `p` stays ask-a-peer), `?` keys. Spinners and streaming stop under Reduce Motion (in the terminal, an `--no-motion` flag and `NO_COLOR` too). Works over SSH.
 
 ### Both

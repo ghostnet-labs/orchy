@@ -9,7 +9,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::net::Net;
 use crate::pb::{self, client_frame::Frame, command::Action, server_frame::Frame as Got};
 use crate::state::{Kind, Room};
-use crate::theme::{self, MODES};
+use crate::theme;
 use crate::touchid;
 
 /// Which rows the room pane shows; the web UI has the same filters.
@@ -97,7 +97,6 @@ pub struct App {
     pub scroll: usize, // lines up from the room's newest
     pub out_scroll: usize,
     pub scrub: Option<String>, // the run marked in the recorder
-    pub mode: usize,
     pub composing: bool,
     pub input: Input,
     pub jump: Option<Jump>,
@@ -140,7 +139,6 @@ impl App {
             scroll: 0,
             out_scroll: 0,
             scrub: None,
-            mode: 0,
             composing: false,
             input: Input::default(),
             jump: None,
@@ -635,9 +633,14 @@ impl App {
                     self.say("you'll be caught up here in the room".into(), true);
                 }
             }
-            KeyCode::Char('s') => self.compose(2, ""),
-            KeyCode::Char('p') => self.compose(0, "@"),
-            KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),
+            KeyCode::Char('s') => {
+                // Whoever is on the followed run, or whoever leads that helper.
+                let r = &self.rooms[i];
+                let who = r.followed().and_then(|f| r.members.get(&f.member));
+                let who = who.and_then(|m| r.members.get(&m.parent)).or(who).map(|m| m.name.to_lowercase());
+                self.compose(&who.map_or(String::new(), |n| format!("@{n} ")));
+            }
+            KeyCode::Char('p') => self.compose("@"),
             KeyCode::Char('x') => match followed {
                 Some((run, true)) => self.stopping = Some((self.rooms[i].id.clone(), run)),
                 _ => self.say("that run has already finished".into(), false),
@@ -655,7 +658,7 @@ impl App {
                 let id = self.scrub.take().unwrap_or_default();
                 self.follow(i, id);
             }
-            KeyCode::Enter => self.compose(self.mode, ""),
+            KeyCode::Enter => self.compose(""),
             KeyCode::Left | KeyCode::Right => {
                 let step = if k.code == KeyCode::Right { 1 } else { -1 };
                 if self.focus == 3 {
@@ -694,8 +697,8 @@ impl App {
 
     // ---- The composer ----
 
-    fn compose(&mut self, mode: usize, text: &str) {
-        (self.mode, self.composing) = (mode, true);
+    fn compose(&mut self, text: &str) {
+        self.composing = true;
         if !text.is_empty() {
             self.input.set(text);
         }
@@ -716,7 +719,6 @@ impl App {
     fn compose_key(&mut self, k: KeyEvent) {
         match k.code {
             KeyCode::Esc => self.composing = false,
-            KeyCode::BackTab => self.mode = (self.mode + 1) % MODES.len(),
             KeyCode::Tab => {
                 if let Some(name) = self.mentions().first() {
                     let at = self.input.text[..self.input.at].rfind('@').unwrap_or(0);
@@ -749,15 +751,16 @@ impl App {
             self.composing = false;
             return;
         }
-        let message = |kind: usize, text: &str| {
-            Action::SendMessage(pb::SendMessage { kind: MODES[kind].0 as i32, text: text.into(), thread_id: String::new() })
+        // A plain message has no kind: the Director sorts it.
+        let message = |kind: pb::MessageKind, text: &str| {
+            Action::SendMessage(pb::SendMessage { kind: kind as i32, text: text.into(), thread_id: String::new() })
         };
         let action = match text.strip_prefix('/').map(|t| t.split_once(' ').unwrap_or((t, ""))) {
-            None => message(self.mode, &text),
+            None => message(pb::MessageKind::Chat, &text),
             Some(("pause", why)) => Action::PauseRoom(pb::PauseRoom { reason: why.trim().into() }),
             Some(("resume", _)) => Action::ResumeRoom(pb::ResumeRoom {}),
-            Some(("queue", t)) => message(1, t),
-            Some(("steer", t)) => message(2, t),
+            Some(("queue", t)) => message(pb::MessageKind::Queue, t),
+            Some(("steer", t)) => message(pb::MessageKind::Steer, t),
             Some((other, _)) => {
                 self.say(format!("/{other} isn't a command: try /pause, /resume, /queue or /steer"), false);
                 return;

@@ -155,7 +155,7 @@ export default function Constellation() {
               <p class="m">{runOf(m().id) ? `${room.tasks[run()!.task] ? `${run()!.task} · ` : ""}${dur(now() - run()!.start)}` : stateName[m().state]}</p>
               <dl class="tallies"><div><dt class="lbl">Runs</dt><dd class="m">{runs().length}</dd></div><div><dt class="lbl">Tokens</dt><dd class="m">{tokens(tokensOf(runs()))}</dd></div><div><dt class="lbl">Cost</dt><dd class="m">{money(costOf(runs()))}</dd></div></dl>
               <Show when={st()}><p>{clock(st()!.at)}: {st()!.doing || st()!.done}</p></Show>
-              <div class="acts"><button class="chip" disabled={!run()} onClick={() => setOpen({ run: run()!.id })}>Inspect</button><button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `, 0)}>Message</button>
+              <div class="acts"><button class="chip" disabled={!run()} onClick={() => setOpen({ run: run()!.id })}>Inspect</button><button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `)}>Message</button>
                 <Show when={!m().parent}><button class="chip" disabled={looking() > 0} onClick={pause}>{paused() ? "Resume" : "Pause"}</button></Show></div>
               <Show when={wrong()}><p class="fielderr" role="alert">{wrong()}</p></Show>
             </section>

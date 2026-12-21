@@ -383,13 +383,13 @@ fn footer(f: &mut Frame, app: &App, area: Rect) {
         return bar_row(f, area, left, vec![], BAR);
     }
     let keys: &[(&str, &str)] = if app.composing {
-        &[("↵", "send"), ("⇧tab", "ask/queue/steer"), ("tab", "complete @name"), ("esc", "leave")]
+        &[("↵", "send"), ("tab", "complete @name"), ("esc", "leave")]
     } else if app.cur.is_some() {
         match app.focus {
             3 => &[("←→", "pick a run"), ("↵", "follow it"), ("1-5", "pane"), ("tab", "next run"), ("g", "rooms"), ("esc", "fleet"), ("?", "keys")],
             5 => &[
                 ("↑↓", "scroll"),
-                ("s", "steer"),
+                ("s", "write to them"),
                 ("p", "ask a peer"),
                 ("x", "stop"),
                 ("tab", "next run"),
@@ -403,7 +403,7 @@ fn footer(f: &mut Frame, app: &App, area: Rect) {
                 ("↑↓", "scroll"),
                 ("1-5", "pane"),
                 ("tab", "next run"),
-                ("s", "steer"),
+                ("s", "write to them"),
                 ("x", "stop"),
                 ("P", "pause"),
                 ("g", "rooms"),
@@ -644,7 +644,7 @@ fn crew(f: &mut Frame, app: &App) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 28] = [
+    const KEYS: [(&str, &str); 27] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -652,8 +652,7 @@ fn help(f: &mut Frame) {
         ("esc", "back to the fleet"),
         ("1 to 5", "focus a pane"),
         ("↵", "write to the room; in the recorder, follow the marked run"),
-        ("⇧tab", "switch between ask, queue and steer"),
-        ("s", "steer the active task"),
+        ("s", "write to whoever is on the followed run"),
         ("p", "ask a peer"),
         ("tab", "follow the next running run"),
         ("x", "stop the followed run (asks first)"),
@@ -670,7 +669,7 @@ fn help(f: &mut Frame) {
         ("G", "back to the newest"),
         ("", ""),
         ("/pause /resume", "in the composer: pause or resume the room"),
-        ("/queue /steer", "in the composer: send as that kind"),
+        ("/queue /steer", "in the composer: say yourself that it is new work, or a change to the active task"),
         ("", ""),
         ("q", "quit; the crew keeps working"),
     ];

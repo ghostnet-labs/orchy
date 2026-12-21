@@ -428,7 +428,7 @@ func (c *Crew) note(ev *pb.Event) {
 			if to := s.find(m[1]); to != nil && !woken[to.id] {
 				woken[to.id] = true
 				if fromPerson {
-					wake(to.id, "The person wrote to you%s: %s", sentAs(b.MessagePosted.Kind), text)
+					wake(to.id, "The person wrote to you%s: %s%s", sentAs(b.MessagePosted.Kind), text, s.sortIt(to, b.MessagePosted.Kind))
 				} else {
 					c.hops[ev.ThreadId]++
 					wake(to.id, "%s mentioned you: %s", from, text)
@@ -437,16 +437,14 @@ func (c *Crew) note(ev *pb.Event) {
 		}
 		if fromPerson && len(woken) == 0 {
 			d := s.director()
-			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_STEER && slices.ContainsFunc(s.tasks, func(t *task) bool {
-				return t.goal == s.goalNow() && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED && s.leadPlanned(t)
-			}) {
+			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_STEER && s.leadPlans() {
 				d = s.lead() // who decides what it has to deliver
 			}
 			if d == nil {
 				c.unanswered = true
 				return
 			}
-			wake(d.id, "The person wrote%s: %s", sentAs(b.MessagePosted.Kind), text)
+			wake(d.id, "The person wrote%s: %s%s", sentAs(b.MessagePosted.Kind), text, s.sortIt(d, b.MessagePosted.Kind))
 		}
 	case *pb.Event_ApprovalRequested:
 		if strings.HasPrefix(b.ApprovalRequested.ApprovalId, capCard+everyRoom+":") {
@@ -647,7 +645,30 @@ func (c *Crew) setAside(goal string) {
 	}
 }
 
-// sentAs says which kind the person picked in the composer, if any.
+// sortIt says how to take a message the person gave no kind, which is nearly
+// all of them: the Director works out what it is from what is under way.
+func (s *state) sortIt(to *member, k pb.MessageKind) string {
+	if to != s.director() || k != pb.MessageKind_MESSAGE_KIND_CHAT {
+		return ""
+	}
+	if s.goalNow() == "" && s.waitingGoal() == nil {
+		return "\n  Sort it yourself. A question or chat: answer it. New work: nothing is active, so start it with start_goal. If you can't tell which, ask them one short question."
+	}
+	change := "set that with write_contract if it changes what a task has to deliver, and its owner hears of it at once; if not, pass it on by mentioning the owner"
+	if l := s.lead(); l != nil && s.leadPlans() {
+		change = "pass it on to " + l.cfg.Name + " by mentioning them, as they planned the work"
+	}
+	return "\n  Sort it yourself. A question or chat: answer it, and the work doesn't change. A change to the active work: " + change + ". New work, apart from the active goal: put it on the Queue with add_to_queue. Say in your answer which you took it as when that isn't plain. If you can't tell, ask them one short question."
+}
+
+// leadPlans is whether the Tech Lead planned something still open in the active goal.
+func (s *state) leadPlans() bool {
+	return slices.ContainsFunc(s.tasks, func(t *task) bool {
+		return t.goal == s.goalNow() && t.state != pb.TaskState_TASK_STATE_DONE && t.state != pb.TaskState_TASK_STATE_DROPPED && s.leadPlanned(t)
+	})
+}
+
+// sentAs says which kind the person gave a message with /queue or /steer, if any.
 func sentAs(k pb.MessageKind) string {
 	switch k {
 	case pb.MessageKind_MESSAGE_KIND_ASK:

@@ -4,7 +4,7 @@ import { Gate, OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command, output } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
-import { followed, now, running, waiting } from "../lib/derive";
+import { followed, leadOf, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens, took } from "../lib/look";
 import { applyOutput, looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
@@ -165,8 +165,8 @@ export function LiveRun() {
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
           <button class="chip" onClick={() => setOpen({ run: r()!.id })}>Inspect</button>
-          <button class="chip" disabled={!running(r()!)} onClick={() => focusComposer("", 2)}>Steer</button>
-          <button class="chip" onClick={() => focusComposer("@rowan ", 0)}>Ask a peer</button>
+          <Show when={room.members[leadOf(r()!.member)]}>{(m) => <button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `)}>Message {m().name}</button>}</Show>
+          <button class="chip" onClick={() => focusComposer("@rowan ")}>Ask a peer</button>
           <button class="chip danger" disabled={!running(r()!)} onClick={() => command({ case: "stopRun", value: { runId: r()!.id } })}>Stop</button>
         </div>
       </Show>

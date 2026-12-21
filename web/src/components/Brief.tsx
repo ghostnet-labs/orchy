@@ -42,7 +42,7 @@ export default function Brief() {
     onCleanup(() => removeEventListener("keydown", esc));
   });
   const ask = async () => { const seq = Number(room.lastSeq); const r = await command({ case: "briefMe", value: { sinceSeq: BigInt(since()) } }); if (r.ok) setAsked(seq); };
-  const say = (text: string) => { setShown(false); focusComposer(text, 0); };
+  const say = (text: string) => { setShown(false); focusComposer(text); };
   const go = (at: number) => { setShown(false); travel(at); };
   return (
     <Show when={shown()}>

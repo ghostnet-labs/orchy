@@ -83,7 +83,7 @@ export function Detail() {
         <Show when={more()}><p class="fielderr" role="alert">{more()}</p></Show>
         <footer><Show when={t().estMin && [TaskState.TODO, TaskState.DOING, TaskState.BLOCKED].includes(t().state)}>
           <button class="chip" title={t().state === TaskState.BLOCKED ? "It starts again" : "Time and tokens"} onClick={give}>Give it half as much again</button></Show>
-          <button class="chip" onClick={() => { const o = room.members[t().owner]; const id = t().id; setOpen(null); focusComposer(`@${(o?.name ?? "morgan").toLowerCase()} ${id}: `, 0); }}>Say something about it</button></footer>
+          <button class="chip" onClick={() => { const o = room.members[t().owner]; const id = t().id; setOpen(null); focusComposer(`@${(o?.name ?? "morgan").toLowerCase()} ${id}: `); }}>Say something about it</button></footer>
       </>
     );
   }

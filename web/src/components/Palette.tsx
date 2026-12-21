@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
 import { archived, command, rooms, search, switchRoom, type Found } from "../lib/conn";
-import { agents, followed, running } from "../lib/derive";
+import { agents } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { room, travel } from "../lib/state";
 import { all as themes, setTheme } from "../lib/theme";
@@ -51,8 +51,7 @@ export default function Palette() {
       ...room.queue.map((q) => ({ group: "Queue", label: q.text, note: "do it now", run: () => command({ case: "queueMarkUrgent", value: { itemId: q.id } }) })),
       { group: "Do", label: "Pause every room", run: () => command({ case: "pauseAll", value: {} }) },
       { group: "Do", label: "Resume every room", run: () => command({ case: "resumeAll", value: {} }) },
-      ...(followed() && running(followed()!) ? [{ group: "Do", label: "Steer the run under way", run: () => focusComposer("", 2) }] : []),
-      ...agents().map((m) => ({ group: "Ask", label: m.name, note: "write to them", run: () => focusComposer(`@${m.name.toLowerCase()} `, 0) })),
+      ...agents().map((m) => ({ group: "Ask", label: m.name, note: "write to them", run: () => focusComposer(`@${m.name.toLowerCase()} `) })),
       ...[...room.taskOrder].reverse().map((id) => room.tasks[id]).map((t) => ({ group: "Tasks", label: `${t.id} ${t.title}`, note: TaskState[t.state].toLowerCase(), run: () => setOpen({ task: t.id }) })),
     ];
     if (q().trim()) all.push(

@@ -306,3 +306,29 @@ func TestAPersonHandsATaskOverAndGivesItTime(t *testing.T) {
 		t.Error("time for work that is over")
 	}
 }
+
+func TestAPlainMessageIsTheDirectorsToSort(t *testing.T) {
+	s := workshop(t, &bench{}, model.NewFake(model.Says("Hello."), model.Says("Quinn has it."), model.Says("Queued.")), model.NewFake(), 5)
+	say := func(kind pb.MessageKind, text string) {
+		s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: kind, Text: text}}})
+	}
+	wakes := func(n int) string { return s.fake.Calls()[n].Messages[0].Text }
+	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "rowan", Config: &pb.MemberConfig{Name: "Quinn", Role: pb.Role_ROLE_TECH_LEAD, Provider: pb.Provider_PROVIDER_OPENAI, Model: "x"}}}})
+	s.add("morgan", &pb.Event{TaskId: "T-1", Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", OwnerId: "morgan", Title: "paint", Contract: &pb.Contract{Criteria: []string{"red"}}}}})
+	say(pb.MessageKind_MESSAGE_KIND_CHAT, "make it green")
+	s.until("Morgan", 1, said("morgan", "Hello."))
+	if got := wakes(0); !strings.Contains(got, "Sort it yourself") || !strings.Contains(got, "write_contract") || !strings.Contains(got, "add_to_queue") {
+		t.Errorf("Morgan woke to:\n%s", got)
+	}
+	s.add("rowan", &pb.Event{TaskId: "T-1", Body: &pb.Event_TaskContractSet{TaskContractSet: &pb.TaskContractSet{TaskId: "T-1", Contract: &pb.Contract{Criteria: []string{"green"}}}}})
+	say(pb.MessageKind_MESSAGE_KIND_CHAT, "make it blue")
+	s.until("Morgan", 1, said("morgan", "Quinn has it."))
+	if got := wakes(1); !strings.Contains(got, "pass it on to Quinn") {
+		t.Errorf("Morgan woke to:\n%s", got)
+	}
+	say(pb.MessageKind_MESSAGE_KIND_QUEUE, "a shed")
+	s.until("Morgan", 1, said("morgan", "Queued."))
+	if got := wakes(2); strings.Contains(got[strings.LastIndex(got, "a shed"):], "Sort it yourself") {
+		t.Errorf("told to sort what the person already had:\n%s", got)
+	}
+}

@@ -7,7 +7,7 @@ use std::sync::{
 
 use ratatui::style::Color;
 
-use crate::pb::{MemberState, MessageKind, OutputStream, Role};
+use crate::pb::{MemberState, OutputStream, Role};
 
 // One constant for each colour in design/themes.json, which the web page reads too.
 mod token {
@@ -113,13 +113,6 @@ pub fn output(s: OutputStream) -> u32 {
         _ => FG,
     }
 }
-
-/// The composer's three kinds, as on the web.
-pub const MODES: [(MessageKind, &str, &str); 3] = [
-    (MessageKind::Ask, "ask", "a question or chat; the Director answers unless you @mention someone"),
-    (MessageKind::Queue, "queue", "new work for the Queue; the Director replies with its place in line"),
-    (MessageKind::Steer, "steer", "about the active task; taken at the next safe point"),
-];
 
 #[cfg(test)]
 mod tests {

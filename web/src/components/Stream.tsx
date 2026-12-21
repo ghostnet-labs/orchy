@@ -5,7 +5,7 @@ import { pinBottom } from "../lib/pin";
 import { agents, runOf } from "../lib/derive";
 import { setOpen } from "./Detail";
 import { clock, dayOf, hueOf } from "../lib/look";
-import { MemberState } from "../gen/orchy/v1/common_pb";
+import { MemberState, Role } from "../gen/orchy/v1/common_pb";
 import { nameOf, room, type Kind, type Row } from "../lib/state";
 import { setView, setWatching, small } from "../lib/view";
 
@@ -149,16 +149,9 @@ export function Stream(p: { quiet?: boolean }) {
   );
 }
 
-const modes: { kind: MessageKind; label: string; say: string; hint: string }[] = [
-  { kind: MessageKind.ASK, label: "Ask", say: "Message the room", hint: "A question or chat. Morgan answers unless you @mention someone; the work doesn't change." },
-  { kind: MessageKind.QUEUE, label: "Queue", say: "New work for later", hint: "New work for the Queue; Morgan replies with its place in line." },
-  { kind: MessageKind.STEER, label: "Steer", say: "Change the task under way", hint: "About the active task; the agent takes it at its next safe point." },
-];
-
-export const [mode, setMode] = createSignal(0);
 let input!: HTMLInputElement;
-export const focusComposer = (text = "", m?: number) => {
-  if (m !== undefined) setMode(m);
+/** Puts the person in the box, wherever they are. What they write needs no kind: the Director sorts it. */
+export const focusComposer = (text = "") => {
   setWatching(false);
   if (!input?.isConnected) setView(small() ? "chat" : "mission"); // the screen you are on has nowhere to write
   queueMicrotask(() => { input.value = text; input.dispatchEvent(new InputEvent("input", { bubbles: true })); input.focus(); });
@@ -189,7 +182,7 @@ export function Composer() {
     else if (slash === "queue") res = await command({ case: "sendMessage", value: { kind: MessageKind.QUEUE, text: rest } });
     else if (slash === "steer") res = await command({ case: "sendMessage", value: { kind: MessageKind.STEER, text: rest } });
     else if (slash) { setError(`/${slash} isn't a command: try /pause, /resume, /queue or /steer`); return; }
-    else res = await command({ case: "sendMessage", value: { kind: modes[mode()].kind, text } });
+    else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text } });
     if (!res.ok) { setError(res.message); return; }
     input.value = ""; setDraft("");
   }
@@ -197,15 +190,8 @@ export function Composer() {
   return (
     <form class="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div class="composer-row">
-        <Show when={!small()} fallback={
-          <select class="mpick" aria-label="Message kind" onChange={(e) => setMode(e.currentTarget.selectedIndex)}><For each={modes}>{(m, i) => <option selected={mode() === i()}>{m.label}</option>}</For></select>
-        }><div class="modes m" role="radiogroup" aria-label="Message kind">
-          <For each={modes}>{(m, i) => (
-            <button type="button" role="radio" aria-pressed={mode() === i()} aria-checked={mode() === i()} onClick={() => setMode(i())}>{m.label}</button>
-          )}</For>
-        </div></Show>
         <label for="composer" class="sr">Message the room</label>
-        <input id="composer" ref={input} autocomplete="off" placeholder={small() ? modes[mode()].say : "@agent, /command, or plain words"}
+        <input id="composer" ref={input} autocomplete="off" placeholder={small() ? "Message the room" : "@agent, /command, or plain words"}
           onInput={(e) => { setDraft(e.currentTarget.value); setError(""); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
@@ -215,7 +201,7 @@ export function Composer() {
       </div>
       <div class="hint">
         <Show when={error()} fallback={
-          <Show when={suggestions().length} fallback={<span class="roomy">{modes[mode()].hint}</span>}>
+          <Show when={suggestions().length} fallback={<span class="roomy">{agents().find((m) => m.role === Role.DIRECTOR)?.name ?? "The Director"} works out if it's a question, new work or a change. @mention someone else to write to them.</span>}>
             <span class="mentions">
               <For each={suggestions()}>{(m) => <button type="button" onClick={() => complete(m.name)} style={{ color: hueOf(m) }}>@{m.name.toLowerCase()}</button>}</For>
             </span>

@@ -57,7 +57,7 @@ function Desk(p: { m: Member }) {
     e.preventDefault();
     const box = (e.currentTarget as HTMLFormElement).elements[0] as HTMLInputElement, text = box.value.trim();
     if (!text) return;
-    const r = await command({ case: "sendMessage", value: { kind: MessageKind.ASK, text: `@${m().name.toLowerCase()} ${text}` } });
+    const r = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text: `@${m().name.toLowerCase()} ${text}` } });
     setMsg(r.ok ? "" : r.message);
     if (r.ok) box.value = "";
   }

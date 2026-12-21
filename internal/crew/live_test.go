@@ -119,3 +119,58 @@ func TestLiveTechLead(t *testing.T) {
 		})
 	}
 }
+
+// The Director works out for itself whether a plain message is a question, new
+// work or a change to what is under way.
+func TestLiveSorting(t *testing.T) {
+	provider, most := liveProvider(t)
+	for _, x := range []struct{ name, text, want string }{
+		{"question", "how's the export coming along?", "answer"},
+		{"opinion", "would semicolons have been better than commas, do you think? just curious", "answer"},
+		{"change", "actually the columns should be split by semicolons, not commas", "change"},
+		{"note", "tell whoever's on it that the sample invoices are in testdata/invoices", "change"},
+		{"new work", "the login page takes ages to load, can someone look at that", "queue"},
+		{"later", "we should also have a dark mode at some point", "queue"},
+		{"idle", "add a --json flag to `tool list`", "start"},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			t.Parallel()
+			b := &bench{} // Kai never finishes
+			task := []string{"kai: Export invoices as CSV, with commas between the columns"}
+			if x.want == "start" {
+				task = nil
+			}
+			s := workshop(t, b, model.NewFake(), nil, 1, task...)
+			s.stop()
+			s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, FixAttempts: 2, PeerConsults: 2}}}})
+			if x.want == "start" {
+				s.add("morgan", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_FINISHED, Reason: "shipped"}}})
+			}
+			last := s.events()[len(s.events())-1].Seq
+			s.liveFor(3*time.Minute, func(ctx context.Context) error {
+				c := New(s.r, provider)
+				c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { b.office = o; return b }
+				return c.Run(ctx)
+			})
+			s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{MessageId: "m", Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: x.text}}})
+			s.until("Morgan's turn ending", 1, func(ev *pb.Event) bool { return ev.Seq > last && ev.ActorId == "morgan" && ev.GetRunFinished() != nil })
+			s.stop()
+			got := "answer"
+			for _, ev := range s.events() {
+				switch {
+				case ev.Seq <= last:
+				case ev.GetQueueItemAdded() != nil:
+					got = "queue"
+				case ev.GetGoalStarted() != nil:
+					got = "start"
+				case ev.GetTaskContractSet() != nil, ev.ActorId == "morgan" && strings.Contains(strings.ToLower(ev.GetMessagePosted().GetText()), "@kai"):
+					got = "change"
+				}
+			}
+			s.logTalk(last)
+			if got != x.want {
+				t.Errorf("%q was taken as %s, not %s", x.text, got, x.want)
+			}
+		})
+	}
+}

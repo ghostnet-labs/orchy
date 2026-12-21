@@ -488,14 +488,8 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
     let mark = if scroll > 0 { format!("─ {scroll} newer below · G jumps there ") } else { String::new() };
     lines(f, rule, vec![Line::from(s(fit(&mark, mark.width()) + &"─".repeat(w.saturating_sub(mark.width())), LINE))]);
 
-    let mut l = vec![];
-    for (i, (_, label, _)) in MODES.iter().enumerate() {
-        l.push(if i == app.mode { badge(*label, HI) } else { s(format!(" {label} "), DIM) });
-    }
-    l.push(s(" › ", LIME));
-    let used: usize = l.iter().map(Span::width).sum();
-    let [modes, field] = Layout::horizontal([Constraint::Length(used as u16), Constraint::Min(0)]).areas(input);
-    lines(f, modes, vec![Line::from(l)]);
+    let [mark, field] = Layout::horizontal([Constraint::Length(3), Constraint::Min(0)]).areas(input);
+    lines(f, mark, vec![Line::from(s(" › ", LIME))]);
     if app.composing || !app.input.text.is_empty() {
         // Long text slides left so the cursor stays in view.
         let at = app.input.text[..app.input.at].width();
@@ -510,7 +504,7 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
     if app.composing {
         let names = app.mentions();
         let l = if names.is_empty() {
-            s(MODES[app.mode].2, DIM)
+            s("the Director works out what it is; @mention someone to write to them", DIM)
         } else {
             s(format!("{}  tab completes", names.iter().map(|n| format!("@{n}")).collect::<Vec<_>>().join(" ")), BLUE)
         };

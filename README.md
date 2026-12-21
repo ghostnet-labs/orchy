@@ -31,8 +31,8 @@ It opens orchy in your browser, at http://127.0.0.1:7477, where the setup goes t
 ## Give a crew its first job
 
 1. Make a room: give it a name and the folder of a git repository on your Mac, or its address on GitHub.
-2. At the bottom of the room, choose **Queue** and say what you want, in plain words: "`export --csv` drops the last row. Fix it and add a test." Start with something small that your tests cover.
-3. Watch, or leave. Morgan plans it and says what it should take. Use **Ask** for a question, and **Steer** to change work that is under way.
+2. At the bottom of the room, say what you want, in plain words: "`export --csv` drops the last row. Fix it and add a test." Start with something small that your tests cover.
+3. Watch, or leave. Morgan plans it and says what it should take. Write whenever you like: Morgan works out whether it's a question, new work or a change to what's under way.
 4. When something needs you, a card comes up in the room, and as a notification. Read what it shows before you approve it: agents make mistakes.
 
 The crew never touches your own checkout. Its work is on a branch of its own until you approve a pull request for it.

@@ -91,7 +91,6 @@ function Watch() {
   return (
     <Sheet label={who()?.name ?? "Live run"} close={() => setWatching(false)}>
       <LiveRun />
-      <Show when={who()}>{(m) => <button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `, 0)}>Message {m().name}</button>}</Show>
     </Sheet>
   );
 }
@@ -100,7 +99,7 @@ function Watch() {
 function Team() {
   const watch = (m: Member) => {
     const run = runOf(m.id) ?? room.runOrder.map((id) => room.runs[id]).filter((r) => r.member === m.id).at(-1);
-    if (run) { setPicked(run.id); setWatching(true); } else focusComposer(`@${m.name.toLowerCase()} `, 0);
+    if (run) { setPicked(run.id); setWatching(true); } else focusComposer(`@${m.name.toLowerCase()} `);
   };
   return (
     <section class="rows" aria-label="Crew">
@@ -128,7 +127,7 @@ function GoalCard() {
   const late = () => Math.max(0, ...goalTasks().filter((t) => t.state !== TaskState.DONE).map((t) => t.behindMin));
   return (
     <Show when={room.goal} fallback={
-      <section class="pnl goalcard" aria-label="Goal"><b>No goal yet</b><span class="note">Tell {director()} what you want done.</span><button class="chip" onClick={() => focusComposer("", 0)}>Ask for something</button></section>
+      <section class="pnl goalcard" aria-label="Goal"><b>No goal yet</b><span class="note">Tell {director()} what you want done.</span><button class="chip" onClick={() => focusComposer("")}>Ask for something</button></section>
     }>
       <section class="pnl goalcard" aria-label="Goal">
         <div class="split"><span class="lbl">{goalOver() ? "Last goal" : "Goal"}</span><Show when={goalTasks().length}><span class="note" style={{ color: late() ? "var(--amber)" : "var(--green)" }}>{goalOver() ? "Done" : late() ? `${late()} min behind` : "On time"}</span></Show></div>
