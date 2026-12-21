@@ -9,7 +9,10 @@ import { openBrief } from "./Brief";
 import { openCustomize } from "./Customize";
 import { setOpen } from "./Detail";
 import { focusComposer } from "./Stream";
-import { home, screens, setView, type Screen } from "../lib/view";
+import { home, screens, setView, small, type Screen, type View } from "../lib/view";
+
+// What a phone has in place of Mission control's screens.
+const pocket: [View, string][] = [["mission", "Now"], ["chat", "Chat"], ["tasks", "Tasks"], ["queue", "Queue"], ["team", "Crew: list"], ["desks", "Crew: desks"], ["constellation", "Crew: graph"], ["cockpit", "Crew: gauges"], ["recorder", "Replay"]];
 
 type Item = { group: string; label: string; note?: string; run: () => void };
 const [shown, setShown] = createSignal(false);
@@ -35,10 +38,10 @@ export default function Palette() {
     const all: Item[] = [
       ...rooms().filter((r) => r.id !== room.id).map((r) => ({ group: "Rooms", label: r.name, note: r.needs ? `${r.needs} waiting on you` : r.goal, run: () => go(r.id) })),
       { group: "Go to", label: "All rooms", run: () => setView("fleet") },
-      ...Object.entries(screens).map(([v, s]) => ({ group: "Go to", label: v === "mission" ? "Mission control" : s.label, note: s.about, run: () => setView(v as Screen) })),
+      ...(small() ? pocket.map(([v, label]) => ({ group: "Go to", label, run: () => setView(v) })) : Object.entries(screens).map(([v, s]) => ({ group: "Go to", label: v === "mission" ? "Mission control" : s.label, note: s.about, run: () => setView(v as Screen) }))),
       { group: "Go to", label: "Work: the task graph", run: () => setView("work") },
       { group: "Go to", label: "Spend and models", run: () => setView("costs") },
-      { group: "Go to", label: "Crew", run: () => setView("crew") },
+      { group: "Go to", label: small() ? "Edit the crew" : "Crew", run: () => setView("crew") },
       { group: "Go to", label: "Settings", run: () => setView("settings") },
       { group: "Go to", label: "New room", run: () => setView("new") },
       { group: "Do", label: room.paused ? `Resume ${room.name}` : `Pause ${room.name}`, run: () => command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }) },

@@ -2,7 +2,10 @@
 import { createSignal } from "solid-js";
 
 export type Screen = "mission" | "cockpit" | "constellation" | "desks";
-export type View = Screen | "fleet" | "web" | "work" | "costs" | "crew" | "settings" | "new";
+/** Pages only a phone has: a card or two of Mission control each, and the menu. */
+type Pocket = "chat" | "tasks" | "queue" | "team" | "recorder" | "more";
+const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"];
+export type View = Screen | Pocket | "fleet" | "web" | "work" | "costs" | "crew" | "settings" | "new";
 /** A room's screens: its name in the switcher, and what it is for. */
 export const screens: Record<Screen, { label: string; about: string }> = {
   mission: { label: "All", about: "everything at once" },
@@ -12,14 +15,46 @@ export const screens: Record<Screen, { label: string; about: string }> = {
 };
 export const isScreen = (v: View): v is Screen => v in screens;
 
+// A phone has one page at a time and five tabs to get to them; anything wider
+// has Mission control (Mobile.tsx, styled in mobile.css to the same width).
+const phone = matchMedia("(max-width: 600px)");
+const [small, setSmall] = createSignal(phone.matches);
+export { small };
+phone.addEventListener("change", (e) => { // a window made narrower, or a phone turned on its side
+  setSmall(e.matches);
+  if (e.matches) setView(view()); else if (pocket.includes(view())) setNow(home());
+});
+
 const KEY = "orchy-screen";
 const kept = localStorage.getItem(KEY) as View | null;
-const [home, setHome] = createSignal<Screen>(kept && isScreen(kept) ? kept : "mission");
+const [picked, setPicked] = createSignal<Screen>(kept && isScreen(kept) ? kept : "mission");
+/** The screen a room opens on: the one last picked, in this browser; on a phone, Now. */
+export const home = (): Screen => (small() ? "mission" : picked());
 const [now, setNow] = createSignal<View>(home());
 export const view = now;
-/** The screen a room opens on: the one last picked, in this browser. */
-export { home };
+
+export type Tab = "now" | "chat" | "work" | "crew" | "more";
+/** The pages under each of a phone's tabs. Any other page opens over the tab it was reached from. */
+export const tabs: Record<Tab, View[]> = {
+  now: ["mission"], chat: ["chat"], work: ["tasks", "queue", "work"], crew: ["team", "desks", "constellation", "cockpit"], more: ["more"],
+};
+const tabOf = (v: View) => (Object.keys(tabs) as Tab[]).find((t) => tabs[t].includes(v));
+const [under, setUnder] = createSignal<View>("mission");
+export const tab = () => tabOf(view()) ?? tabOf(under())!;
+/** Whether the page is over a tab, with a way back to it. */
+export const over = () => !tabOf(view());
+export const back = () => setNow(under());
+// Each tab opens on the page last seen under it.
+const last: Partial<Record<Tab, View>> = {};
+export const openTab = (t: Tab) => setView(last[t] ?? tabs[t][0]);
+
 export function setView(v: View) {
-  if (isScreen(v)) { setHome(v); localStorage.setItem(KEY, v); }
+  if (small()) { const t = tabOf(v); if (t) { last[t] = v; setUnder(v); } }
+  else if (isScreen(v)) { setPicked(v); localStorage.setItem(KEY, v); }
   setNow(v);
 }
+
+/** Whether the page is one of the phone's own, Now included. */
+export const onPocket = () => view() === "mission" || pocket.includes(view());
+/** Whether the live run is up, over a phone's page. */
+export const [watching, setWatching] = createSignal(false);

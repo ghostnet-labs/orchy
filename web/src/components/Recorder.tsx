@@ -4,13 +4,16 @@ import { agents, now, setPicked, followed } from "../lib/derive";
 import { clock, hueOf } from "../lib/look";
 import { play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
 import { looking, room, type Run } from "../lib/state";
+import { small } from "../lib/view";
 import { colours } from "../lib/theme";
+import { setOpen as openDetail } from "./Detail";
 
 const MIN = 60_000;
 const LANE = 28, TICKS = 16;
 // Shut, it is one thin lane for the whole crew; open, a lane for each agent.
-const [open, setOpen] = createSignal(localStorage.getItem("orchy-recorder") === "open");
-const toggle = () => { setOpen(!open()); localStorage.setItem("orchy-recorder", open() ? "open" : "shut"); };
+const [wanted, setWanted] = createSignal(localStorage.getItem("orchy-recorder") === "open");
+const open = () => small() || wanted(); // a page of its own on a phone
+const toggle = () => { setWanted(!wanted()); localStorage.setItem("orchy-recorder", wanted() ? "open" : "shut"); };
 
 // Flight recorder: each agent's runs on Canvas, consults as arcs between them,
 // with the now line and hatching where a run went past its task's estimate.
@@ -51,7 +54,8 @@ export default function Recorder() {
     const x = (t: number) => NAMES + ((t - t0) / (t1 - t0)) * (w - NAMES);
 
     g.font = "11px 'Geist Mono Variable', ui-monospace, monospace"; g.fillStyle = theme.muted; g.textAlign = "center";
-    for (const t of ticks(t0, t1)) g.fillText(clock(t), x(t), 10);
+    let past = NAMES - 20; // where the last time ends, so that none run together or over the names
+    for (const t of ticks(t0, t1)) if (x(t) - 17 > past + 8 && x(t) + 17 < w) { g.fillText(clock(t), x(t), 10); past = x(t) + 17; }
 
     hits = [];
     const follow = followed()?.id;
@@ -106,21 +110,25 @@ export default function Recorder() {
     const { t0, t1 } = bounds();
     seek(t0 + ((px - names()) / (width() - names())) * (t1 - t0));
   };
-  let dragging = false;
+  let dragging = false, touched = NaN; // where a finger came down
   const down = (e: PointerEvent) => {
     const { px, py } = at(e);
+    if (e.pointerType === "touch") { touched = px; return; }
     if (px < names() || py > TICKS) return;
     dragging = true; canvas.setPointerCapture(e.pointerId); scrub(px);
   };
   const move = (e: PointerEvent) => {
     const { px, py } = at(e);
+    // The times are too thin for a finger, so it may drag anywhere; a tap still picks a run.
+    if (e.pointerType === "touch" && !dragging && Math.abs(px - touched) > 8) { dragging = true; canvas.setPointerCapture(e.pointerId); }
     if (dragging) scrub(Math.max(names(), Math.min(width(), px)));
     else canvas.style.cursor = px >= names() && py <= TICKS ? "ew-resize" : hits.some((h) => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1) ? "pointer" : "default";
   };
+  const lift = () => { dragging = false; touched = NaN; };
   const click = (e: MouseEvent) => {
     const { px, py } = at(e);
     const hit = hits.find((h) => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1);
-    if (hit) setPicked(hit.id);
+    if (hit) { setPicked(hit.id); if (small()) openDetail({ run: hit.id }); } // no live run panel beside it there
   };
   const keys = (e: KeyboardEvent) => {
     const to = stepped(e.key);
@@ -136,11 +144,11 @@ export default function Recorder() {
         <span class="recbar">
           <button class="m" onClick={() => play(bounds().t0)} aria-pressed={playing()} title="A minute of the room a second">{playing() ? "❚❚ pause" : "▶ replay"}</button>
           <Show when={looking()}><button class="m back" onClick={() => seek(0)}>{clock(looking(), true)} · back to now</button></Show>
-          <button class="m" onClick={toggle} aria-expanded={open()} title={open() ? "One thin lane for the whole crew" : "A lane for each agent"}>{open() ? "Collapse" : "Expand"}</button>
+          <button class="m roomy" onClick={toggle} aria-expanded={open()} title={open() ? "One thin lane for the whole crew" : "A lane for each agent"}>{open() ? "Collapse" : "Expand"}</button>
           <span class="m spans" role="radiogroup" aria-label="How far back"><For each={windows}>{([name], i) => <button role="radio" aria-checked={span() === i()} onClick={() => setSpan(i())}>{name}</button>}</For></span>
         </span>
       </div>
-      <canvas ref={canvas} tabindex="0" onClick={click} onPointerDown={down} onPointerMove={move} onPointerUp={() => (dragging = false)} onKeyDown={keys} role="slider" aria-label={`Time, with the runs of ${agents().map((a) => a.name).join(", ")}. Arrows look back and forward.`} aria-valuetext={looking() ? clock(looking(), true) : "now"} aria-valuenow={looking() || 0} />
+      <canvas ref={canvas} tabindex="0" onClick={click} onPointerDown={down} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift} onKeyDown={keys} role="slider" aria-label={`Time, with the runs of ${agents().map((a) => a.name).join(", ")}. Arrows look back and forward.`} aria-valuetext={looking() ? clock(looking(), true) : "now"} aria-valuenow={looking() || 0} />
     </section>
   );
 }

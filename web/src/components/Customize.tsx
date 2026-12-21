@@ -1,6 +1,7 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { all, apart, cards, change, look, ownLook, setTheme, theme, usual, type Card } from "../lib/theme";
 import { room } from "../lib/state";
+import { small } from "../lib/view";
 
 const [shown, setShown] = createSignal(false);
 export const openCustomize = () => setShown(true);
@@ -37,7 +38,7 @@ export default function Customize() {
           <div><span class="lbl">Text size</span><div class="effort" role="radiogroup" aria-label="Text size"><For each={[90, 100, 110, 125]}>{(n) => <button role="radio" aria-checked={look().size === n} onClick={() => change({ size: n })}>{n}%</button>}</For></div></div>
           <div><span class="lbl">Spacing</span><div class="effort" role="radiogroup" aria-label="Spacing"><button role="radio" aria-checked={!look().compact} onClick={() => change({ compact: false })}>roomy</button><button role="radio" aria-checked={look().compact} onClick={() => change({ compact: true })}>compact</button></div></div>
         </section>
-        <section><span class="lbl">Cards</span>
+        <Show when={!small()}><section><span class="lbl">Cards</span>
           <div class="cardcols"><For each={look().columns}>{(list, col) => (
             <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (held()) place(held()!, col(), list.length); setHeld(null); }}>
               <span class="m hintline">{["left", "middle", "right"][col()]}</span>
@@ -52,9 +53,9 @@ export default function Customize() {
             </div>
           )}</For></div>
           <p class="hintline">Click a card to hide or show it, and drag it or use the arrows to move it. Drag between the columns on the page to resize them.</p>
-        </section>
+        </section></Show>
         <footer>
-          <button class="chip" onClick={() => change({ columns: [...look().columns].reverse(), widths: [look().widths[1], look().widths[0]] })}>Swap sides</button>
+          <button class="chip roomy" onClick={() => change({ columns: [...look().columns].reverse(), widths: [look().widths[1], look().widths[0]] })}>Swap sides</button>
           <Show when={room.id}><button class="chip" aria-pressed={ownLook()} onClick={() => apart(!ownLook())}>{ownLook() ? "Use the look of every room" : `Make this only for ${room.name}`}</button></Show>
           <button class="chip" onClick={() => change(usual)}>Reset</button>
         </footer>

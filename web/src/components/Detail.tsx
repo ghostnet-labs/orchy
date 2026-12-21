@@ -4,6 +4,7 @@ import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
 import { clock, dur, hueOf, money, shortModel, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
+import { setWatching, small } from "../lib/view";
 import { Entry, Said, focusComposer } from "./Stream";
 
 // What the side panel shows: a task's own thread, or what one run did.
@@ -116,7 +117,7 @@ function RunDetail(p: { r: Run }) {
       <Seen run={p.r.id} done={p.r.end} />
       <Fork r={p.r} />
       <footer>
-        <button class="chip" onClick={() => { setPicked(p.r.id); setOpen(null); }}>Show its output</button>
+        <button class="chip" onClick={() => { setPicked(p.r.id); setWatching(small()); setOpen(null); }}>Show its output</button>
         <Show when={t()}><button class="chip" onClick={() => setOpen({ task: p.r.task })}>Open {p.r.task}</button></Show>
       </footer>
     </>

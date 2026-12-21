@@ -10,7 +10,7 @@ import { looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
 import { Said, focusComposer } from "./Stream";
-import { view } from "../lib/view";
+import { small, view } from "../lib/view";
 
 const typing = () => {
   const el = document.activeElement;
@@ -23,6 +23,8 @@ export function NeedsYou() {
   const a = () => waiting()[0];
   const [wrong, setWrong] = createSignal("");
   const [raw, setRaw] = createSignal(false);
+  const [all, setAll] = createSignal(false); // on a phone, the description opened to its full length
+  createEffect(on(() => a()?.id, () => setAll(false)));
   const answer = async (answer: ApprovalAnswer, chosenOption = a()?.recommended ?? 0) => { if (a() && !looking()) setWrong(await answerCard(room.id, a()!.id, answer, chosenOption)); };
   const others = () => a()!.options.map((text, i) => ({ text, i })).filter((o) => o.i !== a()!.recommended);
   onMount(() => {
@@ -48,13 +50,14 @@ export function NeedsYou() {
         </div>
         <h2>{a()!.summary}</h2>
         <Show when={a()!.pr}>{(pr) => (
-          <div class="pr">
+          <div class="pr" classList={{ all: all() }}>
             <div class="m route"><span><span>{pr().head}</span> → <span>{pr().base}</span> at {pr().commit.slice(0, 7)}</span>
               <button class="rawbtn" aria-pressed={raw()} title="The description exactly as it will be published" onClick={() => setRaw(!raw())}>{raw() ? "Formatted" : "Raw"}</button></div>
             {/* Formatted to read; Raw shows exactly what will be published. */}
             <Show when={raw()} fallback={<div class="said prbody" tabindex="0" aria-label="The pull request's description"><Said text={pr().body} /></div>}>
               <pre tabindex="0" aria-label="The pull request's description, as it will be published">{pr().body}</pre>
             </Show>
+            <Show when={small()}><button class="readall" aria-expanded={all()} onClick={() => setAll(!all())}>{all() ? "Show less" : "Read it all"}</button></Show>
           </div>
         )}</Show>
         <div class="evidence m"><For each={a()!.evidence}>{(e) => <span>{e}</span>}</For></div>
@@ -104,7 +107,7 @@ export function LiveRun() {
       <Show when={r()} fallback={<><div class="pnl-head"><span class="lbl">Live run</span></div><p style={{ color: "var(--fg-3)" }}>No runs yet.</p></>}>
         <div class="pnl-head">
           <span class="lbl">Live run</span>
-          <span class="m wide" style={{ "font-size": "12px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
+          <span class="m roomy" style={{ "font-size": "12px", color: "var(--muted)", "margin-right": "auto" }}>{r()!.id.length === 26 ? r()!.id.slice(-6).toLowerCase() : r()!.id} · following</span>
           <span class="m badge" style={{ color: badge().c }}>{badge().t}</span>
         </div>
         <div style={{ display: "flex", "align-items": "flex-end", gap: "12px" }}>

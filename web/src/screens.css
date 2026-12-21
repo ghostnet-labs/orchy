@@ -71,9 +71,3 @@ button.ticket { cursor: pointer; } button.ticket:hover { background: var(--chip)
   .desks { overflow-y: auto; } .floor { flex: none; flex-direction: column; overflow: visible; } .desk, .desk.wide { flex: none; border-right: 0; border-bottom: 2px solid var(--fg); overflow: visible; } .desk .qadd { position: static; } .desks > .needs { order: -1; display: flex; flex-direction: column; align-items: stretch; max-height: none; } .desks > .needs .answers, .desks > .needs .others { margin-top: 10px; align-self: stretch; } .till { min-width: 130px; }
   .constellation { display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow-y: auto; } .sky { position: static; width: 100%; flex: none; height: auto; overflow: hidden; aspect-ratio: 1; order: 1; } .lensbar { position: relative; top: 0; left: 0; transform: none; order: 0; max-width: 100%; width: auto; justify-content: space-between; } .huds { position: static; width: auto; overflow: visible; order: 2; } .huds.left { order: -1; } .say { position: relative; bottom: auto; left: auto; transform: none; width: auto; order: 3; flex: none; }
 }
-/* A phone shows the graph at under half size, so its words grow; helpers stand too close together for that. A swipe up or down scrolls the page. */
-@media (max-width: 600px) {
-  .sky { touch-action: pan-y; }
-  .node:not(.helper) .name { font-size: 28px; transform: translateY(8px); } .node:not(.helper) .m { font: 24px var(--sans); transform: translateY(20px); } .node:not(.helper) .tag { transform: translateY(32px); }
-  .lensbar button { padding: 9px 9px; }
-}

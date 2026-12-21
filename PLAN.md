@@ -283,7 +283,14 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 
 **Kept (2026-12-20):** the screens are Mission control (All), Cockpit, Constellation and Desks. Focus, Score and Briefing were built, tried and removed, to keep the app simpler; Briefing's catch-up lives on as Brief me.
 
-**Easier to read (2026-12-20):** text a size up and labels in plain sentence case; spend in one place (a line in the header that opens Spend and models, where today's spend by agent and tokens a minute now live); Pause turns red only while the room is paused; the room opens on Main (what's said, decided and asked, and tasks moving) with the rest under All; the flight recorder is one thin lane until expanded; and a pull request's description is shown formatted, with Raw for exactly what will be published. Shortcut hints show only while ⌘ or Ctrl is held, and every screen uses the person's theme, as a screen switching it was jarring. On a phone the header is two rows (Brief me, Find and Pause, then the goal and today's spend), "All rooms" stays in place with the count waiting elsewhere, the tab you are on is always in sight, and a card's recommended answer comes first.
+**Easier to read (2026-12-20):** text a size up and labels in plain sentence case; spend in one place (a line in the header that opens Spend and models, where today's spend by agent and tokens a minute now live); Pause turns red only while the room is paused; the room opens on Main (what's said, decided and asked, and tasks moving) with the rest under All; the flight recorder is one thin lane until expanded; and a pull request's description is shown formatted, with Raw for exactly what will be published. Shortcut hints show only while ⌘ or Ctrl is held, and every screen uses the person's theme, as a screen switching it was jarring.
+
+**On a phone (2026-12-20):** one page at a time, with five tabs at the bottom, instead of Mission control's cards in one long column. The room you are in is at the top (tap it to switch, with the count waiting in others), then the page's name.
+- **Now:** what needs you, the goal, each agent, and what happened since you last looked. Tap an agent to watch their run and steer or stop it.
+- **Chat:** the room and the box to write in.
+- **Work:** the tasks, the Queue with what was noticed, and the graph as a list.
+- **Crew:** a list, or Desks, Constellation and Cockpit, here called Desks, Graph and Gauges. What needs you isn't repeated on them.
+- **More:** everything else: the browser, spend, replay, editing the crew, settings, pausing, all rooms, a new room, and the look.
 
 ### Mission control is the pick (2026-12-17)
 

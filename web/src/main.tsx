@@ -2,6 +2,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles.css";
 import "./screens.css";
+import "./mobile.css";
 import { Match, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 
@@ -25,6 +26,7 @@ import { Cockpit } from "./components/Modes";
 import Work from "./components/Work";
 import CrewEditor from "./components/CrewEditor";
 import Header from "./components/Header";
+import Mobile from "./components/Mobile";
 import NewRoom from "./components/NewRoom";
 import SettingsPage from "./components/Settings";
 import SetupWizard, { MovedAway } from "./components/Setup";
@@ -33,7 +35,28 @@ import { connect, online, rooms } from "./lib/conn";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
 import { ask, brief, settingUp } from "./lib/setup";
-import { view } from "./lib/view";
+import { small, view } from "./lib/view";
+
+// The pages that every size has; the rest of a phone's are in Mobile.tsx.
+function Page() {
+  return (
+    <Switch>
+      <Match when={view() === "new" || (online() && !rooms().length)}><NewRoom /></Match>
+      <Match when={view() === "fleet"}><Fleet /></Match>
+      <Match when={view() === "web" && hasBrowser()}><BrowserView /></Match>
+      <Match when={view() === "work"}><Work /></Match>
+      <Match when={view() === "costs"}><Costs /></Match>
+      <Match when={view() === "cockpit"}><Cockpit /></Match>
+      <Match when={view() === "constellation"}><Constellation /></Match>
+      <Match when={view() === "desks"}><Desks /></Match>
+      <Match when={view() === "crew"}><CrewEditor /></Match>
+      <Match when={view() === "settings"}><SettingsPage /></Match>
+      <Match when={view() === "mission" || view() === "web"}>
+        <Columns />
+      </Match>
+    </Switch>
+  );
+}
 
 function App() {
   keepSeen();
@@ -41,26 +64,10 @@ function App() {
   return (
     <Show when={!brief()?.moved} fallback={<MovedAway />}>
     <Show when={!settingUp()} fallback={<SetupWizard />}>
-    <div class="app" classList={{ looking: looking() > 0 }}>
-      <Header />
+    <div class="app" classList={{ looking: looking() > 0, mob: small() }}>
+      <Show when={small()} fallback={<Header />}><Mobile><Page /></Mobile></Show>
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
-      <PhoneSetup />
-      <Tabs />
-      <Switch>
-        <Match when={view() === "new" || (online() && !rooms().length)}><NewRoom /></Match>
-        <Match when={view() === "fleet"}><Fleet /></Match>
-        <Match when={view() === "web" && hasBrowser()}><BrowserView /></Match>
-        <Match when={view() === "work"}><Work /></Match>
-        <Match when={view() === "costs"}><Costs /></Match>
-        <Match when={view() === "cockpit"}><Cockpit /></Match>
-        <Match when={view() === "constellation"}><Constellation /></Match>
-        <Match when={view() === "desks"}><Desks /></Match>
-        <Match when={view() === "crew"}><CrewEditor /></Match>
-        <Match when={view() === "settings"}><SettingsPage /></Match>
-        <Match when={view() === "mission" || view() === "web"}>
-          <Columns />
-        </Match>
-      </Switch>
+      <Show when={!small()}><PhoneSetup /><Tabs /><Page /></Show>
       <Detail />
       <Brief />
       <Customize />

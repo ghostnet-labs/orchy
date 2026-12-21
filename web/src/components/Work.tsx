@@ -3,6 +3,7 @@ import { TaskState } from "../gen/orchy/v1/common_pb";
 import { hueOf, money } from "../lib/look";
 import { nameOf, room, type Task } from "../lib/state";
 import { setOpen } from "./Detail";
+import { small } from "../lib/view";
 
 export const stateColour: Record<number, string> = {
   [TaskState.DONE]: "var(--green)", [TaskState.REVIEW]: "var(--violet)", [TaskState.DOING]: "var(--amber)",
@@ -56,6 +57,31 @@ function Graph(p: { goal: string }) {
   );
 }
 
+// The graph and the table as one list, for a phone: each task under what it waits for.
+function Chain(p: { goal: string }) {
+  const all = createMemo(() => {
+    const left = tasksOf(p.goal), out: Task[] = [];
+    // Those whose own waits are over come first; a loop would leave some, so they go last as they are.
+    for (let next; (next = left.findIndex((t) => !t.deps.some((d) => left.some((o) => o.id === d)))) >= 0;) out.push(...left.splice(next, 1));
+    return [...out, ...left];
+  });
+  const clash = (t: Task) => all().filter((o) => o.id !== t.id && !o.deps.includes(t.id) && !t.deps.includes(o.id) && shared(t, o).length);
+  return (
+    <ol class="chain"><For each={all()}>{(t) => (
+      <li classList={{ waits: t.deps.length > 0 }}>
+        <section class="pnl" style={{ "border-left-color": stateColour[t.state] }}>
+          <button class="opens" onClick={() => setOpen({ task: t.id })}><span class="m">{t.id}</span> {t.title}</button>
+          <span class="note"><span style={{ color: stateColour[t.state] === "var(--faint)" ? undefined : stateColour[t.state] }}>{word[t.state]}{t.behindMin > 0 ? `, ${t.behindMin} min behind` : ""}</span> · {nameOf(room, t.owner)} · {money(costOf(t.id))}
+            <Show when={t.pr}>{(pr) => <> · <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer">#{pr().url.split("/").pop()} {pr().state}</a></>}</Show></span>
+          <Show when={t.deps.length}><span class="note">Waits for {t.deps.join(", ")}</span></Show>
+          <Show when={clash(t).length}><span class="note" style={{ color: "var(--amber)" }}>Changes the same files as {clash(t).map((o) => o.id).join(", ")}</span></Show>
+          <Show when={t.files.length}><span class="m files">{t.files.join(", ")}</span></Show>
+        </section>
+      </li>
+    )}</For></ol>
+  );
+}
+
 // Work: every goal as a graph, and each task's branch, pull request and cost.
 export default function Work() {
   const goals = () => Object.values(room.goals).reverse();
@@ -69,6 +95,7 @@ export default function Work() {
         </Show>
       </header>
       <Show when={goal()} fallback={<p class="dim">No goal yet. Ask Morgan for something.</p>}>
+        <Show when={!small()} fallback={<Chain goal={goal()!.id} />}>
         <section class="pnl" style={{ padding: "16px" }} aria-label="Task graph"><Graph goal={goal()!.id} /></section>
         <section class="pnl worktable" aria-label="Tasks">
           <table>
@@ -85,6 +112,7 @@ export default function Work() {
             )}</For></tbody>
           </table>
         </section>
+        </Show>
       </Show>
     </main>
   );

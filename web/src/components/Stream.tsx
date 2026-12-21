@@ -7,7 +7,7 @@ import { setOpen } from "./Detail";
 import { clock, hueOf } from "../lib/look";
 import { MemberState } from "../gen/orchy/v1/common_pb";
 import { nameOf, room, type Kind, type Row } from "../lib/state";
-import { setView } from "../lib/view";
+import { setView, setWatching, small } from "../lib/view";
 
 const kindColour: Record<Kind, string> = {
   CHAT: "var(--muted)", ASK: "var(--fg)", QUEUE: "var(--blue)", STEER: "var(--orange)", DIGEST: "var(--muted)", STATUS: "var(--blue)",
@@ -24,6 +24,12 @@ const filters: [string, (r: Row) => boolean][] = [
   ["Fixes", (r) => r.kind === "FIXED"],
   ["Decisions", (r) => r.kind === "DECIDED" || r.kind === "NEEDS YOU"],
 ];
+
+const [filter, setFilter] = createSignal(0);
+/** The same choice as a phone's picker. */
+export const FilterPick = () => (
+  <select class="mpick" aria-label="What to show" onChange={(e) => setFilter(e.currentTarget.selectedIndex)}><For each={filters}>{([label], i) => <option selected={filter() === i()}>{label}</option>}</For></select>
+);
 
 // The little markdown agents write: paragraphs, # headings, - bullets with
 // indented ones under them, **bold** and `code`. Built as text nodes, so nothing an agent
@@ -92,10 +98,11 @@ function Who(p: { id: string }) {
   return <b style={{ color: p.id === "you" ? "var(--fg)" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)}</b>;
 }
 
+const Face = (p: { id: string }) => <span class="tile" aria-hidden="true" style={{ background: p.id === "you" ? "var(--fg-2)" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)[0]}</span>;
+
 // The room stream: every message kind in its own colour, filters, consult rows
 // that open to their thread, and who is thinking right now.
-export function Stream() {
-  const [filter, setFilter] = createSignal(0);
+export function Stream(p: { quiet?: boolean }) {
   const rows = createMemo(() => room.rows.filter(filters[filter()][1]));
   const thinking = createMemo(() => agents().filter((m) => m.state === MemberState.THINKING));
 
@@ -117,13 +124,15 @@ export function Stream() {
         <For each={rows()}>{(r) => (
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
-            <span class="k m" style={{ color: kindColour[r.kind] }}>{r.kind}</span>
+            <span class="k m" data-kind={r.kind} style={{ color: kindColour[r.kind] }}>{r.kind}</span>
+            <Show when={small()}><Face id={r.actor} /></Show>
             <Entry r={r} />
           </div>
         )}</For>
         <For each={thinking()}>{(m) => (
           <div class="srow">
             <span class="t m">now</span><span class="k m" style={{ color: hueOf(m) }}>{runOf(m.id)?.writing ? "WRITING" : "TYPING"}</span>
+            <Show when={small()}><Face id={m.id} /></Show>
             <Show when={runOf(m.id)?.writing} fallback={<span class="x" style={{ color: "var(--fg-3)" }}><b style={{ color: hueOf(m) }}>{m.name}</b> is thinking
               <span class="pulse" style={{ display: "inline-block", width: "6px", height: "6px", "border-radius": "50%", background: hueOf(m), "margin-left": "6px" }} /></span>}>
               <div class="x saying"><div class="by"><b style={{ color: hueOf(m) }}>{m.name}</b></div><div class="msg"><Said text={runOf(m.id)!.writing} /></div></div>
@@ -134,22 +143,23 @@ export function Stream() {
       </div>
       <Show when={pin.away()}><button class="newest" onClick={pin.reset}>↓ Newest</button></Show>
       </div>
-      <Composer />
+      <Show when={!p.quiet}><Composer /></Show>
     </section>
   );
 }
 
-const modes: { kind: MessageKind; label: string; hint: string }[] = [
-  { kind: MessageKind.ASK, label: "Ask", hint: "A question or chat. Morgan answers unless you @mention someone; the work doesn't change." },
-  { kind: MessageKind.QUEUE, label: "Queue", hint: "New work for the Queue; Morgan replies with its place in line." },
-  { kind: MessageKind.STEER, label: "Steer", hint: "About the active task; the agent takes it at its next safe point." },
+const modes: { kind: MessageKind; label: string; say: string; hint: string }[] = [
+  { kind: MessageKind.ASK, label: "Ask", say: "Message the room", hint: "A question or chat. Morgan answers unless you @mention someone; the work doesn't change." },
+  { kind: MessageKind.QUEUE, label: "Queue", say: "New work for later", hint: "New work for the Queue; Morgan replies with its place in line." },
+  { kind: MessageKind.STEER, label: "Steer", say: "Change the task under way", hint: "About the active task; the agent takes it at its next safe point." },
 ];
 
 export const [mode, setMode] = createSignal(0);
 let input!: HTMLInputElement;
 export const focusComposer = (text = "", m?: number) => {
   if (m !== undefined) setMode(m);
-  if (!input?.isConnected) setView("mission"); // the screen you are on has nowhere to write
+  setWatching(false);
+  if (!input?.isConnected) setView(small() ? "chat" : "mission"); // the screen you are on has nowhere to write
   queueMicrotask(() => { input.value = text; input.dispatchEvent(new InputEvent("input", { bubbles: true })); input.focus(); });
 };
 
@@ -186,27 +196,29 @@ export function Composer() {
   return (
     <form class="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div class="composer-row">
-        <div class="modes m" role="radiogroup" aria-label="Message kind">
+        <Show when={!small()} fallback={
+          <select class="mpick" aria-label="Message kind" onChange={(e) => setMode(e.currentTarget.selectedIndex)}><For each={modes}>{(m, i) => <option selected={mode() === i()}>{m.label}</option>}</For></select>
+        }><div class="modes m" role="radiogroup" aria-label="Message kind">
           <For each={modes}>{(m, i) => (
             <button type="button" role="radio" aria-pressed={mode() === i()} aria-checked={mode() === i()} onClick={() => setMode(i())}>{m.label}</button>
           )}</For>
-        </div>
+        </div></Show>
         <label for="composer" class="sr">Message the room</label>
-        <input id="composer" ref={input} autocomplete="off" placeholder="@agent, /command, or plain words"
-          onInput={(e) => setDraft(e.currentTarget.value)}
+        <input id="composer" ref={input} autocomplete="off" placeholder={small() ? modes[mode()].say : "@agent, /command, or plain words"}
+          onInput={(e) => { setDraft(e.currentTarget.value); setError(""); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
             if (e.key === "Tab" && suggestions().length) { e.preventDefault(); complete(suggestions()[0].name); }
           }} />
-        <button class="chip" type="submit">Send <kbd>⌘↵</kbd></button>
+        <button class="chip send" type="submit"><span>Send</span> <kbd>⌘↵</kbd></button>
       </div>
       <div class="hint">
         <Show when={error()} fallback={
-          <Show when={suggestions().length} fallback={<span>{modes[mode()].hint}</span>}>
+          <Show when={suggestions().length} fallback={<span class="roomy">{modes[mode()].hint}</span>}>
             <span class="mentions">
               <For each={suggestions()}>{(m) => <button type="button" onClick={() => complete(m.name)} style={{ color: hueOf(m) }}>@{m.name.toLowerCase()}</button>}</For>
             </span>
-            <span>Tab completes</span>
+            <span class="roomy">Tab completes</span>
           </Show>
         }><span class="err" role="alert">{error()}</span></Show>
       </div>
