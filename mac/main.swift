@@ -16,6 +16,7 @@ let home: URL = {
 /// The page itself; app=1 says this Mac has the app, so it needn't be offered.
 let front = home.scheme == "https" ? home.appending(queryItems: [URLQueryItem(name: "app", value: "1")]) : home
 var bar: Bar? // set while this is the menu bar item, which stays
+var clicked = Date.distantPast // when a notification last was
 let center = UNUserNotificationCenter.current()
 
 func end(_ problem: String? = nil) -> Never {
@@ -60,6 +61,16 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         DispatchQueue.main.asyncAfter(deadline: .now() + (args.first == "--approve" ? 110 : 60)) { end("macOS didn't answer") }
     }
 
+    /// Opened by hand while it is the menu bar item: macOS asks the one that runs
+    /// instead of starting another. A clicked notification can ask as well, and
+    /// opens its own page.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if bar != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if clicked.timeIntervalSinceNow < -2 { self.open(front) } }
+        }
+        return false
+    }
+
     func post(id: String, room: String, title: String, body: String, link: String) {
         center.getNotificationSettings { settings in
             guard settings.authorizationStatus == .authorized else { end("notifications are off for orchy") }
@@ -78,6 +89,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         done()
+        clicked = Date()
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             open(page(response.notification.request.content.userInfo["link"] as? String))
         } else if bar == nil {
