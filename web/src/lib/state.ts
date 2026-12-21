@@ -130,10 +130,13 @@ function row(r: Room, ev: Event, kind: Kind, text: string, extra: Partial<Row> =
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
-export function applyEvent(ev: Event) {
-  if (ev.seq <= newest()) return; // replays after a reconnect may overlap
-  history.push(ev);
-  if (!past()) setRoom(produce((r) => fold(r, ev)));
+/** Takes in events all at once, so that the page is drawn once for them. */
+export function applyEvents(evs: Event[]) {
+  const from = newest(); // replays after a reconnect may overlap
+  const fresh = evs.filter((ev) => ev.seq > from);
+  if (!fresh.length) return;
+  history = history.concat(fresh);
+  if (!past()) setRoom(produce((r) => { for (const ev of fresh) fold(r, ev); }));
 }
 
 function fold(r: Room, ev: Event) {
@@ -462,4 +465,4 @@ function showOutput(c: OutputChunk) {
   }));
 }
 
-export const markLoaded = () => setRoom({ loaded: true, loadedSeq: Number(room.lastSeq) });
+export const markLoaded = () => setRoom({ loaded: true, loadedSeq: Number(newest()) });

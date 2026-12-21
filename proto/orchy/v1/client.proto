@@ -286,7 +286,14 @@ message ServerFrame {
     CommandResult result = 13;
     SearchResults search_results = 14;
     Error error = 15;
+    CaughtUp caught_up = 16;
   }
+}
+
+// Everything a subscription asked for from before it has been sent; what
+// follows is live. A page draws a room once it has this, rather than bit by bit.
+message CaughtUp {
+  string room_id = 1;
 }
 
 // The current views of a room, sent on subscribe or after falling too far

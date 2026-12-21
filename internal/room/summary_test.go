@@ -45,7 +45,7 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 
 	s, err := r.Summarize(ctx)
 	if err != nil || s.Goal != "slow" || s.Done != 1 || s.Total != 2 || s.Cap != 5 || s.Spent != 0.25 || s.Hour != 0.25 ||
-		len(s.Crew) != 1 || s.Crew[0].Name != "Kai" || s.Needs != 1 || s.Waiting[0].Summary != "Ship it?" || s.Activity[len(s.Activity)-1] == 0 {
+		len(s.Crew) != 1 || s.Crew[0].Name != "Kai" || s.Needs != 1 || s.Waiting[0].Summary != "Ship it?" || s.Active.IsZero() {
 		t.Errorf("%+v %v", s, err)
 	}
 	if old := r.summary(nil, time.Now()); old.Cap != 0 {

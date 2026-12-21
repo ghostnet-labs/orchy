@@ -153,7 +153,7 @@
   .fields input, .fields select, .setting input, .newroom input, .newroom select, .forkbox :is(input, select) { height: 44px; } .effort button { padding: 12px 0; font-size: 14px; }
   .cardcols, .two, .fields { grid-template-columns: 1fr; }
   .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; } .tile2 .big { font-size: 22px; }
-  .froom { grid-template-columns: 18px 1fr auto; } .froom .fname { min-height: 44px; } .froom .fmove { display: flex; opacity: 1; grid-column: 3; justify-content: flex-end; } .fmove button { min-width: 40px; min-height: 40px; font-size: 16px; }
+  .froom { grid-template-columns: 18px 1fr auto; } .froom .fname { min-height: 44px; } .froom .fmove { display: flex; opacity: 1; grid-column: 3; justify-content: flex-end; } .froom .fpause { grid-column: 2; justify-self: start; position: relative; z-index: 1; } .fmove button { min-width: 40px; min-height: 40px; font-size: 16px; }
   .recorder .pnl-head { flex-wrap: wrap; } .recbar { width: 100%; justify-content: space-between; flex-wrap: wrap; } .recbar button { min-height: 42px; padding: 0 10px; font-size: 14px; } .recorder canvas { touch-action: pan-y; }
   .mbody:has(> .recorder) { overflow: hidden; } .recorder + .roomp { flex: 1; min-height: 0; } .recorder + .roomp .streambox { flex: 1; } .recorder + .roomp .stream { flex: 1; height: auto; }
   .steps li { grid-template-columns: auto 1fr auto; } .steps .what { grid-column: 1 / -1; order: 1; } .steps .here { min-height: 36px; }

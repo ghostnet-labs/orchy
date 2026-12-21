@@ -50,6 +50,11 @@ export const dur = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s >= 3600 ? `${Math.floor(s / 3600)}h ${pad(Math.floor(s / 60) % 60)}m` : `${Math.floor(s / 60)}m ${pad(s % 60)}s`;
 };
+/** How long ago, in the words a person would use. */
+export const ago = (ms: number) => {
+  const m = Math.floor(ms / 60_000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return m < 1 ? "just now" : h < 1 ? `${m} min ago` : d < 1 ? `${h} h ago` : d === 1 ? "1 day ago" : `${d} days ago`;
+};
 /** How long one step took, where a second is long: 631ms, 4s, 3m 44s. */
 export const took = (ms: number) => (ms >= 60_000 ? dur(ms) : ms >= 1000 ? `${Math.round(ms / 1000)}s` : `${ms}ms`);
 /** The day of a time, for between two days' entries. */

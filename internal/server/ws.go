@@ -141,6 +141,9 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 				return
 			}
 		}
+		if c.send(sctx, &pb.ServerFrame{Frame: &pb.ServerFrame_CaughtUp{CaughtUp: &pb.CaughtUp{RoomId: sub.RoomId}}}) != nil {
+			return
+		}
 		if sub.IncludeLiveOutput {
 			c.sendRecentOutput(sctx, r, past)
 		}

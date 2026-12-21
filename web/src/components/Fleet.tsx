@@ -2,9 +2,9 @@ import { asOne } from "../lib/steps";
 import { For, Show, createResource, createSignal, onCleanup } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { MemberState } from "../gen/orchy/v1/common_pb";
-import { cap, place, rooms, switchRoom, type RoomSummary } from "../lib/conn";
+import { cap, command, place, rooms, switchRoom, type Action, type RoomSummary } from "../lib/conn";
 import { now } from "../lib/derive";
-import { dur, hue, money, stateName } from "../lib/look";
+import { ago, dur, hue, money, stateName } from "../lib/look";
 import { answerCard } from "../lib/phone";
 import KeyUsage from "./KeyUsage";
 import { small, home, setView } from "../lib/view";
@@ -36,6 +36,9 @@ export default function Fleet() {
     { k: "Behind", v: String(rooms().filter((r) => r.behind).length), n: rooms().some((r) => r.behind) ? "past an estimate" : "all on track" },
     { k: "Spent today", v: money(spent()), n: limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour` },
   ];
+  const allPaused = () => rooms().every((r) => r.paused);
+  const [pauseWrong, setPauseWrong] = createSignal("");
+  const run = async (a: Action, id?: string) => { const r = await command(a, id); setPauseWrong(r.ok ? "" : r.message); };
   const inbox = () => rooms().flatMap((r) => r.waiting.map((c) => ({ ...c, room: r }))).sort((a, b) => a.at.localeCompare(b.at));
   const [wrong, setWrong] = createSignal("");
   const answer = async (c: ReturnType<typeof inbox>[number], a: ApprovalAnswer, chosenOption = c.recommended) => setWrong(await answerCard(c.room.id, c.id, a, chosenOption));
@@ -46,7 +49,10 @@ export default function Fleet() {
       )}</For></div>
       <div class="fleetcols">
         <section class="pnl" aria-label="Rooms">
-          <div class="pnl-head"><span class="lbl">Rooms</span><Show when={rooms().length > 1}><span class="hintline">{small() ? "Use the arrows" : "Drag"} to put first what matters most. It keeps 30% of the cap across rooms.</span></Show></div>
+          <div class="pnl-head"><span class="lbl">Rooms</span><Show when={rooms().length}><button class="chip" onClick={() => run(allPaused() ? { case: "resumeAll", value: {} } : { case: "pauseAll", value: {} })}>{allPaused() ? "Resume all" : "Pause all"}</button></Show></div>
+          <Show when={rooms().length > 1}><p class="hintline fhint">{small() ? "Use the arrows" : "Drag"} to put first what matters most. It keeps 30% of the cap across rooms.</p></Show>
+          <Show when={pauseWrong()}><span class="fielderr" role="alert">{pauseWrong()}</span></Show>
+          <div class="froom fhead" aria-hidden="true"><span /><span>Room</span><span>Tasks done</span><span>Crew</span><span>Last active</span><span class="num">Spent today</span><span class="num">Now</span><span /><span /></div>
           <For each={rooms()}>{(r, i) => (
             <div class="froom" classList={{ over: dragging() !== "" && dragging() !== r.id, paused: r.paused }} draggable={rooms().length > 1}
               onDragStart={() => setDragging(r.id)} onDragEnd={() => setDragging("")} onDragOver={(e) => e.preventDefault()}
@@ -58,12 +64,13 @@ export default function Fleet() {
                 <div class="segs"><For each={Array.from({ length: r.total })}>{(_, n) => <span class="seg"><span style={{ width: n() < r.done ? "100%" : "0%", background: "var(--green)" }} /></span>}</For></div>
                 <span class="m">{r.total ? `${r.done}/${r.total}` : ""}</span>
               </div>
-              <div class="spark" role="img" aria-label="Activity in the last hour"><For each={r.activity}>{(n) => <i style={{ height: `${n ? Math.min(100, 18 + n * 14) : 6}%`, background: n ? r.colour : undefined }} />}</For></div>
               <div class="fcrew"><For each={r.crew}>{(a) => (
                 <span class="tile" title={`${a.name}: ${stateName[a.state]}`} style={{ background: hue(a.role), opacity: [MemberState.WORKING, MemberState.THINKING, MemberState.WAITING_ON_YOU].includes(a.state) ? 1 : 0.35 }}>{a.name[0]}</span>
               )}</For></div>
+              <span class="fago">{r.busy ? "now" : Date.parse(r.active) > 0 ? ago(now() - Date.parse(r.active)) : "not yet"}</span>
               <span class="m fspend">{money(r.spent)}<span class="dim">/{money(r.cap)}</span></span>
               <span class="m fstate" style={{ color: r.needs ? "var(--lime)" : r.behind ? "var(--amber)" : "var(--muted)" }}>{r.paused ? "paused" : r.needs ? `${r.needs} for you` : r.behind ? "behind" : r.busy ? "working" : "idle"}</span>
+              <button class="chip fpause" aria-label={`${r.paused ? "Resume" : "Pause"} ${r.name}`} onClick={() => run(r.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }, r.id)}>{r.paused ? "Resume" : "Pause"}</button>
               <Show when={rooms().length > 1}><span class="fmove">
                 <button aria-label={`Move ${r.name} up`} disabled={i() === 0} onClick={() => place(r.id, i() - 1)}>↑</button>
                 <button aria-label={`Move ${r.name} down`} disabled={i() === rooms().length - 1} onClick={() => place(r.id, i() + 1)}>↓</button>

@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
-import { command, online } from "../lib/conn";
+import { online } from "../lib/conn";
 import { capToday, goalEta, goalTasks, now, spentToday } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { setView } from "../lib/view";
@@ -51,10 +51,6 @@ export default function Header() {
         <span class="bar" style={{ width: "72px" }}><span class="grow" style={{ width: `${capPct()}%`, background: capPct() > 85 ? "var(--amber)" : "var(--lime)" }} /></span>
       </button>
       <Show when={room.id}><button class="chip" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button></Show>
-      <Show when={room.id}><button class={`chip ${room.paused ? "danger" : ""}`} onClick={() =>
-        command(room.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } })}>
-        {room.paused ? "Resume room" : "Pause room"}
-      </button></Show>
     </header>
   );
 }

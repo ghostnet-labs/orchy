@@ -58,3 +58,25 @@ func TestWhereEachAgentIsSummedUp(t *testing.T) {
 		}
 	}
 }
+
+// One step can't bring in more than its share, however much is asked for at once.
+func TestOneStepCantFillTheContext(t *testing.T) {
+	var calls []model.ToolCall
+	for _, id := range []string{"a", "b", "c", "d"} {
+		calls = append(calls, model.ToolCall{ID: id, Name: "read_attachment", Input: []byte(`{"item":"long.txt"}`)})
+	}
+	s := play(t, 5, model.Step{Reply: &model.Response{Stop: model.ToolUse, ToolCalls: calls}}, model.Step{Reply: &model.Response{Stop: model.EndTurn, Text: "Read."}})
+	a, err := s.r.AddFile(t.Context(), "long.txt", "text/plain", []byte(strings.Repeat("kiln ", 11_000)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: "read it", Attachments: []*pb.Attachment{a}}}})
+	s.until("the answer", 1, said("morgan", "Read."))
+	var got []bool
+	for _, r := range s.fake.Calls()[1].Messages[2].ToolResults {
+		got = append(got, r.Content != tooMuch)
+	}
+	if len(got) != 4 || !got[0] || !got[1] || got[2] || got[3] {
+		t.Errorf("which came whole: %v", got)
+	}
+}

@@ -2951,6 +2951,7 @@ type ServerFrame struct {
 	//	*ServerFrame_Result
 	//	*ServerFrame_SearchResults
 	//	*ServerFrame_Error
+	//	*ServerFrame_CaughtUp
 	Frame         isServerFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3047,6 +3048,15 @@ func (x *ServerFrame) GetError() *Error {
 	return nil
 }
 
+func (x *ServerFrame) GetCaughtUp() *CaughtUp {
+	if x != nil {
+		if x, ok := x.Frame.(*ServerFrame_CaughtUp); ok {
+			return x.CaughtUp
+		}
+	}
+	return nil
+}
+
 type isServerFrame_Frame interface {
 	isServerFrame_Frame()
 }
@@ -3075,6 +3085,10 @@ type ServerFrame_Error struct {
 	Error *Error `protobuf:"bytes,15,opt,name=error,proto3,oneof"`
 }
 
+type ServerFrame_CaughtUp struct {
+	CaughtUp *CaughtUp `protobuf:"bytes,16,opt,name=caught_up,json=caughtUp,proto3,oneof"`
+}
+
 func (*ServerFrame_Snapshot) isServerFrame_Frame() {}
 
 func (*ServerFrame_Event) isServerFrame_Frame() {}
@@ -3086,6 +3100,54 @@ func (*ServerFrame_Result) isServerFrame_Frame() {}
 func (*ServerFrame_SearchResults) isServerFrame_Frame() {}
 
 func (*ServerFrame_Error) isServerFrame_Frame() {}
+
+func (*ServerFrame_CaughtUp) isServerFrame_Frame() {}
+
+// Everything a subscription asked for from before it has been sent; what
+// follows is live. A page draws a room once it has this, rather than bit by bit.
+type CaughtUp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RoomId        string                 `protobuf:"bytes,1,opt,name=room_id,json=roomId,proto3" json:"room_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaughtUp) Reset() {
+	*x = CaughtUp{}
+	mi := &file_orchy_v1_client_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaughtUp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaughtUp) ProtoMessage() {}
+
+func (x *CaughtUp) ProtoReflect() protoreflect.Message {
+	mi := &file_orchy_v1_client_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaughtUp.ProtoReflect.Descriptor instead.
+func (*CaughtUp) Descriptor() ([]byte, []int) {
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *CaughtUp) GetRoomId() string {
+	if x != nil {
+		return x.RoomId
+	}
+	return ""
+}
 
 // The current views of a room, sent on subscribe or after falling too far
 // behind; events with seq > as_of_seq follow.
@@ -3101,7 +3163,7 @@ type Snapshot struct {
 
 func (x *Snapshot) Reset() {
 	*x = Snapshot{}
-	mi := &file_orchy_v1_client_proto_msgTypes[46]
+	mi := &file_orchy_v1_client_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3113,7 +3175,7 @@ func (x *Snapshot) String() string {
 func (*Snapshot) ProtoMessage() {}
 
 func (x *Snapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_client_proto_msgTypes[46]
+	mi := &file_orchy_v1_client_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3126,7 +3188,7 @@ func (x *Snapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Snapshot.ProtoReflect.Descriptor instead.
 func (*Snapshot) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_client_proto_rawDescGZIP(), []int{46}
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *Snapshot) GetRoomId() string {
@@ -3164,7 +3226,7 @@ type OutputChunk struct {
 
 func (x *OutputChunk) Reset() {
 	*x = OutputChunk{}
-	mi := &file_orchy_v1_client_proto_msgTypes[47]
+	mi := &file_orchy_v1_client_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3176,7 +3238,7 @@ func (x *OutputChunk) String() string {
 func (*OutputChunk) ProtoMessage() {}
 
 func (x *OutputChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_client_proto_msgTypes[47]
+	mi := &file_orchy_v1_client_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3189,7 +3251,7 @@ func (x *OutputChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutputChunk.ProtoReflect.Descriptor instead.
 func (*OutputChunk) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_client_proto_rawDescGZIP(), []int{47}
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *OutputChunk) GetRoomId() string {
@@ -3239,7 +3301,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_orchy_v1_client_proto_msgTypes[48]
+	mi := &file_orchy_v1_client_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3251,7 +3313,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_client_proto_msgTypes[48]
+	mi := &file_orchy_v1_client_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3264,7 +3326,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_client_proto_rawDescGZIP(), []int{48}
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CommandResult) GetRequestId() string {
@@ -3305,7 +3367,7 @@ type SearchResults struct {
 
 func (x *SearchResults) Reset() {
 	*x = SearchResults{}
-	mi := &file_orchy_v1_client_proto_msgTypes[49]
+	mi := &file_orchy_v1_client_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3317,7 +3379,7 @@ func (x *SearchResults) String() string {
 func (*SearchResults) ProtoMessage() {}
 
 func (x *SearchResults) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_client_proto_msgTypes[49]
+	mi := &file_orchy_v1_client_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3330,7 +3392,7 @@ func (x *SearchResults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResults.ProtoReflect.Descriptor instead.
 func (*SearchResults) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_client_proto_rawDescGZIP(), []int{49}
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SearchResults) GetRequestId() string {
@@ -3357,7 +3419,7 @@ type SearchHit struct {
 
 func (x *SearchHit) Reset() {
 	*x = SearchHit{}
-	mi := &file_orchy_v1_client_proto_msgTypes[50]
+	mi := &file_orchy_v1_client_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3369,7 +3431,7 @@ func (x *SearchHit) String() string {
 func (*SearchHit) ProtoMessage() {}
 
 func (x *SearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_client_proto_msgTypes[50]
+	mi := &file_orchy_v1_client_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3382,7 +3444,7 @@ func (x *SearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHit.ProtoReflect.Descriptor instead.
 func (*SearchHit) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_client_proto_rawDescGZIP(), []int{50}
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SearchHit) GetSeq() int64 {
@@ -3410,7 +3472,7 @@ type Error struct {
 
 func (x *Error) Reset() {
 	*x = Error{}
-	mi := &file_orchy_v1_client_proto_msgTypes[51]
+	mi := &file_orchy_v1_client_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3422,7 +3484,7 @@ func (x *Error) String() string {
 func (*Error) ProtoMessage() {}
 
 func (x *Error) ProtoReflect() protoreflect.Message {
-	mi := &file_orchy_v1_client_proto_msgTypes[51]
+	mi := &file_orchy_v1_client_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3435,7 +3497,7 @@ func (x *Error) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Error.ProtoReflect.Descriptor instead.
 func (*Error) Descriptor() ([]byte, []int) {
-	return file_orchy_v1_client_proto_rawDescGZIP(), []int{51}
+	return file_orchy_v1_client_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Error) GetRequestId() string {
@@ -3644,7 +3706,7 @@ const file_orchy_v1_client_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\x0e2\x12.orchy.v1.ProviderR\bprovider\x12#\n" +
 	"\x04left\x18\x02 \x01(\v2\x0f.orchy.v1.MoneyR\x04left\"-\n" +
 	"\x0fSetRoomPriority\x12\x1a\n" +
-	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\xc0\x02\n" +
+	"\bpriority\x18\x01 \x01(\x05R\bpriority\"\xf3\x02\n" +
 	"\vServerFrame\x120\n" +
 	"\bsnapshot\x18\n" +
 	" \x01(\v2\x12.orchy.v1.SnapshotH\x00R\bsnapshot\x12'\n" +
@@ -3652,8 +3714,11 @@ const file_orchy_v1_client_proto_rawDesc = "" +
 	"\x06output\x18\f \x01(\v2\x15.orchy.v1.OutputChunkH\x00R\x06output\x121\n" +
 	"\x06result\x18\r \x01(\v2\x17.orchy.v1.CommandResultH\x00R\x06result\x12@\n" +
 	"\x0esearch_results\x18\x0e \x01(\v2\x17.orchy.v1.SearchResultsH\x00R\rsearchResults\x12'\n" +
-	"\x05error\x18\x0f \x01(\v2\x0f.orchy.v1.ErrorH\x00R\x05errorB\a\n" +
-	"\x05frame\"U\n" +
+	"\x05error\x18\x0f \x01(\v2\x0f.orchy.v1.ErrorH\x00R\x05error\x121\n" +
+	"\tcaught_up\x18\x10 \x01(\v2\x12.orchy.v1.CaughtUpH\x00R\bcaughtUpB\a\n" +
+	"\x05frame\"#\n" +
+	"\bCaughtUp\x12\x17\n" +
+	"\aroom_id\x18\x01 \x01(\tR\x06roomId\"U\n" +
 	"\bSnapshot\x12\x17\n" +
 	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12\x1a\n" +
 	"\tas_of_seq\x18\x02 \x01(\x03R\aasOfSeq\x12\x14\n" +
@@ -3696,7 +3761,7 @@ func file_orchy_v1_client_proto_rawDescGZIP() []byte {
 	return file_orchy_v1_client_proto_rawDescData
 }
 
-var file_orchy_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_orchy_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_orchy_v1_client_proto_goTypes = []any{
 	(*ClientFrame)(nil),        // 0: orchy.v1.ClientFrame
 	(*Subscribe)(nil),          // 1: orchy.v1.Subscribe
@@ -3744,23 +3809,24 @@ var file_orchy_v1_client_proto_goTypes = []any{
 	(*SetBalance)(nil),         // 43: orchy.v1.SetBalance
 	(*SetRoomPriority)(nil),    // 44: orchy.v1.SetRoomPriority
 	(*ServerFrame)(nil),        // 45: orchy.v1.ServerFrame
-	(*Snapshot)(nil),           // 46: orchy.v1.Snapshot
-	(*OutputChunk)(nil),        // 47: orchy.v1.OutputChunk
-	(*CommandResult)(nil),      // 48: orchy.v1.CommandResult
-	(*SearchResults)(nil),      // 49: orchy.v1.SearchResults
-	(*SearchHit)(nil),          // 50: orchy.v1.SearchHit
-	(*Error)(nil),              // 51: orchy.v1.Error
-	(*RepeatSet)(nil),          // 52: orchy.v1.RepeatSet
-	(*RepoBinding)(nil),        // 53: orchy.v1.RepoBinding
-	(MessageKind)(0),           // 54: orchy.v1.MessageKind
-	(ApprovalAnswer)(0),        // 55: orchy.v1.ApprovalAnswer
-	(*MemberConfig)(nil),       // 56: orchy.v1.MemberConfig
-	(*RoomSettings)(nil),       // 57: orchy.v1.RoomSettings
-	(Isolation)(0),             // 58: orchy.v1.Isolation
-	(*Money)(nil),              // 59: orchy.v1.Money
-	(Provider)(0),              // 60: orchy.v1.Provider
-	(*Event)(nil),              // 61: orchy.v1.Event
-	(OutputStream)(0),          // 62: orchy.v1.OutputStream
+	(*CaughtUp)(nil),           // 46: orchy.v1.CaughtUp
+	(*Snapshot)(nil),           // 47: orchy.v1.Snapshot
+	(*OutputChunk)(nil),        // 48: orchy.v1.OutputChunk
+	(*CommandResult)(nil),      // 49: orchy.v1.CommandResult
+	(*SearchResults)(nil),      // 50: orchy.v1.SearchResults
+	(*SearchHit)(nil),          // 51: orchy.v1.SearchHit
+	(*Error)(nil),              // 52: orchy.v1.Error
+	(*RepeatSet)(nil),          // 53: orchy.v1.RepeatSet
+	(*RepoBinding)(nil),        // 54: orchy.v1.RepoBinding
+	(MessageKind)(0),           // 55: orchy.v1.MessageKind
+	(ApprovalAnswer)(0),        // 56: orchy.v1.ApprovalAnswer
+	(*MemberConfig)(nil),       // 57: orchy.v1.MemberConfig
+	(*RoomSettings)(nil),       // 58: orchy.v1.RoomSettings
+	(Isolation)(0),             // 59: orchy.v1.Isolation
+	(*Money)(nil),              // 60: orchy.v1.Money
+	(Provider)(0),              // 61: orchy.v1.Provider
+	(*Event)(nil),              // 62: orchy.v1.Event
+	(OutputStream)(0),          // 63: orchy.v1.OutputStream
 }
 var file_orchy_v1_client_proto_depIdxs = []int32{
 	1,  // 0: orchy.v1.ClientFrame.subscribe:type_name -> orchy.v1.Subscribe
@@ -3807,32 +3873,33 @@ var file_orchy_v1_client_proto_depIdxs = []int32{
 	7,  // 41: orchy.v1.Command.set_repo:type_name -> orchy.v1.SetRepo
 	5,  // 42: orchy.v1.Command.set_repeat:type_name -> orchy.v1.SetRepeat
 	6,  // 43: orchy.v1.Command.remove_repeat:type_name -> orchy.v1.RemoveRepeat
-	52, // 44: orchy.v1.SetRepeat.repeat:type_name -> orchy.v1.RepeatSet
-	53, // 45: orchy.v1.SetRepo.repo:type_name -> orchy.v1.RepoBinding
-	54, // 46: orchy.v1.SendMessage.kind:type_name -> orchy.v1.MessageKind
-	55, // 47: orchy.v1.AnswerApproval.answer:type_name -> orchy.v1.ApprovalAnswer
-	56, // 48: orchy.v1.UpsertMember.config:type_name -> orchy.v1.MemberConfig
-	57, // 49: orchy.v1.UpdateRoomSettings.settings:type_name -> orchy.v1.RoomSettings
-	53, // 50: orchy.v1.CreateRoom.repo:type_name -> orchy.v1.RepoBinding
-	58, // 51: orchy.v1.CreateRoom.isolation:type_name -> orchy.v1.Isolation
-	59, // 52: orchy.v1.SetDailyCap.limit:type_name -> orchy.v1.Money
-	60, // 53: orchy.v1.SetMonthlyLimit.provider:type_name -> orchy.v1.Provider
-	59, // 54: orchy.v1.SetMonthlyLimit.limit:type_name -> orchy.v1.Money
-	60, // 55: orchy.v1.SetBalance.provider:type_name -> orchy.v1.Provider
-	59, // 56: orchy.v1.SetBalance.left:type_name -> orchy.v1.Money
-	46, // 57: orchy.v1.ServerFrame.snapshot:type_name -> orchy.v1.Snapshot
-	61, // 58: orchy.v1.ServerFrame.event:type_name -> orchy.v1.Event
-	47, // 59: orchy.v1.ServerFrame.output:type_name -> orchy.v1.OutputChunk
-	48, // 60: orchy.v1.ServerFrame.result:type_name -> orchy.v1.CommandResult
-	49, // 61: orchy.v1.ServerFrame.search_results:type_name -> orchy.v1.SearchResults
-	51, // 62: orchy.v1.ServerFrame.error:type_name -> orchy.v1.Error
-	62, // 63: orchy.v1.OutputChunk.stream:type_name -> orchy.v1.OutputStream
-	50, // 64: orchy.v1.SearchResults.hits:type_name -> orchy.v1.SearchHit
-	65, // [65:65] is the sub-list for method output_type
-	65, // [65:65] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	53, // 44: orchy.v1.SetRepeat.repeat:type_name -> orchy.v1.RepeatSet
+	54, // 45: orchy.v1.SetRepo.repo:type_name -> orchy.v1.RepoBinding
+	55, // 46: orchy.v1.SendMessage.kind:type_name -> orchy.v1.MessageKind
+	56, // 47: orchy.v1.AnswerApproval.answer:type_name -> orchy.v1.ApprovalAnswer
+	57, // 48: orchy.v1.UpsertMember.config:type_name -> orchy.v1.MemberConfig
+	58, // 49: orchy.v1.UpdateRoomSettings.settings:type_name -> orchy.v1.RoomSettings
+	54, // 50: orchy.v1.CreateRoom.repo:type_name -> orchy.v1.RepoBinding
+	59, // 51: orchy.v1.CreateRoom.isolation:type_name -> orchy.v1.Isolation
+	60, // 52: orchy.v1.SetDailyCap.limit:type_name -> orchy.v1.Money
+	61, // 53: orchy.v1.SetMonthlyLimit.provider:type_name -> orchy.v1.Provider
+	60, // 54: orchy.v1.SetMonthlyLimit.limit:type_name -> orchy.v1.Money
+	61, // 55: orchy.v1.SetBalance.provider:type_name -> orchy.v1.Provider
+	60, // 56: orchy.v1.SetBalance.left:type_name -> orchy.v1.Money
+	47, // 57: orchy.v1.ServerFrame.snapshot:type_name -> orchy.v1.Snapshot
+	62, // 58: orchy.v1.ServerFrame.event:type_name -> orchy.v1.Event
+	48, // 59: orchy.v1.ServerFrame.output:type_name -> orchy.v1.OutputChunk
+	49, // 60: orchy.v1.ServerFrame.result:type_name -> orchy.v1.CommandResult
+	50, // 61: orchy.v1.ServerFrame.search_results:type_name -> orchy.v1.SearchResults
+	52, // 62: orchy.v1.ServerFrame.error:type_name -> orchy.v1.Error
+	46, // 63: orchy.v1.ServerFrame.caught_up:type_name -> orchy.v1.CaughtUp
+	63, // 64: orchy.v1.OutputChunk.stream:type_name -> orchy.v1.OutputStream
+	51, // 65: orchy.v1.SearchResults.hits:type_name -> orchy.v1.SearchHit
+	66, // [66:66] is the sub-list for method output_type
+	66, // [66:66] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_orchy_v1_client_proto_init() }
@@ -3897,6 +3964,7 @@ func file_orchy_v1_client_proto_init() {
 		(*ServerFrame_Result)(nil),
 		(*ServerFrame_SearchResults)(nil),
 		(*ServerFrame_Error)(nil),
+		(*ServerFrame_CaughtUp)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -3904,7 +3972,7 @@ func file_orchy_v1_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchy_v1_client_proto_rawDesc), len(file_orchy_v1_client_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   52,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { MemberState, Role, TaskState } from "../gen/orchy/v1/common_pb";
-import { command, online, rooms, switchRoom, type Action } from "../lib/conn";
+import { command, online, rooms, switchRoom } from "../lib/conn";
 import { agents, capToday, followed, goalEta, goalOver, goalTasks, nextOf, now, progressOf, runOf, setPicked, spentToday } from "../lib/derive";
 import { clock, hueOf, money, plural, roleName, stateName } from "../lib/look";
 import { looking, room, travel, type Member } from "../lib/state";
@@ -24,7 +24,7 @@ const paths = {
   crew: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.8 3.5 5.5",
   more: "M4 7h16M4 12h16M4 17h16", back: "M15 5l-7 7 7 7", down: "M6 9l6 6 6-6", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18",
   spend: "M12 3v18M16.5 7.5C16 6 14.3 5.2 12 5.2c-2.6 0-4.5 1.2-4.5 3.2 0 4.4 9.5 2.2 9.5 6.8 0 2-2 3.4-5 3.4-2.6 0-4.5-1-5-2.8", replay: "M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 8v4.5l3 2",
-  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4", pause: "M9 5v14M15 5v14", play: "M7 5l12 7-12 7z", add: "M12 5v14M5 12h14", rooms: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4", add: "M12 5v14M5 12h14", rooms: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   look: "M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16", devices: "M8 3h8v18H8zM11 18h2", edit: "M4 20h4L19 9l-4-4L4 16z", web: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16",
 };
 const Icon = (p: { n: keyof typeof paths }) => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[p.n]} /></svg>;
@@ -41,9 +41,7 @@ const segments: Partial<Record<Tab, [View, string][]>> = {
 const waitingElsewhere = () => rooms().filter((r) => r.id !== room.id && r.needs);
 const elsewhere = () => waitingElsewhere().reduce((n, r) => n + r.needs, 0);
 const here = () => rooms().find((r) => r.id === room.id)?.needs ?? 0;
-const pause = async () => { const was = room.paused, r = await command(was ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }); tell(r.ok ? `${room.name} ${was ? "carries on" : "is paused"}` : r.message); };
-const allPaused = () => rooms().every((r) => r.paused);
-const pauseAll = async () => { const was = allPaused(), r = await command({ case: was ? "resumeAll" : "pauseAll", value: {} } as Action); tell(r.ok ? (was ? "Every room carries on" : "Every room is paused") : r.message); };
+const resume = async () => { const r = await command({ case: "resumeRoom", value: {} }); tell(r.ok ? `${room.name} carries on` : r.message); };
 const director = () => agents().find((m) => m.role === Role.DIRECTOR)?.name ?? "the Director";
 
 // Opens a room on the tab you are on, or on Now from a page that was the other room's.
@@ -170,7 +168,7 @@ function Now() {
   return (
     <>
       <PhoneSetup />
-      <Show when={room.paused}><section class="pnl goalcard"><b>{room.name} is paused</b><span class="note">Nothing runs until you resume it.</span><button class="chip" onClick={pause}>Resume</button></section></Show>
+      <Show when={room.paused}><section class="pnl goalcard"><b>{room.name} is paused</b><span class="note">Nothing runs until you resume it.</span><button class="chip" onClick={resume}>Resume</button></section></Show>
       <NeedsYou />
       <Show when={elsewhere()}><button class="mrow alone" onClick={() => (other() ? enter(other()!.id) : setView("fleet"))}><span class="needsbadge">{elsewhere()}</span><span class="grow2">Waiting in {other()?.name ?? "other rooms"}</span><Icon n="right" /></button></Show>
       <GoalCard />
@@ -195,7 +193,6 @@ function More() {
         <Row n="replay" label="Replay" go={() => setView("recorder")} />
         <Row n="edit" label="Edit the crew" go={() => setView("crew")} />
         <Row n="settings" label="Room settings" go={() => setView("settings")} />
-        <Row n={room.paused ? "play" : "pause"} label={room.paused ? "Resume this room" : "Pause this room"} go={pause} />
       </section>
       <span class="lbl">Every room</span>
       <section class="rows" aria-label="Every room">
@@ -204,7 +201,6 @@ function More() {
         <Row n="look" label="Look and text size" go={openCustomize} />
         <Row n="devices" label="Phone and other devices" go={() => setView("devices")} />
         <Row n="settings" label="orchy settings" go={() => setView("app")} />
-        <Row n={allPaused() ? "play" : "pause"} label={allPaused() ? "Resume every room" : "Pause every room"} go={pauseAll} />
       </section>
     </>
   );

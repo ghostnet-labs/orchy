@@ -9,6 +9,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
+// What the harness keeps free of its window: it sums up this far before the end
+// (measured on 2026-12-21: at 67,000 of 100,000).
+const KEPT = 33_000;
+
 const ORCHYD = process.env.ORCHYD ?? "http://10.77.0.1";
 if (ORCHYD === "http://10.77.0.1") useOrchydsDNS();
 const { query } = await import(process.env.ORCHY_SDK ?? "@anthropic-ai/claude-agent-sdk");
@@ -148,7 +152,7 @@ async function harness(job, fresh = false) {
         ...(at && { resumeSessionAt: at, forkSession: true }),
         systemPrompt: { type: "preset", preset: "claude_code", append: job.systemPrompt ?? "" },
         settingSources: ["project"],
-        ...(job.compactAt && { settings: { autoCompactEnabled: true, autoCompactWindow: Number(job.compactAt) } }),
+        ...(job.compactAt && { settings: { autoCompactEnabled: true, autoCompactWindow: Number(job.compactAt) + KEPT } }),
         tools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
         mcpServers: { orchy: { type: "http", url: `${ORCHYD}/mcp` } },
         permissionMode: "default",

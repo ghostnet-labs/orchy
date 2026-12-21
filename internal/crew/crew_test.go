@@ -370,3 +370,15 @@ func TestAnAgentOrchydKeepsStoppingUnderIsPaused(t *testing.T) {
 	s.add(person, &pb.Event{Body: &pb.Event_MemberStateChanged{MemberStateChanged: &pb.MemberStateChanged{MemberId: "morgan", State: pb.MemberState_MEMBER_STATE_IDLE}}})
 	s.until("the reply once resumed", 1, said("morgan", "back"))
 }
+
+// A model that writes "no_reply" rather than calling it has nothing to say either.
+func TestNoReplyIsNeverPosted(t *testing.T) {
+	s := play(t, 5, model.Step{Reply: &model.Response{Stop: model.EndTurn, Text: "`no_reply`"}})
+	s.write("thanks")
+	s.until("the end", 1, finished)
+	for _, ev := range s.events() {
+		if ev.ActorId == "morgan" && ev.GetMessagePosted() != nil {
+			t.Errorf("it posted %q", ev.GetMessagePosted().Text)
+		}
+	}
+}

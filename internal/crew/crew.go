@@ -1049,7 +1049,8 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 			return errors.New("the reply was too long and was cut off")
 		}
 		if len(resp.ToolCalls) == 0 {
-			if text := strings.TrimSpace(resp.Text); text != "" {
+			// Some write the tool's name rather than call it.
+			if text := strings.TrimSpace(resp.Text); text != "" && strings.Trim(text, "`*.()") != noReply {
 				kind := pb.MessageKind_MESSAGE_KIND_CHAT
 				if len(why) > 0 && (strings.HasPrefix(why[0], digestDue) || strings.HasPrefix(why[0], briefDue)) {
 					kind = pb.MessageKind_MESSAGE_KIND_DIGEST
@@ -1061,7 +1062,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 
 		req.Messages = append(req.Messages, model.Message{Role: model.Assistant, Text: resp.Text, ToolCalls: resp.ToolCalls, Raw: resp.Raw})
 		var results []model.ToolResult
-		quiet := false
+		quiet, read := false, 0
 		for _, tc := range resp.ToolCalls {
 			step++
 			began := time.Now()
@@ -1077,6 +1078,12 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			// What one step reads is only counted at the next model call, so a
+			// lot at once would go far past where the agent is summed up.
+			if len(out) > shortAnswer && read+len(out) > stepMost && read > 0 {
+				out = tooMuch
+			}
+			read += len(out)
 			results = append(results, model.ToolResult{CallID: tc.ID, Content: out, IsError: err != nil})
 			ev := stepEvent(id, run, step, tc, out, began, err != nil)
 			ev.GetRunStep().ContextTokens = c.contextOf(run)
@@ -1221,6 +1228,12 @@ func compactedStep(id, run string, index int32, before, after int64) *pb.Event {
 	}
 	return &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStep{RunStep: &pb.RunStep{Index: index, Tool: "Sum up", Summary: about, Started: timestamppb.Now(), ContextTokens: after}}}
 }
+
+const (
+	stepMost    = 120_000 // characters of answers one step can bring, at least one whole
+	shortAnswer = 2_000   // never left out
+	tooMuch     = "Left out: you asked for more at once than fits. Note what you need from the rest, then ask for this again."
+)
 
 const sumUpNow = `Your context is nearly full, so this conversation is about to be replaced by what you write now. Write down what you need to carry on with this turn, and nothing else: what you were asked, what you have found out, with the names, figures and lines that matter, what you have done already and must not do twice, and what is left. Call no tool.`
 

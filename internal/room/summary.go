@@ -28,13 +28,12 @@ type Summary struct {
 	Total int    `json:"total"`
 	Queue Queue  `json:"queue"`
 
-	Cap      float64   `json:"cap"`      // dollars a day
-	Spent    float64   `json:"spent"`    // today
-	Hour     float64   `json:"hour"`     // in the last hour
-	Activity [30]int   `json:"activity"` // steps and messages in the last hour, two minutes each
-	Crew     []Agent   `json:"crew"`
-	Waiting  []Card    `json:"waiting"` // the decisions, oldest first
-	Last     time.Time `json:"last"`    // when something last happened
+	Cap     float64   `json:"cap"`    // dollars a day
+	Spent   float64   `json:"spent"`  // today
+	Hour    float64   `json:"hour"`   // in the last hour
+	Active  time.Time `json:"active"` // when someone last said or did something
+	Crew    []Agent   `json:"crew"`
+	Waiting []Card    `json:"waiting"` // the decisions, oldest first
 }
 
 // Agent is a crew member at a glance.
@@ -111,13 +110,8 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 	crew := map[string]*Agent{}
 	for _, ev := range evs {
 		at := ev.At.AsTime()
-		s.Last = at
 		s.Queue.Apply(ev)
-		did := func() {
-			if n := int(now.Sub(at) / (2 * time.Minute)); n >= 0 && n < len(s.Activity) {
-				s.Activity[len(s.Activity)-1-n]++
-			}
-		}
+		did := func() { s.Active = at }
 		switch b := ev.Body.(type) {
 		case *pb.Event_RoomCreated:
 			s.Name, s.Colour = b.RoomCreated.Name, b.RoomCreated.Colour

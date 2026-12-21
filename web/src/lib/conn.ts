@@ -2,30 +2,31 @@
 // seq, fold what arrives into the store, reconnect from where it left off,
 // switch rooms, and send commands.
 import { create, fromBinary, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
-import { createMemo, createSignal } from "solid-js";
+import { batch, createMemo, createSignal } from "solid-js";
 import {
   ClientFrameSchema, OutputChunkSchema, ServerFrameSchema, type CommandResult, type CommandSchema, type OutputChunk,
 } from "../gen/orchy/v1/client_pb";
+import type { Event } from "../gen/orchy/v1/events_pb";
 import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
 import { step } from "./steps";
-import { applyEvent, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
+import { applyEvents, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
 
 type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
 
 /** What the room tabs show about each room (from /api/rooms). */
 export type RoomSummary = { id: string; name: string; colour: string; needs: number; paused: boolean; behind: boolean; working: number; goal: string; archived: boolean;
-  open: boolean; priority: number; busy: number; done: number; total: number; cap: number; spent: number; hour: number; activity: number[];
+  open: boolean; priority: number; busy: number; done: number; total: number; cap: number; spent: number; hour: number; active: string;
   crew: { name: string; role: number; state: number }[];
   waiting: { id: string; by: string; summary: string; options: string[] | null; recommended: number; pr: boolean; at: string }[] };
 
 /** What a task of the room on screen has changed, as a diff. */
-export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(roomId)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(room.id)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
 
 /** What a run printed, for one that ended before the page was open. */
 export const output = async (run: string): Promise<OutputChunk[]> => {
-  const got: { seq: number; stream: number; data: string }[] = await fetch(`/api/output?room=${encodeURIComponent(roomId)}&run=${encodeURIComponent(run)}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  const got: { seq: number; stream: number; data: string }[] = await fetch(`/api/output?room=${encodeURIComponent(room.id)}&run=${encodeURIComponent(run)}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
   return got.map((c) => create(OutputChunkSchema, { roomId, runId: run, seq: BigInt(c.seq), stream: c.stream, data: Uint8Array.from(atob(c.data), (x) => x.charCodeAt(0)) }));
 };
 
@@ -70,16 +71,37 @@ export function switchRoom(id: string) {
   step(() => { if (rooms().some((r) => r.id === was)) switchRoom(was); });
   if (roomId) send({ case: "unsubscribe", value: { roomId } });
   roomId = id;
-  setPicked("");
-  clearTimeout(quiet);
-  resetRoom(id);
   const url = new URL(location.href);
   url.searchParams.set("room", id);
   history.replaceState(history.state, "", url);
   subscribe();
+  // The room on screen stays until this one can be drawn whole. If that takes
+  // long enough to notice, it is cleared, so that it can't be taken for this one.
+  clearTimeout(slow);
+  slow = window.setTimeout(() => { if (room.id !== roomId) show(); }, 200);
 }
 
-const subscribe = () => roomId !== "" && send({ case: "subscribe", value: { roomId, afterSeq: newest(), includeLiveOutput: true } });
+let slow: number | undefined;
+let arriving: Event[] | null = null; // a room's past, until all of it is here
+const show = () => { setPicked(""); resetRoom(roomId); };
+
+function subscribe() {
+  if (!roomId) return;
+  clearTimeout(quiet);
+  arriving = [];
+  send({ case: "subscribe", value: { roomId, afterSeq: room.id === roomId ? newest() : 0n, includeLiveOutput: true } });
+}
+
+function arrived() {
+  clearTimeout(quiet);
+  const evs = arriving ?? [];
+  arriving = null;
+  batch(() => {
+    if (room.id !== roomId) show();
+    applyEvents(evs);
+    if (!room.loaded) markLoaded();
+  });
+}
 
 // A page can stay open for weeks while orchyd is updated under it. After a break
 // it looks whether orchyd now has another; reloading is the person's to do, since
@@ -106,12 +128,13 @@ function open(attempt: number) {
     switch (f.frame.case) {
       case "event":
         if (f.frame.value.roomId !== roomId) return; // still in flight from the room just left
-        applyEvent(f.frame.value);
-        // The replay ends when frames stop arriving for a moment; from then on
-        // new events are news (the stream marks them, notifications fire).
+        if (!arriving) { applyEvents([f.frame.value]); break; }
+        arriving.push(f.frame.value);
+        // An orchyd from before it said so has sent it all once it stops for a moment.
         clearTimeout(quiet);
-        if (!room.loaded) quiet = window.setTimeout(markLoaded, 250);
+        quiet = window.setTimeout(arrived, 250);
         break;
+      case "caughtUp": if (f.frame.value.roomId === roomId && arriving) arrived(); break;
       case "output": if (f.frame.value.roomId === roomId) applyOutput(f.frame.value); break;
       case "result": pending.get(f.frame.value.requestId)?.(f.frame.value); pending.delete(f.frame.value.requestId); break;
       case "error":
@@ -136,7 +159,7 @@ function send(frame: Frame, requestId = "") {
 }
 
 /** Sends one of the person's commands, to the room on screen unless told another. */
-export function command(action: Action, to = roomId): Promise<CommandResult> {
+export function command(action: Action, to = room.id): Promise<CommandResult> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
     pending.set(requestId, async (r) => { await refreshRooms(); resolve(r); });
@@ -172,7 +195,7 @@ export const usage = (): Promise<KeyUsage[]> => fetch("/api/usage").then((r) => 
 
 /** What a run's last model call was shown, in order. */
 export type Part = { kind: "system" | "tools" | "brief" | "said" | "result"; name: string; text: string };
-export const context = (run: string): Promise<Part[]> => fetch(`/api/context?room=${encodeURIComponent(roomId)}&run=${encodeURIComponent(run)}`).then((r) => r.json()).catch(() => []);
+export const context = (run: string): Promise<Part[]> => fetch(`/api/context?room=${encodeURIComponent(room.id)}&run=${encodeURIComponent(run)}`).then((r) => r.json()).catch(() => []);
 
 /** What every room together may spend in a day (0 for no cap), and has today. */
 export const cap = (): Promise<{ limit: number; today: number; spent: number }> => fetch("/api/cap").then((r) => r.json());

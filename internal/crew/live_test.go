@@ -174,3 +174,51 @@ func TestLiveSorting(t *testing.T) {
 		})
 	}
 }
+
+// A turn that has grown too long is summed up by the agent itself, and it goes
+// on from that without losing what it found or doing it twice.
+func TestLiveCompaction(t *testing.T) {
+	provider, _ := liveProvider(t)
+	p, err := provider(pb.Provider_PROVIDER_ANTHROPIC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := play(t, 1)
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: "which of our four kilns should we retire? read all four reports first, and tell me in one line"}}})
+	c, st := New(s.r, provider), fold(s.events())
+	me := st.members["morgan"]
+	first := brief(st, me, []string{"The person wrote: which of our four kilns should we retire? read all four reports first, and tell me in one line"}, time.Now())
+	sys, err := system(st, pb.Role_ROLE_DIRECTOR, false, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &model.Request{Model: me.cfg.Model, Effort: "medium", System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput, Messages: []model.Message{{Role: model.User, Text: first}}}
+	reports := []string{"Kiln A: 14 years old, 212 firings a year, 3 faults, repairs $410", "Kiln B: 6 years old, 180 firings a year, 1 fault, repairs $95", "Kiln C: 9 years old, 41 firings a year, 11 faults, repairs $2,870"}
+	pad := strings.Repeat("\nFiring log: ramp 100 C/h to 600 C, hold 20 min, ramp 150 C/h to 1220 C, hold 15 min, cooled overnight, no remarks.", 60)
+	req.Messages[0].Text += "\n\nThe reports, as you had them read out to you one at a time:"
+	for i, r := range reports {
+		req.Messages = append(req.Messages, model.Message{Role: model.User, Text: "Report " + strconv.Itoa(i+1) + " of 4. " + r + pad})
+	}
+	done, err := c.compact(t.Context(), "run", pb.Provider_PROVIDER_ANTHROPIC, p, req, first)
+	if err != nil || !done || len(req.Messages) != 1 {
+		t.Fatalf("not summed up: %v %v", done, err)
+	}
+	got := req.Messages[0].Text
+	t.Logf("it goes on from:\n%s", got[len(first):])
+	for _, want := range []string{"41", "2,870", "212", "180"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s was lost", want)
+		}
+	}
+	req.Messages[0].Text += "\n\nReport 4 of 4. Kiln D: 3 years old, 95 firings a year, 0 faults, repairs $0. That was the last one: answer the person now, in plain text."
+	req.Tools = nil
+	resp, err := c.complete(t.Context(), pb.Provider_PROVIDER_ANTHROPIC, p, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("then: %s", resp.Text)
+	if !strings.Contains(resp.Text, "C") {
+		t.Error("it answered without what it had read")
+	}
+}

@@ -102,6 +102,9 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 	if ev.GetSeq() != 1 || ev.ActorId != Person || ev.GetMessagePosted().GetMentions()[0] != "kai" {
 		t.Fatalf("replayed: %v", ev)
 	}
+	if f := b.next(); f.GetCaughtUp().GetRoomId() != "demo" {
+		t.Fatalf("it wasn't told that this is all of the past: %v", f)
+	}
 	a.send(say("second"))
 	if ev := b.next().GetEvent(); ev.GetSeq() != 2 || ev.GetMessagePosted().GetText() != "second" {
 		t.Fatalf("live: %v", ev)
