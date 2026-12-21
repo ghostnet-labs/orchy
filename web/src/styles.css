@@ -402,7 +402,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .fgoal .segs { width: auto; flex: 1; min-width: 30px; }
 .fago { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; }
 .fhint { margin: 2px 0 0; }
-.fhead { padding: 12px 0 4px; border: 0; font-size: 11.5px; color: var(--muted); } .fhead + .froom { border-top: 0; } .fhead .num { text-align: right; }
+.fhead { padding: 12px 0 4px; border: 0; font-size: 11.5px; color: var(--muted); } .fhead + .froom { border-top: 0; } .fhead .num { display: block; text-align: right; }
 .fpause { justify-self: end; min-width: 72px; text-align: center; }
 .fcrew { display: flex; gap: 3px; }
 .fspend, .fstate { font-size: 12.5px; text-align: right; }
