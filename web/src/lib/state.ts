@@ -309,7 +309,7 @@ function fold(r: Room, ev: Event) {
       case "statusPosted": {
         const s = b.value, eta = s.eta ? timestampMs(s.eta) : 0;
         r.status[ev.actorId] = { at, done: s.done, doing: s.doing, next: s.next, onTrack: s.onTrack, eta, why: s.behindWhy, task: ev.taskId };
-        const parts = [s.done && `Done ${s.done}`, s.doing && `doing ${s.doing}`, s.next && `next ${s.next}`].filter(Boolean).join(" · ");
+        const parts = [s.done && `Done: ${s.done}`, s.doing && `Now: ${s.doing}`, s.next && `Next: ${s.next}`].filter(Boolean).join(" · ");
         row(r, ev, "STATUS", `${parts}. ${s.onTrack ? "On track" : `Behind: ${s.behindWhy}`}${eta ? `, ETA ${hhmm(eta)}` : ""}.`, { status: { ...r.status[ev.actorId] } });
         break;
       }

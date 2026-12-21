@@ -2,7 +2,7 @@ import { For, Show, createSignal } from "solid-js";
 import { MemberState, MessageKind, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { agents, capToday, costOf, goalTasks, leads, now, progressOf, runOf, runsToday, spentToday, tokensOf, waiting } from "../lib/derive";
-import { clock, dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
+import { clock, dayOf, dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
 import { room, type Member, type Task } from "../lib/state";
 import { setOpen } from "./Detail";
 import { NeedsYou } from "./Right";
@@ -39,6 +39,9 @@ export default function Desks() {
   );
 }
 
+// An entry on one line: no markdown, and a list's items apart.
+const plain = (t: string) => t.replace(/\n\s*[-*•]\s+/g, " • ").replace(/[*`]/g, "");
+
 function Desk(p: { m: Member }) {
   const m = () => p.m, run = () => runOf(m().id), st = () => room.status[m().id];
   const helpers = () => agents().filter((x) => x.parent === m().id);
@@ -68,9 +71,9 @@ function Desk(p: { m: Member }) {
       <div class="nowon">
         <span class="lbl">Now</span>
         <h3><Show when={task()} fallback={asks()?.summary ?? (run() ? "Taking a turn" : "Nothing in hand")}><button class="opens" onClick={() => setOpen({ task: task()!.id })}>{task()!.id} {task()!.title}</button></Show></h3>
-        <span class="bar"><span class={run() ? "run" : ""} style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": prog().over ? "var(--amber)" : hueOf(m()) }} /></span>
+        <Show when={run() && prog().p}><span class="bar"><span class="run" style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": prog().over ? "var(--amber)" : hueOf(m()) }} /></span></Show>
         <div class="m ends"><span>{run() ? `${dur(now() - run()!.start)}${task()?.estMin ? ` of ${task()!.estMin} min` : ""}` : since() ? `idle ${dur(now() - since())}` : ""}</span>
-          <span classList={{ late: !!task()?.behindMin }}>{task()?.behindMin ? `${task()!.behindMin} min behind` : run() && st()?.eta ? `ready ${clock(st()!.eta)}` : ""}</span></div>
+          <span classList={{ late: !!task()?.behindMin }}>{task()?.behindMin ? `${task()!.behindMin} min behind` : run() && st()?.eta ? `${st()!.eta > now() ? "ready" : "was due"} ${clock(st()!.eta)}` : ""}</span></div>
         <Show when={st()?.doing && run() && !task()?.title.includes(st()!.doing.replace(/^T-\d+ /, ""))}><p>{st()!.doing}</p></Show>
       </div>
       <Show when={helpers().length}>
@@ -81,9 +84,10 @@ function Desk(p: { m: Member }) {
       </Show>
       <div class="log">
         <span class="lbl">Log</span>
-        <For each={log()} fallback={<p class="dim">Nothing yet.</p>}>{(r) => (
-          <div><span class="m">{clock(r.at)}</span><Show when={r.task} fallback={<span class="clamp">{r.text.replace(/[*`]/g, "")}</span>}><button class="opens clamp" onClick={() => setOpen({ task: r.task! })}>{r.lead ? `${r.lead[0].toUpperCase()}${r.lead.slice(1)}. ${r.about ?? ""}` : r.text.replace(/[*`]/g, "")}</button></Show></div>
-        )}</For>
+        <For each={log()} fallback={<p class="dim">Nothing yet.</p>}>{(r, i) => (<>
+          <Show when={dayOf(r.at) !== (i() ? dayOf(log()[i() - 1].at) : "Today")}><span class="lbl">{dayOf(r.at)}</span></Show>
+          <div><span class="m">{clock(r.at)}</span><Show when={r.task} fallback={<span class="clamp">{plain(r.text)}</span>}><button class="opens clamp" onClick={() => setOpen({ task: r.task! })}>{r.lead ? `${r.lead[0].toUpperCase()}${r.lead.slice(1)}. ${r.about ?? ""}` : plain(r.text)}</button></Show></div>
+        </>)}</For>
       </div>
       <dl class="tallies"><div><dt class="lbl">Runs</dt><dd class="m">{runs().length}</dd></div><div><dt class="lbl">Tokens</dt><dd class="m">{tokens(tokensOf(runs()))}</dd></div><div><dt class="lbl">Today</dt><dd class="m">{money(costOf(runs()))}</dd></div></dl>
       <div class="next"><span class="lbl">Next</span><p>{(run() && st()?.next) || "Nothing planned"}</p></div>

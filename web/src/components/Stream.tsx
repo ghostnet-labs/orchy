@@ -4,7 +4,7 @@ import { command } from "../lib/conn";
 import { pinBottom } from "../lib/pin";
 import { agents, runOf } from "../lib/derive";
 import { setOpen } from "./Detail";
-import { clock, hueOf } from "../lib/look";
+import { clock, dayOf, hueOf } from "../lib/look";
 import { MemberState } from "../gen/orchy/v1/common_pb";
 import { nameOf, room, type Kind, type Row } from "../lib/state";
 import { setView, setWatching, small } from "../lib/view";
@@ -121,14 +121,15 @@ export function Stream(p: { quiet?: boolean }) {
       <div class="streambox">
       <div class="stream" ref={pin.box} onScroll={pin.onScroll} aria-live="polite">
       <div ref={pin.content}>
-        <For each={rows()}>{(r) => (
+        <For each={rows()}>{(r, i) => (<>
+          <Show when={dayOf(r.at) !== (i() ? dayOf(rows()[i() - 1].at) : "Today")}><div class="day-rule"><span>{dayOf(r.at)}</span></div></Show>
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
             <span class="k m" data-kind={r.kind} style={{ color: kindColour[r.kind] }}>{r.kind}</span>
             <Show when={small()}><Face id={r.actor} /></Show>
             <Entry r={r} />
           </div>
-        )}</For>
+        </>)}</For>
         <For each={thinking()}>{(m) => (
           <div class="srow">
             <span class="t m">now</span><span class="k m" style={{ color: hueOf(m) }}>{runOf(m.id)?.writing ? "WRITING" : "TYPING"}</span>

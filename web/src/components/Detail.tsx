@@ -2,7 +2,7 @@ import { For, Show, createEffect, createResource, createSignal, onCleanup, onMou
 import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
-import { clock, dur, hueOf, money, shortModel, tokens } from "../lib/look";
+import { clock, dur, hueOf, money, shortModel, tokens, took } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { setWatching, small } from "../lib/view";
 import { Entry, Said, focusComposer } from "./Stream";
@@ -110,7 +110,7 @@ function RunDetail(p: { r: Run }) {
       <section><span class="lbl">What it did</span>
         <ol class="steps">
           <For each={p.r.steps} fallback={<li class="dim">It answered without using a tool.</li>}>{(s) => (
-            <li classList={{ failed: s.failed }}><span class="m t">{clock(s.at, true)}</span><span class="m tool">{s.tool}</span><span class="what">{s.summary}</span><span class="m"><Show when={canFork(p.r)}><button class="here" aria-pressed={fromStep() === s.index} title="Go back to just after this step and carry on from there" onClick={() => setFromStep(fromStep() === s.index ? 0 : s.index)}>from here</button></Show>{s.ms >= 1000 ? dur(s.ms) : `${s.ms}ms`}</span></li>
+            <li classList={{ failed: s.failed }}><span class="m t">{clock(s.at, true)}</span><span class="m tool">{s.tool}</span><span class="what">{s.summary}</span><span class="m"><Show when={canFork(p.r)}><button class="here" aria-pressed={fromStep() === s.index} title="Go back to just after this step and carry on from there" onClick={() => setFromStep(fromStep() === s.index ? 0 : s.index)}>from here</button></Show>{took(s.ms)}</span></li>
           )}</For>
         </ol>
       </section>

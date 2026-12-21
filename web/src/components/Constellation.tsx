@@ -1,8 +1,8 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { MemberState, Role, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
-import { agents, capToday, costOf, followed, goalSpent, goalTasks, leadOf, leads, now, progressOf, runOf, runsToday, spentToday, talks, tokensOf, tokensPerMin, waiting } from "../lib/derive";
-import { clock, dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
+import { agents, capToday, costOf, followed, goalEta, goalOver, goalSpent, goalTasks, leadOf, leads, now, progressOf, runOf, runsToday, spentToday, talks, tokensOf, tokensPerMin, waiting } from "../lib/derive";
+import { clock, dur, hueOf, money, plural, roleName, shortModel, stateName, tokens } from "../lib/look";
 import { looking, room, type Member } from "../lib/state";
 import { setOpen } from "./Detail";
 import { NeedsYou } from "./Right";
@@ -11,7 +11,7 @@ import { stateColour } from "./Work";
 
 const W = 1200, H = 800, HOUR = 3_600_000;
 type Lens = "flow" | "cost" | "load" | "health";
-const lenses: Record<Lens, string> = { flow: "who is talking, and how far along they are", cost: "what each has spent today", load: "how much of the last hour each has worked", health: "what went wrong today" };
+const lenses: Record<Lens, string> = { flow: "Lines: who talked in the last hour, and how often. Rings: how far along each task is.", cost: "Size: spent today. Rings: how much of a daily budget is gone.", load: "Size and rings: how much of the last hour each one worked.", health: "Green: all is well. Amber: behind. Red: stuck or failed." };
 const [lens, setLens] = createSignal<Lens>("flow");
 const [picked, setPicked] = createSignal("");
 type Spot = { x: number; y: number };
@@ -83,7 +83,6 @@ export default function Constellation() {
 
   const chosen = () => room.members[picked()] ?? room.members[followed()?.member ?? ""] ?? leads()[0];
   const done = () => goalTasks().filter((t) => t.state === TaskState.DONE).length;
-  const eta = () => Math.max(0, ...Object.values(room.status).map((s) => s.eta));
   return (
     <main class="constellation">
       <svg ref={svg} class="sky" viewBox={`${(W - H) / 2} 0 ${H} ${H}`} onPointerDown={drag} role="group" aria-label="The crew as a graph">
@@ -122,10 +121,10 @@ export default function Constellation() {
       </svg>
 
       <div class="huds left">
-        <section class="hud"><span class="lbl">{room.goal ? "Goal" : "No goal"}</span>
+        <section class="hud"><span class="lbl">{room.goal ? (goalOver() ? "Last goal" : "Goal") : "No goal"}</span>
           <Show when={room.goal}>
             <h2>{room.goal!.title}</h2>
-            <p class="m">{done()} of {goalTasks().length} tasks{eta() > now() ? ` · ready ${clock(eta())}` : ""} · {money(goalSpent())}{room.goal!.budget ? ` of ${money(room.goal!.budget)}` : ""}</p>
+            <p class="m">{done()} of {plural(goalTasks().length, "task")}{goalEta() ? ` · ${goalEta() > now() ? "ready" : "was due"} ${clock(goalEta())}` : ""} · {money(goalSpent())}{room.goal!.budget ? ` of ${money(room.goal!.budget)}` : ""}</p>
             <div class="segs2"><For each={goalTasks()}>{(t) => <button title={`${t.id} ${t.title}`} aria-label={`${t.id} ${t.title}`} style={{ background: t.behindMin > 0 && t.state !== TaskState.DONE ? "var(--amber)" : stateColour[t.state] }} onClick={() => setOpen({ task: t.id })} />}</For></div>
           </Show>
         </section>
@@ -135,7 +134,7 @@ export default function Constellation() {
       <div class="hud lensbar"><span class="lbl">Lens</span>
         <div class="m" role="radiogroup" aria-label="Lens"><For each={Object.entries(lenses)}>{([k, what]) => <button role="radio" aria-checked={lens() === k} title={what} onClick={() => setLens(k as Lens)}>{k}</button>}</For></div>
         <span class="m zoomers"><button aria-label="Zoom out" onClick={() => zoom(0.8)}>−</button><button aria-label="Fit it all" onClick={() => setAt({ x: 0, y: 0, k: 1 })}>fit</button><button aria-label="Zoom in" onClick={() => zoom(1.25)}>+</button></span>
-        <p>{lenses[lens()][0].toUpperCase() + lenses[lens()].slice(1)}</p>
+        <p>{lenses[lens()]}</p>
       </div>
 
       <div class="huds right2">

@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { Role } from "../gen/orchy/v1/common_pb";
 import { agents, now, setPicked, followed } from "../lib/derive";
-import { clock, hueOf } from "../lib/look";
+import { clock, dayOf, hueOf } from "../lib/look";
 import { play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
 import { looking, room, type Run } from "../lib/state";
 import { small } from "../lib/view";
@@ -22,9 +22,11 @@ export default function Recorder() {
   let canvas!: HTMLCanvasElement;
   const [width, setWidth] = createSignal(600);
   let hits: { x0: number; x1: number; y0: number; y1: number; id: string }[] = [];
+  const [hatched, setHatched] = createSignal(false), [empty, setEmpty] = createSignal(false);
   let end = 0; // the right edge holds still while looking back
   const names = () => (open() ? 96 : 0);
   const laneHeight = () => (open() ? LANE : 20);
+  const lastRun = () => Math.max(0, ...room.runOrder.map((id) => room.runs[id].start));
   const bounds = () => {
     const w = windows[span()][1];
     const right = looking() && end ? end : now() + w * 0.06;
@@ -58,6 +60,7 @@ export default function Recorder() {
     for (const t of ticks(t0, t1)) if (x(t) - 17 > past + 8 && x(t) + 17 < w) { g.fillText(clock(t), x(t), 10); past = x(t) + 17; }
 
     hits = [];
+    let late = false;
     const follow = followed()?.id;
     const lane: Record<string, number> = {};
     const top = L === LANE ? 6 : 3, tall = L === LANE ? 16 : 14;
@@ -76,6 +79,7 @@ export default function Recorder() {
         const c = hueOf(m);
         g.fillStyle = c + (r.end ? "2E" : "66"); g.strokeStyle = c + "88";
         g.beginPath(); g.roundRect(a, y + top, b - a, tall, 3); g.fill(); g.stroke();
+        late ||= over;
         if (over) { // hatching marks the overrun
           g.save(); g.beginPath(); g.roundRect(a, y + top, b - a, tall, 3); g.clip();
           g.strokeStyle = theme.amber + "99"; g.lineWidth = 2;
@@ -99,6 +103,7 @@ export default function Recorder() {
       g.beginPath(); g.moveTo(at, from); g.bezierCurveTo(at + out, from, at + out, to, at, to); g.stroke();
       g.beginPath(); g.arc(at, to, 2.5, 0, 7); g.fill();
     }
+    setHatched(late); setEmpty(!hits.length);
     // The now line, or where you are looking.
     const nx = Math.round(x(now())) + 0.5;
     g.strokeStyle = looking() ? theme.blue : theme.lime; g.shadowColor = g.strokeStyle; g.shadowBlur = 8; g.lineWidth = 1;
@@ -149,6 +154,8 @@ export default function Recorder() {
         </span>
       </div>
       <canvas ref={canvas} tabindex="0" onClick={click} onPointerDown={down} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift} onKeyDown={keys} role="slider" aria-label={`Time, with the runs of ${agents().map((a) => a.name).join(", ")}. Arrows look back and forward.`} aria-valuetext={looking() ? clock(looking(), true) : "now"} aria-valuenow={looking() || 0} />
+      <Show when={empty()}><p class="hintline rechint">{lastRun() ? `Nothing ran in this time. The last run was ${dayOf(lastRun())} at ${clock(lastRun())}.` : "Nothing has run yet."}</p></Show>
+      <Show when={hatched()}><p class="hintline rechint">Striped: past its estimate</p></Show>
     </section>
   );
 }

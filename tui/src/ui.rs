@@ -281,7 +281,8 @@ fn top_bar(f: &mut Frame, app: &App, area: Rect) {
         if let Some(g) = &r.goal {
             extra.push(vec![s(format!("   {}  ", g.title), HI)]);
             extra.push(goal_bar(r, 16, "█", "█"));
-            let eta = if r.goal_eta() > 0 { format!(" · eta {}", hhmm(r.goal_eta())) } else { String::new() };
+            let eta = r.goal_eta();
+            let eta = if eta > 0 { format!(" · {} {}", if eta > now { "ready" } else { "was due" }, hhmm(eta)) } else { String::new() };
             extra.push(vec![s(format!("  {}%{eta}", done_share(r)), DIM)]);
         }
         let spent = r.spent_since(midnight);

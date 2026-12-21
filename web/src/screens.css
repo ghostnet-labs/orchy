@@ -43,8 +43,8 @@ button.ticket { cursor: pointer; } button.ticket:hover { background: var(--chip)
 .sky { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 88px); cursor: grab; touch-action: none; user-select: none; } .sky:active { cursor: grabbing; }
 .sky text { text-anchor: middle; font-family: var(--sans); fill: var(--fg-3); } .sky text.m { font-family: var(--mono); font-size: 12.5px; }
 .bond { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 5; }
-.talk line { stroke: var(--line-strong); stroke-linecap: round; } .talk.faded { opacity: .35; } .talk text { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
-.talk.fresh line { stroke: var(--lime); stroke-dasharray: 7 7; animation: flow 1s linear infinite; filter: drop-shadow(0 0 5px var(--lime)); } .talk.fresh text { fill: var(--lime); }
+.talk line { stroke: var(--fg-3); stroke-opacity: .55; stroke-linecap: round; } .talk.faded { opacity: .35; } .talk text { fill: var(--fg-2); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
+.talk.fresh line { stroke: var(--lime); stroke-dasharray: 7 7; stroke-opacity: 1; animation: flow 1s linear infinite; } .talk.fresh text { fill: var(--lime); }
 @keyframes flow { from { stroke-dashoffset: 14 } to { stroke-dashoffset: 0 } }
 .node { cursor: pointer; outline: none; } .node.you { cursor: default; } .node circle { transition: r .35s ease; }
 .node .body, .node.you circle { fill: var(--panel); stroke: var(--line-strong); } .node .track2, .node .ring { fill: none; stroke-width: 4; } .node .track2 { stroke: var(--line); } .node .ring { transition: stroke-dasharray .35s ease, r .35s ease; }
@@ -57,7 +57,7 @@ button.ticket { cursor: pointer; } button.ticket:hover { background: var(--chip)
 .huds { position: absolute; top: 20px; bottom: 108px; width: 310px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; pointer-events: none; padding: 1px; } .huds > * { pointer-events: auto; flex: none; } .huds.left { left: 20px; } .huds.right2 { right: 20px; } .huds .needs { border-radius: 3px; }
 .segs2 { display: flex; gap: 3px; margin-top: 10px; } .segs2 button { flex: 1; height: 8px; border: 0; padding: 0; cursor: pointer; outline: 1px solid var(--line-strong); }
 .bigfig { font-size: 28px; margin: 6px 0 8px; } .bigfig span { font-size: 13px; color: var(--muted); }
-.lensbar { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto auto; gap: 0 12px; align-items: center; padding: 8px 12px; width: max-content; max-width: calc(100% - 700px); } .lensbar p { grid-column: 1 / -1; text-align: center; margin-top: 6px; font-size: 12px; }
+.lensbar { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; align-items: center; padding: 8px 12px; width: max-content; max-width: calc(100% - 700px); } .lensbar p { flex-basis: 100%; text-align: center; margin-top: 6px; font-size: 12px; }
 .lensbar [role="radiogroup"], .zoomers { display: flex; border: 1px solid var(--line-strong); font-size: 12px; } .lensbar button { background: none; border: 0; padding: 5px 10px; color: var(--fg-3); cursor: pointer; font-family: var(--mono); } .lensbar button[aria-checked="true"] { background: var(--lime); color: var(--on); font-weight: 600; }
 .say { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(660px, calc(100% - 32px)); padding: 2px 4px; } .say .composer { border: 0; padding: 8px 8px 6px; }
 @media (prefers-reduced-motion: reduce) { .talk.fresh line, .node.busy .halo { animation: none; } .node circle, .node .ring { transition: none; } }
@@ -65,7 +65,7 @@ button.ticket { cursor: pointer; } button.ticket:hover { background: var(--chip)
 /* ---- Narrower ---- */
 @media (max-width: 1360px) { .sky { left: 332px; width: calc(100% - 664px); overflow: visible; } }
 @media (max-width: 1180px) {
-  .huds { width: 250px; } .sky { left: 272px; width: calc(100% - 544px); } .lensbar { max-width: calc(100% - 560px); grid-template-columns: auto auto; } .lensbar .lbl, .lensbar p { display: none; }
+  .huds { width: 250px; } .sky { left: 272px; width: calc(100% - 544px); } .lensbar { max-width: calc(100% - 560px); } .lensbar .lbl { display: none; }
 }
 @media (max-width: 860px) {
   .desks { overflow-y: auto; } .floor { flex: none; flex-direction: column; overflow: visible; } .desk, .desk.wide { flex: none; border-right: 0; border-bottom: 2px solid var(--fg); overflow: visible; } .desk .qadd { position: static; } .desks > .needs { order: -1; display: flex; flex-direction: column; align-items: stretch; max-height: none; } .desks > .needs .answers, .desks > .needs .others { margin-top: 10px; align-self: stretch; } .till { min-width: 130px; }

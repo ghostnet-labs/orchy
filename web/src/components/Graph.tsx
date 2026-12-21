@@ -6,7 +6,8 @@ import { hueOf } from "../lib/look";
 const W = 300, H = 96;
 
 // Who has been talking to whom in the last hour: a line for each pair, thicker
-// the more they said. Worth its room only once there are four agents.
+// the more they said. Worth its room only once there are four agents, and
+// something was said.
 export default function Graph() {
   const spots = createMemo(() => {
     const all = agents().filter((m) => m.role !== Role.SUBAGENT);
@@ -19,7 +20,7 @@ export default function Graph() {
   const lines = createMemo(() => talks(3_600_000).filter((t) => spots()[t.a] && spots()[t.b]).map((t) => ({ a: spots()[t.a], b: spots()[t.b], count: t.count })));
   const busy = (s: MemberState) => s === MemberState.WORKING || s === MemberState.THINKING;
   return (
-    <Show when={Object.keys(spots()).length > 4}>
+    <Show when={Object.keys(spots()).length > 4 && lines().length}>
       <svg class="graph" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Who has been talking to whom in the last hour">
         <For each={lines()}>{(l) => <line x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y} stroke="var(--fg-3)" stroke-opacity=".7" stroke-width={Math.min(5, 0.8 + l.count * 0.6)}><title>{l.count} in the last hour</title></line>}</For>
         <g><circle cx={spots().you.x} cy={spots().you.y} r="10" fill="var(--fg)" /><text x={spots().you.x} y={spots().you.y + 3.5}>Y</text></g>

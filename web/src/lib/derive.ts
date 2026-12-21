@@ -1,6 +1,6 @@
 // Figures the panels share, computed from the store and the clock.
 import { createMemo, createSignal } from "solid-js";
-import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
+import { ApprovalAnswer, GoalState } from "../gen/orchy/v1/events_pb";
 import { MemberState, Role, RunKind, TaskState } from "../gen/orchy/v1/common_pb";
 import { looking, room, type Run } from "./state";
 
@@ -36,6 +36,15 @@ export const spentToday = createMemo(() => {
   const midnight = new Date(now()).setHours(0, 0, 0, 0);
   return room.runOrder.reduce((sum, id) => (room.runs[id].end >= midnight ? sum + room.runs[id].cost : sum), 0);
 });
+
+/** Whether the goal on screen is over: it stays there until the next one starts. */
+export const goalOver = () => [GoalState.FINISHED, GoalState.DROPPED].includes(room.goal?.state ?? 0) || (goalTasks().length > 0 && goalTasks().every((t) => t.state === TaskState.DONE));
+// What an agent last posted holds until the task it was about is done.
+const stands = (id: string) => { const s = room.status[id]; return s && ![TaskState.DONE, TaskState.DROPPED].includes(room.tasks[s.task]?.state ?? 0) && !goalOver() ? s : undefined; };
+/** When the goal should be ready by its agents' word, or 0. */
+export const goalEta = () => Math.max(0, ...agents().map((m) => stands(m.id)?.eta ?? 0));
+/** What an agent means to do next, if that is still ahead of it. */
+export const nextOf = (id: string) => stands(id)?.next ?? "";
 
 // Tokens per minute over the last 15 minutes of finished runs.
 export const tokensPerMin = createMemo(() => {

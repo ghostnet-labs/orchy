@@ -50,6 +50,11 @@ export const dur = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s >= 3600 ? `${Math.floor(s / 3600)}h ${pad(Math.floor(s / 60) % 60)}m` : `${Math.floor(s / 60)}m ${pad(s % 60)}s`;
 };
+/** How long one step took, where a second is long: 631ms, 4s, 3m 44s. */
+export const took = (ms: number) => (ms >= 60_000 ? dur(ms) : ms >= 1000 ? `${Math.round(ms / 1000)}s` : `${ms}ms`);
+/** The day of a time, for between two days' entries. */
+export const dayOf = (ms: number) => { const d = new Date(ms); return d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }); };
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export const money = (usd: number) => `$${usd.toFixed(2)}`;
 export const tokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 export const shortModel = (m: string) => m.replace(/^claude-/, "");

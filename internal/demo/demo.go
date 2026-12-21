@@ -272,6 +272,12 @@ func taskFor(owner, id, title string, mins int32, tokens int64, files ...string)
 		Contract: &pb.Contract{Files: files, Estimate: &pb.Estimate{Minutes: mins, Tokens: tokens}}}}}
 }
 
+// after has a task wait for others.
+func after(ev *pb.Event, tasks ...string) *pb.Event {
+	ev.GetTaskCreated().DependsOn = tasks
+	return ev
+}
+
 func taskState(actor, id string, s pb.TaskState, why string) *pb.Event {
 	return &pb.Event{ActorId: actor, TaskId: id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: id, State: s, Reason: why}}}
 }

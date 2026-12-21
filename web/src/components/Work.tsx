@@ -18,7 +18,10 @@ const clean = (p: string) => p.replace(/^\.\//, "").replace(/\/$/, "");
 const under = (a: string, b: string) => a === b || a.startsWith(b + "/");
 const shared = (a: Task, b: Task) => a.files.map(clean).filter((x) => b.files.map(clean).some((y) => under(x, y) || under(y, x)));
 
-const W = 206, H = 58, GX = 62, GY = 18;
+/** Whether any task has to do with another: with none there is nothing to draw. */
+const tied = (goal: string) => { const all = tasksOf(goal); return all.some((t, i) => t.deps.some((d) => all.some((o) => o.id === d)) || all.slice(i + 1).some((o) => shared(t, o).length)); };
+
+const W = 220, H = 68, GX = 62, GY = 18;
 
 // One goal's tasks: what waits for what, left to right, and which touch the
 // same files.
@@ -67,8 +70,8 @@ function Chain(p: { goal: string }) {
   });
   const clash = (t: Task) => all().filter((o) => o.id !== t.id && !o.deps.includes(t.id) && !t.deps.includes(o.id) && shared(t, o).length);
   return (
-    <ol class="chain"><For each={all()}>{(t) => (
-      <li classList={{ waits: t.deps.length > 0 }}>
+    <ol class="chain"><For each={all()}>{(t, i) => (
+      <li classList={{ waits: t.deps.includes(all()[i() - 1]?.id ?? "") }}>
         <section class="pnl" style={{ "border-left-color": stateColour[t.state] }}>
           <button class="opens" onClick={() => setOpen({ task: t.id })}><span class="m">{t.id}</span> {t.title}</button>
           <span class="note"><span style={{ color: stateColour[t.state] === "var(--faint)" ? undefined : stateColour[t.state] }}>{word[t.state]}{t.behindMin > 0 ? `, ${t.behindMin} min behind` : ""}</span> · {nameOf(room, t.owner)} · {money(costOf(t.id))}
@@ -96,7 +99,7 @@ export default function Work() {
       </header>
       <Show when={goal()} fallback={<p class="dim">No goal yet. Ask Morgan for something.</p>}>
         <Show when={!small()} fallback={<Chain goal={goal()!.id} />}>
-        <section class="pnl" style={{ padding: "16px" }} aria-label="Task graph"><Graph goal={goal()!.id} /></section>
+        <Show when={tied(goal()!.id)}><section class="pnl" style={{ padding: "16px" }} aria-label="Task graph"><Graph goal={goal()!.id} /></section></Show>
         <section class="pnl worktable" aria-label="Tasks">
           <table>
             <thead><tr><th>Task</th><th>State</th><th>Owner</th><th>Pull request</th><th>Files</th><th class="r">Cost</th></tr></thead>

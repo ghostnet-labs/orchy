@@ -6,7 +6,7 @@ import { now } from "../lib/derive";
 import { dur, hue, money, stateName } from "../lib/look";
 import { answerCard } from "../lib/phone";
 import KeyUsage from "./KeyUsage";
-import { home, setView } from "../lib/view";
+import { small, home, setView } from "../lib/view";
 
 // Every room at once (⌘0): how each is doing, what it costs, and every decision
 // waiting on you, answerable here.
@@ -18,10 +18,11 @@ export default function Fleet() {
   const enter = (id: string) => { switchRoom(id); setView(home()); };
   const sum = (f: (r: RoomSummary) => number) => rooms().reduce((n, r) => n + f(r), 0);
   const limit = () => all()?.today ?? 0;
+  const spent = () => all()?.spent || sum((r) => r.spent);
   const hour = () => sum((r) => r.hour);
   // When the cap is reached if the last hour goes on; only worth saying for today.
   const capAt = () => {
-    const left = limit() - (all()?.spent ?? 0), h = hour();
+    const left = limit() - (spent()), h = hour();
     if (!limit() || h <= 0) return "";
     if (left <= 0) return "reached";
     const t = now() + (left / h) * 3_600_000;
@@ -32,7 +33,7 @@ export default function Fleet() {
     { k: "Agents at work", v: String(sum((r) => r.busy)), n: `of ${sum((r) => r.crew.length)}` },
     { k: "Needs you", v: String(sum((r) => r.needs)), n: "", hot: sum((r) => r.needs) > 0 },
     { k: "Behind", v: String(rooms().filter((r) => r.behind).length), n: rooms().some((r) => r.behind) ? "past an estimate" : "all on track" },
-    { k: "Spent today", v: money(all()?.spent ?? 0), n: limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour` },
+    { k: "Spent today", v: money(spent()), n: limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour` },
   ];
   async function place(id: string, to: number) {
     const ids = rooms().map((r) => r.id);
@@ -49,12 +50,12 @@ export default function Fleet() {
       )}</For></div>
       <div class="fleetcols">
         <section class="pnl" aria-label="Rooms">
-          <div class="pnl-head"><span class="lbl">Rooms</span><span class="m hintline">drag to put first what matters most; it keeps 30% of the cap across rooms</span></div>
+          <div class="pnl-head"><span class="lbl">Rooms</span><Show when={rooms().length > 1}><span class="hintline">{small() ? "Use the arrows" : "Drag"} to put first what matters most. It keeps 30% of the cap across rooms.</span></Show></div>
           <For each={rooms()}>{(r, i) => (
             <div class="froom" classList={{ over: dragging() !== "" && dragging() !== r.id, paused: r.paused }} draggable={rooms().length > 1}
               onDragStart={() => setDragging(r.id)} onDragEnd={() => setDragging("")} onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); const id = dragging(); setDragging(""); if (id && id !== r.id) place(id, i()); }}>
-              <span class="m rank">{r.priority || "–"}</span>
+              <span class="m rank">{r.priority || (rooms().length > 1 ? "–" : "")}</span>
               <button class="fname" onClick={() => enter(r.id)}><span class="swatch" style={{ background: r.colour }} /><b>{r.name}</b>
                 <span class="dim">{r.goal || "no goal"}</span></button>
               <div class="fgoal" title={`${r.done} of ${r.total} tasks done`}>
@@ -67,10 +68,10 @@ export default function Fleet() {
               )}</For></div>
               <span class="m fspend">{money(r.spent)}<span class="dim">/{money(r.cap)}</span></span>
               <span class="m fstate" style={{ color: r.needs ? "var(--lime)" : r.behind ? "var(--amber)" : "var(--muted)" }}>{r.paused ? "paused" : r.needs ? `${r.needs} for you` : r.behind ? "behind" : r.busy ? "working" : "idle"}</span>
-              <span class="fmove">
+              <Show when={rooms().length > 1}><span class="fmove">
                 <button aria-label={`Move ${r.name} up`} disabled={i() === 0} onClick={() => place(r.id, i() - 1)}>↑</button>
                 <button aria-label={`Move ${r.name} down`} disabled={i() === rooms().length - 1} onClick={() => place(r.id, i() + 1)}>↓</button>
-              </span>
+              </span></Show>
             </div>
           )}</For>
         </section>

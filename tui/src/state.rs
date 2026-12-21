@@ -422,10 +422,10 @@ impl Room {
             Body::StatusPosted(s) => {
                 let eta = s.eta.as_ref().map_or(0, millis);
                 self.eta.insert(actor.clone(), eta);
-                let parts = [("Done", &s.done), ("doing", &s.doing), ("next", &s.next)]
+                let parts = [("Done", &s.done), ("Now", &s.doing), ("Next", &s.next)]
                     .iter()
                     .filter(|(_, v)| !v.is_empty())
-                    .map(|(k, v)| format!("{k} {v}"))
+                    .map(|(k, v)| format!("{k}: {v}"))
                     .collect::<Vec<_>>()
                     .join(" · ");
                 let track = if s.on_track { "On track".into() } else { format!("Behind: {}", s.behind_why) };
@@ -656,7 +656,11 @@ impl Room {
         self.tasks.values().filter(|t| t.state != TaskState::Done && t.state != TaskState::Dropped).map(|t| t.behind_min).max().unwrap_or(0)
     }
 
+    /// When the goal should be ready, or 0 once its tasks are done.
     pub fn goal_eta(&self) -> i64 {
+        if self.goal_tasks().iter().all(|(_, t)| t.state == TaskState::Done) {
+            return 0;
+        }
         self.eta.values().copied().max().unwrap_or(0)
     }
 

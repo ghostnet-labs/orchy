@@ -125,7 +125,7 @@ fn tokens(f: &mut Frame, app: &App, area: Rect) {
     let inner = pane(f, area, vec![b("tokens by key", HI), s(" · last 15 min · split by room", DIM)], false);
     let since = app.now() - 900_000;
     let w = (inner.width as usize).saturating_sub(30).clamp(10, 60);
-    let rows = [(Provider::Anthropic, "anthropic"), (Provider::Openai, "openai")].map(|(p, name)| {
+    let keys = [(Provider::Anthropic, "anthropic"), (Provider::Openai, "openai")].map(|(p, name)| {
         let used: Vec<(u32, i64)> = app
             .rooms
             .iter()
@@ -136,17 +136,19 @@ fn tokens(f: &mut Frame, app: &App, area: Rect) {
                 )
             })
             .collect();
-        let total: i64 = used.iter().map(|u| u.1).sum();
+        (name, used.iter().map(|u| u.1).sum::<i64>(), used)
+    });
+    // The busier key fills its bar, and the other is to the same scale.
+    let most = keys.iter().map(|k| k.1).max().unwrap_or(0).max(1);
+    let rows = keys.map(|(name, total, used)| {
         let mut l = vec![s(fit(name, 11), FG)];
         let mut left = w;
-        if total > 0 {
-            for (rgb, n) in used {
-                let k = ((n as f64 / total as f64 * w as f64).round() as usize).min(left);
-                left -= k;
-                l.push(s("█".repeat(k), rgb));
-            }
+        for (rgb, n) in used {
+            let k = ((n as f64 / most as f64 * w as f64).round() as usize).min(left);
+            left -= k;
+            l.push(s("█".repeat(k), rgb));
         }
-        l.push(s("░".repeat(if total > 0 { 0 } else { left }), LINE));
+        l.push(s("░".repeat(left), LINE));
         l.push(s(format!("  {} tok/min", count(total as f64 / 15.0)), DIM));
         Line::from(l)
     });

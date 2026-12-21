@@ -5,7 +5,7 @@ import { command, output } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
 import { followed, now, running, waiting } from "../lib/derive";
-import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
+import { dur, hueOf, money, shortModel, tokens, took } from "../lib/look";
 import { applyOutput, looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { setOpen } from "./Detail";
@@ -121,7 +121,7 @@ export function LiveRun() {
             <div style={{ "font-size": "16px", "font-weight": 600, color: hueOf(member()) }}>
               <span class="roomy">{member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · </span></span><span style={{ color: "var(--fg)" }}>{task() ? `${task()!.id} ${task()!.title}` : "turn"}</span>
             </div>
-            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}{est() ? ` · estimated ${dur(est()).replace(" 00s", "")}` : ""}</div>
+            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{shortModel(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}{est() ? ` · estimated ${task()!.estMin} min` : ""}</div>
           </div>
           <div class="figures m">
             <div><div class="lbl">Elapsed</div><div>{dur(elapsed())}</div></div>
@@ -144,7 +144,7 @@ export function LiveRun() {
                 <span class="i m" style={{ color: c }}>{i}</span>
                 <span class="n" title={s.summary}>{s.tool} {s.summary}</span>
                 <div class="lane"><span class="grow" style={{ left: pos(s.at), width: `${Math.max(0.8, (s.ms / span()) * 100)}%`, background: c }} /></div>
-                <span class="m took">{s.ms >= 60_000 ? dur(s.ms) : s.ms >= 1000 ? `${Math.round(s.ms / 1000)}s` : `${s.ms}ms`}</span>
+                <span class="m took">{took(s.ms)}</span>
               </div>
             );
           }}</For>

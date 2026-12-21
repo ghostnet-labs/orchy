@@ -1,7 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
 import { command, online } from "../lib/conn";
-import { capToday, goalTasks, now, spentToday } from "../lib/derive";
+import { capToday, goalEta, goalTasks, now, spentToday } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { setView } from "../lib/view";
 import { looking, room } from "../lib/state";
@@ -16,7 +16,6 @@ const segColour: Record<number, string> = {
 export default function Header() {
   const done = createMemo(() => goalTasks().filter((t) => t.state === TaskState.DONE).length);
   const pct = () => (goalTasks().length ? Math.round((100 * done()) / goalTasks().length) : 0);
-  const eta = createMemo(() => Math.max(0, ...Object.values(room.status).map((s) => s.eta)));
   const cap = () => capToday() / 1e6;
   const capPct = () => (cap() ? Math.min(100, (100 * spentToday()) / cap()) : 0);
 
@@ -45,7 +44,7 @@ export default function Header() {
               </span>
             )}</For>
           </div>
-          <span class="m" style={{ "font-size": "12.5px", color: "var(--fg-3)" }}>{pct()}%{eta() ? ` · ETA ${clock(eta())}` : ""}</span>
+          <span class="m" style={{ "font-size": "12.5px", color: "var(--fg-3)" }}>{pct()}%{goalEta() ? ` · ${goalEta() > now() ? "ready" : "was due"} ${clock(goalEta())}` : ""}</span>
         </div>
       </Show>
       <button class="meters" onClick={() => setView("costs")} title="Spend and models">

@@ -71,8 +71,8 @@ var inkwell = Scenario{
 			[]*pb.Event{
 				task("T-12", "install command", 25, 220_000, "inkwell/cli.py"),
 				task("T-13", "--help text", 10, 60_000, "inkwell/cli.py"),
-				task("T-14", "launchd plist", 30, 300_000, "inkwell/launchd.py", "tests/test_install.py"),
-				task("T-15", "uninstall", 20, 180_000, "inkwell/launchd.py"),
+				after(task("T-14", "launchd plist", 30, 300_000, "inkwell/launchd.py", "tests/test_install.py"), "T-12"),
+				after(task("T-15", "uninstall", 20, 180_000, "inkwell/launchd.py"), "T-14"),
 				decided("d1", "Install as a per-user LaunchAgent, not a system daemon", "no sudo, and it runs only while you are logged in"),
 				chat(morgan, "Started. Expect it in about 95 minutes, for about $4.10."),
 				taskState(kai, "T-12", pb.TaskState_TASK_STATE_DONE, "41/41 tests pass"),
@@ -180,8 +180,8 @@ var atlas = Scenario{
 			[]*pb.Event{
 				taskFor(quinn, "T-1", "migration plan", 20, 120_000, "docs/settings-store.md"),
 				task("T-2", "SQLite schema", 25, 200_000, "store/schema.sql", "store/store.go"),
-				task("T-3", "copy settings across", 40, 380_000, "store/migrate.go", "store/migrate_test.go"),
-				task("T-4", "remove the JSON store", 20, 160_000, "settings/json.go"),
+				after(task("T-3", "copy settings across", 40, 380_000, "store/migrate.go", "store/migrate_test.go"), "T-2"),
+				after(task("T-4", "remove the JSON store", 20, 160_000, "settings/json.go"), "T-3"),
 				decided("d1", "One SQLite file per profile, WAL mode", "matches how atlas already keeps one folder per profile"),
 				taskState(quinn, "T-1", pb.TaskState_TASK_STATE_DONE, "plan written"),
 				taskState(rowan, "T-2", pb.TaskState_TASK_STATE_DONE, "schema reviewed, 18/18 tests"),

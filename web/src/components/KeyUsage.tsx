@@ -47,7 +47,7 @@ export default function KeyUsage() {
       </div>
       <For each={keyUsage().filter((u) => u.installed)} fallback={<p class="hintline" style={{ margin: 0 }}>No API keys installed yet.</p>}>{(u) => {
         const parts = (): [string, number][] => u.report
-          ? [...u.report.keys.map((k): [string, number] => [k.name, k.spent]), ...(u.report.live > 0.005 ? [["orchy since", u.report.live] as [string, number]] : [])]
+          ? [...u.report.keys.map((k): [string, number] => [k.name, k.spent]), ...(u.report.live > 0.005 ? [["orchy since then", u.report.live] as [string, number]] : [])]
           : [["orchy", u.spent], ...(u.checked && u.elsewhere > 0.005 ? [["elsewhere", u.elsewhere] as [string, number]] : [])];
         const known = () => !!u.report || !!u.checked; // whether what is left can be said
         const used = () => (u.report ? u.report.total + u.report.live : u.spent + u.elsewhere), left = () => u.limit - used();
@@ -64,7 +64,8 @@ export default function KeyUsage() {
             </div>
             <Show when={u.limit}><span class="bar shared"><For each={parts()}>{([name, usd], i) => <span classList={{ other: i() > 0 }} style={{ width: width(usd), background: i() ? undefined : colour(), opacity: i() > 1 ? 0.6 : 1 }} title={`${name}: ${money(usd)}`} />}</For></span></Show>
             <div class="usage-row m dim">
-              <span>{known() || !u.limit ? parts().map(([name, usd]) => `${name} ${money(usd)}`).join(" · ") : "what else used the account isn't in this"}</span>
+              <span class="keyed"><Show when={known() || !u.limit} fallback="what else used the account isn't in this">
+                <For each={parts()}>{([name, usd], i) => <span><Show when={u.limit}><i style={{ background: i() ? "var(--muted)" : colour(), opacity: i() > 1 ? 0.6 : 1 }} /></Show>{name} {money(usd)}</span>}</For></Show></span>
               <span title={`Resets ${when(u.resets)}, your time`}>resets in {until(Date.parse(u.resets) - now())}</span>
             </div>
             <Show when={u.problem}><p class="hintline" role="alert" style={{ margin: 0, color: "var(--amber)" }}>{u.problem}.</p></Show>

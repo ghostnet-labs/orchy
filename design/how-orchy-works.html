@@ -13,7 +13,7 @@
 --line:light-dark(#DAD5C8,#1E2228);--strong:light-dark(#C9C3B3,#2C3139);
 --ink:light-dark(#1A1915,#E6E8EB);--ink2:light-dark(#33312A,#C9CED6);--ink3:light-dark(#4E4A40,#9BA1AB);
 --acc:light-dark(#2447D6,#D4FF3F);--on:light-dark(#fff,#0A0B0D);
---you:light-dark(#A65300,#FFB224);--mor:light-dark(#6A43D6,#B79CFF);--kai:light-dark(#2B7A3B,#4CE0B3);--row:light-dark(#B8255A,#FF5C8A);--qui:light-dark(#0B6E80,#5CC8FF);
+--you:light-dark(#A65300,#FFB224);--mor:light-dark(#6A43D6,#B79CFF);--kai:light-dark(#2B7A3B,#4CE0B3);--row:light-dark(#B8255A,#FF5C8A);--qui:light-dark(#C4480C,#FF8A4C);
 --sans:"Geist",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -49,7 +49,7 @@ nav b{flex:none;color:var(--ink);padding:8px 12px 8px 0;font-weight:600;display:
 @media(max-width:900px){.flow{grid-template-columns:1fr}}
 .stage{padding:16px}
 .stage svg{width:100%;height:auto;display:block;min-width:560px}
-.stage .wrapx{margin-inline:-4px}
+.stage .wrapx{margin-inline:-4px} .stage .wrapx svg{min-width:600px}
 .st{opacity:.35;transition:opacity .35s}
 .st.on,.st.done{opacity:1}
 .st.on .ring{stroke-width:4}
@@ -155,7 +155,7 @@ footer.band{padding-block:28px;color:var(--ink3);font-size:14px;border-top:1px s
       <div class="facts"><span>Runs while the app is closed</span><span>Every step and dollar shown</span><span>Pull requests only on your approval</span></div>
     </div>
     <figure class="shot">
-      <img src="room.png" width="2160" height="1350" alt="An orchy room: crew progress, tasks, queue and spend on the left; a timeline of the crew and the room's conversation in the middle; on the right, a card asking to open a pull request, and the Engineer's live run.">
+      <img src="room.png" width="2160" height="1350" alt="An orchy room: crew progress, tasks and the Queue on the left; a timeline of the crew and the room's conversation in the middle; on the right, a card asking to open a pull request, and the Engineer's live run.">
       <figcaption>A room in the middle of a goal. The Director waits on you to approve a pull request while the Engineer starts the next task.</figcaption>
     </figure>
   </div>
@@ -167,10 +167,10 @@ footer.band{padding-block:28px;color:var(--ink3);font-size:14px;border-top:1px s
     <p>Take a small goal: add a <code>--json</code> option to a project's <code>export</code> command. Step through what happens, or press Play. The names are the default crew's; you can rename them.</p>
     <div class="flow">
       <div class="panel stage">
-        <div class="wrapx"><svg viewBox="0 0 940 300" role="img" aria-label="The path of a goal: you, Morgan the Director, then Kai and Rowan inside the room's virtual machine, then a card for you, then GitHub.">
+        <div class="wrapx"><svg viewBox="22 44 918 242" role="img" aria-label="The path of a goal: you, Morgan the Director, then Kai and Rowan inside the room's virtual machine, then a card for you, then GitHub.">
           <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
           <rect x="318" y="58" width="334" height="186" rx="18" fill="var(--deep)" stroke="var(--strong)" stroke-dasharray="6 6"/>
-          <text x="334" y="84" font-size="14" fill="var(--ink3)">Room's virtual machine</text>
+          <text x="334" y="80" font-size="14" fill="var(--ink3)">Room's virtual machine</text>
           <text x="485" y="272" font-size="12.5" fill="var(--ink3)" text-anchor="middle">its own branch · no keys · your Mac out of reach</text>
           <g style="color:var(--ink3)">
             <path id="l1" class="lk" d="M112 150H178" marker-end="url(#ah)"/>
@@ -183,8 +183,8 @@ footer.band{padding-block:28px;color:var(--ink3);font-size:14px;border-top:1px s
           <text x="485" y="234" font-size="12" fill="var(--ink3)" text-anchor="middle" id="sendback" opacity="0">or sent back, with evidence</text>
           <g id="s0" class="st"><circle class="ring" cx="70" cy="150" r="40" fill="var(--panel)" stroke="var(--you)" stroke-width="2.5"/><text x="70" y="157" text-anchor="middle" font-size="18" font-weight="600" fill="var(--you)">You</text><text x="70" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">a goal</text></g>
           <g id="s1" class="st"><circle class="ring" cx="220" cy="150" r="40" fill="var(--panel)" stroke="var(--mor)" stroke-width="2.5"/><text x="220" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--mor)">M</text><text x="220" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">Morgan plans</text></g>
-          <g id="s2" class="st"><circle class="ring" cx="405" cy="150" r="40" fill="var(--panel)" stroke="var(--kai)" stroke-width="2.5"/><text x="405" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--kai)">K</text><text x="405" y="114" text-anchor="middle" font-size="13" fill="var(--ink3)">Kai builds</text></g>
-          <g id="s3" class="st"><circle class="ring" cx="564" cy="150" r="40" fill="var(--panel)" stroke="var(--row)" stroke-width="2.5"/><text x="564" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--row)">R</text><text x="564" y="114" text-anchor="middle" font-size="13" fill="var(--ink3)">Rowan reviews</text></g>
+          <g id="s2" class="st"><circle class="ring" cx="405" cy="150" r="40" fill="var(--panel)" stroke="var(--kai)" stroke-width="2.5"/><text x="405" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--kai)">K</text><text x="405" y="103" text-anchor="middle" font-size="13" fill="var(--ink3)">Kai builds</text></g>
+          <g id="s3" class="st"><circle class="ring" cx="564" cy="150" r="40" fill="var(--panel)" stroke="var(--row)" stroke-width="2.5"/><text x="564" y="158" text-anchor="middle" font-size="22" font-weight="600" fill="var(--row)">R</text><text x="564" y="103" text-anchor="middle" font-size="13" fill="var(--ink3)">Rowan reviews</text></g>
           <g id="s4" class="st"><rect class="ring" x="712" y="112" width="80" height="76" rx="12" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.5"/><text x="752" y="146" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Needs</text><text x="752" y="164" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">you</text><text x="752" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">a card</text></g>
           <g id="s5" class="st"><circle class="ring" cx="892" cy="150" r="40" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/><path d="M892 128a22 22 0 0 0-7 42.9c1.1.2 1.5-.5 1.5-1v-3.8c-6.1 1.3-7.4-2.6-7.4-2.6-1-2.5-2.4-3.2-2.4-3.2-2-1.4.2-1.3.2-1.3 2.2.1 3.4 2.3 3.4 2.3 2 3.4 5.2 2.4 6.5 1.8.2-1.4.8-2.4 1.4-3-4.9-.5-10-2.4-10-10.8 0-2.4.9-4.4 2.3-5.9-.2-.6-1-2.8.2-5.8 0 0 1.8-.6 6 2.2a20.7 20.7 0 0 1 11 0c4.2-2.8 6-2.2 6-2.2 1.2 3 .4 5.2.2 5.8 1.4 1.5 2.3 3.5 2.3 5.9 0 8.4-5.1 10.3-10 10.8.8.7 1.5 2 1.5 4.1v6c0 .6.4 1.3 1.5 1A22 22 0 0 0 892 128z" fill="var(--ink)"/><text x="892" y="214" text-anchor="middle" font-size="13" fill="var(--ink3)">GitHub</text></g>
         </svg></div>

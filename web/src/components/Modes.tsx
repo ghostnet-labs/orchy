@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, capToday, goalSpent, goalTasks, now, progressOf, runOf, spentToday, tokensPerMin } from "../lib/derive";
-import { dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
+import { agents, capToday, goalSpent, goalTasks, nextOf, now, progressOf, runOf, spentToday } from "../lib/derive";
+import { dur, hueOf, money, plural, roleName, shortModel, stateName } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
 import { NeedsYou } from "./Right";
@@ -35,18 +35,18 @@ export function Cockpit() {
         <Gauge label="Spent today" value={money(spentToday())} of={`of ${money(cap())}`} share={cap() ? spentToday() / cap() : 0} colour={warn(cap() ? spentToday() / cap() : 0)} />
         <Gauge label="Goal's budget" value={money(goalSpent())} of={room.goal?.budget ? `of ${money(room.goal.budget)}` : "no budget"} share={room.goal?.budget ? goalSpent() / room.goal.budget : 0} colour={warn(room.goal?.budget ? goalSpent() / room.goal.budget : 0)} />
         <Gauge label="At work" value={String(busy())} of={`of ${agents().length}`} share={agents().length ? busy() / agents().length : 0} colour="var(--blue)" />
-        <Gauge label="Tokens a minute" value={tokens(Math.round(tokensPerMin()))} of={behind() ? `${behind()} behind` : "on track"} share={Math.min(1, tokensPerMin() / 20_000)} colour="var(--violet)" />
+        <Gauge label="Behind" value={String(behind())} of={`of ${plural(goalTasks().length, "task")}`} share={goalTasks().length ? behind() / goalTasks().length : 0} colour="var(--amber)" />
       </div>
       <div class="crewcards">
         <For each={agents()}>{(m) => {
-          const run = () => runOf(m.id), task = () => room.tasks[run()?.task ?? ""], st = () => room.status[m.id];
+          const run = () => runOf(m.id), task = () => room.tasks[run()?.task ?? ""];
           return (
             <section class="pnl crewcard" style={{ "border-top-color": hueOf(m) }} aria-label={m.name}>
               <header><span class={`tile big ${run() ? "breathe" : ""}`} style={{ background: hueOf(m) }}>{m.name[0]}</span>
                 <div><b>{m.name}</b><span class="m">{roleName[m.role]} · {shortModel(m.model)}</span></div><span class="m state">{stateName[m.state]}</span></header>
-              <p>{task() ? `${task()!.id} ${task()!.title}` : run() ? "Taking a turn" : st()?.next ? `Next: ${st()!.next}` : "Free"}</p>
-              <span class="bar"><span class={run() ? "run" : ""} style={{ width: `${Math.round(progressOf(m.id).p * 100)}%`, "background-color": progressOf(m.id).over ? "var(--amber)" : hueOf(m) }} /></span>
-              <footer class="m"><span>{run() ? dur(now() - run()!.start) : ""}</span><Show when={run()}><button class="opens" onClick={() => setOpen({ run: run()!.id })}>{run()!.steps.at(-1)?.tool ?? "started"}</button></Show></footer>
+              <p>{task() ? `${task()!.id} ${task()!.title}` : run() ? "Taking a turn" : m.state === MemberState.WAITING_ON_YOU ? "Waiting for your answer" : nextOf(m.id) ? `Next: ${nextOf(m.id)}` : "Free"}</p>
+              <Show when={run()}><span class="bar"><span class="run" style={{ width: `${Math.round(progressOf(m.id).p * 100)}%`, "background-color": progressOf(m.id).over ? "var(--amber)" : hueOf(m) }} /></span>
+              <footer class="m"><span>{dur(now() - run()!.start)}</span><button class="opens" onClick={() => setOpen({ run: run()!.id })}>{run()!.steps.at(-1)?.tool ?? "started"}</button></footer></Show>
             </section>
           );
         }}</For>

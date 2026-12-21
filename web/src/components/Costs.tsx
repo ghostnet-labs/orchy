@@ -3,7 +3,7 @@ import { Provider, Role, RunKind, RunResult, TaskState } from "../gen/orchy/v1/c
 import { GoalState } from "../gen/orchy/v1/events_pb";
 import { command, models } from "../lib/conn";
 import { agents, capToday, now, spentToday, tokensPerMin } from "../lib/derive";
-import { dur, hueOf, money, shortModel, tokens } from "../lib/look";
+import { dur, hueOf, money, plural, shortModel, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { Spend } from "./Crew";
 import { configOf } from "./CrewEditor";
@@ -13,6 +13,9 @@ const DAY = 86_400_000;
 const runs = createMemo(() => room.runOrder.map((id) => room.runs[id]));
 const median = (n: number[]) => { const s = n.filter(Boolean).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const share = (rs: Run[]) => { const read = rs.reduce((n, r) => n + r.cacheRead, 0), all = read + rs.reduce((n, r) => n + r.tokensIn, 0); return all ? Math.round((100 * read) / all) : 0; };
+
+// An amount that fits over a day's bar.
+const short = (usd: number) => usd.toFixed(usd >= 100 ? 0 : usd >= 10 ? 1 : 2);
 
 // What a group of runs comes to.
 function sum(rs: Run[]) {
@@ -65,12 +68,12 @@ export default function Costs() {
     <main class="page costs">
       <header class="page-head"><div><h1>Spend and models</h1><p>{money(spentToday())} today of {money(cap())}, {money(burn())} in the last hour, {tokens(Math.round(tokensPerMin()))} tokens a minute now. {capAt()}</p></div></header>
       <div class="costgrid">
-        <Spend />
+        <div class="stack"><Spend /><KeyUsage /></div>
         <section class="pnl card" aria-label="Last 14 days">
-          <span class="lbl">Last 14 days</span>
+          <span class="lbl">Last 14 days, in dollars</span>
           <div class="days" role="img" aria-label={days().map((d) => `${new Date(d.from).toLocaleDateString()}: ${money(d.usd)}`).join(", ")}>
             <div class="capline" style={{ bottom: `calc(18px + ${(cap() / most()) * 100}% * .82)` }}><span class="m">cap {money(cap())}</span></div>
-            <For each={days()}>{(d) => <div class="day" title={money(d.usd)}><span class="m amount">{d.usd >= 0.01 ? money(d.usd) : ""}</span><i style={{ height: `${(d.usd / most()) * 82}%` }} /><span class="m">{new Date(d.from).getDate()}</span></div>}</For>
+            <For each={days()}>{(d) => <div class="day" title={money(d.usd)}><span class="m amount">{d.usd >= 0.01 ? short(d.usd) : ""}</span><i style={{ height: `${(d.usd / most()) * 82}%` }} /><span class="m">{new Date(d.from).getDate()}</span></div>}</For>
           </div>
         </section>
         <section class="pnl card" aria-label="Goals">
@@ -79,17 +82,16 @@ export default function Costs() {
             <div class="goalcost">
               <div><b>{x.g.title}</b><span class="m">{money(x.spent)}{x.g.budget ? ` of ${money(x.g.budget)}` : ""}</span></div>
               <span class="bar"><span style={{ width: `${x.g.budget ? Math.min(100, (100 * x.spent) / x.g.budget) : 0}%`, background: x.g.budget && x.spent > x.g.budget * 0.85 ? "var(--amber)" : "var(--lime)" }} /></span>
-              <span class="m hintline">{x.done} of {x.tasks} tasks done{x.likely ? `, likely to come to ${money(x.likely)}` : ""}{x.likely && x.g.budget && x.likely > x.g.budget ? ", past its budget" : ""}</span>
+              <span class="m hintline">{x.done} of {plural(x.tasks, "task")} done{x.likely ? `, likely to come to ${money(x.likely)}` : ""}{x.likely && x.g.budget && x.likely > x.g.budget ? ", past its budget" : ""}</span>
             </div>
           )}</For>
         </section>
-        <KeyUsage />
       </div>
       <section class="pnl worktable" aria-label="Models">
         <table>
-          <thead><tr><th>Agent</th><th>Model</th><th class="r">Turns</th><th class="r">Half answer within</th><th class="r">Tokens</th><th class="r">From cache</th><th class="r">Refused</th><th class="r">Failed</th><th class="r">Per run</th><th class="r">Cost</th></tr></thead>
+          <thead><tr><th>Agent</th><th>Model</th><th class="r">Runs</th><th class="r">Usual answer time</th><th class="r">Tokens</th><th class="r">From cache</th><th class="r">Refused</th><th class="r">Failed</th><th class="r">Per run</th><th class="r">Cost</th></tr></thead>
           <tbody><For each={byModel()}>{({ m, rows }) => <For each={rows}>{(r, i) => (
-            <tr classList={{ past: !r.now }}>
+            <tr classList={{ past: !r.now, none: !r.n }}>
               <td style={{ color: hueOf(m) }}>{i() === 0 ? nameOf(room, m.id) : ""}</td>
               <td><Show when={r.now} fallback={<span class="m">{shortModel(r.model)} <span class="dim">before</span></span>}>
                 <select class="m" aria-label={`${m.name}'s model`} value={r.model} onChange={(e) => swap(m.id, e.currentTarget.value)}>
@@ -97,8 +99,8 @@ export default function Costs() {
                   <Show when={!offered().some((o) => o.id === r.model)}><option value={r.model} selected>{shortModel(r.model)}</option></Show>
                 </select>
               </Show></td>
-              <td class="m r">{r.n}</td><td class="m r">{r.p50 ? (r.p50 < 60_000 ? `${(r.p50 / 1000).toFixed(1)}s` : dur(r.p50)) : "–"}</td><td class="m r">{tokens(r.tokens)}</td><td class="m r">{r.n ? `${r.cache}%` : "–"}</td>
-              <td class="m r">{r.refused || "–"}</td><td class="m r" style={{ color: r.failed ? "var(--red)" : undefined }}>{r.failed || "–"}</td><td class="m r">{r.n ? money(r.cost / r.n) : "–"}</td><td class="m r">{money(r.cost)}</td>
+              <td class="m r" data-is="Runs">{r.n}</td><td class="m r" data-is="Answers in">{r.p50 ? (r.p50 < 60_000 ? `${(r.p50 / 1000).toFixed(1)}s` : dur(r.p50)) : "–"}</td><td class="m r" data-is="Tokens">{tokens(r.tokens)}</td><td class="m r" data-is="Cached">{r.n ? `${r.cache}%` : "–"}</td>
+              <td class="m r" data-is="Refused" classList={{ nil: !r.refused }}>{r.refused || "–"}</td><td class="m r" data-is="Failed" classList={{ nil: !r.failed }} style={{ color: r.failed ? "var(--red)" : undefined }}>{r.failed || "–"}</td><td class="m r" data-is="Per run">{r.n ? money(r.cost / r.n) : "–"}</td><td class="m r" data-is="Cost">{money(r.cost)}</td>
             </tr>
           )}</For>}</For></tbody>
         </table>

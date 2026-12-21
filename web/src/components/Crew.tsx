@@ -68,11 +68,11 @@ export function Board() {
                   <For each={tasks()}>{(t) => (
                     <div class="task" title={t.files.join(", ")}>
                       <span class="m">{t.id}</span>
-                      <button class="opens" style={{ color: state === TaskState.DONE ? "var(--muted)" : undefined }} onClick={() => setOpen({ task: t.id })}>{t.title}</button>
-                      <Show when={t.behindMin > 0}><span class="m" style={{ color: "var(--amber)" }}>+{t.behindMin}m</span></Show>
+                      <span class="what"><button class="opens" style={{ color: state === TaskState.DONE ? "var(--fg-3)" : undefined }} onClick={() => setOpen({ task: t.id })}>{t.title}</button>
                       <Show when={t.pr}>{(pr) => (
                         <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer" title={`Pull request ${pr().state}`}>#{pr().url.split("/").pop()} {pr().state}</a>
-                      )}</Show>
+                      )}</Show></span>
+                      <Show when={t.behindMin > 0}><span class="m" style={{ color: "var(--amber)" }}>+{t.behindMin}m</span></Show>
                       <span class="m" style={{ "margin-left": "auto" }}>{room.members[t.owner]?.name ?? ""}</span>
                     </div>
                   )}</For>
