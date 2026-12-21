@@ -65,8 +65,8 @@ export default function CrewEditor() {
     <div class="page crewpage">
       <header class="page-head">
         <div>
-          <h1>Crew</h1>
-          <p>Changes land at once: each agent's next model call uses them. Opus is the default, and Sonnet for the Director; prices are per million tokens.</p>
+          <h1>Crew · {room.name}</h1>
+          <p>Only for this room: every room has a crew of its own. Changes land at once, from each agent's next model call. Opus is the default, and Sonnet for the Director; prices are per million tokens.</p>
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
           <span class="hintline">Add</span>
