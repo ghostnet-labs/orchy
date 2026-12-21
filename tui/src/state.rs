@@ -82,6 +82,7 @@ pub struct Row {
     pub replies: Vec<(String, String)>, // who, what
     pub repeats: usize,
     pub since: i64,
+    pub files: Vec<pb::FileChange>, // of what was handed in
 }
 
 pub struct Approval {
@@ -394,6 +395,7 @@ impl Room {
                 if !b.reason.is_empty() {
                     let text = format!("{verb} {} {}: {}", b.task_id, t.title, b.reason);
                     self.row(at, Kind::Event, actor, text);
+                    self.rows.last_mut().unwrap().files = b.files;
                 } else if s == TaskState::Done {
                     let text = format!("{verb} {} {}", b.task_id, t.title);
                     self.news(at, actor, text);
@@ -591,7 +593,7 @@ impl Room {
     }
 
     fn row(&mut self, at: i64, kind: Kind, actor: String, text: String) {
-        self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0 });
+        self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0, files: vec![] });
     }
 
     /// What the person has sent here, the newest first and each once, as they

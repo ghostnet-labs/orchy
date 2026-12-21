@@ -101,7 +101,7 @@ func (b *bench) Collect(_ context.Context, _, _, _ string, rescue bool) (hands.C
 	if rescue {
 		b.saved++
 	}
-	return hands.Change{Commits: 2, Added: 10, Removed: 1, Files: []string{"a.go"}}, nil
+	return hands.Change{Commits: 2, Added: 10, Removed: 1, Files: []string{"a.go"}, Each: []*pb.FileChange{{Path: "a.go", Added: 10, Removed: 1}}}, nil
 }
 func (b *bench) Check(_ context.Context, _, _, command string, _ time.Duration) (string, int, error) {
 	b.checks = append(b.checks, command)

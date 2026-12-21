@@ -7,6 +7,7 @@ import { looking, room, travel, type Member } from "../lib/state";
 import { back, home, onPocket, over, openTab, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
 import { missed, openBrief } from "./Brief";
 import { browserWaits, hasBrowser } from "./Browser";
+import { Changes } from "./Changes";
 import { Board } from "./Crew";
 import { openCustomize } from "./Customize";
 import { open as detail } from "./Detail";
@@ -290,7 +291,7 @@ export default function Mobile(p: { children: JSX.Element }) {
         <Show when={any() && onPocket()} fallback={p.children}>
           <Show when={view() === "mission"}><Now /></Show>
           <Show when={view() === "chat"}><Stream /></Show>
-          <Show when={view() === "tasks"}><Board /></Show>
+          <Show when={view() === "tasks"}><Board /><Changes /></Show>
           <Show when={view() === "queue"}><Queue /><Noticed /></Show>
           <Show when={view() === "team"}><Team /></Show>
           <Show when={view() === "recorder"}><Recorder /><Stream quiet /></Show>

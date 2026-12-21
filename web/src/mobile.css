@@ -125,6 +125,8 @@
   .send::before { content: ""; display: block; width: 20px; height: 20px; margin: auto; background: var(--on); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain; }
   .hint { font-size: 13.5px; } .hint:not(:has(.err, .mentions)) { display: none; } .mentions button { min-height: 40px; padding: 0 14px; font-size: 15px; }
 
+  .cfile { font-size: 13.5px; padding: 4px 0; } button.cfile { min-height: 40px; align-items: center; } .counts { font-size: 13px; } .changed .linkbtn { min-height: 40px; font-size: 14px; }
+
   /* Work */
   .board { gap: 12px; } .mbody > .pnl[aria-label="Tasks"] { padding: 0 !important; background: none; border: 0; } .mbody > .pnl[aria-label="Tasks"] > .pnl-head { justify-content: flex-end; } .mbody > .pnl[aria-label="Tasks"] > .pnl-head .lbl { display: none; }
   .board-col { display: block; padding: 0; border: 0; } .board-col > .lbl { display: block; margin-bottom: 6px; font-size: 13px !important; }

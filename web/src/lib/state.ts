@@ -21,9 +21,10 @@ export type Settings = {
   peerConsults: number; consultTokens: number; taskBudgetFactor: number; needsYouReminderMinutes: number;
   summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number; helpers: number; sites: string[];
 };
+export type Changed = { path: string; added: number; removed: number }; // what a branch does to one file
 export type Task = {
   id: string; title: string; owner: string; goal: string; state: TaskState;
-  estMin: number; estTokens: number; files: string[]; criteria: string[]; behindMin: number; createdAt: number; moves: number[]; deps: string[];
+  estMin: number; estTokens: number; files: string[]; criteria: string[]; behindMin: number; createdAt: number; moves: number[]; deps: string[]; changed: Changed[]; // as last handed in
   pr?: { url: string; state: "open" | "failing" | "merged" | "closed" };
 };
 export type Step = { index: number; tool: string; summary: string; at: number; ms: number; failed: boolean };
@@ -40,6 +41,7 @@ export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "H
 export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
   lead?: string; about?: string; // "passed T-2", and its title
   task?: string; detail?: string; // the task it happened on, and the evidence behind it
+  changed?: Changed[]; // the files of what was handed in
   status?: Status };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
@@ -259,7 +261,7 @@ function fold(r: Room, ev: Event) {
         const est = b.value.contract?.estimate;
         r.tasks[b.value.taskId] = {
           id: b.value.taskId, title: b.value.title, owner: b.value.ownerId, goal: b.value.goalId, state: TaskState.TODO,
-          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [], deps: [...b.value.dependsOn],
+          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [], deps: [...b.value.dependsOn], changed: [],
         };
         r.taskOrder.push(b.value.taskId);
         break;
@@ -289,10 +291,12 @@ function fold(r: Room, ev: Event) {
         if (!t) break;
         t.state = b.value.state;
         t.moves.push(at);
+        const changed = b.value.files.map((f) => ({ path: f.path, added: f.added, removed: f.removed }));
+        if (changed.length) t.changed = changed;
         // With a reason it is worth keeping in the room; without one, only as news.
         const verb = { [TaskState.DONE]: r.tasks[b.value.taskId]?.owner === ev.actorId ? "finished" : "passed", [TaskState.REVIEW]: "handed in", [TaskState.BLOCKED]: "stopped", [TaskState.TODO]: "sent back" }[b.value.state as number];
         if (verb && (b.value.reason || (r.loaded && b.value.state === TaskState.DONE)))
-          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title, task: t.id, detail: b.value.detail || undefined });
+          row(r, ev, "EVENT", b.value.reason, { lead: `${verb} ${t.id}`, about: t.title, task: t.id, detail: b.value.detail || undefined, changed: changed.length ? changed : undefined });
         break;
       }
       case "taskBehind": {

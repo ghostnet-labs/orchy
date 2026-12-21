@@ -339,6 +339,14 @@ message TaskStateChanged {
   TaskState state = 2;
   string reason = 3; // for the person: what happened, in a sentence
   string detail = 4; // the evidence, for the crew and anyone who opens it
+  repeated FileChange files = 5; // when handed in: all its branch changes, by file
+}
+
+// What a branch does to one file. Lines are 0 for one that isn't text.
+message FileChange {
+  string path = 1;
+  int32 added = 2;
+  int32 removed = 3;
 }
 
 message TaskFileApproved {

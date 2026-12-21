@@ -75,7 +75,9 @@ var inkwell = Scenario{
 				after(task("T-15", "uninstall", 20, 180_000, "inkwell/launchd.py"), "T-14"),
 				decided("d1", "Install as a per-user LaunchAgent, not a system daemon", "no sudo, and it runs only while you are logged in"),
 				chat(morgan, "Started. Expect it in about 95 minutes, for about $4.10."),
+				handedIn(kai, "T-12", "`inkwell --install` puts the daemon in place and starts it.", file("inkwell/cli.py", 64, 3), file("tests/test_cli.py", 41, 0)),
 				taskState(kai, "T-12", pb.TaskState_TASK_STATE_DONE, "41/41 tests pass"),
+				handedIn(kai, "T-13", "`--help` covers the new option.", file("inkwell/cli.py", 11, 2)),
 				taskState(kai, "T-13", pb.TaskState_TASK_STATE_DONE, "help text matches the repo's format"),
 			})
 	},
@@ -109,7 +111,7 @@ var inkwell = Scenario{
 			{ev: &pb.Event{ActorId: kai, TaskId: "T-14", Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{
 				Cause: "launchd's PATH lacked /opt/homebrew/bin", Fix: "the plist sets PATH", Check: "test_agent_starts ✗ → ✓"}}}},
 			{after: s, ev: finished("run-t14", kai, "T-14", 0.86, 182_000, 9_400, "plist writer with KeepAlive and PATH", "41/41 tests pass", 142, 18)},
-			{ev: taskState(kai, "T-14", pb.TaskState_TASK_STATE_REVIEW, "")},
+			{ev: handedIn(kai, "T-14", "The daemon starts when you log in, and again if it stops.", file("inkwell/launchd.py", 88, 12), file("tests/test_install.py", 47, 0), file("inkwell/cli.py", 7, 6))},
 			{ev: state(rowan, pb.MemberState_MEMBER_STATE_WORKING)},
 			{ev: started("run-t14-review", "T-14", rowan, pb.RunKind_RUN_KIND_CHECK, pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra")},
 			{after: s, run: "run-t14-review", out: "$ make test"},
@@ -184,6 +186,7 @@ var atlas = Scenario{
 				after(task("T-4", "remove the JSON store", 20, 160_000, "settings/json.go"), "T-3"),
 				decided("d1", "One SQLite file per profile, WAL mode", "matches how atlas already keeps one folder per profile"),
 				taskState(quinn, "T-1", pb.TaskState_TASK_STATE_DONE, "plan written"),
+				handedIn(kai, "T-2", "Settings have a SQLite store of their own.", file("store/schema.sql", 38, 0), file("store/store.go", 121, 9), file("store/store_test.go", 96, 0)),
 				taskState(rowan, "T-2", pb.TaskState_TASK_STATE_DONE, "schema reviewed, 18/18 tests"),
 				chat(morgan, "T-2 is in. Kai starts on T-3; Quinn has a question for you about cut-over."),
 			})
@@ -258,6 +261,7 @@ var ballot = Scenario{
 				task("T-6", "ballot format", 15, 90_000, "lib/ballot.js"),
 				task("T-7", "round runner", 30, 260_000, "lib/rounds.js"),
 				taskFor(kai1, "T-8", "vote tally", 20, 150_000, "lib/tally.js", "test/tally.test.js"),
+				handedIn(kai, "T-6", "Ballots can rank their choices.", file("lib/ballot.js", 88, 4)),
 				taskState(rowan, "T-6", pb.TaskState_TASK_STATE_DONE, "format reviewed"),
 				started("run-s6", "T-6", kai, pb.RunKind_RUN_KIND_CODING, anthropic, opus),
 				finished("run-s6", kai, "T-6", 0.74, 160_000, 8_000, "ballot format with ranked choices", "dry run: 3 ballots", 88, 4),

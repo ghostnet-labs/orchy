@@ -3,7 +3,6 @@ import { command, rooms, switchRoom } from "../lib/conn";
 import { room } from "../lib/state";
 import { home, isScreen, screens, setView, view, type Screen, type View } from "../lib/view";
 import { browserWaits, hasBrowser } from "./Browser";
-import { openCustomize } from "./Customize";
 
 // On a page that isn't about one room.
 const away = () => view() === "new" || view() === "fleet";
@@ -110,7 +109,6 @@ export default function Tabs() {
         <For each={views.filter(([v]) => v !== "web" || hasBrowser())}>{([v, label]) => (
           <button role="tab" aria-selected={view() === v} onClick={() => setView(v)}>{label}<Show when={v === "web" && browserWaits()}><span class="webdot" style={{ background: "var(--lime)", "margin-left": "6px" }} title="You have it" /></Show></button>
         )}</For>
-        <button class="tune" aria-label="Customize" title="Theme, text size and cards" onClick={openCustomize}>◐</button>
       </div>
       </div>
     </nav>

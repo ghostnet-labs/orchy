@@ -471,6 +471,20 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
         let text = if row.kind == Kind::Event { opening(&row.text) } else { row.text.clone() };
         let muted = row.kind == Kind::Heartbeat;
         let mut block = said(vec![s(format!("{} ", hhmm(row.at)), DIM), s(fit(kind, 10), rgb)], who, &text, if muted { FAINT } else { FG }, w);
+        const MOST: usize = 6;
+        for x in row.files.iter().take(MOST) {
+            let mut l = vec![s(" ".repeat(16), DIM)];
+            if x.added + x.removed > 0 {
+                l.extend([s(format!("{:>5} ", format!("+{}", x.added)), GREEN), s(format!("{:<5} ", format!("−{}", x.removed)), RED)]);
+            } else {
+                l.push(s("changed     ", DIM));
+            }
+            l.push(s(x.path.clone(), DIM));
+            block.push(Line::from(l));
+        }
+        if row.files.len() > MOST {
+            block.push(Line::from(s(format!("{}and {} more files", " ".repeat(16), row.files.len() - MOST), DIM)));
+        }
         for (who, what) in &row.replies {
             block.extend(said(vec![s(" ".repeat(14) + "↳ ", DIM)], vec![name(who)], what, FG, w));
         }

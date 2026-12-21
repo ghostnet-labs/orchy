@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
 
 // repo is orchyd's own bare copy of a room's repository. The person's clone is
@@ -115,6 +117,7 @@ func (r *repo) unpack(ctx context.Context, bundle, branch string) error {
 type Change struct {
 	Commits        int
 	Files          []string
+	Each           []*pb.FileChange // the same files, with the lines in each
 	Added, Removed int
 	Dirty          bool // the VM has changes that aren't committed
 }
@@ -140,6 +143,7 @@ func (r *repo) change(ctx context.Context, base, branch string) (c Change, err e
 		c.Added += a
 		c.Removed += d
 		c.Files = append(c.Files, f[2])
+		c.Each = append(c.Each, &pb.FileChange{Path: f[2], Added: int32(a), Removed: int32(d)})
 	}
 	return c, nil
 }

@@ -44,7 +44,7 @@ button { font: inherit; color: inherit; }
 
 /* Layout: three columns, stacked on narrow screens. */
 .app { zoom: var(--zoom, 1); height: calc(100vh / var(--zoom, 1)); display: flex; flex-direction: column; }
-.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--left) 12px minmax(0, 1fr) 12px var(--right); padding: 12px; }
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--left) 12px minmax(420px, 1fr) 12px var(--right); padding: 12px; }
 .gutter { cursor: col-resize; touch-action: none; display: flex; justify-content: center; outline-offset: -4px; }
 .gutter::after { content: ""; width: 2px; border-radius: 1px; transition: background .12s; }
 .gutter:hover::after, .gutter:active::after { background: var(--line-strong); }
@@ -295,6 +295,11 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .newroom .note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .newroom .err { margin: 0; font-size: 13.5px; color: var(--red); }
 .okmsg { color: var(--green); font-size: 12.5px; }
+/* Files and the lines changed in them. A long path loses its folders first. */
+.changed { display: grid; gap: 1px; margin-top: 6px; } .pnl > .changed { margin-top: 0; } .changed .linkbtn { justify-self: start; font-size: 12.5px; }
+.cfile { display: flex; gap: 14px; align-items: baseline; width: 100%; padding: 2px 0; background: none; border: 0; text-align: left; font-size: 12px; color: var(--fg-2); } button.cfile { cursor: pointer; } button.cfile:hover .path { text-decoration: underline; text-underline-offset: 3px; }
+.path { flex: 1; min-width: 0; display: flex; } .path .dir { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); } .path span:last-child { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.counts { flex: none; font-size: 12px; } .plus { color: var(--green); } .minus { color: var(--red); } .srow .changed { max-width: 440px; }
 .hintline { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .toggles { display: flex; gap: 6px; flex-wrap: wrap; }
 .toggles .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }

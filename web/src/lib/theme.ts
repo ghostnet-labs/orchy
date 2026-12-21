@@ -8,12 +8,12 @@ export type Colours = Record<string, string>;
 const [own, setOwn] = createSignal<Colours | null>(null);
 export const all = createMemo<Record<string, Colours>>(() => (own() ? { ...themes, yours: { ...themes.graphite, ...own()! } } : themes));
 
-export type Card = "crew" | "tasks" | "queue" | "noticed" | "recorder" | "room" | "needs" | "run";
-export const cards: Record<Card, string> = { crew: "Crew progress", tasks: "Tasks", queue: "Queue", noticed: "Noticed", recorder: "Flight recorder", room: "Room", needs: "Needs you", run: "Live run" };
+export type Card = "crew" | "tasks" | "changes" | "queue" | "noticed" | "recorder" | "room" | "needs" | "run";
+export const cards: Record<Card, string> = { crew: "Crew progress", tasks: "Tasks", changes: "Files changed", queue: "Queue", noticed: "Noticed", recorder: "Flight recorder", room: "Room", needs: "Needs you", run: "Live run" };
 export type Look = { theme: string; size: number; compact: boolean; columns: Card[][]; hidden: Card[]; widths: [number, number] };
 export const usual: Look = {
   theme: "graphite", size: 100, compact: false, hidden: [], widths: [340, 440],
-  columns: [["crew", "tasks", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]],
+  columns: [["crew", "tasks", "changes", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]],
 };
 
 const KEY = "orchy-look";

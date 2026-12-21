@@ -656,7 +656,8 @@ func (c *Crew) finish(k *call) (string, error) {
 	if len(extra) > 0 {
 		detail += "\nNot in the plan: " + strings.Join(extra, ", ")
 	}
-	if err := k.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_REVIEW, Reason: k.in.Summary, Detail: detail}}}); err != nil {
+	if err := k.add(&pb.Event{TaskId: t.id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_REVIEW, Reason: k.in.Summary, Detail: detail,
+		Files: ch.Each[:min(len(ch.Each), 200)]}}}); err != nil {
 		return "", err
 	}
 	c.liveMu.Lock()

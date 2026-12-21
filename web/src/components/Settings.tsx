@@ -5,7 +5,9 @@ import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
 import { PhoneCard } from "./Phone";
+import { openCustomize } from "./Customize";
 import { brief, want } from "../lib/setup";
+import { look, theme } from "../lib/theme";
 import { tell } from "../lib/toast";
 import { setView, small, view, type View } from "../lib/view";
 
@@ -122,6 +124,13 @@ export default function SettingsPage() {
         </div>
       </header></Show>
       <div class="cards">
+        <Show when={!small()}><section class="pnl card" aria-label="Look">
+          <span class="lbl" style={{ color: "var(--fg)" }}>Look</span>
+          <div class="setting">
+            <span class="setting-top"><span>{theme()[0].toUpperCase() + theme().slice(1)}, text at {look().size}%</span><button class="chip" onClick={openCustomize}>Change</button></span>
+            <span class="hintline">The theme, text size and spacing, and which cards Mission control shows and where.</span>
+          </div>
+        </section></Show>
         <Show when={part("settings")}><For each={groups}>{(g) => (
           <section class="pnl card" aria-label={g.title}>
             <span class="lbl" style={{ color: "var(--fg)" }}>{g.title}</span>

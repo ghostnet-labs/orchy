@@ -3,6 +3,7 @@ import { MessageKind } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { pinBottom } from "../lib/pin";
 import { agents, runOf } from "../lib/derive";
+import { Files } from "./Changes";
 import { setOpen } from "./Detail";
 import { clock, dayOf, hueOf } from "../lib/look";
 import { MemberState, Role } from "../gen/orchy/v1/common_pb";
@@ -86,6 +87,7 @@ export function Entry(p: { r: Row }) {
           )}</For>
         </dl>
       )}</Show>
+      <Show when={p.r.changed}><Files of={p.r.changed!} most={6} /></Show>
       <Show when={p.r.link}><a class="m" href={p.r.link} target="_blank" rel="noreferrer">{p.r.link!.replace("https://", "")} ↗</a></Show>
       <Show when={p.r.replies?.length}>
         <div class="replies"><For each={p.r.replies}>{(x) => <div><Who id={x.actor} /><div class="msg"><Said text={x.text} /></div></div>}</For></div>

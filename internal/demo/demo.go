@@ -282,6 +282,17 @@ func taskState(actor, id string, s pb.TaskState, why string) *pb.Event {
 	return &pb.Event{ActorId: actor, TaskId: id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: id, State: s, Reason: why}}}
 }
 
+// handedIn is a task given to review, with what its branch changes.
+func handedIn(actor, id, why string, files ...*pb.FileChange) *pb.Event {
+	ev := taskState(actor, id, pb.TaskState_TASK_STATE_REVIEW, why)
+	ev.GetTaskStateChanged().Files = files
+	return ev
+}
+
+func file(path string, added, removed int32) *pb.FileChange {
+	return &pb.FileChange{Path: path, Added: added, Removed: removed}
+}
+
 func decided(id, what, why string) *pb.Event {
 	return &pb.Event{ActorId: morgan, Body: &pb.Event_DecisionMade{DecisionMade: &pb.DecisionMade{DecisionId: id, What: what, Why: why, WithoutPerson: true}}}
 }
