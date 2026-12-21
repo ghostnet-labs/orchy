@@ -104,10 +104,10 @@ export default function Recorder() {
       g.beginPath(); g.arc(at, to, 2.5, 0, 7); g.fill();
     }
     setHatched(late); setEmpty(!hits.length);
-    // The now line, or where you are looking.
+    // The now line, or where you are looking. It starts under the times, which it would cross out.
     const nx = Math.round(x(now())) + 0.5;
     g.strokeStyle = looking() ? theme.blue : theme.lime; g.shadowColor = g.strokeStyle; g.shadowBlur = 8; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(nx, 0); g.lineTo(nx, h); g.stroke(); g.shadowBlur = 0;
+    g.beginPath(); g.moveTo(nx, TICKS); g.lineTo(nx, h); g.stroke(); g.shadowBlur = 0;
   });
 
   const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; };

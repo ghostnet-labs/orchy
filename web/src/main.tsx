@@ -32,7 +32,8 @@ import CrewEditor from "./components/CrewEditor";
 import RoomBar from "./components/RoomBar";
 import Mobile from "./components/Mobile";
 import NewRoom from "./components/NewRoom";
-import SettingsPage from "./components/Settings";
+import OrchySettings from "./components/OrchySettings";
+import RoomSettings from "./components/RoomSettings";
 import SetupWizard, { MovedAway } from "./components/Setup";
 import Tabs from "./components/Tabs";
 import { connect, online, outdated, rooms, switchRoom } from "./lib/conn";
@@ -55,7 +56,8 @@ function Page() {
       <Match when={view() === "constellation"}><Constellation /></Match>
       <Match when={view() === "desks"}><Desks /></Match>
       <Match when={view() === "crew"}><CrewEditor /></Match>
-      <Match when={view() === "settings" || view() === "app" || view() === "devices"}><SettingsPage /></Match>
+      <Match when={view() === "settings"}><RoomSettings /></Match>
+      <Match when={view() === "app" || view() === "devices"}><OrchySettings /></Match>
       <Match when={view() === "mission" || view() === "web"}>
         <Columns />
       </Match>

@@ -2,6 +2,7 @@ import { For, Show, createEffect, createSignal, on } from "solid-js";
 import { archived, command, rooms } from "../lib/conn";
 import { room } from "../lib/state";
 import { setView } from "../lib/view";
+import { Cell, Sect } from "./Sect";
 
 // Putting the room on screen away: its crew stops and its tab goes.
 export function PutAway() {
@@ -23,25 +24,18 @@ export function PutAway() {
     if (r.ok) leave();
   }
   return (
-    <section class="pnl card" aria-label="Archive or delete this room">
-      <span class="lbl" style={{ color: "var(--fg)" }}>Archive or delete</span>
-      <p class="hintline" style={{ margin: 0 }}>Archiving stops {room.name}'s crew and takes its tab away. Its record and work are kept, and restoring it from New room carries on where it was. Deleting it is for good, on every device.</p>
-      <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show>
-      <Show when={ask() === "delete"} fallback={
-        <div class="card-foot">
-          <span style={{ flex: 1 }} />
-          <Show when={ask() === "archive"} fallback={<>
-            <button class="chip" onClick={() => setAsk("archive")}>Archive {room.name}</button>
-            <button class="chip danger" onClick={() => setAsk("delete")}>Delete…</button>
-          </>}>
-            <button class="chip danger" onClick={archive}>Stop the crew and archive</button>
-            <button class="chip" onClick={() => setAsk("")}>Keep</button>
-          </Show>
-        </div>
-      }>
-        <Deleting name={room.name} onDelete={remove} onKeep={() => setAsk("")} />
+    <Sect title="Put it away" about="When you are done with this room.">
+      <Show when={ask() === "delete"} fallback={<>
+        <Cell label="Archive" help={`Stops ${room.name}'s crew and takes its tab away. Everything is kept, and New room can restore it.`}>
+          <Show when={ask() === "archive"} fallback={<button class="chip" onClick={() => setAsk("archive")}>Archive {room.name}</button>}>
+            <button class="chip danger" onClick={archive}>Stop the crew and archive</button><button class="chip" onClick={() => setAsk("")}>Keep</button></Show>
+        </Cell>
+        <Cell label="Delete" help="Its record, its VM and its work, for good, on every device."><button class="chip danger" onClick={() => setAsk("delete")}>Delete…</button></Cell>
+      </>}>
+        <div class="cell wide"><Deleting name={room.name} onDelete={remove} onKeep={() => setAsk("")} /></div>
       </Show>
-    </section>
+      <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show>
+    </Sect>
   );
 }
 

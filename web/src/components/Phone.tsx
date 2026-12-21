@@ -1,4 +1,5 @@
 import { Show, createEffect, createSignal } from "solid-js";
+import { Cell, Sect } from "./Sect";
 import { addPasskey, canApprove, canNotify, getApp, hasApp, isIPhone, later, leaveToApp, notifyMe, onHomeScreen, onMac, phone, phoneDo, putOff, refetchPhone, subscribed, tryNotification, unlock } from "../lib/phone";
 
 // The one command that puts orchy on another Mac, to copy.
@@ -15,36 +16,31 @@ const ago = (at: string) => {
   return min < 60 ? `${min} min ago` : min < 2880 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} days ago`;
 };
 
+const devices = (n: number) => (n ? `${n} device${n === 1 ? "" : "s"}` : "None yet");
+
 // Which other devices are set up, on any of them. The code that lets one approve
 // is shown only on the Mac orchy runs on.
-export function PhoneCard() {
+export function Devices() {
   const [code, setCode] = createSignal("");
   const [msg, setMsg] = createSignal("");
   const [tried, setTried] = createSignal<{ text: string; hidden?: boolean }>();
   const run = async (f: () => Promise<unknown>) => { setMsg(""); setTried(); try { await f(); } catch (e) { setMsg(String((e as Error).message)); } refetchPhone(); };
   return (
-    <section class="pnl card" aria-label="Your other devices">
-        <span class="lbl" style={{ color: "var(--fg)" }}>Your phone and other computers</span>
-        <Show when={phone()?.host} fallback={<>
-          <p class="hintline" style={{ margin: 0 }}>Open orchy on your iPhone or another computer from anywhere, over your own Tailscale network. Once Tailscale is signed in on both, run this on this Mac:</p>
-          <pre class="cmd">orchy phone on</pre></>}>
-          <p class="hintline" style={{ margin: 0 }}>On your iPhone, open <b class="m">https://{phone()!.host}</b>, then choose Share and Add to Home Screen. Any browser on your devices can open that address too. <Show when={!(hasApp && phone()!.here)}>To put the orchy app on another Mac, run this in Terminal there:</Show></p>
-          <Show when={!(hasApp && phone()!.here)}><GetApp /></Show>
-          <p class="hintline" style={{ margin: 0 }}>You can do everything from there that you can here, except that approving takes Face ID or Touch ID. <Show when={phone()!.here}>To let another device approve, open Settings on the Mac orchy runs on.</Show></p>
-          <div class="keyrow"><span>Passkeys and linked Macs that can approve</span><span class="m">{phone()!.passkeys + phone()!.touchid}</span></div>
-          <div class="keyrow"><span>Devices that get notifications</span><span class="m">{phone()!.notified + phone()!.macs}</span></div>
-          <div class="keyrow"><span>Copies of your rooms</span><span class="m">{Object.entries(phone()!.copies).map(([mac, at]) => `${mac}, ${ago(at)}`).join(" · ") || "none yet"}</span></div>
-          <Show when={!Object.keys(phone()!.copies).length}><p class="hintline" style={{ margin: 0 }}>If the Mac your rooms are on breaks, a copy brings them back. Every other Mac with orchy keeps one by itself.</p></Show>
-          <Show when={code()}><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><p class="hintline" style={{ margin: 0 }}>Type this into orchy on the other device. In orchy-tui on another Mac, type /link and this code. It works once, for five minutes.</p></Show>
-          <Show when={tried()}><p class="hintline" role="status" style={{ margin: 0 }}>{tried()!.text} <Show when={tried()!.hidden && onMac}><a href="x-apple.systempreferences:com.apple.Notifications-Settings.extension">Open notification settings</a></Show></p></Show>
-          <div class="card-foot">
-            <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show><span style={{ flex: 1 }} />
-            <Show when={phone()!.notified + phone()!.macs}><button class="chip" onClick={() => run(async () => { setTried({ text: "Sending…" }); setTried(await tryNotification()); })}>Try a notification</button></Show>
-            <Show when={phone()!.passkeys || phone()!.touchid || phone()!.notified}><button class="chip danger" onClick={() => run(async () => { await phoneDo("forget"); setCode(""); })}>Forget devices</button></Show>
-            <Show when={!phone()!.here}><button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let a device approve</button></Show>
-          </div>
-        </Show>
-      </section>
+    <Sect half title="Phone and other computers" about="Open orchy from anywhere, over your own Tailscale network.">
+      <Show when={phone()?.host} fallback={
+        <Cell label="Turn it on" wide help={<>Once Tailscale is signed in here and on the other device, run this on this Mac:<pre class="cmd">orchy phone on</pre></>} />}>
+        <Cell label="On your iPhone, or in any browser" help="Open this address. On the iPhone, then choose Share and Add to Home Screen."><b class="m">https://{phone()!.host}</b></Cell>
+        <Show when={!(hasApp && phone()!.here)}><Cell label="On another Mac" help={<>For the orchy app there, run this in its Terminal:<GetApp /></>} /></Show>
+        <Cell label="Can approve" help={phone()!.here ? "To let another device approve, open orchy settings on the Mac orchy runs on." : "With Face ID or Touch ID. Everything else works without."}>
+          <b>{devices(phone()!.passkeys + phone()!.touchid)}</b><Show when={!phone()!.here}><button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let one approve</button></Show></Cell>
+        <Cell label="Get notifications" help={tried() ? <span role="status">{tried()!.text} <Show when={tried()!.hidden && onMac}><a href="x-apple.systempreferences:com.apple.Notifications-Settings.extension">Open notification settings</a></Show></span> : "When something needs you."}>
+          <b>{devices(phone()!.notified + phone()!.macs)}</b><Show when={phone()!.notified + phone()!.macs}><button class="chip" onClick={() => run(async () => { setTried({ text: "Sending…" }); setTried(await tryNotification()); })}>Try one</button></Show></Cell>
+        <Cell label="Copies of your rooms" help="If the Mac they are on breaks, a copy brings them back. Every other Mac with orchy keeps one by itself."><b>{Object.entries(phone()!.copies).map(([mac, at]) => `${mac}, ${ago(at)}`).join(" · ") || "None yet"}</b></Cell>
+        <Show when={phone()!.passkeys || phone()!.touchid || phone()!.notified}><Cell label="Lost a device?" help="No other device can approve or is notified until you set it up again."><button class="chip danger" onClick={() => run(async () => { await phoneDo("forget"); setCode(""); })}>Forget devices</button></Cell></Show>
+        <Show when={code()}><div class="cell wide"><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><span class="hintline">Type this into orchy on the other device. In orchy-tui on another Mac, type /link and this code. It works once, for five minutes.</span></div></Show>
+        <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show>
+      </Show>
+    </Sect>
   );
 }
 
