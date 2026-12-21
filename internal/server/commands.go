@@ -170,8 +170,8 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 		if err := model.CheckModel(x.GetConfig().GetModel()); err != nil {
 			return &pb.CommandResult{Message: err.Error()}
 		}
-		if c := x.GetConfig(); c.GetEffort() == pb.Effort_EFFORT_LOW && strings.HasPrefix(c.GetModel(), "claude-opus-") {
-			return &pb.CommandResult{Message: "Opus runs at medium effort or above here"}
+		if err := model.CheckEffort(x.GetConfig().GetModel(), x.GetConfig().GetEffort()); err != nil {
+			return done(err)
 		}
 		if c := x.GetConfig(); c.GetRole() == pb.Role_ROLE_ENGINEER && c.GetProvider() == pb.Provider_PROVIDER_OPENAI {
 			return &pb.CommandResult{Message: "an Engineer runs on Claude: its coding tool is Anthropic's"}
@@ -180,8 +180,8 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			if err := model.CheckModel(c.HelperModel); err != nil {
 				return done(err)
 			}
-			if c.HelperEffort == pb.Effort_EFFORT_LOW && strings.HasPrefix(c.HelperModel, "claude-opus-") {
-				return &pb.CommandResult{Message: "Opus runs at medium effort or above here"}
+			if err := model.CheckEffort(c.HelperModel, c.HelperEffort); err != nil {
+				return done(err)
 			}
 			if c.Role == pb.Role_ROLE_ENGINEER && c.HelperProvider != pb.Provider_PROVIDER_ANTHROPIC {
 				return &pb.CommandResult{Message: "an Engineer's helpers run on Claude: their coding tool is Anthropic's"}

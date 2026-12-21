@@ -18,6 +18,7 @@ import (
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
@@ -83,7 +84,7 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	}
 	evs = append(evs, crew...)
 	if x.TemplateId == "" {
-		evs = append(evs, join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_MEDIUM, 3, 40_000))
+		evs = append(evs, join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_HIGH, 3, 40_000))
 	}
 	if repo != "" && x.TemplateId == "" {
 		evs = append(evs, coders()...)
@@ -105,14 +106,17 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 
 // join has a member come into a room.
 func join(id, name string, role pb.Role, effort pb.Effort, usd, ctxCap int64) *pb.Event {
-	provider, model := pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5"
+	provider, runs := pb.Provider_PROVIDER_ANTHROPIC, model.Default
+	if role == pb.Role_ROLE_DIRECTOR {
+		runs = model.DefaultDirector
+	}
 	// Another model family looks at Claude's work with other blind spots
 	// (PLAN: Team), where there is a key for one.
 	if role == pb.Role_ROLE_REVIEWER && keys.Present("openai") {
-		provider, model = pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra"
+		provider, runs = pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra"
 	}
 	return &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
-		Name: name, Role: role, Provider: provider, Model: model, Effort: effort,
+		Name: name, Role: role, Provider: provider, Model: runs, Effort: effort,
 		Budget: &pb.Money{Micros: usd * 1_000_000}, ContextCapTokens: ctxCap}}}}
 }
 

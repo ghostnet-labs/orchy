@@ -202,10 +202,11 @@ func (c *Crew) wouldDo(ctx context.Context, run string, me *member, p pb.Provide
 	if err != nil {
 		return "", err
 	}
-	req := &model.Request{Model: x.Model, Effort: short(me.cfg.Effort.String()), Tools: toolsFor(me, false), MaxTokens: maxOutputOpenAI}
-	if me.cfg.Effort == pb.Effort_EFFORT_UNSPECIFIED || (req.Effort == "low" && strings.HasPrefix(x.Model, "claude-opus-")) {
-		req.Effort = "medium"
+	effort := me.cfg.Effort
+	if effort == pb.Effort_EFFORT_UNSPECIFIED {
+		effort = pb.Effort_EFFORT_MEDIUM
 	}
+	req := &model.Request{Model: x.Model, Effort: short(max(effort, model.LeastEffort(x.Model)).String()), Tools: toolsFor(me, false), MaxTokens: maxOutputOpenAI}
 	for _, part := range parts {
 		switch part.Kind {
 		case "system":

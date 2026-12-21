@@ -202,6 +202,28 @@ func (s *Server) WatchMonth(ctx context.Context, now time.Time, tell func(id, ti
 	return nil
 }
 
+// TellModels says, once for each, that a model has come out which this orchy
+// can't run yet.
+func (s *Server) TellModels(names []string, tell func(id, title, body string)) error {
+	for _, name := range names {
+		key := "model:" + name
+		s.mu.Lock()
+		limits, err := s.limits()
+		s.mu.Unlock()
+		if err != nil {
+			return err
+		}
+		if limits[key] != 0 {
+			continue
+		}
+		if err := s.saveLimit(key, 1); err != nil {
+			return err
+		}
+		tell(key, name+" is out", "This orchy doesn't know what it costs, so it can't use it yet. It needs an update first.")
+	}
+	return nil
+}
+
 func (s *Server) limitsFile() string { return filepath.Join(s.dataDir, "limits.json") }
 
 // limits are the monthly limits the person set, in micro-dollars by provider.

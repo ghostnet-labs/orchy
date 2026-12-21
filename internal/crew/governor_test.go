@@ -37,7 +37,7 @@ func TestWhatACutOffRunCostIsKept(t *testing.T) {
 func TestATaskThatOutgrowsItsPlanIsPlannedAgain(t *testing.T) {
 	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
 		func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error) {
-			b.office.Spent(j.Run, model.Usage{Input: 100, Output: 1500, CacheRead: 90_000}, 10_000)
+			b.office.Spent(j.Run, model.Usage{Input: 100, Output: 1500, CacheWrite: 15_000, CacheRead: 90_000}, 10_000)
 			return hands.Event{OK: true, Text: "stopped"}, b.office.Allow(ctx, j.Run)
 		}}}
 	s := workshop(t, b, model.NewFake(model.Says("I'll split it.")), nil, 5)
@@ -45,7 +45,7 @@ func TestATaskThatOutgrowsItsPlanIsPlannedAgain(t *testing.T) {
 	s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", OwnerId: "kai", Title: "parse",
 		Contract: &pb.Contract{Criteria: []string{"x"}, Estimate: &pb.Estimate{Minutes: 5, Tokens: 1000}}}}})
 	ev := s.until("the block", 1, became("T-1", pb.TaskState_TASK_STATE_BLOCKED))
-	if x := ev.GetTaskStateChanged(); !strings.Contains(x.Reason, "new plan") || !strings.Contains(x.Detail, "used 1600 tokens; its estimate allows 1500") {
+	if x := ev.GetTaskStateChanged(); !strings.Contains(x.Reason, "new plan") || !strings.Contains(x.Detail, "used 16600 tokens; its estimate allows 16500") {
 		t.Errorf("%v", x)
 	}
 	s.until("Morgan", 1, said("morgan", "I'll split it."))

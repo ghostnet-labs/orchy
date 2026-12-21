@@ -75,8 +75,15 @@ impl Input {
     }
 }
 
-fn no_low(model: &str) -> bool {
-    model.starts_with("claude-opus-")
+/// The efforts a model is offered at; orchyd refuses less.
+fn efforts(model: &str) -> &'static [pb::Effort] {
+    use pb::Effort::*;
+    let all = &[Low, Medium, High, Xhigh, Max];
+    match model {
+        m if m.starts_with("claude-opus-") => &all[1..],
+        m if m.starts_with("claude-sonnet-") => &all[2..],
+        _ => all,
+    }
 }
 
 pub struct Jump {
@@ -328,14 +335,14 @@ impl App {
                 let Some(to) = models.get(now % models.len().max(1)) else { return };
                 let provider = if to.provider == "openai" { pb::Provider::Openai } else { pb::Provider::Anthropic };
                 let mut c = pb::MemberConfig { model: to.id.clone(), provider: provider as i32, ..c.clone() };
-                if no_low(&c.model) && c.effort() == pb::Effort::Low {
-                    c.set_effort(pb::Effort::Medium);
+                let least = efforts(&c.model)[0];
+                if (c.effort() as i32) < least as i32 {
+                    c.set_effort(least);
                 }
                 self.command(i, Action::UpsertMember(pb::UpsertMember { member_id: id.clone(), config: Some(c) }));
             }
             (KeyCode::Char('e'), Some((id, c, _))) => {
-                use pb::Effort::*;
-                let levels: &[pb::Effort] = if no_low(&c.model) { &[Medium, High, Xhigh, Max] } else { &[Low, Medium, High, Xhigh, Max] };
+                let levels = efforts(&c.model);
                 let now = levels.iter().position(|e| *e == c.effort()).map_or(0, |n| n + 1);
                 let mut c = c.clone();
                 c.set_effort(levels[now % levels.len()]);
@@ -354,7 +361,7 @@ impl App {
                 // The first role nobody has, as PLAN's defaults have it.
                 use pb::{Effort, Role};
                 let usual = [
-                    ("morgan", "Morgan", Role::Director, Effort::Medium, 3, 40_000),
+                    ("morgan", "Morgan", Role::Director, Effort::High, 3, 40_000),
                     ("quinn", "Quinn", Role::TechLead, Effort::High, 5, 120_000),
                     ("kai", "Kai", Role::Engineer, Effort::High, 12, 0),
                     ("rowan", "Rowan", Role::Reviewer, Effort::High, 5, 200_000),
@@ -367,7 +374,7 @@ impl App {
                     name: name.into(),
                     role: role as i32,
                     provider: pb::Provider::Anthropic as i32,
-                    model: "claude-opus-5-5".into(),
+                    model: if role == Role::Director { "claude-sonnet-5-6" } else { "claude-opus-5-6" }.into(),
                     effort: effort as i32,
                     budget: Some(pb::Money { micros: usd * 1_000_000 }),
                     context_cap_tokens: cap,

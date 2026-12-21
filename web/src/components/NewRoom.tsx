@@ -35,7 +35,7 @@ export default function NewRoom() {
       <section class="pnl" style={{ "max-width": "620px", padding: "20px 22px" }} aria-labelledby="new-room">
         <h1 id="new-room" style={{ margin: "0 0 4px", "font-size": "18px" }}>New room</h1>
         <p style={{ margin: "0 0 16px", color: "var(--fg-3)" }}>
-          Morgan plans, Kai writes the code in a VM, Rowan checks it{present()?.openai ? ". Rowan runs on OpenAI, the others on Claude Opus 5.5" : ", all on Claude Opus 5.5"}. Without a repository it's just you and Morgan. Name a website or more, and Wren can use them for you in a browser of its own.
+          Morgan plans, Kai writes the code in a VM, Rowan checks it. Morgan runs on Claude Sonnet 5.6, {present()?.openai ? "Kai on Claude Opus 5.6 and Rowan on OpenAI" : "the others on Claude Opus 5.6"}. Without a repository it's just you and Morgan. Name a website or more, and Wren can use them for you in a browser of its own.
         </p>
         <form onSubmit={submit} class="newroom">
           <RepoPick none="None, just you and Morgan" pick={choose} />

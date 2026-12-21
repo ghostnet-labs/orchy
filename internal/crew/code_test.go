@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +20,7 @@ import (
 
 // bench stands in for a VM: each coding run plays the next script.
 type bench struct {
+	files  map[string]string // the repository
 	office Office
 	mu     sync.Mutex
 	jobs   []hands.Job
@@ -113,8 +116,10 @@ func (b *bench) Check(_ context.Context, _, _, command string, _ time.Duration) 
 func (b *bench) Diff(_ context.Context, base, branch string, _ int) (string, error) {
 	return "diff of " + branch + " from " + base, nil
 }
-func (b *bench) File(context.Context, string, string) (string, error) { return "", nil }
-func (b *bench) Tree(context.Context, string) (string, error)         { return "", nil }
+func (b *bench) File(_ context.Context, _, path string) (string, error) { return b.files[path], nil }
+func (b *bench) Tree(context.Context, string) (string, error) {
+	return strings.Join(slices.Sorted(maps.Keys(b.files)), "\n"), nil
+}
 func (b *bench) Search(_ context.Context, branch, pattern, path string) (string, error) {
 	return branch + ": " + pattern + " in " + path, nil
 }

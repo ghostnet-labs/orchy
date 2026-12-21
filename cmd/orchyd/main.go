@@ -216,18 +216,30 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		})
 	}
 	s.OnRoom = start
+	tell := func(id, title, body string) {
+		s.Show(server.Notice{ID: id, Title: title, Body: body})
+		if err := s.Push(orchyd, "", title, body); err != nil {
+			log.Printf("the phone wasn't notified: %v", err)
+		}
+		if err := notify.Post(orchyd, id, "", title, body, "http://"+addr+"/", false); err != nil {
+			log.Print(err)
+		}
+	}
 	wg.Go(func() {
+		var looked time.Time // for new models
 		for {
-			if err := s.WatchMonth(orchyd, time.Now(), func(id, title, body string) {
-				s.Show(server.Notice{ID: id, Title: title, Body: body})
-				if err := s.Push(orchyd, "", title, body); err != nil {
-					log.Printf("the phone wasn't notified: %v", err)
-				}
-				if err := notify.Post(orchyd, id, "", title, body, "http://"+addr+"/", false); err != nil {
-					log.Print(err)
-				}
-			}); err != nil && orchyd.Err() == nil {
+			if err := s.WatchMonth(orchyd, time.Now(), tell); err != nil && orchyd.Err() == nil {
 				log.Printf("this month's spend can't be read: %v", err)
+			}
+			if key, err := keys.Get("anthropic"); err == nil && time.Since(looked) > 24*time.Hour {
+				looked = time.Now()
+				names, err := model.NewAnthropic(key, nil).Unknown(orchyd)
+				if err == nil {
+					err = s.TellModels(names, tell)
+				}
+				if err != nil && orchyd.Err() == nil {
+					log.Printf("can't tell whether there are new models: %v", err)
+				}
 			}
 			select {
 			case <-orchyd.Done():

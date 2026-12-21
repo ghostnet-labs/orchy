@@ -24,10 +24,10 @@ const fallback = "claude-opus-4-8"
 type Anthropic struct{ client anthropic.Client }
 
 // fallbackFor is the model that takes over a request another declined, or "".
-// The API allows only Sonnet 5 after Sonnet 5.5, and none after Haiku.
+// After a Sonnet the API allows only another one, and none after Haiku.
 func fallbackFor(id string) string {
 	switch {
-	case id == "claude-sonnet-5-5":
+	case id == "claude-sonnet-5-6", id == "claude-sonnet-5-5":
 		return "claude-sonnet-5"
 	case id == fallback || BelowOpus(id):
 		return ""
@@ -104,6 +104,22 @@ func (a *Anthropic) Complete(ctx context.Context, req *Request) (*Response, erro
 		return spentOn(&msg), errors.New("Anthropic's reply was cut off partway")
 	}
 	return fromMessage(&msg)
+}
+
+// listed is when the prices were last looked through. What came out before it
+// and has none was left out on purpose.
+var listed = time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+
+// Unknown names the Claude models that have come out since and that this orchy
+// has no price for, so can't run. Asking costs nothing.
+func (a *Anthropic) Unknown(ctx context.Context) (names []string, err error) {
+	all := a.client.Models.ListAutoPaging(ctx, anthropic.ModelListParams{})
+	for all.Next() {
+		if m := all.Current(); !m.CreatedAt.Before(listed) && CheckModel(m.ID) != nil {
+			names = append(names, m.DisplayName)
+		}
+	}
+	return names, all.Err()
 }
 
 // metered prices a message. Its usage is complete only in the raw form, which

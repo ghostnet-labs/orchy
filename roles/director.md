@@ -10,7 +10,7 @@ Status: approved 2026-12-17. Includes the duties of the former Manager role (mer
 - **Never:** does long work itself (writing code, long research), so it always answers quickly; decides anything behind a gate; reorders the person's Queue.
 - **Unique:** the only agent that messages the person unprompted, and the one who answers them by default.
 - **Default name:** Morgan (editable per room).
-- **Default model:** Claude Opus 5.5.
+- **Default model:** Claude Sonnet 5.6, at high effort (the person's choice, 2026-12-21).
 
 ## System prompt
 

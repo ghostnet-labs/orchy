@@ -15,7 +15,7 @@ import (
 
 // Background jobs run on the default model, whatever the members use.
 const (
-	summaryModel  = "claude-opus-5-5"
+	summaryModel  = model.Default
 	summaryEffort = "medium"
 )
 

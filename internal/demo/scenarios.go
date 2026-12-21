@@ -15,14 +15,15 @@ const s = time.Second
 var (
 	anthropic = pb.Provider_PROVIDER_ANTHROPIC
 	openai    = pb.Provider_PROVIDER_OPENAI
-	opus      = "claude-opus-5-5"
+	opus      = "claude-opus-5-6"
+	sonnet    = "claude-sonnet-5-6"
 	astra     = "gpt-6.3-astra"
 )
 
 func crew(withQuinn bool) []*pb.Event {
 	evs := []*pb.Event{
 		person(),
-		member(morgan, "Morgan", pb.Role_ROLE_DIRECTOR, anthropic, opus, pb.Effort_EFFORT_MEDIUM, 3, 40_000),
+		member(morgan, "Morgan", pb.Role_ROLE_DIRECTOR, anthropic, sonnet, pb.Effort_EFFORT_HIGH, 3, 40_000),
 	}
 	if withQuinn {
 		evs = append(evs, member(quinn, "Quinn", pb.Role_ROLE_TECH_LEAD, openai, astra, pb.Effort_EFFORT_HIGH, 4, 120_000))
@@ -85,7 +86,7 @@ var inkwell = Scenario{
 		return []step{
 			{after: 2 * s, ev: state(kai, pb.MemberState_MEMBER_STATE_WORKING)},
 			{ev: taskState(kai, "T-14", pb.TaskState_TASK_STATE_DOING, "")},
-			{ev: started("run-t14", "T-14", kai, pb.RunKind_RUN_KIND_CODING, pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5")},
+			{ev: started("run-t14", "T-14", kai, pb.RunKind_RUN_KIND_CODING, pb.Provider_PROVIDER_ANTHROPIC, opus)},
 			{ev: status(kai, "T-14", "T-12 install, T-13 help", "T-14 launchd plist", "T-15 uninstall", true, 66*time.Minute, "")},
 			{after: s, run: "run-t14", out: "~Reading the install command and launchd helpers"},
 			{after: s, ev: stepEv("run-t14", kai, 1, "Read", "inkwell/launchd.py, inkwell/cli.py", 900, false)},
@@ -126,7 +127,7 @@ var inkwell = Scenario{
 				Evidence: []string{"review ✓ by Rowan", "41/41 tests", "+142 −18", "$0.86"}, Options: []string{"Open and auto-merge", "Open only"}, Cost: usd(0.86), PullRequest: demoPR}}}},
 			{ev: state(morgan, pb.MemberState_MEMBER_STATE_WAITING_ON_YOU)},
 			{after: s, ev: taskState(kai, "T-15", pb.TaskState_TASK_STATE_DOING, "")},
-			{ev: started("run-t15", "T-15", kai, pb.RunKind_RUN_KIND_CODING, pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5")},
+			{ev: started("run-t15", "T-15", kai, pb.RunKind_RUN_KIND_CODING, pb.Provider_PROVIDER_ANTHROPIC, opus)},
 			{after: s, run: "run-t15", out: "~Reading how launchctl unloads agents on macOS 27"},
 			{after: 2 * s, ev: stepEv("run-t15", kai, 1, "Bash", "launchctl bootout gui/501 … : exit 5", 1200, true)},
 			{after: s, run: "run-t15", out: "!Boot-out failed: 5: Input/output error"},

@@ -134,6 +134,14 @@ func TestTheRosterTakesOnlyModelsItCanPrice(t *testing.T) {
 	if r := upsert("claude-opus-5-5"); r.GetOk() || !strings.Contains(r.Message, "medium effort or above") {
 		t.Fatalf("opus at low effort: %v", r)
 	}
+	effort = pb.Effort_EFFORT_MEDIUM
+	if r := upsert("claude-sonnet-5-6"); r.GetOk() || !strings.Contains(r.Message, "high effort or above") {
+		t.Fatalf("sonnet at medium effort: %v", r)
+	}
+	effort = pb.Effort_EFFORT_HIGH
+	if r := upsert("claude-sonnet-5-6"); !r.GetOk() {
+		t.Fatalf("sonnet at high effort: %v", r)
+	}
 }
 
 func TestOnlyLoopbackHostsAreServed(t *testing.T) {

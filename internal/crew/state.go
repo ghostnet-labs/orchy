@@ -722,6 +722,10 @@ func (s *state) ended(run, who, taskID string, at time.Time, cost *pb.Money, tok
 
 func uncached(t *pb.TokenUsage) int64 { return t.GetInput() + t.GetOutput() + t.GetCacheWrite() }
 
+// startUp is what an agent's instructions and tools take before it has done
+// anything. No estimate counts it, and a small task's was used up by it alone.
+const startUp = 15_000
+
 // taskBudget is how many tokens a task may use before it has to be planned
 // again, and how many it has used since it last was.
 func (s *state) taskBudget(t *task) (limit, used int64) {
@@ -730,7 +734,10 @@ func (s *state) taskBudget(t *task) (limit, used int64) {
 			used += x.tokens
 		}
 	}
-	return int64(s.settings.GetTaskBudgetFactor() * float64(t.contract.GetEstimate().GetTokens())), used
+	if limit = int64(s.settings.GetTaskBudgetFactor() * float64(t.contract.GetEstimate().GetTokens())); limit > 0 {
+		limit += startUp
+	}
+	return limit, used
 }
 
 // withDetail is why a task moved, as the crew needs it.

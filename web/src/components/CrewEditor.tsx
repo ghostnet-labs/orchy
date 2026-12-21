@@ -6,7 +6,7 @@ import { room, type Member } from "../lib/state";
 import { small } from "../lib/view";
 
 // What a provider's agents start with; orchyd lists the rest, with prices.
-const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-5", [Provider.OPENAI]: "gpt-6.3-astra" };
+const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-6", [Provider.OPENAI]: "gpt-6.3-astra" };
 const [offered] = createResource(models, { initialValue: [] });
 const [present] = createResource(keys);
 function choicesFor(provider: Provider, current: string) {
@@ -16,18 +16,21 @@ function choicesFor(provider: Provider, current: string) {
   return current && !known.some((m) => m.id === current) ? [{ id: current, label: current }, ...known] : known;
 }
 const efforts: [Effort, string][] = [[Effort.LOW, "low"], [Effort.MEDIUM, "medium"], [Effort.HIGH, "high"], [Effort.XHIGH, "xhigh"], [Effort.MAX, "max"]];
-// Opus doesn't run at low effort; orchyd refuses it too.
-const effortsFor = (model: string) => (model.startsWith("claude-opus-") ? efforts.filter(([e]) => e !== Effort.LOW) : efforts);
+// Opus runs at medium or above and Sonnet at high or above; orchyd refuses less.
+const least = (model: string) => (model.startsWith("claude-opus-") ? Effort.MEDIUM : model.startsWith("claude-sonnet-") ? Effort.HIGH : Effort.LOW);
+const effortsFor = (model: string) => efforts.filter(([e]) => e >= least(model));
+/** The effort, or the nearest one the model runs at. */
+const fit = (model: string, e: Effort) => (effortsFor(model).some(([x]) => x === e) ? e : Math.max(least(model), Effort.MEDIUM) as Effort);
 const roles: Role[] = [Role.DIRECTOR, Role.TECH_LEAD, Role.ENGINEER, Role.REVIEWER, Role.OPERATOR];
 
 // Defaults per role, from PLAN's Default numbers. The Tech Lead and Reviewer
 // are meant for another model family, and get it once there is an OpenAI key.
 const preset: Record<number, { name: string; provider: Provider; model: string; effort: Effort; ctxCap: number; budget: number }> = {
-  [Role.DIRECTOR]: { name: "Morgan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.MEDIUM, ctxCap: 40_000, budget: 3 },
-  [Role.TECH_LEAD]: { name: "Quinn", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 120_000, budget: 4 },
-  [Role.ENGINEER]: { name: "Kai", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 0, budget: 12 },
-  [Role.REVIEWER]: { name: "Rowan", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.HIGH, ctxCap: 200_000, budget: 5 },
-  [Role.OPERATOR]: { name: "Wren", provider: Provider.ANTHROPIC, model: "claude-opus-5-5", effort: Effort.MEDIUM, ctxCap: 200_000, budget: 5 },
+  [Role.DIRECTOR]: { name: "Morgan", provider: Provider.ANTHROPIC, model: "claude-sonnet-5-6", effort: Effort.HIGH, ctxCap: 40_000, budget: 3 },
+  [Role.TECH_LEAD]: { name: "Quinn", provider: Provider.ANTHROPIC, model: "claude-opus-5-6", effort: Effort.HIGH, ctxCap: 120_000, budget: 4 },
+  [Role.ENGINEER]: { name: "Kai", provider: Provider.ANTHROPIC, model: "claude-opus-5-6", effort: Effort.HIGH, ctxCap: 0, budget: 12 },
+  [Role.REVIEWER]: { name: "Rowan", provider: Provider.ANTHROPIC, model: "claude-opus-5-6", effort: Effort.HIGH, ctxCap: 200_000, budget: 5 },
+  [Role.OPERATOR]: { name: "Wren", provider: Provider.ANTHROPIC, model: "claude-opus-5-6", effort: Effort.MEDIUM, ctxCap: 200_000, budget: 5 },
 };
 
 type Draft = { id: string; name: string; role: Role; provider: Provider; model: string; effort: Effort; budget: number; ctxCap: number; instructions: string; tools: string[]; helperModel: string; helperEffort: Effort };
@@ -38,7 +41,7 @@ const helpersOf = (x: { helperModel: string; helperEffort: Effort }) => ({ helpe
 
 /** A member as orchyd takes it. */
 export const configOf = (m: Member) => ({
-  name: m.name, role: m.role, provider: m.provider, model: m.model, effort: effortsFor(m.model).some(([e]) => e === m.effort) ? m.effort : Effort.MEDIUM,
+  name: m.name, role: m.role, provider: m.provider, model: m.model, effort: fit(m.model, m.effort),
   budget: { micros: BigInt(Math.round(m.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(m.ctxCap)), parentId: "", instructions: m.instructions, tools: m.tools, ...helpersOf(m),
 });
 
@@ -63,7 +66,7 @@ export default function CrewEditor() {
       <header class="page-head">
         <div>
           <h1>Crew</h1>
-          <p>Changes land at once: each agent's next model call uses them. Opus is the default; prices are per million tokens.</p>
+          <p>Changes land at once: each agent's next model call uses them. Opus is the default, and Sonnet for the Director; prices are per million tokens.</p>
         </div>
         <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
           <span class="hintline">Add</span>
@@ -94,7 +97,8 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
   const [confirming, setConfirming] = createSignal(false);
   const change = (v: Partial<Draft>) => {
     const x = { ...d(), ...v };
-    if (!effortsFor(x.model).some(([e]) => e === x.effort)) x.effort = Effort.MEDIUM;
+    x.effort = fit(x.model, x.effort);
+    if (x.helperModel) x.helperEffort = fit(x.helperModel, x.helperEffort);
     setD(x); setMsg(null);
   };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => change({ [k]: v });

@@ -135,7 +135,10 @@ func TestLiveSorting(t *testing.T) {
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			t.Parallel()
-			b := &bench{} // Kai never finishes
+			b := &bench{files: map[string]string{ // Kai never finishes
+				"list.go":      "package main\n\nimport \"fmt\"\n\n// list prints the name of each tool, one a line.\nfunc list(tools []string) {\n\tfor _, t := range tools {\n\t\tfmt.Println(t)\n\t}\n}\n",
+				"list_test.go": "package main\n", "export.go": "package main\n\n// export writes invoices as text.\n",
+			}}
 			task := []string{"kai: Export invoices as CSV, with commas between the columns"}
 			if x.want == "start" {
 				task = nil
@@ -143,6 +146,8 @@ func TestLiveSorting(t *testing.T) {
 			s := workshop(t, b, model.NewFake(), nil, 1, task...)
 			s.stop()
 			s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, FixAttempts: 2, PeerConsults: 2}}}})
+			s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "morgan", Config: &pb.MemberConfig{Name: "Morgan", Role: pb.Role_ROLE_DIRECTOR,
+				Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: model.DefaultDirector, Effort: pb.Effort_EFFORT_HIGH}}}})
 			if x.want == "start" {
 				s.add("morgan", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_FINISHED, Reason: "shipped"}}})
 			}

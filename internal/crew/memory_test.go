@@ -27,7 +27,7 @@ func TestOlderTalkIsSummedUpOnceAndShown(t *testing.T) {
 	s.start()
 	sum := s.until("the summary", 1, func(ev *pb.Event) bool { return ev.GetSummaryWritten() != nil }).GetSummaryWritten()
 	s.until("its run ending", 1, finished)
-	if got := s.fake.Calls()[0]; !strings.Contains(got.Messages[0].Text, "make it blue") || strings.Contains(got.Messages[0].Text, "later") || got.Model != "claude-opus-5-5" {
+	if got := s.fake.Calls()[0]; !strings.Contains(got.Messages[0].Text, "make it blue") || strings.Contains(got.Messages[0].Text, "later") || got.Model != model.Default {
 		t.Errorf("summed up from:\n%s", got.Messages[0].Text)
 	}
 	s.write("which colour?")

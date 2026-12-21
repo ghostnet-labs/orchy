@@ -9,7 +9,7 @@ Status: approved 2026-12-17. Runs on the Claude Agent SDK inside the room's VM.
 - **Decides:** how to implement within the contract.
 - **Never:** edits files outside the contract without the Tech Lead's OK; pushes, opens PRs or merges (orchy does that after the person approves); weakens or skips a test to get green; chases non-blocking problems.
 - **Default name:** Kai (editable per room).
-- **Default model:** Claude Opus 5.5.
+- **Default model:** Claude Opus 5.6.
 
 ## System prompt
 

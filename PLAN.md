@@ -15,7 +15,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - Add, remove and change team members live, from the web UI or a TUI, with no restart.
 - Agents fix what breaks themselves and ask peers before they ask you; you are the last resort (see below).
 - Pay per token with API keys (Anthropic and OpenAI) rather than driving subscriptions through CLIs.
-- **Claude Opus is the default model, and the person can choose another** for any member in the Crew tab: Fable, Sonnet or Haiku (changed 2026-12-18; smaller models used to be refused). orchy never picks a smaller one by itself: background jobs such as summaries stay on Opus, and a VM can't use a smaller model than its agent was given. `orchyd` refuses only models it has no price for.
+- **Claude Opus is the default model, and the person can choose another** for any member in the Crew tab: Fable, Sonnet or Haiku (changed 2026-12-18; smaller models used to be refused). The Director starts on Sonnet, at high effort (your choice, 2026-12-21). Opus is offered at medium effort and above, Sonnet at high and above. orchy never picks a smaller one by itself: background jobs such as summaries stay on Opus, and a VM can't use a smaller model than its agent was given. `orchyd` refuses only models it has no price for.
 
 ## This repository's workflow (decided 2026-12-17, changed 2026-12-20)
 
@@ -43,9 +43,9 @@ Changes go straight to `main`, without pull requests, as one person works here w
 
 | Role | Job | Model (example) |
 |---|---|---|
-| Director | Owns goals with you, turns your asks into objectives, breaks them into tasks and assigns them, chases blocked work, runs the Queue, the standup and digest, triages the Noticed list, and makes the calls below your gates. The only agent that messages you unprompted; never does long work itself | Claude Opus 5.5 |
+| Director | Owns goals with you, turns your asks into objectives, breaks them into tasks and assigns them, chases blocked work, runs the Queue, the standup and digest, triages the Noticed list, and makes the calls below your gates. The only agent that messages you unprompted; never does long work itself | Claude Sonnet 5.6, high effort |
 | Tech Lead | Plans the tasks the Director finds hard, writes their acceptance criteria, unblocks the Engineer | OpenAI model of your choice |
-| Engineer | Writes code in a worktree through a coding harness, on a branch | Claude Opus 5.5 |
+| Engineer | Writes code in a worktree through a coding harness, on a branch | Claude Opus 5.6 |
 | Reviewer | Reviews diffs, runs the tests, approves or sends back with evidence | OpenAI model of your choice |
 | You | Member: @mention anyone, answer questions, approve gates | - |
 
@@ -78,7 +78,7 @@ The crew decides how to do the work; you decide what they work on, what it may c
 - **Tasks are the truth, chat is discussion.** Each task has an owner, a state (todo, doing, review, blocked, done), acceptance criteria and its own thread.
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
 - **Context per agent (decided 2026-12-17):** every wake builds the agent's context fresh from the room's record instead of carrying one growing conversation. In order, most stable first so prompt caching covers it: (1) the team charter, the role prompt and the tool list; (2) the repository: what is at the top of it, how its README starts, and its `AGENTS.md`; the room's decisions; (3) the board; (4) the agent's own notes, capped and kept tidy by the agent; (5) a running summary of each thread it is in, plus the most recent messages in full; (6) the reason it woke. Each role has a context cap per wake, smaller for the Director so it stays quick. A turn, or a coding run, that outgrows its limit is summed up and goes on (2026-12-21); the numbers are in `compactAt`, `internal/crew/prompt.go`. Anything older comes from `search_history`.
-- **Running summaries** are written by Claude Opus 5.5 at medium effort when a thread passes a size threshold, and stored in the room's record so they can be rebuilt. Summaries can drop detail; `search_history` is the backstop.
+- **Running summaries** are written by Claude Opus 5.6 at medium effort when a thread passes a size threshold, and stored in the room's record so they can be rebuilt. Summaries can drop detail; `search_history` is the backstop.
 - **The Engineer's coding run is the exception:** one Agent SDK session per task that compacts its own context and resumes by session id.
 - **Per-agent notes** for what one agent wants to remember.
 

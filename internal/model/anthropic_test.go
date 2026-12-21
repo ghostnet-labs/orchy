@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -10,6 +11,24 @@ import (
 
 	"github.com/ghostnet-labs/orchy/internal/cassette"
 )
+
+// roundTrip answers every request with one body.
+type roundTrip string
+
+func (b roundTrip) RoundTrip(q *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(string(b))), Request: q}, nil
+}
+
+func TestOnlyNewModelsWithoutAPriceAreUnknown(t *testing.T) {
+	one := func(id, name, at string) string {
+		return `{"type":"model","id":"` + id + `","display_name":"` + name + `","created_at":"` + at + `T00:00:00Z"}`
+	}
+	a := NewAnthropic("k", roundTrip(`{"has_more":false,"data":[`+one("claude-opus-6", "Claude Opus 6", "2027-02-01")+`,`+
+		one("claude-opus-5-6", "Claude Opus 5.6", "2026-12-21")+`,`+one("claude-sonnet-4-6", "Claude Sonnet 4.6", "2026-02-17")+`]}`))
+	if got, err := a.Unknown(t.Context()); err != nil || len(got) != 1 || got[0] != "Claude Opus 6" {
+		t.Errorf("%v %v", got, err)
+	}
+}
 
 // A wake's shape against the real API: the model calls a tool, gets its result
 // with its own turn sent back unchanged, and answers. Re-record with
