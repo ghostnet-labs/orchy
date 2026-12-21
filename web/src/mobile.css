@@ -4,6 +4,10 @@
 @media (max-width: 600px) {
   html { -webkit-text-size-adjust: 100%; }
   html, body { overflow: hidden; overscroll-behavior: none; }
+  /* On the Home Screen, iOS blurs a band from the top of the screen to about 43 px
+     under the status bar, whatever the page does, so nothing to read goes there.
+     No status bar over the page, as in Safari, no band. */
+  :root { --bar: env(safe-area-inset-top, 0px); --top: calc(var(--bar) + min(34px, var(--bar))); }
   .roomy { display: none; }
   input, select, textarea { font-size: 16px !important; } /* smaller, and iOS zooms in */
 
@@ -18,9 +22,9 @@
   .mob .needsbadge { font: 700 12px/20px var(--sans); min-width: 20px; padding: 0 6px; text-align: center; flex: none; }
 
   /* Where you are */
-  .mtop { order: -2; flex: none; display: flex; align-items: center; padding: env(safe-area-inset-top) 6px 0; background: var(--bg-bar); border-bottom: 1px solid var(--line); }
+  .mtop { order: -2; flex: none; display: flex; align-items: center; padding: var(--top) 6px 0; background: var(--bg-bar); border-bottom: 1px solid var(--line); }
   .banner { order: -1; }
-  .mroom { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 9px; padding: 0 10px; background: none; border: 0; text-align: left; color: var(--fg); }
+  .mroom { flex: 1; min-width: 0; min-height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 10px; background: none; border: 0; text-align: left; color: var(--fg); }
   .mroom b { font-size: 17px; font-weight: 650; } .mroom .swatch { width: 10px; height: 10px; } .mroom .ic { width: 18px; color: var(--fg-3); }
   .mlive { font-size: 13.5px; padding: 0 6px; }
   .then { color: var(--blue); border-color: var(--blue); }
@@ -60,7 +64,7 @@
 
   /* What rises over the page */
   .scrim.low { z-index: 16; }
-  .sheet { position: fixed; z-index: 17; inset: auto 0 0; max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - 40px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; animation: rise .18s ease-out; }
+  .sheet { position: fixed; z-index: 17; inset: auto 0 0; max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - max(40px, var(--top))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; animation: rise .18s ease-out; }
   @keyframes rise { from { transform: translateY(30px); opacity: 0 } }
   .sheet > * { flex: none; } .sheet > header { display: flex; align-items: center; justify-content: space-between; } .sheet h2 { margin: 0; font-size: 18px; } .sheet > header .icbtn { margin-right: -12px; }
   .sheet .rows { background: var(--bg); }
@@ -72,9 +76,9 @@
   /* Each step and how long it took, as a chart has no room to say anything here. */
   .trace :is(.lane, .mark) { display: none; } .trace-row { height: auto; min-height: 32px; gap: 8px; } .trace-row .n { flex: 1; width: auto; min-width: 0; font-size: 14px; } .trace .took { display: block; flex: none; font-size: 13px; color: var(--fg-3); } .trace .linkbtn { min-height: 40px; }
   .chip { min-height: 44px; border-radius: var(--radius, 10px); font-size: 15px; }
-  .drawer { padding: calc(18px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); } .drawer .close { top: calc(8px + env(safe-area-inset-top)); right: 6px; width: 46px; height: 46px; }
+  .drawer { padding: calc(18px + var(--top)) 16px calc(28px + env(safe-area-inset-bottom)); } .drawer .close { top: calc(8px + var(--top)); right: 6px; width: 46px; height: 46px; }
   .drawer footer { flex-wrap: wrap; }
-  .palette { top: calc(8px + env(safe-area-inset-top)); max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - 24px - env(safe-area-inset-top)); } .palette button { padding: 12px 10px; font-size: 15px; } .palette button .m { font-size: 13px; }
+  .palette { top: calc(8px + var(--top)); max-height: calc(var(--tall, 100dvh) / var(--zoom, 1) - 24px - var(--top)); } .palette button { padding: 12px 10px; font-size: 15px; } .palette button .m { font-size: 13px; }
 
   /* Needs you */
   .needs { display: flex; flex-direction: column; } .needs h2 { font-size: 17px; font-weight: 600; line-height: 1.35; }
