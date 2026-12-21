@@ -2,6 +2,7 @@ import { For, Show, createSignal } from "solid-js";
 import type { Action } from "../lib/conn";
 import { command, rooms } from "../lib/conn";
 import { room } from "../lib/state";
+import Repeats from "./Repeats";
 import { small } from "../lib/view";
 
 // The Queue: work waiting behind the active goal, in your order, and yours to
@@ -59,6 +60,7 @@ export function Queue() {
         <input ref={add} placeholder="Add work for later" aria-label="Add to the Queue" autocomplete="off" />
       </form>
       <Show when={failed()}><span class="fielderr" role="alert">{failed()}</span></Show>
+      <Repeats />
     </section>
   );
 }

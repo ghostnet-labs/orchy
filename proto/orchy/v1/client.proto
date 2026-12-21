@@ -82,7 +82,18 @@ message Command {
     GiveTaskTime give_task_time = 45;
     SetBalance set_balance = 46; // for every room; room_id is empty
     SetRepo set_repo = 47;
+    SetRepeat set_repeat = 48;
+    RemoveRepeat remove_repeat = 49;
   }
+}
+
+// Makes a repeat, or changes the one with this id.
+message SetRepeat {
+  RepeatSet repeat = 1;
+}
+
+message RemoveRepeat {
+  string repeat_id = 1;
 }
 
 // Gives a room another repository. Only before its first task: work done on one

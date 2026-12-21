@@ -267,6 +267,9 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 				go c.web.StopIdle(idleVM)
 			}
 			c.digest(time.Now())
+			if err := c.comeUp(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				c.oops(err)
+			}
 		case <-look.C:
 			c.lookAtPulls(ctx)
 			c.lookElsewhere(ctx)
@@ -584,7 +587,13 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(c.worksOn(t), "%s says you may change %s for %s: %s", from, b.TaskFileApproved.Path, t.id, b.TaskFileApproved.Reason)
 		}
 	case *pb.Event_QueueItemAdded:
-		if d := s.director(); d != nil && fromPerson {
+		if d := s.director(); d != nil && b.QueueItemAdded.RepeatId != "" {
+			now := "It waits its turn; nothing to do yet, and no need to tell them."
+			if s.goalNow() == "" && s.waitingGoal() == nil {
+				now = "Nothing is active, so start it with start_goal, and plan it."
+			}
+			wake(d.id, "This comes up by itself, as the person set it to, and is due: [%s] %s\n  They may be away. %s", b.QueueItemAdded.ItemId, b.QueueItemAdded.Text, now)
+		} else if d != nil && fromPerson {
 			now := "Give them its place in line only if they'd be surprised by it."
 			if s.goalNow() == "" && s.waitingGoal() == nil {
 				now = "Nothing is active, so start it with start_goal."

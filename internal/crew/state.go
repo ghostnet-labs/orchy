@@ -34,6 +34,7 @@ type state struct {
 	goals              map[string]*goal
 	tasks              []*task
 	queue              room.Queue
+	repeats            []*repeat
 	decisions          []string
 	notices            []*notice
 	approvals          []*approval
@@ -404,6 +405,7 @@ func (s *state) apply(ev *pb.Event) {
 	say := func(said bool, format string, args ...any) {
 		s.talk = append(s.talk, line{ev.Seq, at, s.nameOf(ev.ActorId) + fmt.Sprintf(format, args...), said})
 	}
+	s.applyRepeat(ev)
 	switch b := ev.Body.(type) {
 	case *pb.Event_RoomCreated:
 		x := b.RoomCreated
@@ -461,6 +463,13 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_QueueReordered:
 		s.queue.Apply(ev)
 		say(false, " put the Queue in another order")
+	case *pb.Event_RepeatSet:
+		r := repeat{RepeatSet: b.RepeatSet}
+		on := ""
+		if r.Off {
+			on = " It is off for now."
+		}
+		say(false, " has this repeat %s, for up to %s each time: %s.%s", r.when(), dollars(r.Budget.GetMicros()), r.Text, on)
 	case *pb.Event_QueueItemEdited:
 		s.queue.Apply(ev)
 		say(false, " changed [%s] on the Queue to: %s", b.QueueItemEdited.ItemId, b.QueueItemEdited.Text)

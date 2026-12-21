@@ -147,7 +147,7 @@ The room never blocks you. Your messages are stored and shown at once, and each 
   - **Ask:** a question or chat. Answered; the work doesn't change.
   - **Queue:** new work. It goes on the Queue, and the Director replies with its place in line.
   - **Steer:** about the active task. It goes to the working agent's inbox and is read at the next safe point, between steps of its loop. A note is taken into account; a change of what's wanted goes to whoever planned the task to update its contract; stop pauses or cancels the task now.
-- **The Queue** is your ordered list of objectives, separate from the Noticed list (what agents found). You add, reorder, edit and cancel items from the web UI, TUI or CLI (`orchy queue`). When the active objective finishes, the Director starts the next one.
+- **The Queue** is your ordered list of objectives, separate from the Noticed list (what agents found). You add, reorder, edit and cancel items from the web UI, TUI or CLI (`orchy queue`). When the active objective finishes, the Director starts the next one. Work can also **repeat**: on the days and at the time you choose it goes on the Queue by itself, with a budget you set for each time. Only you can set one up.
 - **Urgent** jumps the line: the Director pauses the active task at a safe point, commits its work in progress to the task's branch, runs the urgent item, then resumes. Use it sparingly, since switching costs work.
 - **One objective at a time.** Its tasks run in parallel where they touch different files (see below), but two objectives in one room don't; use another room for that.
 

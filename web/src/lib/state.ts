@@ -54,6 +54,7 @@ export type Status = { at: number; done: string; doing: string; next: string; on
 
 export type Goal = { id: string; title: string; budget: number; state: GoalState };
 
+export type Repeat = { id: string; text: string; days: number[]; minute: number; usd: number; off: boolean };
 export type Room = {
   id: string; name: string; colour: string; repo: string; branch: string; capMicros: number; lifted: { day: number; micros: number }; // what the cap was raised to, for one day
   paused: boolean;
@@ -65,6 +66,7 @@ export type Room = {
   runs: Record<string, Run>; runOrder: string[];
   rows: Row[]; approvals: Approval[]; status: Record<string, Status>;
   queue: { id: string; text: string; urgent: boolean; after?: { name: string; title: string } }[];
+  repeats: Repeat[];
   notices: { id: string; what: string; where: string }[];
   decisions: { seq: number; at: number; actor: string; what: string; why: string }[];
   lastSeq: bigint; loaded: boolean; loadedSeq: number; // rows after loadedSeq arrived live
@@ -72,7 +74,7 @@ export type Room = {
 
 const empty = (id: string): Room => ({
   id, name: id, colour: "#D4FF3F", repo: "", branch: "", capMicros: 0, lifted: { day: 0, micros: 0 }, paused: false, goal: null, goals: {}, isolation: 0, settings: null, settingsMsg: null, held: { on: false, reason: 0, site: "" },
-  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], notices: [], decisions: [],
+  members: {}, order: [], tasks: {}, taskOrder: [], runs: {}, runOrder: [], rows: [], approvals: [], status: {}, queue: [], repeats: [], notices: [], decisions: [],
   lastSeq: 0n, loaded: false, loadedSeq: 0,
 });
 
@@ -201,9 +203,16 @@ function fold(r: Room, ev: Event) {
       case "queueItemAdded": {
         const at = b.value.position > 0 ? b.value.position - 1 : r.queue.length;
         r.queue.splice(at, 0, { id: b.value.itemId, text: b.value.text, urgent: false });
-        row(r, ev, "EVENT", `added to the Queue: ${b.value.text}`);
+        row(r, ev, "EVENT", b.value.repeatId ? `put a repeat on the Queue, as it is due: ${b.value.text}` : `added to the Queue: ${b.value.text}`);
         break;
       }
+      case "repeatSet": {
+        const x = { id: b.value.repeatId, text: b.value.text, days: [...b.value.days], minute: b.value.minute, usd: num(b.value.budget?.micros) / 1e6, off: b.value.off };
+        const i = r.repeats.findIndex((y) => y.id === x.id);
+        if (i < 0) r.repeats.push(x); else r.repeats[i] = x;
+        break;
+      }
+      case "repeatRemoved": r.repeats = r.repeats.filter((x) => x.id !== b.value.repeatId); break;
       case "queueReordered": {
         const place = (id: string) => { const i = b.value.itemIds.indexOf(id); return i < 0 ? Infinity : i; };
         r.queue.sort((x, y) => { const a = place(x.id), c = place(y.id); return a === c ? 0 : a - c; });

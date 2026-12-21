@@ -48,6 +48,8 @@ message Event {
     GoalBudgetChanged goal_budget_changed = 47;
     QueueItemHeld queue_item_held = 48;
     QueueItemReleased queue_item_released = 49;
+    RepeatSet repeat_set = 38;
+    RepeatRemoved repeat_removed = 39;
 
     // Tasks
     TaskCreated task_created = 50;
@@ -247,6 +249,22 @@ message QueueItemAdded {
   int32 position = 3;
   Estimate estimate = 4;
   Money cost_estimate = 5;
+  string repeat_id = 6; // the repeat it came from, if any
+}
+
+// Work that goes on the Queue by itself, on these days at this time where
+// orchyd runs. Setting one that is there changes it.
+message RepeatSet {
+  string repeat_id = 1;
+  string text = 2;
+  repeated int32 days = 3; // 0 is Sunday
+  int32 minute = 4; // of the day
+  Money budget = 5; // what each time may cost
+  bool off = 6;
+}
+
+message RepeatRemoved {
+  string repeat_id = 1;
 }
 
 message QueueReordered {

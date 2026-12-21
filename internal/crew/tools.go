@@ -311,7 +311,7 @@ var tools = []tool{
 			return "Recorded. The room shows your summary and the crew has the details, so don't say it again: call no_reply.", nil
 		}},
 
-	{name: "add_to_queue", director: true, desc: "Put new work the person asked for at the end of their Queue, with a rough estimate. Then tell them its place in line.",
+	{name: "add_to_queue", director: true, desc: "Put new work the person asked for at the end of their Queue, with a rough estimate. Then tell them its place in line. What should happen again and again, on a schedule, only they can set up: under Repeats on the Queue card.",
 		props: p("text", "The work, in the person's terms") + "," + whole("minutes", "Rough time") + "," + num("cost_usd", "Rough cost in dollars"), required: []string{"text", "minutes", "cost_usd"},
 		do: func(c *call) (string, error) {
 			n, id := len(c.s.queue)+1, "Q-"+ulid.Make().String()[20:]
@@ -349,6 +349,13 @@ var tools = []tool{
 			active := c.s.goalNow() != ""
 			if active && (q == nil || !q.Urgent) {
 				return "", fmt.Errorf("%q is still active; finish or drop it first. Only what the person marked urgent goes ahead of it", c.s.goal.title)
+			}
+			if q != nil { // the person said what each time may cost
+				for _, r := range c.s.repeats {
+					if r.item == q.ID {
+						c.in.BudgetUSD = float64(min(r.Budget.GetMicros(), c.s.settings.GetDailyCap().GetMicros())) / 1e6
+					}
+				}
 			}
 			if cap := c.s.settings.GetDailyCap().GetMicros(); micros(c.in.BudgetUSD).Micros > cap {
 				return "", fmt.Errorf("a goal's budget can't pass the room's daily cap of %s", dollars(cap))

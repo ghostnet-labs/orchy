@@ -227,6 +227,14 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			return &pb.CommandResult{Message: "say what to add"}
 		}
 		ev.Body = &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{ItemId: "Q-" + ulid.Make().String()[20:], Text: text, Position: a.QueueAdd.Position}}
+	case *pb.Command_SetRepeat:
+		x, err := checkRepeat(a.SetRepeat.Repeat, sum.Cap)
+		if err != nil {
+			return done(err)
+		}
+		ev.Body = &pb.Event_RepeatSet{RepeatSet: x}
+	case *pb.Command_RemoveRepeat:
+		ev.Body = &pb.Event_RepeatRemoved{RepeatRemoved: &pb.RepeatRemoved{RepeatId: a.RemoveRepeat.RepeatId}}
 	case *pb.Command_QueueReorder:
 		ev.Body = &pb.Event_QueueReordered{QueueReordered: &pb.QueueReordered{ItemIds: a.QueueReorder.ItemIds}}
 	case *pb.Command_QueueEdit:
