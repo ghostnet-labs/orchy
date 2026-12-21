@@ -148,6 +148,7 @@ async function harness(job, fresh = false) {
         ...(at && { resumeSessionAt: at, forkSession: true }),
         systemPrompt: { type: "preset", preset: "claude_code", append: job.systemPrompt ?? "" },
         settingSources: ["project"],
+        ...(job.compactAt && { settings: { autoCompactEnabled: true, autoCompactWindow: Number(job.compactAt) } }),
         tools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
         mcpServers: { orchy: { type: "http", url: `${ORCHYD}/mcp` } },
         permissionMode: "default",
@@ -189,6 +190,8 @@ async function harness(job, fresh = false) {
         session = m.session_id;
         remember(worktree, session);
         emit("ready", { session: m.session_id, tools: orchy?.status ?? "missing" });
+      } else if (m.type === "system" && m.subtype === "compact_boundary") {
+        emit("compacted", { before: m.compact_metadata?.pre_tokens ?? 0, after: m.compact_metadata?.post_tokens ?? 0 });
       } else if (m.type === "assistant") {
         for (const b of m.message.content) {
           if (b.type === "text" && b.text.trim()) emit("text", { text: b.text.trim() });

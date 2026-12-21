@@ -5,6 +5,7 @@
 //   MODEL <json>         a model call through orchyd's proxy; prints the status
 //   STEER                waits for a steering message and says it
 //   SESSION              says which session this is, and whether it was taken up again
+//   COMPACT              says where its context would be summed up, and that it was
 //   HANG                 waits until it is interrupted
 import { execSync } from "node:child_process";
 
@@ -29,11 +30,16 @@ export function query({ prompt, options }) {
     yield { type: "system", subtype: "init", session_id: options.resume ?? `s-${Math.random().toString(36).slice(2)}`, mcp_servers: [{ name: "orchy", status: "connected" }] };
     const script = (await input.next()).value.message.content;
     for (const line of script.split("\n")) {
-      const [, verb, rest] = /^(RUN|TOOL|MODEL|STEER|HANG|SESSION)\b ?(.*)$/.exec(line.trim()) ?? [];
+      const [, verb, rest] = /^(RUN|TOOL|MODEL|STEER|HANG|SESSION|COMPACT)\b ?(.*)$/.exec(line.trim()) ?? [];
       if (!verb) continue;
       const id = `t${++n}`;
       let name = "Bash", args = { command: rest }, out = "", failed = false;
       if (verb === "SESSION") { yield { type: "assistant", message: { content: [{ type: "text", text: options.resume ? `resumed${options.resumeSessionAt ? ` at ${options.resumeSessionAt}${options.forkSession ? ", apart" : ""}` : ""}` : "new" }] } }; continue; }
+      if (verb === "COMPACT") {
+        yield { type: "assistant", message: { content: [{ type: "text", text: `at ${options.settings?.autoCompactWindow}` }] } };
+        yield { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 198000, post_tokens: 24000 } };
+        continue;
+      }
       if (verb === "HANG") { await stop; throw new Error("interrupted"); }
       if (verb === "STEER") { yield { type: "assistant", message: { content: [{ type: "text", text: `steered: ${(await input.next()).value.message.content}` }] } }; continue; }
       if (verb === "TOOL") [, name, args] = /^(\S+) (.*)$/.exec(rest).map((x, i) => (i === 2 ? JSON.parse(x) : x));

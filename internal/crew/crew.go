@@ -121,6 +121,8 @@ type live struct {
 	handed    string // who the person gave its task to
 	recorded  int64  // how much of it is in the record already, in case it never finishes
 	usage     model.Usage
+	context   int64  // tokens in its latest model call
+	fresh     bool   // it was just summed up, so the next call is smaller
 	capped    string // the cap that ended it
 	finished  bool   // its task was handed in
 	change    hands.Change
@@ -971,7 +973,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 	c.liveMu.Unlock()
 	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: goal,
-		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort}}}); err != nil {
+		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, ContextLimit: int64(compactAt(me))}}}); err != nil {
 		return err
 	}
 	if err := c.setState(ctx, id, pb.MemberState_MEMBER_STATE_THINKING); err != nil {
@@ -991,8 +993,9 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	if cfg.Effort == pb.Effort_EFFORT_UNSPECIFIED {
 		effort = "medium"
 	}
+	first := brief(s, me, why, time.Now())
 	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput,
-		Messages: []model.Message{{Role: model.User, Text: brief(s, me, why, time.Now())}}}
+		Messages: []model.Message{{Role: model.User, Text: first}}}
 
 	if cfg.Provider == pb.Provider_PROVIDER_OPENAI {
 		req.MaxTokens = maxOutputOpenAI
@@ -1065,7 +1068,9 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 				return ctx.Err()
 			}
 			results = append(results, model.ToolResult{CallID: tc.ID, Content: out, IsError: err != nil})
-			if _, err := c.room.Append(ctx, stepEvent(id, run, step, tc, out, began, err != nil)); err != nil {
+			ev := stepEvent(id, run, step, tc, out, began, err != nil)
+			ev.GetRunStep().ContextTokens = c.contextOf(run)
+			if _, err := c.room.Append(ctx, ev); err != nil {
 				return err
 			}
 			c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte(fmt.Sprintf("%s: %s\n", tc.Name, clip(out, 2000))))
@@ -1074,6 +1079,22 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 			return nil
 		}
 		req.Messages = append(req.Messages, model.Message{Role: model.User, ToolResults: results})
+		// A few steps at least since the last time, or it would only sum up.
+		if full := c.contextOf(run); full > int64(compactAt(me)) && len(req.Messages) >= 5 {
+			if err := c.Allow(ctx, run); err != nil {
+				return err
+			}
+			done, err := c.compact(ctx, run, cfg.Provider, provider, req, first)
+			if err != nil {
+				return err
+			}
+			if done {
+				c.compacted(run, 0)
+				if _, err := c.room.Append(ctx, compactedStep(id, run, step, full, 0)); err != nil {
+					return err
+				}
+			}
+		}
 	}
 }
 
@@ -1150,12 +1171,68 @@ func (c *Crew) Spent(run string, u model.Usage, micros int64) {
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
 	if l := c.live[run]; l != nil {
+		// A coding harness makes small calls on the side, which aren't the
+		// conversation.
+		if n := u.Input + u.CacheRead + u.CacheWrite + u.Output; l.task == "" || l.fresh || n > l.context/2 {
+			l.context, l.fresh = n, false
+		}
 		l.micros += micros
 		l.usage.Input += u.Input
 		l.usage.Output += u.Output
 		l.usage.CacheRead += u.CacheRead
 		l.usage.CacheWrite += u.CacheWrite
 	}
+}
+
+// contextOf is what a run had in its context at its latest model call, and
+// compacted notes that it was summed up.
+func (c *Crew) contextOf(run string) int64 {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	if l := c.live[run]; l != nil {
+		return l.context
+	}
+	return 0
+}
+
+func (c *Crew) compacted(run string, now int64) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	if l := c.live[run]; l != nil {
+		l.context, l.fresh = now, true
+	}
+}
+
+// compactedStep is how that shows among a run's steps.
+func compactedStep(id, run string, index int32, before, after int64) *pb.Event {
+	about := fmt.Sprintf("its context, from %dk tokens", before/1000)
+	if after > 0 {
+		about += fmt.Sprintf(" to %dk", after/1000)
+	}
+	return &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStep{RunStep: &pb.RunStep{Index: index, Tool: "Sum up", Summary: about, Started: timestamppb.Now(), ContextTokens: after}}}
+}
+
+const sumUpNow = `Your context is nearly full, so this conversation is about to be replaced by what you write now. Write down what you need to carry on with this turn, and nothing else: what you were asked, what you have found out, with the names, figures and lines that matter, what you have done already and must not do twice, and what is left. Call no tool.`
+
+// compact replaces a turn's conversation by the agent's own summary of it.
+// It says whether it did: without a summary, the turn goes on as it was.
+func (c *Crew) compact(ctx context.Context, run string, p pb.Provider, to model.Provider, req *model.Request, first string) (bool, error) {
+	ask := *req
+	ask.OnText = nil
+	ask.Messages = append(slices.Clone(req.Messages), model.Message{Role: model.User, Text: sumUpNow})
+	resp, err := c.complete(ctx, p, to, &ask)
+	if resp != nil {
+		c.Spent(run, resp.Usage, resp.Micros)
+	}
+	if err != nil {
+		return false, err
+	}
+	text := strings.TrimSpace(resp.Text)
+	if resp.Stop != model.EndTurn || text == "" {
+		return false, nil
+	}
+	req.Messages = []model.Message{{Role: model.User, Text: first + "\n\n## What you have done in this turn so far\nYou wrote this when your context was full. Carry on from it.\n\n" + text}}
+	return true, nil
 }
 
 // recordCost puts what a run has cost so far in the record, so that orchyd
@@ -1188,6 +1265,7 @@ func (c *Crew) bill(run string, fin *pb.RunFinished) {
 	if l := c.live[run]; l != nil {
 		fin.Cost = &pb.Money{Micros: l.micros}
 		fin.Tokens = tokens(l.usage)
+		fin.ContextTokens = l.context
 		l.micros = 0
 	}
 }

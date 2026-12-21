@@ -1,7 +1,7 @@
 import { For, Show, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
 import { command, keys, models } from "../lib/conn";
-import { duty, hue, roleName, shortModel, stateName } from "../lib/look";
+import { duty, hue, kilo, roleName, shortModel, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
 import { small } from "../lib/view";
 
@@ -175,9 +175,10 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
         <label>Budget, $/day
           <input type="number" min="0" step="0.5" value={d().budget} onInput={(e) => set("budget", Number(e.currentTarget.value))} />
         </label>
-        <label>Context cap
-          <input type="number" min="0" step="1000" value={d().ctxCap} placeholder="session's own" onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
-          <Show when={!d().ctxCap}><span class="hintline">0 = the coding session manages its own</span></Show>
+        <label>Context limit, tokens
+          <input type="number" min="0" step="1000" value={d().ctxCap} onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
+          <span class="hintline">{d().role === Role.ENGINEER ? `Sums itself up at ${kilo(Math.max(100_000, d().ctxCap || 200_000))}. Lower is cheaper; higher forgets less. At least 100k, and 0 for the usual 200k.`
+            : `Shown up to this much as a turn begins. A turn that grows past ${kilo(Math.max(100_000, d().ctxCap || 200_000))} is summed up.`}</span>
         </label>
         <Show when={d().role !== Role.DIRECTOR}>
           <label class="wide">Helpers run on

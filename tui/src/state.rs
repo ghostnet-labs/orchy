@@ -48,6 +48,7 @@ pub struct Run {
     pub steps: Vec<Step>,
     pub tokens: i64,
     pub cost: f64,
+    pub context: (i64, i64), // tokens in its context, and where that is summed up
     pub latency: i64,
     pub summary: String, // how it ended, or what a fork answered
     pub out: Vec<(OutputStream, String)>,
@@ -539,6 +540,7 @@ impl Room {
                 steps: vec![],
                 tokens: 0,
                 cost: 0.0,
+                context: (0, b.context_limit),
                 latency: 0,
                 out: vec![],
                 last_out: 0,
@@ -548,6 +550,9 @@ impl Room {
             Body::RunStep(b) => {
                 if let Some(r) = self.run_mut(&ev.run_id) {
                     let at = b.started.as_ref().map_or(at, millis);
+                    if b.context_tokens > 0 {
+                        r.context.0 = b.context_tokens;
+                    }
                     r.steps.push(Step { tool: b.tool, summary: b.summary, at, ms: b.duration_ms, failed: b.failed });
                 }
             }
@@ -573,6 +578,7 @@ impl Room {
                     (r.end, r.result, r.cost, r.latency) = (at, result, usd(&b.cost), b.latency_ms);
                     r.tokens = b.tokens.map_or(0, |t| t.input + t.output);
                     r.summary = b.summary;
+                    r.context.0 = b.context_tokens.max(r.context.0);
                 }
             }
             _ => {}

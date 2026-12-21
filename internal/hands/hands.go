@@ -233,7 +233,7 @@ func (h *Hands) Repo() string { return h.repo.dir }
 
 // Event is something the harness did.
 type Event struct {
-	Type    string `json:"-"` // ready, text, tool, tool_done, end
+	Type    string `json:"-"` // ready, text, tool, tool_done, compacted, end
 	Session string
 	Tools   string // the room tools' connection, with ready
 	ID      string
@@ -242,6 +242,8 @@ type Event struct {
 	Text    string
 	Output  string
 	At, MS  int64
+	Before  int64 // tokens of context, when it was summed up, and after
+	After   int64
 	Failed  bool
 	OK      bool
 	Stopped bool
@@ -657,6 +659,7 @@ type Job struct {
 	Role, Prompt  string
 	Author        string // the agent, if the person's clone names nobody
 	Back          Point  // where to go back to first, if anywhere
+	CompactAt     int    // the tokens of context at which it is summed up
 }
 
 // Point is the moment just after a step of a coding run. Its machine keeps the
@@ -725,7 +728,8 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 		h.mu.Unlock()
 	}()
 	if err := h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_StartHarness{StartHarness: &pb.StartHarness{
-		RunId: job.Run, Worktree: strings.TrimSpace(home), Model: job.Model, Effort: job.Effort, SystemPrompt: job.Role, TaskPrompt: job.Prompt, BackToRun: job.Back.Run, BackToStep: job.Back.Step}}}); err != nil {
+		RunId: job.Run, Worktree: strings.TrimSpace(home), Model: job.Model, Effort: job.Effort, SystemPrompt: job.Role, TaskPrompt: job.Prompt, BackToRun: job.Back.Run, BackToStep: job.Back.Step,
+		CompactAt: int64(job.CompactAt)}}}); err != nil {
 		return end, err
 	}
 	stop := ctx.Done()

@@ -8,6 +8,7 @@ import { followed, leadOf, now, running, waiting } from "../lib/derive";
 import { dur, hueOf, money, shortModel, tokens, took } from "../lib/look";
 import { applyOutput, looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
+import { ContextBar } from "./Crew";
 import { setOpen } from "./Detail";
 import { Said, focusComposer } from "./Stream";
 import { tell } from "../lib/toast";
@@ -141,6 +142,7 @@ export function LiveRun() {
             <div><div class="lbl">Cost</div><div>{r()!.end || r()!.cost ? money(r()!.cost) : "…"}</div></div>
           </div>
         </div>
+        <ContextBar id={r()!.member} />
         <div class="trace">
           <Show when={est() && est() < span()}>
             <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${est() / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />

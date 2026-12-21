@@ -124,6 +124,7 @@
   .send::before { content: ""; display: block; width: 20px; height: 20px; margin: auto; background: var(--on); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain; }
   .hint { font-size: 13.5px; } .hint:not(:has(.err, .mentions)) { display: none; } .mentions button { min-height: 40px; padding: 0 14px; font-size: 15px; }
 
+  .context { margin-top: 6px; font-size: 12.5px; } .grow2 > .context { display: flex; } .context > .bar { display: block; margin: 0; }
   .cfile { font-size: 13.5px; padding: 4px 0; } button.cfile { min-height: 40px; align-items: center; } .counts { font-size: 13px; } .changed .linkbtn { min-height: 40px; font-size: 14px; }
 
   /* Work */

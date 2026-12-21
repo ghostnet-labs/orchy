@@ -117,3 +117,9 @@ export function talks(ms: number): Talk[] {
   }
   return Object.values(n);
 }
+
+/** What an agent has in its context, or had in its latest run, and where that is summed up. */
+export const contextOf = (id: string) => {
+  const run = room.runOrder.map((r) => room.runs[r]).filter((r) => r.member === id && r.limit && (r.context || !r.end)).at(-1);
+  return run && { used: run.context, limit: run.limit };
+};

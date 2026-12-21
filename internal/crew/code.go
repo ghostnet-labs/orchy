@@ -76,7 +76,7 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 		me.cfg = cfg
 	}
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: t.goal,
-		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort}}})
+		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort, ContextLimit: int64(compactAt(me))}}})
 	if t.state != pb.TaskState_TASK_STATE_DOING {
 		add(&pb.Event{ActorId: id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_DOING, Reason: "started"}}})
 	}
@@ -169,7 +169,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 		return hands.Event{}, err
 	}
 	job := hands.Job{Run: run, Task: t.id, Branch: t.branch(), Start: s.start(t), Model: me.cfg.Model, Effort: me.cfg.Effort,
-		Role: role + "\n\n" + inTheVM(s.settings.GetRegistries()) + personal(me.cfg), Prompt: assignment(s, me, t, why), Author: me.cfg.Name, Back: t.back}
+		Role: role + "\n\n" + inTheVM(s.settings.GetRegistries()) + personal(me.cfg), Prompt: assignment(s, me, t, why), Author: me.cfg.Name, Back: t.back, CompactAt: compactAt(me)}
 
 	out := func(stream pb.OutputStream, text string) {
 		c.room.AppendOutput(life, run, stream, []byte(strings.TrimRight(text, "\n")+"\n"))
@@ -199,6 +199,10 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 			} else {
 				out(pb.OutputStream_OUTPUT_STREAM_STDOUT, strings.TrimSpace(ev.Name+" "+ev.About))
 			}
+		case "compacted":
+			c.compacted(run, ev.After)
+			add(compactedStep(me.id, run, steps.Load(), ev.Before, ev.After))
+			out(pb.OutputStream_OUTPUT_STREAM_NARRATION, "(summed up its context to make room)")
 		case "tool_done":
 			if ev.Failed {
 				out(pb.OutputStream_OUTPUT_STREAM_STDERR, clip(ev.Output, 4000))
@@ -207,7 +211,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 			}
 			took := time.Duration(max(ev.MS, 0)) * time.Millisecond
 			add(&pb.Event{ActorId: me.id, Body: &pb.Event_RunStep{RunStep: &pb.RunStep{
-				Index: steps.Add(1), Tool: ev.Name, Summary: about[ev.ID], Started: timestamppb.New(time.Now().Add(-took)), DurationMs: ev.MS, Failed: ev.Failed}}})
+				Index: steps.Add(1), Tool: ev.Name, Summary: about[ev.ID], Started: timestamppb.New(time.Now().Add(-took)), DurationMs: ev.MS, Failed: ev.Failed, ContextTokens: c.contextOf(run)}}})
 			delete(about, ev.ID)
 		}
 	})

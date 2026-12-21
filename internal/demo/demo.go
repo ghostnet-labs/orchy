@@ -299,18 +299,18 @@ func decided(id, what, why string) *pb.Event {
 
 func started(run, task, who string, kind pb.RunKind, prov pb.Provider, model string) *pb.Event {
 	return &pb.Event{ActorId: who, TaskId: task, RunId: run, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{
-		Kind: kind, MemberId: who, Provider: prov, Model: model, Effort: pb.Effort_EFFORT_HIGH, SessionId: "sess-" + run}}}
+		Kind: kind, MemberId: who, Provider: prov, Model: model, Effort: pb.Effort_EFFORT_HIGH, SessionId: "sess-" + run, ContextLimit: 200_000}}}
 }
 
 func stepEv(run, who string, i int32, tool, summary string, ms int64, failed bool) *pb.Event {
 	return &pb.Event{ActorId: who, RunId: run, Body: &pb.Event_RunStep{RunStep: &pb.RunStep{
-		Index: i, Tool: tool, Summary: summary, Started: timestamppb.Now(), DurationMs: ms, Failed: failed}}}
+		Index: i, Tool: tool, Summary: summary, Started: timestamppb.Now(), DurationMs: ms, Failed: failed, ContextTokens: 31_000 + 16_400*int64(i)}}}
 }
 
 func finished(run, who, task string, cost float64, in, out int64, summary, check string, add, rm int32) *pb.Event {
 	return &pb.Event{ActorId: who, TaskId: task, RunId: run, Body: &pb.Event_RunFinished{RunFinished: &pb.RunFinished{
 		Result: pb.RunResult_RUN_RESULT_OK, Tokens: &pb.TokenUsage{Input: in, Output: out, CacheRead: in / 2}, Cost: usd(cost),
-		LatencyMs: 4100, Summary: summary, Check: check, LinesAdded: add, LinesRemoved: rm}}}
+		LatencyMs: 4100, Summary: summary, Check: check, LinesAdded: add, LinesRemoved: rm, ContextTokens: in / 2}}}
 }
 
 func status(who, task, done, doing, next string, onTrack bool, eta time.Duration, why string) *pb.Event {

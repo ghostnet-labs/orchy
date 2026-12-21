@@ -369,6 +369,21 @@ func TestATasksNextRunCarriesOnItsSession(t *testing.T) {
 	}
 }
 
+func TestALongRunIsSummedUpWhereItWasAskedTo(t *testing.T) {
+	h, _, _ := setup(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	j, got := job("r1", "COMPACT"), ""
+	j.CompactAt = 200_000
+	if _, err := h.Code(ctx, j, func(ev Event) {
+		if ev.Type == "text" || ev.Type == "compacted" {
+			got += fmt.Sprintf("%s%s %d %d ", ev.Type, ev.Text, ev.Before, ev.After)
+		}
+	}); err != nil || got != "textat 200000 0 0 compacted 198000 24000 " {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
 func TestEachTaskHasItsOwnMachine(t *testing.T) {
 	h, _, _ := setup(t, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

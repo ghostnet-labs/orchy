@@ -713,6 +713,7 @@ type StartHarness struct {
 	// Go back to just after a step of an earlier run: its conversation and files.
 	BackToRun     string `protobuf:"bytes,10,opt,name=back_to_run,json=backToRun,proto3" json:"back_to_run,omitempty"`
 	BackToStep    int32  `protobuf:"varint,11,opt,name=back_to_step,json=backToStep,proto3" json:"back_to_step,omitempty"`
+	CompactAt     int64  `protobuf:"varint,12,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"` // tokens of context at which the harness sums it up
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -820,6 +821,13 @@ func (x *StartHarness) GetBackToRun() string {
 func (x *StartHarness) GetBackToStep() int32 {
 	if x != nil {
 		return x.BackToStep
+	}
+	return 0
+}
+
+func (x *StartHarness) GetCompactAt() int64 {
+	if x != nil {
+		return x.CompactAt
 	}
 	return 0
 }
@@ -1155,7 +1163,7 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"\x04exec\x18\r \x01(\v2\x0e.orchy.v1.ExecH\x00R\x04exec\x121\n" +
 	"\tkill_exec\x18\x0e \x01(\v2\x12.orchy.v1.KillExecH\x00R\bkillExec\x12*\n" +
 	"\x06browse\x18\x12 \x01(\v2\x10.orchy.v1.BrowseH\x00R\x06browseB\a\n" +
-	"\x05frameJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x11\x10\x12\"\x81\x03\n" +
+	"\x05frameJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x11\x10\x12\"\xa0\x03\n" +
 	"\fStartHarness\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
 	"\bworktree\x18\x02 \x01(\tR\bworktree\x12\x14\n" +
@@ -1170,7 +1178,9 @@ const file_orchy_v1_runner_proto_rawDesc = "" +
 	"\vback_to_run\x18\n" +
 	" \x01(\tR\tbackToRun\x12 \n" +
 	"\fback_to_step\x18\v \x01(\x05R\n" +
-	"backToStep\"9\n" +
+	"backToStep\x12\x1d\n" +
+	"\n" +
+	"compact_at\x18\f \x01(\x03R\tcompactAt\"9\n" +
 	"\fSteerHarness\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\")\n" +

@@ -5394,6 +5394,7 @@ type RunStarted struct {
 	// What its cost counts toward, also once that goal is finished. Empty in
 	// older records, and when a run starts before there is a goal.
 	GoalId        string `protobuf:"bytes,8,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	ContextLimit  int64  `protobuf:"varint,9,opt,name=context_limit,json=contextLimit,proto3" json:"context_limit,omitempty"` // tokens its context may reach before it is summed up
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5484,6 +5485,13 @@ func (x *RunStarted) GetGoalId() string {
 	return ""
 }
 
+func (x *RunStarted) GetContextLimit() int64 {
+	if x != nil {
+		return x.ContextLimit
+	}
+	return 0
+}
+
 type RunStep struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Index         int32                  `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
@@ -5492,6 +5500,7 @@ type RunStep struct {
 	Started       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=started,proto3" json:"started,omitempty"`
 	DurationMs    int64                  `protobuf:"varint,5,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	Failed        bool                   `protobuf:"varint,6,opt,name=failed,proto3" json:"failed,omitempty"`
+	ContextTokens int64                  `protobuf:"varint,7,opt,name=context_tokens,json=contextTokens,proto3" json:"context_tokens,omitempty"` // what the agent had in its context then
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5566,6 +5575,13 @@ func (x *RunStep) GetFailed() bool {
 		return x.Failed
 	}
 	return false
+}
+
+func (x *RunStep) GetContextTokens() int64 {
+	if x != nil {
+		return x.ContextTokens
+	}
+	return 0
 }
 
 type RunSteered struct {
@@ -5666,6 +5682,7 @@ type RunFinished struct {
 	Check         string                 `protobuf:"bytes,6,opt,name=check,proto3" json:"check,omitempty"`
 	LinesAdded    int32                  `protobuf:"varint,7,opt,name=lines_added,json=linesAdded,proto3" json:"lines_added,omitempty"`
 	LinesRemoved  int32                  `protobuf:"varint,8,opt,name=lines_removed,json=linesRemoved,proto3" json:"lines_removed,omitempty"`
+	ContextTokens int64                  `protobuf:"varint,9,opt,name=context_tokens,json=contextTokens,proto3" json:"context_tokens,omitempty"` // at its end
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5752,6 +5769,13 @@ func (x *RunFinished) GetLinesAdded() int32 {
 func (x *RunFinished) GetLinesRemoved() int32 {
 	if x != nil {
 		return x.LinesRemoved
+	}
+	return 0
+}
+
+func (x *RunFinished) GetContextTokens() int64 {
+	if x != nil {
+		return x.ContextTokens
 	}
 	return 0
 }
@@ -6902,7 +6926,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x06commit\x18\x03 \x01(\tR\x06commit\x12\x16\n" +
 	"\x06checks\x18\x04 \x03(\tR\x06checks\x12\x12\n" +
 	"\x04text\x18\x05 \x01(\tR\x04text\x12\x10\n" +
-	"\x03log\x18\x06 \x01(\tR\x03log\"\xa5\x02\n" +
+	"\x03log\x18\x06 \x01(\tR\x03log\"\xca\x02\n" +
 	"\n" +
 	"RunStarted\x12%\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x11.orchy.v1.RunKindR\x04kind\x12\x1b\n" +
@@ -6913,7 +6937,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x06 \x01(\tR\tsessionId\x12+\n" +
 	"\x12forked_from_run_id\x18\a \x01(\tR\x0fforkedFromRunId\x12\x17\n" +
-	"\agoal_id\x18\b \x01(\tR\x06goalId\"\xbc\x01\n" +
+	"\agoal_id\x18\b \x01(\tR\x06goalId\x12#\n" +
+	"\rcontext_limit\x18\t \x01(\x03R\fcontextLimit\"\xe3\x01\n" +
 	"\aRunStep\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
 	"\x04tool\x18\x02 \x01(\tR\x04tool\x12\x18\n" +
@@ -6921,12 +6946,13 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\astarted\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\astarted\x12\x1f\n" +
 	"\vduration_ms\x18\x05 \x01(\x03R\n" +
 	"durationMs\x12\x16\n" +
-	"\x06failed\x18\x06 \x01(\bR\x06failed\" \n" +
+	"\x06failed\x18\x06 \x01(\bR\x06failed\x12%\n" +
+	"\x0econtext_tokens\x18\a \x01(\x03R\rcontextTokens\" \n" +
 	"\n" +
 	"RunSteered\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"(\n" +
 	"\x0eRunInterrupted\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"\xa2\x02\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"\xc9\x02\n" +
 	"\vRunFinished\x12+\n" +
 	"\x06result\x18\x01 \x01(\x0e2\x13.orchy.v1.RunResultR\x06result\x12,\n" +
 	"\x06tokens\x18\x02 \x01(\v2\x14.orchy.v1.TokenUsageR\x06tokens\x12#\n" +
@@ -6937,7 +6963,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x05check\x18\x06 \x01(\tR\x05check\x12\x1f\n" +
 	"\vlines_added\x18\a \x01(\x05R\n" +
 	"linesAdded\x12#\n" +
-	"\rlines_removed\x18\b \x01(\x05R\flinesRemoved\"d\n" +
+	"\rlines_removed\x18\b \x01(\x05R\flinesRemoved\x12%\n" +
+	"\x0econtext_tokens\x18\t \x01(\x03R\rcontextTokens\"d\n" +
 	"\x0fRunCostRecorded\x12#\n" +
 	"\x04cost\x18\x01 \x01(\v2\x0f.orchy.v1.MoneyR\x04cost\x12,\n" +
 	"\x06tokens\x18\x02 \x01(\v2\x14.orchy.v1.TokenUsageR\x06tokens\"r\n" +

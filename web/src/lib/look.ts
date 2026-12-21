@@ -56,5 +56,7 @@ export const took = (ms: number) => (ms >= 60_000 ? dur(ms) : ms >= 1000 ? `${Ma
 export const dayOf = (ms: number) => { const d = new Date(ms); return d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }); };
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export const money = (usd: number) => `$${usd.toFixed(2)}`;
+/** Tokens to the nearest thousand. */
+export const kilo = (n: number) => (n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
 export const tokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 export const shortModel = (m: string) => m.replace(/^claude-/, "");

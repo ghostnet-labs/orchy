@@ -1,10 +1,23 @@
 import { For, Show } from "solid-js";
-import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, capToday, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
-import { clock, hueOf, money, roleName, shortModel, stateName } from "../lib/look";
+import { MemberState, Role, TaskState } from "../gen/orchy/v1/common_pb";
+import { agents, capToday, contextOf, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
+import { clock, hueOf, kilo, money, roleName, shortModel, stateName } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
 import Graph from "./Graph";
+
+/** How full an agent's context is. Past the end it is summed up, and starts low again. */
+export function ContextBar(p: { id: string }) {
+  const at = () => contextOf(p.id);
+  const full = () => (at() ? Math.min(1, at()!.used / at()!.limit) : 0);
+  return (
+    <Show when={at()}>
+      <span class="context" title={`${kilo(Math.max(0, at()!.limit - at()!.used))} tokens left before it sums up what it knows and carries on${room.members[p.id]?.role === Role.ENGINEER ? "" : ". It starts every turn afresh"}`}>
+        <span>context</span><span class="bar"><span class="grow" style={{ width: `${full() * 100}%`, background: full() > 0.8 ? "var(--amber)" : "var(--fg-3)" }} /></span><span class="m">{kilo(at()!.used)} of {kilo(at()!.limit)}</span>
+      </span>
+    </Show>
+  );
+}
 
 // Crew progress: bar, state and ETA per agent.
 export function CrewProgress() {
@@ -36,6 +49,7 @@ export function CrewProgress() {
             </div>
             <span class="m" style={{ "font-size": "12px", "text-align": "right", color: eta().c }}>{eta().t}</span>
             <span class="bar crew-bar"><span class={run() ? "run" : "grow"} style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": colour() }} /></span>
+            <ContextBar id={m.id} />
           </div>
         );
       }}</For>

@@ -8,7 +8,7 @@ import { back, home, onPocket, over, openTab, setView, setWatching, tab, tabs, v
 import { missed, openBrief } from "./Brief";
 import { browserWaits, hasBrowser } from "./Browser";
 import { Changes } from "./Changes";
-import { Board } from "./Crew";
+import { Board, ContextBar } from "./Crew";
 import { openCustomize } from "./Customize";
 import { open as detail } from "./Detail";
 import { PhoneSetup } from "./Phone";
@@ -136,7 +136,7 @@ function Team() {
           <button class="mrow" onClick={() => watch(m)}>
             <span class="tile" classList={{ breathe: m.state === MemberState.WORKING }} style={{ background: hueOf(m) }}>{m.name[0]}</span>
             <span class="grow2"><b>{m.name}</b><span class="note one">{doing()}</span>
-              <Show when={runOf(m.id) && prog().p}><span class="bar"><span class="run" style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": prog().over ? "var(--amber)" : hueOf(m) }} /></span></Show></span>
+              <Show when={runOf(m.id) && prog().p}><span class="bar"><span class="run" style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": prog().over ? "var(--amber)" : hueOf(m) }} /></span></Show><ContextBar id={m.id} /></span>
             <span class="note ends2"><span style={{ color: state().c }}>{state().t}</span><Show when={eta()}><span>{eta()}</span></Show></span>
           </button>
         );

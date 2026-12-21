@@ -111,6 +111,12 @@ func contextCap(m *member) int {
 	return 200_000
 }
 
+// compactAt is how many tokens an agent's context may reach before it is summed
+// up. A coding run's grows with every step, so there the member's own figure is
+// what counts; a wake starts afresh, and gets room to work beside what it is
+// shown. The coding harness takes nothing under 100,000.
+func compactAt(m *member) int { return max(contextCap(m), 100_000) }
+
 // brief is the one message an agent wakes to: the room as it stands, most
 // stable first, ending with why it woke.
 func brief(s *state, me *member, why []string, now time.Time) string {
@@ -191,6 +197,7 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 			most = min(most, n) // a second opinion is meant to be quick
 		}
 	}
+	most = min(most, compactAt(me)*3/5) // the rest is to work in
 	room := most*3 - b.Len() - len(end)
 	var recent []string
 	from := len(s.talk)

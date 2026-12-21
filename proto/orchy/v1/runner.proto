@@ -99,6 +99,7 @@ message StartHarness {
   // Go back to just after a step of an earlier run: its conversation and files.
   string back_to_run = 10;
   int32 back_to_step = 11;
+  int64 compact_at = 12; // tokens of context at which the harness sums it up
 }
 
 message SteerHarness {

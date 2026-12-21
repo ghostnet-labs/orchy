@@ -574,6 +574,7 @@ message RunStarted {
   // What its cost counts toward, also once that goal is finished. Empty in
   // older records, and when a run starts before there is a goal.
   string goal_id = 8;
+  int64 context_limit = 9; // tokens its context may reach before it is summed up
 }
 
 message RunStep {
@@ -583,6 +584,7 @@ message RunStep {
   google.protobuf.Timestamp started = 4;
   int64 duration_ms = 5;
   bool failed = 6;
+  int64 context_tokens = 7; // what the agent had in its context then
 }
 
 message RunSteered {
@@ -602,6 +604,7 @@ message RunFinished {
   string check = 6;
   int32 lines_added = 7;
   int32 lines_removed = 8;
+  int64 context_tokens = 9; // at its end
 }
 
 // What a run under way has cost so far, all of it. It counts only if the run

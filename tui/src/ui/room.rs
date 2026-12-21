@@ -663,6 +663,11 @@ fn live_run(f: &mut Frame, app: &mut App, area: Rect) {
         s("  cost ", DIM),
         s(figures.1, FG),
     ]));
+    if run.context.1 > 0 {
+        let (used, limit) = run.context;
+        let rgb = if used * 5 > limit * 4 { AMBER } else { FG };
+        l.push(Line::from(vec![s("context ", DIM), s(format!("{}k", used / 1000), rgb), s(format!(" of {}k", limit / 1000), DIM)]));
+    }
     l.push(Line::default());
 
     // The steps on the run's own clock, as many of the latest as leave the output room.

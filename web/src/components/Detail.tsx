@@ -114,7 +114,7 @@ function RunDetail(p: { r: Run }) {
       <section><span class="lbl">What it did</span>
         <ol class="steps">
           <For each={p.r.steps} fallback={<li class="dim">It answered without using a tool.</li>}>{(s) => (
-            <li classList={{ failed: s.failed }}><span class="m t">{clock(s.at, true)}</span><span class="m tool">{s.tool}</span><span class="what">{s.summary}</span><span class="m"><Show when={canFork(p.r)}><button class="here" aria-pressed={fromStep() === s.index} title="Go back to just after this step and carry on from there" onClick={() => setFromStep(fromStep() === s.index ? 0 : s.index)}>from here</button></Show>{took(s.ms)}</span></li>
+            <li classList={{ failed: s.failed }}><span class="m t">{clock(s.at, true)}</span><span class="m tool">{s.tool}</span><span class="what">{s.summary}</span><span class="m"><Show when={canFork(p.r) && s.tool !== "Sum up"}><button class="here" aria-pressed={fromStep() === s.index} title="Go back to just after this step and carry on from there" onClick={() => setFromStep(fromStep() === s.index ? 0 : s.index)}>from here</button></Show>{took(s.ms)}</span></li>
           )}</For>
         </ol>
       </section>

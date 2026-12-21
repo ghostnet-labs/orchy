@@ -35,6 +35,7 @@ export type Run = {
   tokensIn: number; tokensOut: number; cacheRead: number; cost: number; latency: number; summary: string; check: string; forkedFrom: string;
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
   partial: boolean; // the last line isn't finished
+  context: number; limit: number; // tokens in its context at its latest step, and where that is summed up
   writing: string; // what the agent has written since its last step
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
@@ -390,7 +391,7 @@ function fold(r: Room, ev: Event) {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, goal: r.tasks[ev.taskId]?.goal || b.value.goalId || activeGoal(r), kind: b.value.kind, model: b.value.model, effort: b.value.effort,
           start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, latency: 0, forkedFrom: b.value.forkedFromRunId,
-          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "",
+          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "", context: 0, limit: num(b.value.contextLimit),
         };
         r.runOrder.push(ev.runId);
         break;
@@ -398,6 +399,7 @@ function fold(r: Room, ev: Event) {
       case "runStep": {
         const run = r.runs[ev.runId];
         if (run) run.writing = "";
+        if (run && (b.value.contextTokens || b.value.tool === "Sum up")) run.context = num(b.value.contextTokens);
         if (run) run.steps.push({
           index: b.value.index, tool: b.value.tool, summary: b.value.summary,
           at: b.value.started ? timestampMs(b.value.started) : at, ms: num(b.value.durationMs), failed: b.value.failed,
@@ -417,7 +419,7 @@ function fold(r: Room, ev: Event) {
         run.goal ||= activeGoal(r); // the run that started it
         Object.assign(run, {
           end: at, result: f.result, tokensIn: num(f.tokens?.input) + num(f.tokens?.cacheWrite), tokensOut: num(f.tokens?.output), cacheRead: num(f.tokens?.cacheRead),
-          latency: num(f.latencyMs), cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved,
+          latency: num(f.latencyMs), cost: usd(f.cost), summary: f.summary, check: f.check, added: f.linesAdded, removed: f.linesRemoved, context: num(f.contextTokens) || run.context,
         });
         break;
       }
