@@ -66,20 +66,27 @@ function Sheet(p: { label: string; close: () => void; children: JSX.Element }) {
   );
 }
 
-function RoomSheet(p: { close: () => void }) {
+// Drops from the room's name, over the page. The name again, or anywhere else, shuts it.
+function RoomMenu(p: { close: () => void }) {
   const go = (f: () => void) => { p.close(); f(); };
+  onMount(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") p.close(); };
+    addEventListener("keydown", esc);
+    onCleanup(() => removeEventListener("keydown", esc));
+  });
   return (
-    <Sheet label="Rooms" close={p.close}>
-      <div class="rows"><For each={rooms()}>{(r) => (
+    <nav class="roommenu" id="rooms" aria-label="Rooms">
+      <For each={rooms()}>{(r) => (
         <button class="mrow" aria-current={r.id === room.id ? "true" : undefined} onClick={() => go(() => enter(r.id))}>
           <span class="swatch" style={{ background: r.colour }} />
           <span class="grow2"><b>{r.name}</b><span class="note one">{r.goal || "No goal"}</span></span>
           <Show when={r.needs}><span class="needsbadge">{r.needs}</span></Show>
           <span class="note" classList={{ warn: r.paused || r.behind }}>{r.paused ? "Paused" : r.behind ? "Behind" : r.busy ? "Working" : "Idle"}</span>
         </button>
-      )}</For></div>
-      <div class="pair"><button class="chip" onClick={() => go(() => setView("fleet"))}>All rooms</button><button class="chip" onClick={() => go(() => setView("new"))}>New room</button></div>
-    </Sheet>
+      )}</For>
+      <Row n="rooms" label="All rooms" go={() => go(() => setView("fleet"))} />
+      <Row n="add" label="New room" go={() => go(() => setView("new"))} />
+    </nav>
   );
 }
 
@@ -211,8 +218,8 @@ export default function Mobile(p: { children: JSX.Element }) {
   const title = () => (!any() ? "New room" : names[view()] ?? tabNames[tab()]);
   return (
     <>
-      <header class="mtop">
-        <button class="mroom" onClick={() => setPicking(true)} disabled={!any()} aria-label={any() ? `Switch room, now in ${room.name}` : "orchy"}>
+      <header class="mtop" classList={{ picking: picking() }}>
+        <button class="mroom" onClick={() => setPicking(!picking())} disabled={!any()} aria-expanded={picking()} aria-controls="rooms" aria-label={any() ? `Switch room, now in ${room.name}` : "orchy"}>
           <Show when={any()} fallback={<b>orchy</b>}><span class="swatch" style={{ background: room.colour }} /><b class="one">{room.name}</b><Icon n="down" />
             <Show when={elsewhere()}><span class="needsbadge">{elsewhere()}</span></Show></Show>
         </button>
@@ -220,7 +227,9 @@ export default function Mobile(p: { children: JSX.Element }) {
           <button class="chip then" onClick={() => travel(0)}>{clock(now())}, back to now</button>
         </Show>
         <button class="icbtn" aria-label="Find" onClick={openPalette}><Icon n="find" /></button>
+        <Show when={picking()}><RoomMenu close={() => setPicking(false)} /></Show>
       </header>
+      <Show when={picking()}><div class="scrim low" onClick={() => setPicking(false)} /></Show>
       <div class="mhead">
         <Show when={over() && any()}><button class="icbtn" aria-label="Back" onClick={back}><Icon n="back" /></button></Show>
         <h1>{title()}</h1>
@@ -248,7 +257,6 @@ export default function Mobile(p: { children: JSX.Element }) {
           </button>
         )}</For></nav>
       </Show>
-      <Show when={picking()}><RoomSheet close={() => setPicking(false)} /></Show>
       <Show when={watching()}><Watch /></Show>
     </>
   );
