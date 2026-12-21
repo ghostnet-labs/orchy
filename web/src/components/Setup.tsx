@@ -185,7 +185,7 @@ function Wizard() {
             <Network />
             <Show when={s().net.host}>
               <Show when={macs()?.length} fallback={<><p class="m">{macs() ? "No other Mac with orchy is on right now. Still looking." : "Looking for your other Macs…"}</p>
-                <p class="hintline">It has to be awake, and let your devices in: there, open orchy's Settings, “Your phone and other computers”.</p></>}>
+                <p class="hintline">It has to be awake, and let your devices in: there, open orchy settings, “Your phone and other computers”.</p></>}>
                 <For each={macs()!}>{(x) => (
                   <div class="su-mac"><div><b>{x.mac}</b><span>{x.rooms.join(", ") || "no rooms yet"}</span></div><button class="approve small" disabled={busy()} onClick={() => join(x)}>Use this one</button></div>
                 )}</For>

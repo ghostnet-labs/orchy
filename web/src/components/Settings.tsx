@@ -95,8 +95,8 @@ export default function SettingsPage() {
   let shown = room.id;
   createEffect(() => { shown = room.id; });
   createEffect(on(() => room.id, () => setMsg(null)));
-  // One page, or on a phone three: this room's, every room's, and the devices.
-  const part = (v: View) => !small() || view() === v;
+  // Two pages, this room's and orchy's; on a phone the devices are a third.
+  const part = (v: View) => view() === v || (!small() && v !== "settings" && view() !== "settings");
   const dirty = () => JSON.stringify(form()) !== JSON.stringify(room.settings);
   const changed = (k: Field["key"]) => room.settings && form()[k] !== room.settings[k];
 
@@ -140,7 +140,7 @@ export default function SettingsPage() {
     <div class="page">
       <Show when={part("settings")}><header class="page-head">
         <div>
-          <h1>Settings · {room.name}</h1>
+          <h1>Room settings · {room.name}</h1>
           <p>{room.repo || "no repository"} · {room.branch || "—"} · {room.isolation === Isolation.MACOS_VM ? "macOS VM" : room.isolation === Isolation.LINUX_VM ? "Linux VM" : "—"}.
             Effort and context caps are set per member in <button class="linkbtn" onClick={() => setView("crew")}>Crew</button>.</p>
         </div>
@@ -150,9 +150,10 @@ export default function SettingsPage() {
           <button class="approve small" disabled={!dirty()} onClick={save}>Save</button>
         </div>
       </header></Show>
+      <Show when={!small() && part("app")}><header class="page-head"><div><h1>orchy settings</h1><p>For every room, and for this Mac. What one room does is in its own settings.</p></div></header></Show>
       <div class="cards">
         <Show when={part("settings") && !room.taskOrder.length}><OtherRepo /></Show>
-        <Show when={!small()}><section class="pnl card" aria-label="Look">
+        <Show when={!small() && part("app")}><section class="pnl card" aria-label="Look">
           <span class="lbl" style={{ color: "var(--fg)" }}>Look</span>
           <div class="setting">
             <span class="setting-top"><span>{theme()[0].toUpperCase() + theme().slice(1)}, text at {look().size}%</span><button class="chip" onClick={openCustomize}>Change</button></span>

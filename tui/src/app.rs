@@ -230,7 +230,7 @@ impl App {
                 self.input.set("/link ");
                 self.composing = true;
                 self.say(
-                    "Link this Mac once: in Settings on the Mac orchy runs on, choose Let a device approve, and type its code here".into(),
+                    "Link this Mac once: in orchy settings on the Mac it runs on, choose Let a device approve, and type its code here".into(),
                     false,
                 );
             }

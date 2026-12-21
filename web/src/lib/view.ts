@@ -5,7 +5,7 @@ import { step } from "./steps";
 export type Screen = "mission" | "cockpit" | "constellation" | "desks";
 /** Pages only a phone has: a card or two of Mission control each, and the menu. */
 type Pocket = "chat" | "tasks" | "queue" | "team" | "recorder" | "more" | "app" | "devices";
-const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"], parts: View[] = ["app", "devices"]; // parts of Settings
+const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"], parts: View[] = ["app", "devices"]; // orchy's own settings, one page where there is room for it
 export type View = Screen | Pocket | "fleet" | "web" | "work" | "costs" | "crew" | "settings" | "new";
 /** A room's screens: its name in the switcher, and what it is for. */
 export const screens: Record<Screen, { label: string; about: string }> = {
@@ -23,7 +23,7 @@ const [small, setSmall] = createSignal(phone.matches);
 export { small };
 phone.addEventListener("change", (e) => { // a window made narrower, or a phone turned on its side
   setSmall(e.matches);
-  if (e.matches) setView(view()); else if ([...pocket, ...parts].includes(view())) setNow(home());
+  if (e.matches) setView(view()); else if (pocket.includes(view())) setNow(home());
 });
 
 const KEY = "orchy-screen";
@@ -59,6 +59,9 @@ export function setView(v: View) {
   else if (isScreen(v)) { setPicked(v); localStorage.setItem(KEY, v); }
   setNow(v);
 }
+
+/** On a page that isn't about one room. */
+export const away = () => ["new", "fleet", ...parts].includes(view());
 
 /** Whether the page is one of the phone's own, Now included. */
 export const onPocket = () => view() === "mission" || pocket.includes(view());

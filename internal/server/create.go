@@ -199,7 +199,7 @@ func hellos(joined []*pb.Event, repo bool) (out []*pb.Event) {
 		case pb.Role_ROLE_DIRECTOR:
 			does = "the Director. Tell me what you want in plain words: I turn it into tasks, hand them out and keep them moving. I come to you when something needs your decision."
 			if !repo {
-				does += " This room has no repository yet. Choose one in Settings and an Engineer and a Reviewer join us."
+				does += " This room has no repository yet. Choose one in Room settings and an Engineer and a Reviewer join us."
 			}
 		case pb.Role_ROLE_TECH_LEAD:
 			does = "the Tech Lead. I read the code and plan the hard tasks: what each one has to deliver, how it's checked and how long it should take."

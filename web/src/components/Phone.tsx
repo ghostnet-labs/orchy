@@ -64,7 +64,7 @@ export function PhoneSetup() {
       <section class="pnl setup" aria-label="Set up this device">
         <Show when={step() === "home"}><h2>Add orchy to your Home Screen</h2><p>Tap Share (it may be under •••), then Add to Home Screen (it may be under View More), and open it from there. Apple allows notifications only that way.</p></Show>
         <Show when={step() === "key"}>
-          <h2>Approve with {unlock}</h2><p>On the Mac orchy runs on, open Settings in orchy and choose “Let a device approve”. Type the code it shows.</p>
+          <h2>Approve with {unlock}</h2><p>On the Mac orchy runs on, open orchy settings and choose “Let a device approve”. Type the code it shows.</p>
           <form onSubmit={(e) => { e.preventDefault(); run(() => addPasskey(code())); }}>
             <input inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="The code from the Mac orchy runs on" onInput={(e) => setCode(e.currentTarget.value)} />
             <button class="approve small" disabled={busy() || code().replace(/\D/g, "").length !== 6}>Set up {unlock}</button>

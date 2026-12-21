@@ -167,7 +167,7 @@ function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?:
           <select value={d().model} onChange={(e) => set("model", e.currentTarget.value)}>
             <For each={choicesFor(d().provider, d().model)}>{(m) => <option value={m.id} selected={m.id === d().model}>{m.label}</option>}</For>
           </select>
-          <Show when={d().provider === Provider.OPENAI && present() && !present()!.openai}><span class="hintline">There's no OpenAI key yet, so they can't run. Settings says how to add one.</span></Show>
+          <Show when={d().provider === Provider.OPENAI && present() && !present()!.openai}><span class="hintline">There's no OpenAI key yet, so they can't run. orchy settings says how to add one.</span></Show>
         </label>
         <label class="wide">Effort
           <div class="effort" role="radiogroup" aria-label="Effort">

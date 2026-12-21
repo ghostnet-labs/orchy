@@ -210,7 +210,7 @@ func (s *Server) useCode(code string) error {
 	s.phoneMu.Lock()
 	defer s.phoneMu.Unlock()
 	if s.code == "" || time.Now().After(s.codeUntil) || s.codeLeft <= 0 {
-		return errors.New("there is no code to use; make one in Settings on the Mac orchy runs on")
+		return errors.New("there is no code to use; make one in orchy settings on the Mac orchy runs on")
 	}
 	s.codeLeft--
 	if strings.ReplaceAll(code, " ", "") != s.code {
@@ -379,7 +379,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 				return err
 			}
 			if key.Authenticator.CloneWarning {
-				return errors.New("that passkey may have been copied; remove it in Settings on the Mac orchy runs on")
+				return errors.New("that passkey may have been copied; remove it in orchy settings on the Mac orchy runs on")
 			}
 			for i := range p.Passkeys {
 				if slices.Equal(p.Passkeys[i].ID, key.ID) {

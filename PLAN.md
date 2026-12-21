@@ -102,7 +102,7 @@ Mockups: `Fleet.dc.html` (web) and `TUIFleet.dc.html` (TUI), on the canvas under
 
 **Inside one room** the screen is mission control D (web) and the Stage TUI, with the fleet always one step away:
 
-- **Web:** a row of room tabs under the header (Fleet first, then each room with its colour, needs-you count and a behind or paused flag; `⌘0`–`⌘9`; drag one to its place, which is also the room's priority), a room switcher in the header showing the room, base branch and priority, pausing on All rooms (one room or every room), fleet spend and agents working at the end of the tab row, and under this room's needs-you card a line for decisions waiting in other rooms that opens the shared inbox.
+- **Web:** two rows on top, what is orchy's over what is the open room's (changed 2026-12-21). orchy's has the room tabs (Fleet first, then each room with its colour, needs-you count and a behind or paused flag; `⌘0`–`⌘9`; drag one to its place, which is also the room's priority), a room switcher in the header showing the room, base branch and priority, pausing on All rooms (one room or every room), fleet spend and agents working at the end of the tab row, and under this room's needs-you card a line for decisions waiting in other rooms that opens the shared inbox.
 - **TUI:** a `fleet › supernova/main` breadcrumb, a tab line of rooms with the same counts and flags, "▲ 1 HERE · 2 ELSEWHERE" in the top bar, and room keys `g0` (fleet) and `g1`–`g9` (rooms), so plain `1`–`5` stay free for focusing panes. The fleet TUI uses the same `g` keys.
 
 Costs: rooms run in parallel, so spend and rate-limit pressure scale with them; the global cap and governor are what keep that in check, and they ship with multi-room support, not after.

@@ -29,7 +29,7 @@ import { Cockpit } from "./components/Modes";
 import { Viewer } from "./components/Attached";
 import Work from "./components/Work";
 import CrewEditor from "./components/CrewEditor";
-import Header from "./components/Header";
+import RoomBar from "./components/RoomBar";
 import Mobile from "./components/Mobile";
 import NewRoom from "./components/NewRoom";
 import SettingsPage from "./components/Settings";
@@ -40,7 +40,7 @@ import { isIPhone, onHomeScreen } from "./lib/phone";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
 import { ask, brief, settingUp } from "./lib/setup";
-import { home, setView, small, view } from "./lib/view";
+import { away, home, setView, small, view } from "./lib/view";
 
 // The pages that every size has; the rest of a phone's are in Mobile.tsx.
 function Page() {
@@ -70,10 +70,10 @@ function App() {
     <Show when={!brief()?.moved} fallback={<MovedAway />}>
     <Show when={!settingUp()} fallback={<SetupWizard />}>
     <div class="app" classList={{ looking: looking() > 0, mob: small() }}>
-      <Show when={small()} fallback={<Header />}><Mobile><Page /></Mobile></Show>
+      <Show when={small()} fallback={<><Tabs /><Show when={!away() && rooms().length}><RoomBar /></Show></>}><Mobile><Page /></Mobile></Show>
       <Show when={!online()}><div class="banner" role="alert">orchyd isn't answering; reconnecting. The crew keeps working without this page.</div></Show>
       <Show when={online() && outdated()}><div class="banner new" role="status">orchy was updated. <button class="linkbtn" onClick={() => location.reload()}>Show the new version</button></div></Show>
-      <Show when={!small()}><PhoneSetup /><Tabs /><Page /></Show>
+      <Show when={!small()}><PhoneSetup /><Page /></Show>
       <Detail />
       <Brief />
       <Customize />

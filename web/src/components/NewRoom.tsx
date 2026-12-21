@@ -81,9 +81,9 @@ export default function NewRoom() {
               <button type="button" role="radio" aria-checked={mac()} onClick={() => setMac(true)}>macOS VM</button>
             </div>
           </div>
-          <p class="note">The VM can reach nothing but orchyd: no internet, no files on your Mac. Package registries are off until you allow them in Settings. Your clone is only read.</p>
+          <p class="note">The VM can reach nothing but orchyd: no internet, no files on your Mac. Package registries are off until you allow them in Room settings. Your clone is only read.</p>
           <Show when={present() && !present()!.anthropic}>
-            <p class="err" role="alert">orchy has no Anthropic key yet. Settings shows the command that adds it.</p>
+            <p class="err" role="alert">orchy has no Anthropic key yet. orchy settings shows the command that adds it.</p>
           </Show>
           <Show when={error()}><p class="err" role="alert">{error()}</p></Show>
           <button type="submit" class="approve" disabled={busy() || !online()}>{busy() ? "Making it…" : "Make the room"}</button>
