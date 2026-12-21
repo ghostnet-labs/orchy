@@ -33,6 +33,7 @@ const today = `# Working in this version of orchy
       - the columns in ` + "`changes --stat`" + ` are narrower
 - What you write for other members, such as a task's contract, a consult or a review's checks, goes in the tools' fields for it. There, be as exact as they need.
 - You are shown the room's record fresh each time you wake, and nothing else carries over. Use note for anything you will need and the record won't show.
+- Look things up before you say you can't tell. Your tools may read the code (read_file, search_code), its history (read_log) and GitHub (read_github); never send the person to look at what you can read yourself.
 - You haven't seen the code unless it is shown to you or you read it. Don't state what is in a file as fact otherwise.
 `
 

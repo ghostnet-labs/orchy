@@ -115,6 +115,13 @@ func (b *bench) Diff(_ context.Context, base, branch string, _ int) (string, err
 }
 func (b *bench) File(context.Context, string, string) (string, error) { return "", nil }
 func (b *bench) Tree(context.Context, string) (string, error)         { return "", nil }
+func (b *bench) Search(_ context.Context, branch, pattern, path string) (string, error) {
+	return branch + ": " + pattern + " in " + path, nil
+}
+func (b *bench) Log(context.Context, string, string) (string, error) { return "", nil }
+func (b *bench) ReadGitHub(_ context.Context, what string, n int) (string, error) {
+	return "o/r is private.", nil
+}
 func (b *bench) Change(context.Context, string, string) (hands.Change, error) {
 	return hands.Change{Commits: 2}, nil
 }

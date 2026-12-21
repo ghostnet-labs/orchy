@@ -31,6 +31,9 @@ type Hands interface {
 	Diff(ctx context.Context, base, branch string, limit int) (string, error)
 	File(ctx context.Context, branch, path string) (string, error)
 	Tree(ctx context.Context, branch string) (string, error)
+	Search(ctx context.Context, branch, pattern, path string) (string, error)
+	Log(ctx context.Context, branch, path string) (string, error)
+	ReadGitHub(ctx context.Context, what string, number int) (string, error)
 	Change(ctx context.Context, base, branch string) (hands.Change, error)
 	Refresh(ctx context.Context) error
 	Reset(ctx context.Context) error
