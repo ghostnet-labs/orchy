@@ -346,7 +346,11 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .runline .m:last-child { text-align: right; }
 .runline:hover { background: var(--chip); }
 .diff { margin: 0; background: var(--bg-deep); border: 1px solid var(--line); border-radius: 8px; padding: 10px 0; max-height: 60vh; overflow: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--fg-3); }
-.diff span { display: block; padding: 0 12px; width: max-content; min-width: 100%; }
+.diff > span { display: block; padding: 0 12px; width: max-content; min-width: 100%; white-space: pre; }
+.diff .line { cursor: pointer; } .diff .line:hover, .diff .on { box-shadow: inset 3px 0 var(--lime); }
+.online, .said { position: sticky; left: 0; width: 100%; box-sizing: border-box; font-family: var(--sans); font-size: 13px; background: var(--panel); border: 1px solid var(--line-strong); border-width: 1px 0; padding: 8px 12px; margin: 0; }
+.online { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .online textarea { flex: 1; min-width: 160px; resize: vertical; background: var(--bg); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 7px; padding: 7px 10px; font: inherit; } .online .fielderr { flex-basis: 100%; }
+.said { color: var(--fg-2); white-space: pre-line; } .said b { color: var(--fg); margin-right: 4px; }
 .diff .add { background: color-mix(in srgb, var(--green) 11%, transparent); color: var(--green); }
 .diff .del { background: color-mix(in srgb, var(--red) 11%, transparent); color: var(--red); }
 .diff .at { color: var(--blue); }
@@ -363,8 +367,6 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .steps .m:last-child { color: var(--muted); font-size: 11.5px; }
 .opens { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
 .opens:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
-
-/* ⌘K */
 
 /* All rooms */
 .fleet { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }

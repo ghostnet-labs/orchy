@@ -112,6 +112,7 @@ Options:
 	menu.Set(s.MenuBar())
 	defer crews.Wait() // runs before s.Close, so wakes end while rooms are open
 	if *demoRooms {
+		s.Diff = func(_ context.Context, _, task string) (string, error) { return demo.Diff(task), nil }
 		for _, sc := range demo.Scenarios {
 			r, err := s.CreateRoom(sc.ID)
 			if err != nil {

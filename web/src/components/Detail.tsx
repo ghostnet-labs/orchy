@@ -7,6 +7,7 @@ import { nameOf, room, type Run } from "../lib/state";
 import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
 import { Files } from "./Changes";
+import { Diff } from "./Diff";
 import { Entry, Said, focusComposer } from "./Stream";
 
 // What the side panel shows: a task's own thread, or what one run did.
@@ -82,7 +83,7 @@ export function Detail() {
             )}</For>
           </section>
         </Show>
-        <Show when={change()}><section><span class="lbl">Changes</span><Files of={t().changed} most={20} /><Diff text={change()!} /></section></Show>
+        <Show when={change()}><section><span class="lbl">Changes</span><Files of={t().changed} most={20} /><Diff text={change()!} task={t()} /></section></Show>
         <Show when={more()}><p class="fielderr" role="alert">{more()}</p></Show>
         <footer><Show when={t().estMin && [TaskState.TODO, TaskState.DOING, TaskState.BLOCKED].includes(t().state)}>
           <button class="chip" title={t().state === TaskState.BLOCKED ? "It starts again" : "Time and tokens"} onClick={give}>Give it half as much again</button></Show>
@@ -191,8 +192,3 @@ function Fork(p: { r: Run }) {
   );
 }
 
-function Diff(p: { text: string }) {
-  return <pre class="diff" tabindex="0"><For each={p.text.split("\n")}>{(l) => (
-    <span classList={{ add: l[0] === "+" && !l.startsWith("+++"), del: l[0] === "-" && !l.startsWith("---"), at: l.startsWith("@@"), file: l.startsWith("diff ") }}>{l}{"\n"}</span>
-  )}</For></pre>;
-}

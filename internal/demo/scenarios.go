@@ -325,3 +325,33 @@ var ballot = Scenario{
 		rowan:  "T-6 passed. Nothing waiting on me.",
 	},
 }
+
+// Diff is what a task's change looks like in the demo, where there is no branch.
+func Diff(task string) string {
+	if task != "T-2" {
+		return ""
+	}
+	return `diff --git a/store/schema.sql b/store/schema.sql
+new file mode 100644
+--- /dev/null
++++ b/store/schema.sql
+@@ -0,0 +1,5 @@
++CREATE TABLE settings (
++	profile TEXT NOT NULL,
++	key     TEXT NOT NULL,
++	value   TEXT NOT NULL
++);
+diff --git a/store/store.go b/store/store.go
+--- a/store/store.go
++++ b/store/store.go
+@@ -12,7 +12,9 @@ func Open(dir string) (*Store, error) {
+ 	path := filepath.Join(dir, "settings")
+-	b, err := os.ReadFile(path + ".json")
++	db, err := sql.Open("sqlite", path+".sqlite")
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	db.SetMaxOpenConns(1)
++	return &Store{db: db}, nil
+`
+}
