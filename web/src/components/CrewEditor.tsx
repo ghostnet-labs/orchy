@@ -7,7 +7,7 @@ import { small } from "../lib/view";
 
 // What a provider's agents start with; orchyd lists the rest, with prices.
 const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-6", [Provider.OPENAI]: "gpt-6.3-astra" };
-const [offered] = createResource(models, { initialValue: [] });
+export const [offered] = createResource(models, { initialValue: [] });
 const [present] = createResource(keys);
 function choicesFor(provider: Provider, current: string) {
   const known = offered().filter((m) => (m.provider === "anthropic") === (provider === Provider.ANTHROPIC))
@@ -18,9 +18,9 @@ function choicesFor(provider: Provider, current: string) {
 const efforts: [Effort, string][] = [[Effort.LOW, "low"], [Effort.MEDIUM, "medium"], [Effort.HIGH, "high"], [Effort.XHIGH, "xhigh"], [Effort.MAX, "max"]];
 // Opus runs at medium or above and Sonnet at high or above; orchyd refuses less.
 const least = (model: string) => (model.startsWith("claude-opus-") ? Effort.MEDIUM : model.startsWith("claude-sonnet-") ? Effort.HIGH : Effort.LOW);
-const effortsFor = (model: string) => efforts.filter(([e]) => e >= least(model));
+export const effortsFor = (model: string) => efforts.filter(([e]) => e >= least(model));
 /** The effort, or the nearest one the model runs at. */
-const fit = (model: string, e: Effort) => (effortsFor(model).some(([x]) => x === e) ? e : Math.max(least(model), Effort.MEDIUM) as Effort);
+export const fit = (model: string, e: Effort) => (effortsFor(model).some(([x]) => x === e) ? e : Math.max(least(model), Effort.MEDIUM) as Effort);
 const roles: Role[] = [Role.DIRECTOR, Role.TECH_LEAD, Role.ENGINEER, Role.REVIEWER, Role.OPERATOR];
 
 // Defaults per role, from PLAN's Default numbers. The Tech Lead and Reviewer

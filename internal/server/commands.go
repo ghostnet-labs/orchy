@@ -167,14 +167,8 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			MemberId: a.ResumeMember.MemberId, State: pb.MemberState_MEMBER_STATE_IDLE}}
 	case *pb.Command_UpsertMember:
 		x := a.UpsertMember
-		if err := model.CheckModel(x.GetConfig().GetModel()); err != nil {
-			return &pb.CommandResult{Message: err.Error()}
-		}
-		if err := model.CheckEffort(x.GetConfig().GetModel(), x.GetConfig().GetEffort()); err != nil {
+		if err := checkRunsOn(x.GetConfig()); err != nil {
 			return done(err)
-		}
-		if c := x.GetConfig(); c.GetRole() == pb.Role_ROLE_ENGINEER && c.GetProvider() == pb.Provider_PROVIDER_OPENAI {
-			return &pb.CommandResult{Message: "an Engineer runs on Claude: its coding tool is Anthropic's"}
 		}
 		if c := x.GetConfig(); c.GetHelperModel() != "" {
 			if err := model.CheckModel(c.HelperModel); err != nil {

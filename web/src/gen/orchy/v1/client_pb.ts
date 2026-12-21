@@ -8,7 +8,7 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Isolation, MessageKind, Money, OutputStream, Provider } from "./common_pb";
+import type { Effort, Isolation, MessageKind, Money, OutputStream, Provider } from "./common_pb";
 import { file_orchy_v1_common } from "./common_pb";
 import type { ApprovalAnswer, Event, MemberConfig, RepeatSet, RepoBinding, RoomSettings } from "./events_pb";
 import { file_orchy_v1_events } from "./events_pb";
@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orchy/v1/client.proto.
  */
 export const file_orchy_v1_client: GenFile = /*@__PURE__*/
-  fileDesc("ChVvcmNoeS92MS9jbGllbnQucHJvdG8SCG9yY2h5LnYxIswBCgtDbGllbnRGcmFtZRISCgpyZXF1ZXN0X2lkGAEgASgJEigKCXN1YnNjcmliZRgKIAEoCzITLm9yY2h5LnYxLlN1YnNjcmliZUgAEiwKC3Vuc3Vic2NyaWJlGAsgASgLMhUub3JjaHkudjEuVW5zdWJzY3JpYmVIABIkCgdjb21tYW5kGAwgASgLMhEub3JjaHkudjEuQ29tbWFuZEgAEiIKBnNlYXJjaBgNIAEoCzIQLm9yY2h5LnYxLlNlYXJjaEgAQgcKBWZyYW1lIkwKCVN1YnNjcmliZRIPCgdyb29tX2lkGAEgASgJEhEKCWFmdGVyX3NlcRgCIAEoAxIbChNpbmNsdWRlX2xpdmVfb3V0cHV0GAMgASgIIh4KC1Vuc3Vic2NyaWJlEg8KB3Jvb21faWQYASABKAkiNwoGU2VhcmNoEg8KB3Jvb21faWQYASABKAkSDQoFcXVlcnkYAiABKAkSDQoFbGltaXQYAyABKAUi+w4KB0NvbW1hbmQSDwoHcm9vbV9pZBgBIAEoCRItCgxzZW5kX21lc3NhZ2UYCiABKAsyFS5vcmNoeS52MS5TZW5kTWVzc2FnZUgAEjMKD2Fuc3dlcl9hcHByb3ZhbBgLIAEoCzIYLm9yY2h5LnYxLkFuc3dlckFwcHJvdmFsSAASJwoJcXVldWVfYWRkGAwgASgLMhIub3JjaHkudjEuUXVldWVBZGRIABIvCg1xdWV1ZV9yZW9yZGVyGA0gASgLMhYub3JjaHkudjEuUXVldWVSZW9yZGVySAASKQoKcXVldWVfZWRpdBgOIAEoCzITLm9yY2h5LnYxLlF1ZXVlRWRpdEgAEi0KDHF1ZXVlX2NhbmNlbBgPIAEoCzIVLm9yY2h5LnYxLlF1ZXVlQ2FuY2VsSAASNgoRcXVldWVfbWFya191cmdlbnQYECABKAsyGS5vcmNoeS52MS5RdWV1ZU1hcmtVcmdlbnRIABInCglzdGVlcl9ydW4YESABKAsyEi5vcmNoeS52MS5TdGVlclJ1bkgAEiUKCHN0b3BfcnVuGBIgASgLMhEub3JjaHkudjEuU3RvcFJ1bkgAEikKCmZvbGxvd19ydW4YEyABKAsyEy5vcmNoeS52MS5Gb2xsb3dSdW5IABIpCgpwYXVzZV9yb29tGBQgASgLMhMub3JjaHkudjEuUGF1c2VSb29tSAASKwoLcmVzdW1lX3Jvb20YFSABKAsyFC5vcmNoeS52MS5SZXN1bWVSb29tSAASLQoMcGF1c2VfbWVtYmVyGBYgASgLMhUub3JjaHkudjEuUGF1c2VNZW1iZXJIABIvCg1yZXN1bWVfbWVtYmVyGBcgASgLMhYub3JjaHkudjEuUmVzdW1lTWVtYmVySAASLwoNdXBzZXJ0X21lbWJlchgYIAEoCzIWLm9yY2h5LnYxLlVwc2VydE1lbWJlckgAEi8KDXJlbW92ZV9tZW1iZXIYGSABKAsyFi5vcmNoeS52MS5SZW1vdmVNZW1iZXJIABI8ChR1cGRhdGVfcm9vbV9zZXR0aW5ncxgaIAEoCzIcLm9yY2h5LnYxLlVwZGF0ZVJvb21TZXR0aW5nc0gAEjEKDnByb21vdGVfbm90aWNlGBsgASgLMhcub3JjaHkudjEuUHJvbW90ZU5vdGljZUgAEiUKCGZvcmtfcnVuGBwgASgLMhEub3JjaHkudjEuRm9ya1J1bkgAEisKC2NyZWF0ZV9yb29tGB0gASgLMhQub3JjaHkudjEuQ3JlYXRlUm9vbUgAEi0KDGFyY2hpdmVfcm9vbRgeIAEoCzIVLm9yY2h5LnYxLkFyY2hpdmVSb29tSAASNgoRc2V0X3Jvb21fcHJpb3JpdHkYHyABKAsyGS5vcmNoeS52MS5TZXRSb29tUHJpb3JpdHlIABI2ChFzZXRfbW9udGhseV9saW1pdBggIAEoCzIZLm9yY2h5LnYxLlNldE1vbnRobHlMaW1pdEgAEi4KDXNldF9kYWlseV9jYXAYISABKAsyFS5vcmNoeS52MS5TZXREYWlseUNhcEgAEi0KDHJlc3RvcmVfcm9vbRgiIAEoCzIVLm9yY2h5LnYxLlJlc3RvcmVSb29tSAASKwoLZGVsZXRlX3Jvb20YIyABKAsyFC5vcmNoeS52MS5EZWxldGVSb29tSAASMQoOZGlzbWlzc19ub3RpY2UYJCABKAsyFy5vcmNoeS52MS5EaXNtaXNzTm90aWNlSAASJwoJcGF1c2VfYWxsGCUgASgLMhIub3JjaHkudjEuUGF1c2VBbGxIABIpCgpyZXN1bWVfYWxsGCYgASgLMhMub3JjaHkudjEuUmVzdW1lQWxsSAASJQoIYnJpZWZfbWUYJyABKAsyES5vcmNoeS52MS5CcmllZk1lSAASLAoMc2V0X21lbnVfYmFyGCggASgLMhQub3JjaHkudjEuU2V0TWVudUJhckgAEikKCnF1ZXVlX2hvbGQYKSABKAsyEy5vcmNoeS52MS5RdWV1ZUhvbGRIABItCgx0YWtlX2Jyb3dzZXIYKiABKAsyFS5vcmNoeS52MS5UYWtlQnJvd3NlckgAEjYKEWhhbmRfYmFja19icm93c2VyGCsgASgLMhkub3JjaHkudjEuSGFuZEJhY2tCcm93c2VySAASMAoOaGFuZF9vdmVyX3Rhc2sYLCABKAsyFi5vcmNoeS52MS5IYW5kT3ZlclRhc2tIABIwCg5naXZlX3Rhc2tfdGltZRgtIAEoCzIWLm9yY2h5LnYxLkdpdmVUYXNrVGltZUgAEisKC3NldF9iYWxhbmNlGC4gASgLMhQub3JjaHkudjEuU2V0QmFsYW5jZUgAEiUKCHNldF9yZXBvGC8gASgLMhEub3JjaHkudjEuU2V0UmVwb0gAEikKCnNldF9yZXBlYXQYMCABKAsyEy5vcmNoeS52MS5TZXRSZXBlYXRIABIvCg1yZW1vdmVfcmVwZWF0GDEgASgLMhYub3JjaHkudjEuUmVtb3ZlUmVwZWF0SABCCAoGYWN0aW9uIjAKCVNldFJlcGVhdBIjCgZyZXBlYXQYASABKAsyEy5vcmNoeS52MS5SZXBlYXRTZXQiIQoMUmVtb3ZlUmVwZWF0EhEKCXJlcGVhdF9pZBgBIAEoCSIuCgdTZXRSZXBvEiMKBHJlcG8YASABKAsyFS5vcmNoeS52MS5SZXBvQmluZGluZyINCgtUYWtlQnJvd3NlciIRCg9IYW5kQmFja0Jyb3dzZXIiMgoMSGFuZE92ZXJUYXNrEg8KB3Rhc2tfaWQYASABKAkSEQoJbWVtYmVyX2lkGAIgASgJIjAKDEdpdmVUYXNrVGltZRIPCgd0YXNrX2lkGAEgASgJEg8KB21pbnV0ZXMYAiABKAUiaAoLU2VuZE1lc3NhZ2USIwoEa2luZBgBIAEoDjIVLm9yY2h5LnYxLk1lc3NhZ2VLaW5kEgwKBHRleHQYAiABKAkSEQoJdGhyZWFkX2lkGAMgASgJEhMKC2F0dGFjaG1lbnRzGAQgAygJInQKDkFuc3dlckFwcHJvdmFsEhMKC2FwcHJvdmFsX2lkGAEgASgJEigKBmFuc3dlchgCIAEoDjIYLm9yY2h5LnYxLkFwcHJvdmFsQW5zd2VyEhUKDWNob3Nlbl9vcHRpb24YAyABKAUSDAoEbm90ZRgEIAEoCSIqCghRdWV1ZUFkZBIMCgR0ZXh0GAEgASgJEhAKCHBvc2l0aW9uGAIgASgFIi0KCVF1ZXVlSG9sZBIPCgdpdGVtX2lkGAEgASgJEg8KB3Jvb21faWQYAiABKAkiIAoMUXVldWVSZW9yZGVyEhAKCGl0ZW1faWRzGAEgAygJIioKCVF1ZXVlRWRpdBIPCgdpdGVtX2lkGAEgASgJEgwKBHRleHQYAiABKAkiHgoLUXVldWVDYW5jZWwSDwoHaXRlbV9pZBgBIAEoCSIiCg9RdWV1ZU1hcmtVcmdlbnQSDwoHaXRlbV9pZBgBIAEoCSIoCghTdGVlclJ1bhIOCgZydW5faWQYASABKAkSDAoEdGV4dBgCIAEoCSIZCgdTdG9wUnVuEg4KBnJ1bl9pZBgBIAEoCSIbCglGb2xsb3dSdW4SDgoGcnVuX2lkGAEgASgJIhsKCVBhdXNlUm9vbRIOCgZyZWFzb24YASABKAkiDAoKUmVzdW1lUm9vbSIwCgtQYXVzZU1lbWJlchIRCgltZW1iZXJfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIiEKDFJlc3VtZU1lbWJlchIRCgltZW1iZXJfaWQYASABKAkiSQoMVXBzZXJ0TWVtYmVyEhEKCW1lbWJlcl9pZBgBIAEoCRImCgZjb25maWcYAiABKAsyFi5vcmNoeS52MS5NZW1iZXJDb25maWciIQoMUmVtb3ZlTWVtYmVyEhEKCW1lbWJlcl9pZBgBIAEoCSI+ChJVcGRhdGVSb29tU2V0dGluZ3MSKAoIc2V0dGluZ3MYASABKAsyFi5vcmNoeS52MS5Sb29tU2V0dGluZ3MiMwoNUHJvbW90ZU5vdGljZRIRCglub3RpY2VfaWQYASABKAkSDwoHZ29hbF9pZBgCIAEoCSJKCgdGb3JrUnVuEg4KBnJ1bl9pZBgBIAEoCRIRCglmcm9tX3N0ZXAYAiABKAUSDQoFbW9kZWwYAyABKAkSDQoFc3RlZXIYBCABKAkiiwEKCkNyZWF0ZVJvb20SDAoEbmFtZRgBIAEoCRIjCgRyZXBvGAIgASgLMhUub3JjaHkudjEuUmVwb0JpbmRpbmcSJgoJaXNvbGF0aW9uGAMgASgOMhMub3JjaHkudjEuSXNvbGF0aW9uEhMKC3RlbXBsYXRlX2lkGAQgASgJEg0KBXNpdGVzGAUgAygJIg0KC0FyY2hpdmVSb29tIg0KC1Jlc3RvcmVSb29tIhoKCkRlbGV0ZVJvb20SDAoEbmFtZRgBIAEoCSIyCg1EaXNtaXNzTm90aWNlEhEKCW5vdGljZV9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiHAoHQnJpZWZNZRIRCglzaW5jZV9zZXEYASABKAMiGAoKU2V0TWVudUJhchIKCgJvbhgBIAEoCCIKCghQYXVzZUFsbCILCglSZXN1bWVBbGwiLQoLU2V0RGFpbHlDYXASHgoFbGltaXQYASABKAsyDy5vcmNoeS52MS5Nb25leSJkCg9TZXRNb250aGx5TGltaXQSJAoIcHJvdmlkZXIYASABKA4yEi5vcmNoeS52MS5Qcm92aWRlchIeCgVsaW1pdBgCIAEoCzIPLm9yY2h5LnYxLk1vbmV5EgsKA2RheRgDIAEoBSJRCgpTZXRCYWxhbmNlEiQKCHByb3ZpZGVyGAEgASgOMhIub3JjaHkudjEuUHJvdmlkZXISHQoEbGVmdBgCIAEoCzIPLm9yY2h5LnYxLk1vbmV5IiMKD1NldFJvb21Qcmlvcml0eRIQCghwcmlvcml0eRgBIAEoBSKyAgoLU2VydmVyRnJhbWUSJgoIc25hcHNob3QYCiABKAsyEi5vcmNoeS52MS5TbmFwc2hvdEgAEiAKBWV2ZW50GAsgASgLMg8ub3JjaHkudjEuRXZlbnRIABInCgZvdXRwdXQYDCABKAsyFS5vcmNoeS52MS5PdXRwdXRDaHVua0gAEikKBnJlc3VsdBgNIAEoCzIXLm9yY2h5LnYxLkNvbW1hbmRSZXN1bHRIABIxCg5zZWFyY2hfcmVzdWx0cxgOIAEoCzIXLm9yY2h5LnYxLlNlYXJjaFJlc3VsdHNIABIgCgVlcnJvchgPIAEoCzIPLm9yY2h5LnYxLkVycm9ySAASJwoJY2F1Z2h0X3VwGBAgASgLMhIub3JjaHkudjEuQ2F1Z2h0VXBIAEIHCgVmcmFtZSIbCghDYXVnaHRVcBIPCgdyb29tX2lkGAEgASgJIj0KCFNuYXBzaG90Eg8KB3Jvb21faWQYASABKAkSEQoJYXNfb2Zfc2VxGAIgASgDEg0KBXZpZXdzGAMgASgMInEKC091dHB1dENodW5rEg8KB3Jvb21faWQYASABKAkSDgoGcnVuX2lkGAIgASgJEgsKA3NlcRgDIAEoAxImCgZzdHJlYW0YBCABKA4yFi5vcmNoeS52MS5PdXRwdXRTdHJlYW0SDAoEZGF0YRgFIAEoDCJTCg1Db21tYW5kUmVzdWx0EhIKCnJlcXVlc3RfaWQYASABKAkSCgoCb2sYAiABKAgSDwoHbWVzc2FnZRgDIAEoCRIRCglldmVudF9zZXEYBCABKAMiRgoNU2VhcmNoUmVzdWx0cxISCgpyZXF1ZXN0X2lkGAEgASgJEiEKBGhpdHMYAiADKAsyEy5vcmNoeS52MS5TZWFyY2hIaXQiKQoJU2VhcmNoSGl0EgsKA3NlcRgBIAEoAxIPCgdzbmlwcGV0GAIgASgJIjoKBUVycm9yEhIKCnJlcXVlc3RfaWQYASABKAkSDAoEY29kZRgCIAEoCRIPCgdtZXNzYWdlGAMgASgJQpQBCgxjb20ub3JjaHkudjFCC0NsaWVudFByb3RvUAFaNmdpdGh1Yi5jb20vZ2hvc3RuZXQtbGFicy9vcmNoeS9nZW4vZ28vb3JjaHkvdjE7b3JjaHl2MaICA09YWKoCCE9yY2h5LlYxygIIT3JjaHlcVjHiAhRPcmNoeVxWMVxHUEJNZXRhZGF0YeoCCU9yY2h5OjpWMWIGcHJvdG8z", [file_orchy_v1_common, file_orchy_v1_events]);
+  fileDesc("ChVvcmNoeS92MS9jbGllbnQucHJvdG8SCG9yY2h5LnYxIswBCgtDbGllbnRGcmFtZRISCgpyZXF1ZXN0X2lkGAEgASgJEigKCXN1YnNjcmliZRgKIAEoCzITLm9yY2h5LnYxLlN1YnNjcmliZUgAEiwKC3Vuc3Vic2NyaWJlGAsgASgLMhUub3JjaHkudjEuVW5zdWJzY3JpYmVIABIkCgdjb21tYW5kGAwgASgLMhEub3JjaHkudjEuQ29tbWFuZEgAEiIKBnNlYXJjaBgNIAEoCzIQLm9yY2h5LnYxLlNlYXJjaEgAQgcKBWZyYW1lIkwKCVN1YnNjcmliZRIPCgdyb29tX2lkGAEgASgJEhEKCWFmdGVyX3NlcRgCIAEoAxIbChNpbmNsdWRlX2xpdmVfb3V0cHV0GAMgASgIIh4KC1Vuc3Vic2NyaWJlEg8KB3Jvb21faWQYASABKAkiNwoGU2VhcmNoEg8KB3Jvb21faWQYASABKAkSDQoFcXVlcnkYAiABKAkSDQoFbGltaXQYAyABKAUi+w4KB0NvbW1hbmQSDwoHcm9vbV9pZBgBIAEoCRItCgxzZW5kX21lc3NhZ2UYCiABKAsyFS5vcmNoeS52MS5TZW5kTWVzc2FnZUgAEjMKD2Fuc3dlcl9hcHByb3ZhbBgLIAEoCzIYLm9yY2h5LnYxLkFuc3dlckFwcHJvdmFsSAASJwoJcXVldWVfYWRkGAwgASgLMhIub3JjaHkudjEuUXVldWVBZGRIABIvCg1xdWV1ZV9yZW9yZGVyGA0gASgLMhYub3JjaHkudjEuUXVldWVSZW9yZGVySAASKQoKcXVldWVfZWRpdBgOIAEoCzITLm9yY2h5LnYxLlF1ZXVlRWRpdEgAEi0KDHF1ZXVlX2NhbmNlbBgPIAEoCzIVLm9yY2h5LnYxLlF1ZXVlQ2FuY2VsSAASNgoRcXVldWVfbWFya191cmdlbnQYECABKAsyGS5vcmNoeS52MS5RdWV1ZU1hcmtVcmdlbnRIABInCglzdGVlcl9ydW4YESABKAsyEi5vcmNoeS52MS5TdGVlclJ1bkgAEiUKCHN0b3BfcnVuGBIgASgLMhEub3JjaHkudjEuU3RvcFJ1bkgAEikKCmZvbGxvd19ydW4YEyABKAsyEy5vcmNoeS52MS5Gb2xsb3dSdW5IABIpCgpwYXVzZV9yb29tGBQgASgLMhMub3JjaHkudjEuUGF1c2VSb29tSAASKwoLcmVzdW1lX3Jvb20YFSABKAsyFC5vcmNoeS52MS5SZXN1bWVSb29tSAASLQoMcGF1c2VfbWVtYmVyGBYgASgLMhUub3JjaHkudjEuUGF1c2VNZW1iZXJIABIvCg1yZXN1bWVfbWVtYmVyGBcgASgLMhYub3JjaHkudjEuUmVzdW1lTWVtYmVySAASLwoNdXBzZXJ0X21lbWJlchgYIAEoCzIWLm9yY2h5LnYxLlVwc2VydE1lbWJlckgAEi8KDXJlbW92ZV9tZW1iZXIYGSABKAsyFi5vcmNoeS52MS5SZW1vdmVNZW1iZXJIABI8ChR1cGRhdGVfcm9vbV9zZXR0aW5ncxgaIAEoCzIcLm9yY2h5LnYxLlVwZGF0ZVJvb21TZXR0aW5nc0gAEjEKDnByb21vdGVfbm90aWNlGBsgASgLMhcub3JjaHkudjEuUHJvbW90ZU5vdGljZUgAEiUKCGZvcmtfcnVuGBwgASgLMhEub3JjaHkudjEuRm9ya1J1bkgAEisKC2NyZWF0ZV9yb29tGB0gASgLMhQub3JjaHkudjEuQ3JlYXRlUm9vbUgAEi0KDGFyY2hpdmVfcm9vbRgeIAEoCzIVLm9yY2h5LnYxLkFyY2hpdmVSb29tSAASNgoRc2V0X3Jvb21fcHJpb3JpdHkYHyABKAsyGS5vcmNoeS52MS5TZXRSb29tUHJpb3JpdHlIABI2ChFzZXRfbW9udGhseV9saW1pdBggIAEoCzIZLm9yY2h5LnYxLlNldE1vbnRobHlMaW1pdEgAEi4KDXNldF9kYWlseV9jYXAYISABKAsyFS5vcmNoeS52MS5TZXREYWlseUNhcEgAEi0KDHJlc3RvcmVfcm9vbRgiIAEoCzIVLm9yY2h5LnYxLlJlc3RvcmVSb29tSAASKwoLZGVsZXRlX3Jvb20YIyABKAsyFC5vcmNoeS52MS5EZWxldGVSb29tSAASMQoOZGlzbWlzc19ub3RpY2UYJCABKAsyFy5vcmNoeS52MS5EaXNtaXNzTm90aWNlSAASJwoJcGF1c2VfYWxsGCUgASgLMhIub3JjaHkudjEuUGF1c2VBbGxIABIpCgpyZXN1bWVfYWxsGCYgASgLMhMub3JjaHkudjEuUmVzdW1lQWxsSAASJQoIYnJpZWZfbWUYJyABKAsyES5vcmNoeS52MS5CcmllZk1lSAASLAoMc2V0X21lbnVfYmFyGCggASgLMhQub3JjaHkudjEuU2V0TWVudUJhckgAEikKCnF1ZXVlX2hvbGQYKSABKAsyEy5vcmNoeS52MS5RdWV1ZUhvbGRIABItCgx0YWtlX2Jyb3dzZXIYKiABKAsyFS5vcmNoeS52MS5UYWtlQnJvd3NlckgAEjYKEWhhbmRfYmFja19icm93c2VyGCsgASgLMhkub3JjaHkudjEuSGFuZEJhY2tCcm93c2VySAASMAoOaGFuZF9vdmVyX3Rhc2sYLCABKAsyFi5vcmNoeS52MS5IYW5kT3ZlclRhc2tIABIwCg5naXZlX3Rhc2tfdGltZRgtIAEoCzIWLm9yY2h5LnYxLkdpdmVUYXNrVGltZUgAEisKC3NldF9iYWxhbmNlGC4gASgLMhQub3JjaHkudjEuU2V0QmFsYW5jZUgAEiUKCHNldF9yZXBvGC8gASgLMhEub3JjaHkudjEuU2V0UmVwb0gAEikKCnNldF9yZXBlYXQYMCABKAsyEy5vcmNoeS52MS5TZXRSZXBlYXRIABIvCg1yZW1vdmVfcmVwZWF0GDEgASgLMhYub3JjaHkudjEuUmVtb3ZlUmVwZWF0SABCCAoGYWN0aW9uIjAKCVNldFJlcGVhdBIjCgZyZXBlYXQYASABKAsyEy5vcmNoeS52MS5SZXBlYXRTZXQiIQoMUmVtb3ZlUmVwZWF0EhEKCXJlcGVhdF9pZBgBIAEoCSIuCgdTZXRSZXBvEiMKBHJlcG8YASABKAsyFS5vcmNoeS52MS5SZXBvQmluZGluZyINCgtUYWtlQnJvd3NlciIRCg9IYW5kQmFja0Jyb3dzZXIiMgoMSGFuZE92ZXJUYXNrEg8KB3Rhc2tfaWQYASABKAkSEQoJbWVtYmVyX2lkGAIgASgJIjAKDEdpdmVUYXNrVGltZRIPCgd0YXNrX2lkGAEgASgJEg8KB21pbnV0ZXMYAiABKAUiaAoLU2VuZE1lc3NhZ2USIwoEa2luZBgBIAEoDjIVLm9yY2h5LnYxLk1lc3NhZ2VLaW5kEgwKBHRleHQYAiABKAkSEQoJdGhyZWFkX2lkGAMgASgJEhMKC2F0dGFjaG1lbnRzGAQgAygJInQKDkFuc3dlckFwcHJvdmFsEhMKC2FwcHJvdmFsX2lkGAEgASgJEigKBmFuc3dlchgCIAEoDjIYLm9yY2h5LnYxLkFwcHJvdmFsQW5zd2VyEhUKDWNob3Nlbl9vcHRpb24YAyABKAUSDAoEbm90ZRgEIAEoCSIqCghRdWV1ZUFkZBIMCgR0ZXh0GAEgASgJEhAKCHBvc2l0aW9uGAIgASgFIi0KCVF1ZXVlSG9sZBIPCgdpdGVtX2lkGAEgASgJEg8KB3Jvb21faWQYAiABKAkiIAoMUXVldWVSZW9yZGVyEhAKCGl0ZW1faWRzGAEgAygJIioKCVF1ZXVlRWRpdBIPCgdpdGVtX2lkGAEgASgJEgwKBHRleHQYAiABKAkiHgoLUXVldWVDYW5jZWwSDwoHaXRlbV9pZBgBIAEoCSIiCg9RdWV1ZU1hcmtVcmdlbnQSDwoHaXRlbV9pZBgBIAEoCSIoCghTdGVlclJ1bhIOCgZydW5faWQYASABKAkSDAoEdGV4dBgCIAEoCSIZCgdTdG9wUnVuEg4KBnJ1bl9pZBgBIAEoCSIbCglGb2xsb3dSdW4SDgoGcnVuX2lkGAEgASgJIhsKCVBhdXNlUm9vbRIOCgZyZWFzb24YASABKAkiDAoKUmVzdW1lUm9vbSIwCgtQYXVzZU1lbWJlchIRCgltZW1iZXJfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIiEKDFJlc3VtZU1lbWJlchIRCgltZW1iZXJfaWQYASABKAkiSQoMVXBzZXJ0TWVtYmVyEhEKCW1lbWJlcl9pZBgBIAEoCRImCgZjb25maWcYAiABKAsyFi5vcmNoeS52MS5NZW1iZXJDb25maWciIQoMUmVtb3ZlTWVtYmVyEhEKCW1lbWJlcl9pZBgBIAEoCSI+ChJVcGRhdGVSb29tU2V0dGluZ3MSKAoIc2V0dGluZ3MYASABKAsyFi5vcmNoeS52MS5Sb29tU2V0dGluZ3MiMwoNUHJvbW90ZU5vdGljZRIRCglub3RpY2VfaWQYASABKAkSDwoHZ29hbF9pZBgCIAEoCSJKCgdGb3JrUnVuEg4KBnJ1bl9pZBgBIAEoCRIRCglmcm9tX3N0ZXAYAiABKAUSDQoFbW9kZWwYAyABKAkSDQoFc3RlZXIYBCABKAkisQEKCkNyZWF0ZVJvb20SDAoEbmFtZRgBIAEoCRIjCgRyZXBvGAIgASgLMhUub3JjaHkudjEuUmVwb0JpbmRpbmcSJgoJaXNvbGF0aW9uGAMgASgOMhMub3JjaHkudjEuSXNvbGF0aW9uEhMKC3RlbXBsYXRlX2lkGAQgASgJEg0KBXNpdGVzGAUgAygJEiQKBGNyZXcYBiADKAsyFi5vcmNoeS52MS5NZW1iZXJSdW5zT24iUgoMTWVtYmVyUnVuc09uEhEKCW1lbWJlcl9pZBgBIAEoCRINCgVtb2RlbBgCIAEoCRIgCgZlZmZvcnQYAyABKA4yEC5vcmNoeS52MS5FZmZvcnQiDQoLQXJjaGl2ZVJvb20iDQoLUmVzdG9yZVJvb20iGgoKRGVsZXRlUm9vbRIMCgRuYW1lGAEgASgJIjIKDURpc21pc3NOb3RpY2USEQoJbm90aWNlX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIcCgdCcmllZk1lEhEKCXNpbmNlX3NlcRgBIAEoAyIYCgpTZXRNZW51QmFyEgoKAm9uGAEgASgIIgoKCFBhdXNlQWxsIgsKCVJlc3VtZUFsbCItCgtTZXREYWlseUNhcBIeCgVsaW1pdBgBIAEoCzIPLm9yY2h5LnYxLk1vbmV5ImQKD1NldE1vbnRobHlMaW1pdBIkCghwcm92aWRlchgBIAEoDjISLm9yY2h5LnYxLlByb3ZpZGVyEh4KBWxpbWl0GAIgASgLMg8ub3JjaHkudjEuTW9uZXkSCwoDZGF5GAMgASgFIlEKClNldEJhbGFuY2USJAoIcHJvdmlkZXIYASABKA4yEi5vcmNoeS52MS5Qcm92aWRlchIdCgRsZWZ0GAIgASgLMg8ub3JjaHkudjEuTW9uZXkiIwoPU2V0Um9vbVByaW9yaXR5EhAKCHByaW9yaXR5GAEgASgFIrICCgtTZXJ2ZXJGcmFtZRImCghzbmFwc2hvdBgKIAEoCzISLm9yY2h5LnYxLlNuYXBzaG90SAASIAoFZXZlbnQYCyABKAsyDy5vcmNoeS52MS5FdmVudEgAEicKBm91dHB1dBgMIAEoCzIVLm9yY2h5LnYxLk91dHB1dENodW5rSAASKQoGcmVzdWx0GA0gASgLMhcub3JjaHkudjEuQ29tbWFuZFJlc3VsdEgAEjEKDnNlYXJjaF9yZXN1bHRzGA4gASgLMhcub3JjaHkudjEuU2VhcmNoUmVzdWx0c0gAEiAKBWVycm9yGA8gASgLMg8ub3JjaHkudjEuRXJyb3JIABInCgljYXVnaHRfdXAYECABKAsyEi5vcmNoeS52MS5DYXVnaHRVcEgAQgcKBWZyYW1lIhsKCENhdWdodFVwEg8KB3Jvb21faWQYASABKAkiPQoIU25hcHNob3QSDwoHcm9vbV9pZBgBIAEoCRIRCglhc19vZl9zZXEYAiABKAMSDQoFdmlld3MYAyABKAwicQoLT3V0cHV0Q2h1bmsSDwoHcm9vbV9pZBgBIAEoCRIOCgZydW5faWQYAiABKAkSCwoDc2VxGAMgASgDEiYKBnN0cmVhbRgEIAEoDjIWLm9yY2h5LnYxLk91dHB1dFN0cmVhbRIMCgRkYXRhGAUgASgMIlMKDUNvbW1hbmRSZXN1bHQSEgoKcmVxdWVzdF9pZBgBIAEoCRIKCgJvaxgCIAEoCBIPCgdtZXNzYWdlGAMgASgJEhEKCWV2ZW50X3NlcRgEIAEoAyJGCg1TZWFyY2hSZXN1bHRzEhIKCnJlcXVlc3RfaWQYASABKAkSIQoEaGl0cxgCIAMoCzITLm9yY2h5LnYxLlNlYXJjaEhpdCIpCglTZWFyY2hIaXQSCwoDc2VxGAEgASgDEg8KB3NuaXBwZXQYAiABKAkiOgoFRXJyb3ISEgoKcmVxdWVzdF9pZBgBIAEoCRIMCgRjb2RlGAIgASgJEg8KB21lc3NhZ2UYAyABKAlClAEKDGNvbS5vcmNoeS52MUILQ2xpZW50UHJvdG9QAVo2Z2l0aHViLmNvbS9naG9zdG5ldC1sYWJzL29yY2h5L2dlbi9nby9vcmNoeS92MTtvcmNoeXYxogIDT1hYqgIIT3JjaHkuVjHKAghPcmNoeVxWMeICFE9yY2h5XFYxXEdQQk1ldGFkYXRh6gIJT3JjaHk6OlYxYgZwcm90bzM", [file_orchy_v1_common, file_orchy_v1_events]);
 
 /**
  * @generated from message orchy.v1.ClientFrame
@@ -1002,6 +1002,13 @@ export type CreateRoom = Message<"orchy.v1.CreateRoom"> & {
    * @generated from field: repeated string sites = 5;
    */
   sites: string[];
+
+  /**
+   * What members run on, where the person chose something else than /api/startcrew has.
+   *
+   * @generated from field: repeated orchy.v1.MemberRunsOn crew = 6;
+   */
+  crew: MemberRunsOn[];
 };
 
 /**
@@ -1010,6 +1017,33 @@ export type CreateRoom = Message<"orchy.v1.CreateRoom"> & {
  */
 export const CreateRoomSchema: GenMessage<CreateRoom> = /*@__PURE__*/
   messageDesc(file_orchy_v1_client, 32);
+
+/**
+ * @generated from message orchy.v1.MemberRunsOn
+ */
+export type MemberRunsOn = Message<"orchy.v1.MemberRunsOn"> & {
+  /**
+   * @generated from field: string member_id = 1;
+   */
+  memberId: string;
+
+  /**
+   * @generated from field: string model = 2;
+   */
+  model: string;
+
+  /**
+   * @generated from field: orchy.v1.Effort effort = 3;
+   */
+  effort: Effort;
+};
+
+/**
+ * Describes the message orchy.v1.MemberRunsOn.
+ * Use `create(MemberRunsOnSchema)` to create a new message.
+ */
+export const MemberRunsOnSchema: GenMessage<MemberRunsOn> = /*@__PURE__*/
+  messageDesc(file_orchy_v1_client, 33);
 
 /**
  * @generated from message orchy.v1.ArchiveRoom
@@ -1022,7 +1056,7 @@ export type ArchiveRoom = Message<"orchy.v1.ArchiveRoom"> & {
  * Use `create(ArchiveRoomSchema)` to create a new message.
  */
 export const ArchiveRoomSchema: GenMessage<ArchiveRoom> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 33);
+  messageDesc(file_orchy_v1_client, 34);
 
 /**
  * @generated from message orchy.v1.RestoreRoom
@@ -1035,7 +1069,7 @@ export type RestoreRoom = Message<"orchy.v1.RestoreRoom"> & {
  * Use `create(RestoreRoomSchema)` to create a new message.
  */
 export const RestoreRoomSchema: GenMessage<RestoreRoom> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 34);
+  messageDesc(file_orchy_v1_client, 35);
 
 /**
  * Deletes an archived room for good: its record, its work and its VM.
@@ -1056,7 +1090,7 @@ export type DeleteRoom = Message<"orchy.v1.DeleteRoom"> & {
  * Use `create(DeleteRoomSchema)` to create a new message.
  */
 export const DeleteRoomSchema: GenMessage<DeleteRoom> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 35);
+  messageDesc(file_orchy_v1_client, 36);
 
 /**
  * @generated from message orchy.v1.DismissNotice
@@ -1078,7 +1112,7 @@ export type DismissNotice = Message<"orchy.v1.DismissNotice"> & {
  * Use `create(DismissNoticeSchema)` to create a new message.
  */
 export const DismissNoticeSchema: GenMessage<DismissNotice> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 36);
+  messageDesc(file_orchy_v1_client, 37);
 
 /**
  * Asks the Director for a catch-up on everything after an event.
@@ -1097,7 +1131,7 @@ export type BriefMe = Message<"orchy.v1.BriefMe"> & {
  * Use `create(BriefMeSchema)` to create a new message.
  */
 export const BriefMeSchema: GenMessage<BriefMe> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 37);
+  messageDesc(file_orchy_v1_client, 38);
 
 /**
  * Whether orchy has an item in this Mac's menu bar.
@@ -1116,7 +1150,7 @@ export type SetMenuBar = Message<"orchy.v1.SetMenuBar"> & {
  * Use `create(SetMenuBarSchema)` to create a new message.
  */
 export const SetMenuBarSchema: GenMessage<SetMenuBar> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 38);
+  messageDesc(file_orchy_v1_client, 39);
 
 /**
  * @generated from message orchy.v1.PauseAll
@@ -1129,7 +1163,7 @@ export type PauseAll = Message<"orchy.v1.PauseAll"> & {
  * Use `create(PauseAllSchema)` to create a new message.
  */
 export const PauseAllSchema: GenMessage<PauseAll> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 39);
+  messageDesc(file_orchy_v1_client, 40);
 
 /**
  * @generated from message orchy.v1.ResumeAll
@@ -1142,7 +1176,7 @@ export type ResumeAll = Message<"orchy.v1.ResumeAll"> & {
  * Use `create(ResumeAllSchema)` to create a new message.
  */
 export const ResumeAllSchema: GenMessage<ResumeAll> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 40);
+  messageDesc(file_orchy_v1_client, 41);
 
 /**
  * What all rooms together may spend in a day. Zero means no cap beyond theirs.
@@ -1161,7 +1195,7 @@ export type SetDailyCap = Message<"orchy.v1.SetDailyCap"> & {
  * Use `create(SetDailyCapSchema)` to create a new message.
  */
 export const SetDailyCapSchema: GenMessage<SetDailyCap> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 41);
+  messageDesc(file_orchy_v1_client, 42);
 
 /**
  * The monthly spend limit the person set with a provider, so that orchy can
@@ -1193,7 +1227,7 @@ export type SetMonthlyLimit = Message<"orchy.v1.SetMonthlyLimit"> & {
  * Use `create(SetMonthlyLimitSchema)` to create a new message.
  */
 export const SetMonthlyLimitSchema: GenMessage<SetMonthlyLimit> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 42);
+  messageDesc(file_orchy_v1_client, 43);
 
 /**
  * What the person sees is left of this month with a provider, which orchy has no
@@ -1218,7 +1252,7 @@ export type SetBalance = Message<"orchy.v1.SetBalance"> & {
  * Use `create(SetBalanceSchema)` to create a new message.
  */
 export const SetBalanceSchema: GenMessage<SetBalance> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 43);
+  messageDesc(file_orchy_v1_client, 44);
 
 /**
  * @generated from message orchy.v1.SetRoomPriority
@@ -1235,7 +1269,7 @@ export type SetRoomPriority = Message<"orchy.v1.SetRoomPriority"> & {
  * Use `create(SetRoomPrioritySchema)` to create a new message.
  */
 export const SetRoomPrioritySchema: GenMessage<SetRoomPriority> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 44);
+  messageDesc(file_orchy_v1_client, 45);
 
 /**
  * @generated from message orchy.v1.ServerFrame
@@ -1294,7 +1328,7 @@ export type ServerFrame = Message<"orchy.v1.ServerFrame"> & {
  * Use `create(ServerFrameSchema)` to create a new message.
  */
 export const ServerFrameSchema: GenMessage<ServerFrame> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 45);
+  messageDesc(file_orchy_v1_client, 46);
 
 /**
  * Everything a subscription asked for from before it has been sent; what
@@ -1314,7 +1348,7 @@ export type CaughtUp = Message<"orchy.v1.CaughtUp"> & {
  * Use `create(CaughtUpSchema)` to create a new message.
  */
 export const CaughtUpSchema: GenMessage<CaughtUp> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 46);
+  messageDesc(file_orchy_v1_client, 47);
 
 /**
  * The current views of a room, sent on subscribe or after falling too far
@@ -1346,7 +1380,7 @@ export type Snapshot = Message<"orchy.v1.Snapshot"> & {
  * Use `create(SnapshotSchema)` to create a new message.
  */
 export const SnapshotSchema: GenMessage<Snapshot> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 47);
+  messageDesc(file_orchy_v1_client, 48);
 
 /**
  * Live output of a run: terminal lines and tool output, not in the event log.
@@ -1385,7 +1419,7 @@ export type OutputChunk = Message<"orchy.v1.OutputChunk"> & {
  * Use `create(OutputChunkSchema)` to create a new message.
  */
 export const OutputChunkSchema: GenMessage<OutputChunk> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 48);
+  messageDesc(file_orchy_v1_client, 49);
 
 /**
  * @generated from message orchy.v1.CommandResult
@@ -1417,7 +1451,7 @@ export type CommandResult = Message<"orchy.v1.CommandResult"> & {
  * Use `create(CommandResultSchema)` to create a new message.
  */
 export const CommandResultSchema: GenMessage<CommandResult> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 49);
+  messageDesc(file_orchy_v1_client, 50);
 
 /**
  * @generated from message orchy.v1.SearchResults
@@ -1439,7 +1473,7 @@ export type SearchResults = Message<"orchy.v1.SearchResults"> & {
  * Use `create(SearchResultsSchema)` to create a new message.
  */
 export const SearchResultsSchema: GenMessage<SearchResults> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 50);
+  messageDesc(file_orchy_v1_client, 51);
 
 /**
  * @generated from message orchy.v1.SearchHit
@@ -1461,7 +1495,7 @@ export type SearchHit = Message<"orchy.v1.SearchHit"> & {
  * Use `create(SearchHitSchema)` to create a new message.
  */
 export const SearchHitSchema: GenMessage<SearchHit> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 51);
+  messageDesc(file_orchy_v1_client, 52);
 
 /**
  * @generated from message orchy.v1.Error
@@ -1488,5 +1522,5 @@ export type Error = Message<"orchy.v1.Error"> & {
  * Use `create(ErrorSchema)` to create a new message.
  */
 export const ErrorSchema: GenMessage<Error> = /*@__PURE__*/
-  messageDesc(file_orchy_v1_client, 52);
+  messageDesc(file_orchy_v1_client, 53);
 

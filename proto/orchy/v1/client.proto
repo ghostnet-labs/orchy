@@ -222,6 +222,14 @@ message CreateRoom {
   string template_id = 4; // a room whose crew and settings to start with
   // Websites for it to use. Any gives it an Operator with a browser.
   repeated string sites = 5;
+  // What members run on, where the person chose something else than /api/startcrew has.
+  repeated MemberRunsOn crew = 6;
+}
+
+message MemberRunsOn {
+  string member_id = 1;
+  string model = 2;
+  Effort effort = 3;
 }
 
 message ArchiveRoom {}

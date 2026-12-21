@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,9 +63,23 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 			return "", fmt.Errorf("there is already a room %q", id)
 		}
 	}
-	settings, crew, err := s.template(ctx, x.TemplateId)
+	settings, crew, err := s.startsWith(ctx, x.TemplateId, repo != "", len(x.Sites) > 0)
 	if err != nil {
 		return "", err
+	}
+	for _, to := range x.Crew {
+		i := slices.IndexFunc(crew, func(ev *pb.Event) bool { return ev.GetMemberJoined().MemberId == to.MemberId })
+		if i < 0 {
+			return "", fmt.Errorf("there is no %s in this crew", to.MemberId)
+		}
+		c := crew[i].GetMemberJoined().Config
+		c.Model, c.Effort, c.Provider = to.Model, to.Effort, pb.Provider_PROVIDER_OPENAI
+		if strings.HasPrefix(to.Model, "claude-") {
+			c.Provider = pb.Provider_PROVIDER_ANTHROPIC
+		}
+		if err := checkRunsOn(c); err != nil {
+			return "", err
+		}
 	}
 	if len(x.Sites) > 0 {
 		settings = proto.CloneOf(settings)
@@ -83,15 +98,6 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 		{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: Person, Config: &pb.MemberConfig{Name: "You", Role: pb.Role_ROLE_PERSON}}}},
 	}
 	evs = append(evs, crew...)
-	if x.TemplateId == "" {
-		evs = append(evs, join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_HIGH, 3, 40_000))
-	}
-	if repo != "" && x.TemplateId == "" {
-		evs = append(evs, coders()...)
-	}
-	if len(x.Sites) > 0 && !slices.ContainsFunc(crew, func(ev *pb.Event) bool { return ev.GetMemberJoined().GetConfig().GetRole() == pb.Role_ROLE_OPERATOR }) {
-		evs = append(evs, join("wren", "Wren", pb.Role_ROLE_OPERATOR, pb.Effort_EFFORT_MEDIUM, 5, 200_000))
-	}
 	for _, ev := range append(evs, hellos(evs, repo != "")...) {
 		ev.ActorId = cmp.Or(ev.ActorId, Person)
 		if _, err := r.Append(ctx, ev); err != nil {
@@ -102,6 +108,62 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 		s.OnRoom(r)
 	}
 	return id, nil
+}
+
+// startsWith is the settings and crew of a new room: another room's, or the
+// usual ones, and an Operator if it is to use websites.
+func (s *Server) startsWith(ctx context.Context, like string, repo, sites bool) (*pb.RoomSettings, []*pb.Event, error) {
+	settings, crew, err := s.template(ctx, like)
+	if err != nil {
+		return nil, nil, err
+	}
+	if like == "" {
+		crew = append(crew, join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_HIGH, 3, 40_000))
+		if repo {
+			crew = append(crew, coders()...)
+		}
+	}
+	if sites && !slices.ContainsFunc(crew, func(ev *pb.Event) bool { return ev.GetMemberJoined().GetConfig().GetRole() == pb.Role_ROLE_OPERATOR }) {
+		crew = append(crew, join("wren", "Wren", pb.Role_ROLE_OPERATOR, pb.Effort_EFFORT_MEDIUM, 5, 200_000))
+	}
+	return settings, crew, nil
+}
+
+// serveCrew tells the page who a new room would start with, and on what.
+func (s *Server) serveCrew(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	_, crew, err := s.startsWith(r.Context(), q.Get("like"), q.Has("repo"), q.Has("sites"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	type member struct {
+		ID     string    `json:"id"`
+		Name   string    `json:"name"`
+		Role   pb.Role   `json:"role"`
+		Model  string    `json:"model"`
+		Effort pb.Effort `json:"effort"`
+	}
+	out := []member{}
+	for _, ev := range crew {
+		m := ev.GetMemberJoined()
+		out = append(out, member{m.MemberId, m.Config.Name, m.Config.Role, m.Config.Model, m.Config.Effort})
+	}
+	writeJSON(w, out)
+}
+
+// checkRunsOn refuses a model or an effort a member can't work with.
+func checkRunsOn(c *pb.MemberConfig) error {
+	if err := model.CheckModel(c.GetModel()); err != nil {
+		return err
+	}
+	if err := model.CheckEffort(c.GetModel(), c.GetEffort()); err != nil {
+		return err
+	}
+	if c.GetRole() == pb.Role_ROLE_ENGINEER && c.GetProvider() == pb.Provider_PROVIDER_OPENAI {
+		return errors.New("an Engineer runs on Claude: its coding tool is Anthropic's")
+	}
+	return nil
 }
 
 // join has a member come into a room.

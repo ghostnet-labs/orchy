@@ -169,17 +169,22 @@ export function command(action: Action, to = room.id): Promise<CommandResult> {
 }
 
 /** Makes a room, with the usual crew or another room's, and shows it. Returns what went wrong, or "". */
-export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation, templateId: string, sites: string[]): Promise<string> {
+export function createRoom(name: string, url: string, baseBranch: string, isolation: Isolation, templateId: string, sites: string[], crew: StartsAs[]): Promise<string> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
     pending.set(requestId, async (r) => {
       if (r.ok) { await refreshRooms(); switchRoom(r.message); }
       resolve(r.ok ? "" : r.message);
     });
-    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation, templateId, sites } } } }, requestId);
+    const sent = send({ case: "command", value: { action: { case: "createRoom", value: { name, repo: { url, baseBranch }, isolation, templateId, sites, crew: crew.map((m) => ({ memberId: m.id, model: m.model, effort: m.effort })) } } } }, requestId);
     if (!sent) { pending.delete(requestId); resolve("orchyd is offline"); }
   });
 }
+
+/** Who a new room would start with, and what they run on. */
+export type StartsAs = { id: string; name: string; role: number; model: string; effort: number };
+export const startsWith = (x: { like: string; repo: boolean; sites: boolean }): Promise<StartsAs[]> =>
+  fetch(`/api/startcrew?like=${encodeURIComponent(x.like)}${x.repo ? "&repo" : ""}${x.sites ? "&sites" : ""}`).then((r) => (r.ok ? r.json() : []), () => []);
 
 /** The git repositories on the Mac with the rooms, to make a room on. */
 export type RepoHere = { name: string; path: string; branch: string; branches: string[]; last: number };
