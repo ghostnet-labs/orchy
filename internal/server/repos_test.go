@@ -4,9 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
 func TestTheRepositoriesARoomCanWorkOn(t *testing.T) {
@@ -51,5 +53,53 @@ func TestTheRepositoriesARoomCanWorkOn(t *testing.T) {
 	}
 	if _, _, err := checkRepo(t.Context(), &pb.RepoBinding{Url: "~/dev/nowhere"}); err == nil {
 		t.Error("a folder that isn't there passed")
+	}
+}
+
+func TestARoomGetsAnotherRepositoryUntilItsFirstTask(t *testing.T) {
+	s, _ := start(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, name := range []string{"one", "two"} {
+		if out, err := exec.Command("sh", "-c", `git init -q -b main "$1" && git -C "$1" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m first`, "sh", filepath.Join(home, name)).CombinedOutput(); err != nil {
+			t.Fatalf("%s", out)
+		}
+	}
+	var log []string
+	s.OnRoom = func(*room.Room) { log = append(log, "start") }
+	s.OnGone = func(string) { log = append(log, "stop") }
+	s.OnRepo = func(string) error { log = append(log, "drop"); return nil }
+	do := func(id string, c *pb.Command) *pb.CommandResult { c.RoomId = id; return s.command(t.Context(), c) }
+	to := func(url string) *pb.Command {
+		return &pb.Command{Action: &pb.Command_SetRepo{SetRepo: &pb.SetRepo{Repo: &pb.RepoBinding{Url: url}}}}
+	}
+	if r := do("", &pb.Command{Action: &pb.Command_CreateRoom{CreateRoom: &pb.CreateRoom{Name: "Shed"}}}); !r.Ok {
+		t.Fatal(r.Message)
+	}
+	for _, url := range []string{"~/one", "~/two"} {
+		if r := do("shed", to(url)); !r.Ok {
+			t.Fatal(r.Message)
+		}
+	}
+	if do("shed", to("")).Ok || do("shed", to("~/nowhere")).Ok {
+		t.Error("it was given nothing")
+	}
+	r, _ := s.Room("shed")
+	evs, _ := r.Since(t.Context(), 0, -1)
+	repo, crew := "", ""
+	for _, ev := range evs {
+		if m := ev.GetRepoMoved(); m != nil {
+			repo = m.Url + " " + m.BaseBranch
+		}
+		if m := ev.GetMemberJoined(); m != nil {
+			crew += m.MemberId + " "
+		}
+	}
+	if repo != filepath.Join(home, "two")+" main" || crew != "you morgan kai rowan " || strings.Join(log, " ") != "start stop drop start stop drop start" {
+		t.Errorf("%q, crew %q, %v", repo, crew, log)
+	}
+	r.Append(t.Context(), &pb.Event{ActorId: "morgan", Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1"}}})
+	if do("shed", to("~/one")).Ok {
+		t.Error("changed under work")
 	}
 }

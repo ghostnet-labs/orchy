@@ -37,6 +37,9 @@ type Server struct {
 	// agents have stopped. OnDelete removes what a room has outside its record.
 	OnGone   func(id string)
 	OnDelete func(ctx context.Context, id string) error
+	// OnRepo, if set, drops orchyd's copy of a room's repository, while its crew
+	// is stopped, because it gets another.
+	OnRepo func(id string) error
 	// OnMenuBar, if set, is told when the person turns the menu bar item on or off.
 	OnMenuBar func(bool)
 	// AdminKey reads the person's Anthropic admin key, if they gave orchy one; nil

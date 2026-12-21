@@ -170,9 +170,11 @@ message RoomArchived {}
 
 message RoomRestored {}
 
-// The room went to another Mac, where its repository is in another place.
+// The room went to another Mac, where its repository is in another place, or
+// the person gave it another one before any work began.
 message RepoMoved {
   string url = 1;
+  string base_branch = 2; // "" for the same as before
 }
 
 // The person wants to be caught up on what happened after an event.

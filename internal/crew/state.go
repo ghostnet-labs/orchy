@@ -1,6 +1,7 @@
 package crew
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -404,7 +405,7 @@ func (s *state) apply(ev *pb.Event) {
 			s.settings = x.Settings
 		}
 	case *pb.Event_RepoMoved:
-		s.repo = b.RepoMoved.Url
+		s.repo, s.branch = b.RepoMoved.Url, cmp.Or(b.RepoMoved.BaseBranch, s.branch)
 	case *pb.Event_RoomSettingsChanged:
 		s.settings = b.RoomSettingsChanged.GetSettings()
 	case *pb.Event_RoomPrioritySet:

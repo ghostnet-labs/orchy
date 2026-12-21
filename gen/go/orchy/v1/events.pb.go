@@ -2068,10 +2068,12 @@ func (*RoomRestored) Descriptor() ([]byte, []int) {
 	return file_orchy_v1_events_proto_rawDescGZIP(), []int{8}
 }
 
-// The room went to another Mac, where its repository is in another place.
+// The room went to another Mac, where its repository is in another place, or
+// the person gave it another one before any work began.
 type RepoMoved struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	BaseBranch    string                 `protobuf:"bytes,2,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"` // "" for the same as before
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2109,6 +2111,13 @@ func (*RepoMoved) Descriptor() ([]byte, []int) {
 func (x *RepoMoved) GetUrl() string {
 	if x != nil {
 		return x.Url
+	}
+	return ""
+}
+
+func (x *RepoMoved) GetBaseBranch() string {
+	if x != nil {
+		return x.BaseBranch
 	}
 	return ""
 }
@@ -6638,9 +6647,11 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\"\r\n" +
 	"\vRoomResumed\"\x0e\n" +
 	"\fRoomArchived\"\x0e\n" +
-	"\fRoomRestored\"\x1d\n" +
+	"\fRoomRestored\">\n" +
 	"\tRepoMoved\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\"-\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1f\n" +
+	"\vbase_branch\x18\x02 \x01(\tR\n" +
+	"baseBranch\"-\n" +
 	"\x0eBriefRequested\x12\x1b\n" +
 	"\tsince_seq\x18\x01 \x01(\x03R\bsinceSeq\"-\n" +
 	"\x0fRoomPrioritySet\x12\x1a\n" +

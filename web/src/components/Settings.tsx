@@ -4,12 +4,39 @@ import { cap, command, keys, menuBar } from "../lib/conn";
 import { room, type Settings } from "../lib/state";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { PutAway } from "./Archive";
+import { RepoPick, type Repo } from "./RepoPick";
 import { PhoneCard } from "./Phone";
 import { openCustomize } from "./Customize";
 import { brief, want } from "../lib/setup";
 import { look, theme } from "../lib/theme";
 import { tell } from "../lib/toast";
 import { setView, small, view, type View } from "../lib/view";
+
+// Until a room's first task, it can be given another repository.
+function OtherRepo() {
+  const [to, setTo] = createSignal<Repo>();
+  const [msg, setMsg] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const give = async (e: Event) => {
+    e.preventDefault();
+    setBusy(true); setMsg("");
+    const r = await command({ case: "setRepo", value: { repo: { url: to()!.url, baseBranch: to()!.branch } } });
+    setBusy(false);
+    if (r.ok) tell(`${room.name} works on ${to()!.name || to()!.url} now`);
+    setMsg(r.ok ? "Changed." : r.message);
+  };
+  return (
+    <section class="pnl card" aria-label="Repository">
+      <span class="lbl" style={{ color: "var(--fg)" }}>Repository</span>
+      <p class="hintline" style={{ margin: "6px 0 10px" }}>{room.repo ? <>It works on <b class="m">{room.repo}</b>.</> : "It has none."} You can change that until its first task.</p>
+      <form class="newroom" onSubmit={give}>
+        <RepoPick pick={setTo} />
+        <div class="card-foot"><Show when={msg()}><span class={msg() === "Changed." ? "okmsg" : "fielderr"} role="status">{msg()}</span></Show><span style={{ flex: 1 }} />
+          <button class="approve small" disabled={busy() || !to()?.url}>{busy() ? "Changing it…" : "Change it"}</button></div>
+      </form>
+    </section>
+  );
+}
 
 // PLAN's Default numbers.
 const defaults: Settings = {
@@ -124,6 +151,7 @@ export default function SettingsPage() {
         </div>
       </header></Show>
       <div class="cards">
+        <Show when={part("settings") && !room.taskOrder.length}><OtherRepo /></Show>
         <Show when={!small()}><section class="pnl card" aria-label="Look">
           <span class="lbl" style={{ color: "var(--fg)" }}>Look</span>
           <div class="setting">

@@ -1,11 +1,10 @@
 import { For, Show, createResource, createSignal } from "solid-js";
 import { Isolation } from "../gen/orchy/v1/common_pb";
-import { createRoom, keys, online, repos, rooms, type RepoHere } from "../lib/conn";
+import { createRoom, keys, online, rooms } from "../lib/conn";
 import { Archived } from "./Archive";
+import { RepoPick, type Repo } from "./RepoPick";
 import { focusComposer } from "./Stream";
-import { home, setView, small } from "../lib/view";
-
-const elsewhere = "elsewhere";
+import { home, setView } from "../lib/view";
 
 // Making a room: the repository its crew works on, picked from those on the Mac,
 // a name, and the kind of VM the work happens in. With a repository it starts with Morgan, Kai and Rowan.
@@ -15,27 +14,16 @@ export default function NewRoom() {
   const [present] = createResource(keys);
   const [mac, setMac] = createSignal(false);
   const [like, setLike] = createSignal("");
-  const [found] = createResource(repos);
-  const [pick, setPick] = createSignal(""); // a path, elsewhere, or none
-  const [branch, setBranch] = createSignal("");
-  const lately = () => [...(found() ?? [])].sort((a, b) => b.last - a.last).slice(0, 6);
-  const rest = () => found()?.filter((r) => !lately().includes(r)) ?? [];
-  const Repos = (p: { label: string; of: RepoHere[] }) => <Show when={p.of.length}><optgroup label={p.label}><For each={p.of}>{(r) => <option value={r.path}>{r.name}, in {r.path.slice(0, -r.name.length - 1)}</option>}</For></optgroup></Show>;
-  const picked = () => found()?.find((r) => r.path === pick());
-  let name!: HTMLInputElement, repo!: HTMLInputElement, sites!: HTMLInputElement;
+  let repo: Repo = { url: "", branch: "", name: "" };
+  let name!: HTMLInputElement, sites!: HTMLInputElement;
   let named = false; // the person wrote the name; until then it is the repository's
-  const choose = (path: string) => {
-    setPick(path);
-    setBranch(picked()?.branch ?? "");
-    if (!named) name.value = picked()?.name ?? "";
-    setError("");
-  };
+  const choose = (r: Repo) => { if (!named && r.name !== repo.name) name.value = r.name; repo = r; setError(""); };
 
   async function submit(e: Event) {
     e.preventDefault();
     if (busy()) return;
     setBusy(true);
-    const failed = await createRoom(name.value.trim(), pick() === elsewhere ? repo.value.trim() : pick(), branch().trim(), mac() ? Isolation.MACOS_VM : Isolation.LINUX_VM, like(),
+    const failed = await createRoom(name.value.trim(), repo.url, repo.branch, mac() ? Isolation.MACOS_VM : Isolation.LINUX_VM, like(),
       sites.value.toLowerCase().split(/[\s,]+/).map((s) => s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean));
     setBusy(false);
     setError(failed);
@@ -50,24 +38,7 @@ export default function NewRoom() {
           Morgan plans, Kai writes the code in a VM, Rowan checks it{present()?.openai ? ". Rowan runs on OpenAI, the others on Claude Opus 5.5" : ", all on Claude Opus 5.5"}. Without a repository it's just you and Morgan. Name a website or more, and Wren can use them for you in a browser of its own.
         </p>
         <form onSubmit={submit} class="newroom">
-          <label><span>Repository</span>
-            <select value={pick()} onChange={(e) => choose(e.currentTarget.value)} autofocus={!small()}>
-              <option value="">{found.loading ? "Looking for your repositories…" : "None, just you and Morgan"}</option>
-              <Repos label="Worked on lately" of={lately()} />
-              <Repos label="The rest, by name" of={rest()} />
-              <option value={elsewhere}>Another folder, or an address…</option>
-            </select>
-          </label>
-          <Show when={pick() === elsewhere}>
-            <label><span>Its folder or address</span><input ref={repo} required autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="~/code/my-app or https://github.com/you/my-app" class="m" /></label>
-          </Show>
-          <Show when={pick()}>
-            <label><span>Finished work goes to this branch</span>
-              <Show when={picked()} fallback={<input value={branch()} onInput={(e) => setBranch(e.currentTarget.value)} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="its main branch" class="m" />}>
-                {(r) => <select value={branch()} onChange={(e) => setBranch(e.currentTarget.value)}><For each={r().branches}>{(b) => <option value={b} selected={b === r().branch}>{b}</option>}</For></select>}
-              </Show>
-            </label>
-          </Show>
+          <RepoPick none="None, just you and Morgan" pick={choose} />
           <label><span>Name</span><input ref={name} required maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="my-app" onInput={(e) => { named = !!e.currentTarget.value; }} /></label>
           <label><span>Websites</span><input ref={sites} autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="example.com (optional)" class="m" /></label>
           <Show when={rooms().length}>

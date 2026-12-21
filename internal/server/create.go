@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/keys"
+	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
 // DemoPrefix marks rooms played from a script; no agent ever runs in them.
@@ -72,17 +74,6 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	join := func(id, name string, role pb.Role, effort pb.Effort, usd, ctxCap int64) *pb.Event {
-		provider, model := pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5"
-		// Another model family looks at Claude's work with other blind spots
-		// (PLAN: Team), where there is a key for one.
-		if role == pb.Role_ROLE_REVIEWER && keys.Present("openai") {
-			provider, model = pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra"
-		}
-		return &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
-			Name: name, Role: role, Provider: provider, Model: model, Effort: effort,
-			Budget: &pb.Money{Micros: usd * 1_000_000}, ContextCapTokens: ctxCap}}}}
-	}
 	evs := []*pb.Event{
 		{Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: name, Colour: colours[len(ids)%len(colours)],
 			Repo: &pb.RepoBinding{Url: repo, BaseBranch: branch}, Isolation: x.Isolation, TemplateId: x.TemplateId, Settings: settings}}},
@@ -92,9 +83,8 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 	if x.TemplateId == "" {
 		evs = append(evs, join("morgan", "Morgan", pb.Role_ROLE_DIRECTOR, pb.Effort_EFFORT_MEDIUM, 3, 40_000))
 	}
-	if repo != "" && x.TemplateId == "" { // someone to write the code, and someone to check it
-		evs = append(evs, join("kai", "Kai", pb.Role_ROLE_ENGINEER, pb.Effort_EFFORT_HIGH, 12, 0),
-			join("rowan", "Rowan", pb.Role_ROLE_REVIEWER, pb.Effort_EFFORT_HIGH, 5, 200_000))
+	if repo != "" && x.TemplateId == "" {
+		evs = append(evs, coders()...)
 	}
 	if len(x.Sites) > 0 && !slices.ContainsFunc(crew, func(ev *pb.Event) bool { return ev.GetMemberJoined().GetConfig().GetRole() == pb.Role_ROLE_OPERATOR }) {
 		evs = append(evs, join("wren", "Wren", pb.Role_ROLE_OPERATOR, pb.Effort_EFFORT_MEDIUM, 5, 200_000))
@@ -109,6 +99,74 @@ func (s *Server) create(ctx context.Context, x *pb.CreateRoom) (string, error) {
 		s.OnRoom(r)
 	}
 	return id, nil
+}
+
+// join has a member come into a room.
+func join(id, name string, role pb.Role, effort pb.Effort, usd, ctxCap int64) *pb.Event {
+	provider, model := pb.Provider_PROVIDER_ANTHROPIC, "claude-opus-5-5"
+	// Another model family looks at Claude's work with other blind spots
+	// (PLAN: Team), where there is a key for one.
+	if role == pb.Role_ROLE_REVIEWER && keys.Present("openai") {
+		provider, model = pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra"
+	}
+	return &pb.Event{Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: id, Config: &pb.MemberConfig{
+		Name: name, Role: role, Provider: provider, Model: model, Effort: effort,
+		Budget: &pb.Money{Micros: usd * 1_000_000}, ContextCapTokens: ctxCap}}}}
+}
+
+// coders are who a repository needs: someone to write the code, and someone to
+// check it.
+func coders() []*pb.Event {
+	return []*pb.Event{join("kai", "Kai", pb.Role_ROLE_ENGINEER, pb.Effort_EFFORT_HIGH, 12, 0),
+		join("rowan", "Rowan", pb.Role_ROLE_REVIEWER, pb.Effort_EFFORT_HIGH, 5, 200_000)}
+}
+
+// setRepo gives a room another repository, as long as no task was ever made in
+// it. Its crew stops meanwhile, and one that had no repository gets an Engineer
+// and a Reviewer.
+func (s *Server) setRepo(ctx context.Context, r *room.Room, to *pb.RepoBinding) error {
+	repo, branch, err := checkRepo(ctx, to)
+	if err != nil {
+		return err
+	}
+	if repo == "" {
+		return errors.New("choose a repository")
+	}
+	evs, err := r.Since(ctx, 0, -1)
+	if err != nil {
+		return err
+	}
+	here, codes := map[string]bool{}, false
+	for _, ev := range evs {
+		switch b := ev.Body.(type) {
+		case *pb.Event_TaskCreated:
+			return errors.New("work has begun here, so this room keeps its repository. Make another room for the other one")
+		case *pb.Event_MemberJoined:
+			here[b.MemberJoined.MemberId] = true
+			codes = codes || b.MemberJoined.Config.GetRole() == pb.Role_ROLE_ENGINEER
+		}
+	}
+	demo := strings.HasPrefix(r.ID, DemoPrefix)
+	if s.OnGone != nil && !demo {
+		s.OnGone(r.ID)
+	}
+	if s.OnRepo != nil {
+		err = s.OnRepo(r.ID)
+	}
+	next := []*pb.Event{{Body: &pb.Event_RepoMoved{RepoMoved: &pb.RepoMoved{Url: repo, BaseBranch: branch}}}}
+	if !codes {
+		next = append(next, slices.DeleteFunc(coders(), func(ev *pb.Event) bool { return here[ev.GetMemberJoined().MemberId] })...)
+	}
+	for _, ev := range next {
+		if err == nil {
+			ev.ActorId = Person
+			_, err = r.Append(ctx, ev)
+		}
+	}
+	if s.OnRoom != nil && !demo { // whatever happened, it is worked on again
+		s.OnRoom(r)
+	}
+	return err
 }
 
 // template is another room's settings and crew, for a new room to start with;

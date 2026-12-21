@@ -81,7 +81,14 @@ message Command {
     HandOverTask hand_over_task = 44;
     GiveTaskTime give_task_time = 45;
     SetBalance set_balance = 46; // for every room; room_id is empty
+    SetRepo set_repo = 47;
   }
+}
+
+// Gives a room another repository. Only before its first task: work done on one
+// means nothing on another.
+message SetRepo {
+  RepoBinding repo = 1;
 }
 
 // Takes the room's browser over from its agents, until it is handed back.

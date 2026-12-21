@@ -105,6 +105,9 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 	if sum.Archived {
 		return &pb.CommandResult{Message: "this room is archived; restore it first"}
 	}
+	if x := cmd.GetSetRepo(); x != nil {
+		return done(s.setRepo(ctx, r, x.Repo))
+	}
 	if h, g := cmd.GetHandOverTask(), cmd.GetGiveTaskTime(); h != nil || g != nil {
 		evs, err := r.Since(ctx, 0, -1)
 		if err != nil {

@@ -411,6 +411,12 @@ impl Room {
                 }
                 self.row(at, Kind::Behind, who, format!("{} is {over} min over its {est} min estimate.", b.task_id));
             }
+            Body::RepoMoved(b) => {
+                self.repo = b.url;
+                if !b.base_branch.is_empty() {
+                    self.branch = b.base_branch;
+                }
+            }
             Body::MessagePosted(b) => {
                 let kind = match b.kind() {
                     pb::MessageKind::Ask => Kind::Ask,

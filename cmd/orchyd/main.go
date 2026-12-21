@@ -266,6 +266,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 		}
 		return b, c.crew.Held
 	}
+	s.OnRepo = func(id string) error { return os.RemoveAll(filepath.Join(dataDir, "work", id, "repo.git")) }
 	s.OnDelete = func(ctx context.Context, id string) error {
 		if err := hands.DeleteVM(ctx, id); err != nil {
 			return fmt.Errorf("its VM couldn't be deleted: %w", err)
