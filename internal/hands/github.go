@@ -162,7 +162,7 @@ func (h *Hands) push(ctx context.Context, pr *pb.PullRequest, try bool) error {
 	if filepath.IsAbs(h.cfg.From) {
 		dir = h.cfg.From
 	}
-	args := append([]string{"-C", dir}, asHelper...)
+	args := append([]string{"-C", dir, "-c", "remote.orchyd-push.url=" + h.address(pr.Repo)}, asHelper...)
 	args = append(args, "push", "--quiet", "--no-follow-tags")
 	if try {
 		args = append(args, "--dry-run")
@@ -170,7 +170,10 @@ func (h *Hands) push(ctx context.Context, pr *pb.PullRequest, try bool) error {
 	if pr.Replaces != "" {
 		args = append(args, "--force-with-lease=refs/heads/"+pr.Head+":"+pr.Replaces)
 	}
-	args = append(args, "--", h.address(pr.Repo), pr.Commit+":refs/heads/"+pr.Head)
+	// A remote of its own, with no fetch refspec: from git 2.56, pushing to a
+	// URL that is also the clone's origin would update origin's remote-tracking
+	// branch there, to a commit the clone doesn't have.
+	args = append(args, "--", "orchyd-push", pr.Commit+":refs/heads/"+pr.Head)
 	c := exec.CommandContext(ctx, "git", args...)
 	c.Env = append(gitEnv(), "GIT_ALTERNATE_OBJECT_DIRECTORIES="+objects)
 	c.WaitDelay = time.Second
