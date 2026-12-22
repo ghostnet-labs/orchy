@@ -138,6 +138,10 @@ func (c *Crew) sumUp(ctx context.Context, run string) (text string, to int64, er
 
 const digestDue = "- It is time for the person's daily digest."
 
+// onCards ends both: a list of what waits on the person says the same as their
+// Needs you, which shows only cards.
+const onCards = " Whatever waits on them has a card, as Needs you shows them nothing else: for each such thing that isn't under Waiting on the person yet, call request_approval first, even if it is something for them to do rather than decide, with options such as Done and Skip it. Don't say that something waits on them if it has no card, or ask again for what they skipped."
+
 // happened lists the talk that fits, short, for a catch-up.
 func happened(s *state, fits func(line) bool) (out []string) {
 	for _, l := range s.talk {
@@ -160,9 +164,9 @@ func caughtUp(s *state, since int64) string {
 	if len(list) == 0 {
 		return briefDue + " Nothing has happened since they last looked: say so in a line, and what you are waiting on, if anything."
 	}
-	return fmt.Sprintf(`%s Write it as your message: what they now have, what went wrong and how it was settled, what is under way, and last what waits on them. Say which decisions were made without them. It is a catch-up, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it.
+	return fmt.Sprintf(`%s Write it as your message: what they now have, what went wrong and how it was settled, what is under way, and last what waits on them. Say which decisions were made without them. It is a catch-up, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it.%s
   What happened since they last looked:
-%s`, briefDue, strings.Join(list, "\n"))
+%s`, briefDue, onCards, strings.Join(list, "\n"))
 }
 
 // digest asks the Director for the day's digest once its hour has come, if
@@ -183,7 +187,7 @@ func (c *Crew) digest(now time.Time) {
 	if len(since) == 0 {
 		return
 	}
-	c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf(`%s Write it as your message: what got done, what is under way, what comes next, and last what waits on them or is worth their knowing from the Noticed list. It is a catch-up for someone who saw none of it, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it. %s was spent since the last one.
+	c.pending[d.id] = append(c.pending[d.id], fmt.Sprintf(`%s Write it as your message: what got done, what is under way, what comes next, and last what waits on them or is worth their knowing from the Noticed list. It is a catch-up for someone who saw none of it, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it. %s was spent since the last one.%s
   What happened since:
-%s`, digestDue, dollars(s.spentSince(from, "")), strings.Join(since, "\n")))
+%s`, digestDue, dollars(s.spentSince(from, "")), onCards, strings.Join(since, "\n")))
 }
