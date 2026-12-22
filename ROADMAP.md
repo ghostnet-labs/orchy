@@ -57,7 +57,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Fake VM running commands in a temp folder; real-VM suite on demand
 - [x] Whole-room scenario tests asserting the event log
 - [x] The page driven in a headless Chrome (`npm test`)
-- [ ] All of it on GitHub for every push (the workflow is there; Actions is still off for the repository)
+- [x] All of it on GitHub for every push and pull request
 - [x] On-demand paid evals with a spending cap (`ORCHY_LIVE`): memory, the digest, the Tech Lead; more to come
 
 **Isolation (VMs from day one)**
