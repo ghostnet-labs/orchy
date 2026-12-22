@@ -319,7 +319,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 ### Layout (web)
 
 - **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Brief me, Pause.
-- **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Crew, Settings; and a switcher for the other screens.
+- **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Crew, Room settings; and a switcher for the other screens.
 - **Flight recorder** across the top (below).
 - **Room stream** and **Inspector** side by side below it.
 - **Right column:** the Needs you card, the active goal's task graph and budget, the Queue, and models today (latency and cost per agent).
@@ -355,7 +355,7 @@ Matches the chosen web design (D) in Ratatui, styled after btop: mockup `TUIStag
 - Narrow web screens stack the columns.
 - **Notifications (decided 2026-12-17, changed 2026-12-18):** needs-you cards raise macOS notifications whether or not a page is open; clicking one opens its room, answering the card takes it away, and one still unanswered comes back once after the room's reminder time (30 minutes). `orchyd` shows them through a small app of its own, `~/Applications/Orchy.app` (`mac/`), built by `orchy --install`. They were to be browser notifications, which need an open tab; `orchyd` now runs without one. Costs: one more language to build, and macOS asks you once to allow it. Away from the Mac, Tailscale serves the web UI over HTTPS to your own devices only; on the iPhone you add it to the Home Screen, which lets iOS deliver Web Push, so needs-you cards arrive as real notifications that open the card. Approving from the phone needs Face ID through a passkey.
 - **Menu bar item:** the same app can stay in the menu bar with what waits on you; off until turned on in Settings.
-- **Its own window (decided 2026-12-21):** on a computer the app is the way in, and a browser the other one. Opening Orchy.app, "Open orchy" in the menu bar and a clicked notification all bring up one window with the page in it, with a place in the Dock while it is open. Links to anywhere else go to the browser. Closing it ends only the window. `bootstrap.sh` and `orchy join` install it and open it, on every Mac, and it takes the person through the setup.
+- **Its own window (decided 2026-12-21):** on a computer the app is the way in, and a browser the other one. Opening Orchy.app, "Open orchy" in the menu bar and a clicked notification all bring up one window with the page in it, with a place in the Dock while it is open. Links to anywhere else go to the browser. Closing it ends only the window. orchy settings are in its menu, under Settings… (⌘,); a browser and a phone have a button for them. `bootstrap.sh` and `orchy join` install it and open it, on every Mac, and it takes the person through the setup.
   - **On a Mac that follows another** it is the same window on the other Mac's rooms. Approving there takes Touch ID, or the Mac's password: macOS keeps passkeys to browsers, so the app signs with a key of its own in the Secure Enclave, as it does for orchy-tui. One code from the Mac with the rooms lets it in for both.
   - **The browser stays:** "Open in browser" is in the menu bar item and in the window's View menu, and approving there takes a passkey. On a Mac without the app, the page offers the app first, then to go on in the browser.
 

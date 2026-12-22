@@ -60,6 +60,14 @@ export function setView(v: View) {
   setNow(v);
 }
 
+/** orchy's settings from the Mac's menu, and from there back to where one was. */
+let before: View = "mission";
+export function flipSettings() {
+  if (!parts.includes(now())) { before = now(); setView("app"); }
+  else if (small()) back();
+  else setView(before);
+}
+
 /** On a page that isn't about one room. */
 export const away = () => ["new", "fleet", ...parts].includes(view());
 

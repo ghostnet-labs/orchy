@@ -49,6 +49,8 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         NSApp.mainMenu = menus()
         (web.navigationDelegate, web.uiDelegate, frame.delegate) = (self, self, self)
         web.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "orchy")
+        // The page leaves to the menu what is in it.
+        web.configuration.userContentController.addUserScript(WKUserScript(source: "document.documentElement.dataset.menus = ''", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page
         (frame.backgroundColor, frame.appearance) = (NSColor(srgbRed: 0.04, green: 0.043, blue: 0.051, alpha: 1), NSAppearance(named: .darkAqua))
         // The title bar takes the colour of the page, whatever its theme.
@@ -88,6 +90,10 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         web.load(URLRequest(url: page, cachePolicy: .reloadRevalidatingCacheData))
     }
     @objc private func reload() { if up { web.reload() } else { load() } }
+    @objc private func settings() {
+        show(nil)
+        web.evaluateJavaScript("dispatchEvent(new Event('orchy-settings'))")
+    }
     @objc private func browser() { NSWorkspace.shared.open(up ? web.url ?? page : page) }
 
     func windowWillClose(_: Notification) { NSApp.terminate(nil) }
@@ -197,7 +203,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
                 guard let x else { menu.addItem(.separator()); continue }
                 let item = NSMenuItem(title: x.0, action: x.1, keyEquivalent: x.2)
                 item.keyEquivalentModifierMask = x.3
-                if [#selector(reload), #selector(browser)].contains(x.1) { item.target = self }
+                if [#selector(reload), #selector(browser), #selector(settings)].contains(x.1) { item.target = self }
                 menu.addItem(item)
             }
             let holder = NSMenuItem()
@@ -205,7 +211,8 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
             bar.addItem(holder)
             if title == "Window" { NSApp.windowsMenu = menu }
         }
-        add("orchy", [("Hide orchy", #selector(NSApplication.hide(_:)), "h", .command), ("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), nil,
+        add("orchy", [("Settings…", #selector(settings), ",", .command), nil,
+                      ("Hide orchy", #selector(NSApplication.hide(_:)), "h", .command), ("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), nil,
                       ("Quit orchy", #selector(NSApplication.terminate(_:)), "q", .command)])
         add("Edit", [("Undo", Selector(("undo:")), "z", .command), ("Redo", Selector(("redo:")), "z", [.command, .shift]), nil,
                      ("Cut", #selector(NSText.cut(_:)), "x", .command), ("Copy", #selector(NSText.copy(_:)), "c", .command),

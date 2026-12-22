@@ -42,7 +42,7 @@ import { isIPhone, onHomeScreen } from "./lib/phone";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
 import { ask, brief, settingUp } from "./lib/setup";
-import { away, home, setView, small, view } from "./lib/view";
+import { away, flipSettings, home, setView, small, view } from "./lib/view";
 
 // The pages that every size has; the rest of a phone's are in Mobile.tsx.
 function Page() {
@@ -91,6 +91,7 @@ function App() {
 
 // A notification clicked while orchy's own window shows this page (mac/window.swift).
 addEventListener("orchy-room", (e) => { switchRoom((e as CustomEvent<string>).detail); setView(home()); });
+addEventListener("orchy-settings", flipSettings); // its menu's Settings…, ⌘,
 
 hold(settingUp); // the wizard is somewhere in its steps
 

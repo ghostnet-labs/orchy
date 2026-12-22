@@ -37,7 +37,7 @@ export default function OrchySettings() {
 
   return (
     <div class="page setpage">
-      <Show when={!small()}><header class="page-head"><div><h1>orchy settings</h1><p>For every room, and for this Mac. Each is saved as you change it.</p></div></header></Show>
+      <Show when={!small()}><header class="page-head"><div><h1>orchy settings</h1><p>For every room, and for this Mac. Each is saved as you change it.<span class="inmenu"> Press ⌘, again to go back.</span></p></div></header></Show>
       <Show when={!small() || view() === "app"}>
         <Sect half title="Money" about="What all rooms may spend between them.">
           <Cell field label="Daily cap, all rooms" help={<>At this, every room stops. 0 leaves it to each room's own cap. Spent today: ${(all()?.spent ?? 0).toFixed(2)}.<Show when={capMsg()}> <span class={capMsg() === "Saved." ? "okmsg" : "fielderr"}>{capMsg()}</span></Show></>}>
