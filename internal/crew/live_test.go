@@ -1,6 +1,7 @@
 package crew
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"strconv"
@@ -86,6 +87,73 @@ func TestLiveMemory(t *testing.T) {
 	s.logTalk(last)
 	if fold(s.events()).digested.IsZero() {
 		t.Error("no digest")
+	}
+}
+
+// What waits on the person gets a card before a digest or a catch-up says so,
+// what has one or was skipped gets no second one, and nothing is made up.
+func TestLiveCards(t *testing.T) {
+	provider, most := liveProvider(t)
+	secret := [2]string{"kai", "The nightly backup is written and its tests pass. It can't run yet: somebody with owner rights has to add the BACKUP_TOKEN secret in the repository's settings on GitHub. No agent can."}
+	phone := [2]string{"rowan", "The backup code holds up. One thing I can't check: whether the restore screen fits on a real iPhone. It needs a look on the person's own phone."}
+	for _, x := range []struct {
+		name   string
+		ask    string
+		digest bool
+		talk   [][2]string
+		card   string // a card there already
+		answer pb.ApprovalAnswer
+		want   int
+	}{
+		{name: "digest", digest: true, talk: [][2]string{secret, phone}, want: 2},
+		{name: "brief", talk: [][2]string{secret, phone}, want: 2},
+		{name: "has a card", talk: [][2]string{secret}, card: "Add the BACKUP_TOKEN secret on GitHub"},
+		{name: "skipped", digest: true, talk: [][2]string{secret}, card: "Add the BACKUP_TOKEN secret on GitHub", answer: pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION},
+		{name: "nothing waits", ask: "kai, what does RAID 1 do? just curious", talk: [][2]string{{"kai", "It keeps the same data on two disks, so either can fail without losing anything."}, {"rowan", "Right, though a file deleted by mistake is gone from both."}}},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			s := play(t, 1)
+			s.stop()
+			s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, DigestHour: 1}}}})
+			s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "morgan", Config: &pb.MemberConfig{Name: "Morgan", Role: pb.Role_ROLE_DIRECTOR,
+				Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: model.DefaultDirector, Effort: pb.Effort_EFFORT_HIGH}}}})
+			s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: cmp.Or(x.ask, "please get us a nightly backup")}}})
+			for _, l := range x.talk {
+				s.add(l[0], &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: l[1]}}})
+			}
+			if x.card != "" {
+				s.add("morgan", &pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{ApprovalId: "a1", Gate: pb.Gate_GATE_DECISION,
+					Summary: x.card, Evidence: []string{"The backup can't run without it"}, Options: []string{"Done", "Skip it"}}}})
+			}
+			if x.answer != pb.ApprovalAnswer_APPROVAL_ANSWER_UNSPECIFIED {
+				s.add(person, &pb.Event{Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{ApprovalId: "a1", Answer: x.answer, ChosenOption: 1}}})
+			}
+			last := s.events()[len(s.events())-1].Seq
+			c := New(s.r, provider)
+			c.now = fold(s.events())
+			why := []string{caughtUp(c.now, 0)}
+			if x.digest {
+				c.digest(today0(time.Now()).Add(25 * time.Hour))
+				why = c.pending["morgan"]
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			defer cancel()
+			c.wake(ctx, ctx, "morgan", why)
+			cards, text := 0, ""
+			for _, ev := range s.events() {
+				if a := ev.GetApprovalRequested(); a != nil && ev.Seq > last {
+					cards++
+					t.Logf("card: %s %q, recommends %d", a.Summary, a.Options, a.RecommendedOption)
+				}
+				if m := ev.GetMessagePosted(); m != nil && ev.Seq > last {
+					text = m.Text
+				}
+			}
+			s.logTalk(last)
+			if cards != x.want || text == "" {
+				t.Errorf("%d cards, not %d, and the message %q", cards, x.want, text)
+			}
+		})
 	}
 }
 

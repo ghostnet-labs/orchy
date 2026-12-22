@@ -78,7 +78,7 @@ The change that touches the most places, so a good map of the rest:
 ### Agents
 
 - Agents run in `internal/crew` (the loop, context and room tools) with prompts from `roles/`, which are approved text: change them only with the person's OK, and put what is true only for now in `crew/prompt.go`. Test crew behaviour with `model.Fake`. Provider calls are replayed from `internal/model/testdata/`; after changing the adapter, re-record with `ORCHY_RECORD=1 go test ./internal/model -run ToolRoundTrip` (about a cent, on orchy's own key).
-- Memory is in `internal/crew/memory.go`: running summaries and the digest. What real models make of it, of the Tech Lead's part and of sorting the person's messages (`sortIt` in `crew.go`), is checked on demand with `ORCHY_LIVE=0.50 go test ./internal/crew -run Live -v`, which spends up to that many dollars a test on orchy's own key; about 55 cents in all.
+- Memory is in `internal/crew/memory.go`: running summaries and the digest. What real models make of it, of the cards a digest or a catch-up calls for (`onCards`), of the Tech Lead's part and of sorting the person's messages (`sortIt` in `crew.go`), is checked on demand with `ORCHY_LIVE=0.50 go test ./internal/crew -run Live -v`, which spends up to that many dollars a test on orchy's own key; about 70 cents in all. Demo mode has no model, so after changing what an agent is told, run the one that covers it before a release (`-run LiveCards` is about 15 cents).
 - Who codes and checks where, and helpers, are in `internal/crew/workers.go`; forks and what runs were shown in `fork.go`. Everything in `Crew` below "Touched only by Run's goroutine" stays there.
 
 ### Virtual machines and what leaves them
