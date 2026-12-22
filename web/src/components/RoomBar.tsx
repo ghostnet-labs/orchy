@@ -6,7 +6,6 @@ import { clock, money } from "../lib/look";
 import { home, isScreen, screens, setView, view, type Screen, type View } from "../lib/view";
 import { browserWaits, hasBrowser } from "./Browser";
 import { looking, room } from "../lib/state";
-import { missed, openBrief } from "./Brief";
 
 const segColour: Record<number, string> = {
   [TaskState.DONE]: "var(--green)", [TaskState.REVIEW]: "var(--violet)", [TaskState.DOING]: "var(--amber)",
@@ -68,8 +67,8 @@ function MissionTab() {
   );
 }
 
-// The room on screen: the ways to look at it, its goal, what it spends, and
-// what is new in it. A page that isn't about one room goes without.
+// The room on screen: the ways to look at it, its goal and what it spends.
+// A page that isn't about one room goes without.
 export default function RoomBar() {
   const done = createMemo(() => goalTasks().filter((t) => t.state === TaskState.DONE).length);
   const pct = () => (goalTasks().length ? Math.round((100 * done()) / goalTasks().length) : 0);
@@ -109,7 +108,6 @@ export default function RoomBar() {
         Today <b>{money(spentToday())}</b><span class="dim">of {money(cap())}</span>
         <span class="bar" style={{ width: "72px" }}><span class="grow" style={{ width: `${capPct()}%`, background: capPct() > 85 ? "var(--amber)" : "var(--lime)" }} /></span>
       </button>
-      <Show when={room.id}><button class="chip" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button></Show>
       </div>
     </nav>
   );

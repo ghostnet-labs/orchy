@@ -6,6 +6,7 @@ import { agents, runOf } from "../lib/derive";
 import { attach, clear, coming, waiting } from "../lib/attach";
 import { hold } from "../lib/fresh";
 import { Coming, Sent } from "./Attached";
+import { missed, openBrief } from "./Brief";
 import { Files } from "./Changes";
 import { setOpen } from "./Detail";
 import { clock, dayOf, hueOf } from "../lib/look";
@@ -123,6 +124,7 @@ export function Stream(p: { quiet?: boolean }) {
         <For each={filters}>{([label], i) => (
           <button aria-pressed={filter() === i()} onClick={() => setFilter(i())}>{label}</button>
         )}</For>
+        <button class="brief" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button>
       </div>
       <div class="streambox">
       <div class="stream" ref={pin.box} onScroll={pin.onScroll} aria-live="polite">
