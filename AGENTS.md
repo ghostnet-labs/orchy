@@ -48,7 +48,7 @@ This Mac may be running the person's own orchy, with real rooms, on 127.0.0.1:74
 | Changed | Run |
 |---|---|
 | Go | `go vet ./... && go test ./...` |
-| The page | `cd web && npm run build`, which checks types; then look at it in the demo, wide and at phone width. Before a release, also in orchy's own window on a Mac (a VM with the build in it) and then in the iPhone Simulator: neither draws or scrolls quite as a desktop browser does |
+| The page | `cd web && npm run build && npm test`: types, then the page driven in a headless Chrome against demo rooms of its own (a few seconds; `web/test/page.test.mjs`); then look at it in the demo, wide and at phone width. Before a release, also in orchy's own window on a Mac (a VM with the build in it) and then in the iPhone Simulator: neither draws or scrolls quite as a desktop browser does |
 | The terminal app | `cd tui && cargo fmt --check && cargo clippy --all-targets && cargo test`; then look at it at about 190×48, 120×40 and 80×24 |
 | `proto/` | `buf build && buf lint && buf generate && buf breaking --against '.git#branch=main'`; commit what it writes to `gen/go/` and `web/src/gen/` with the change |
 | `internal/hands`, `internal/vm` | also boot a real VM: `ORCHY_VM=linux go test ./internal/hands -run RealVM -v`, and `macos` (about 30 and 90 seconds, nothing spent) |
@@ -58,7 +58,7 @@ Tools: Go, Node, `brew install buf gitleaks rustup` and `rustup default stable`.
 
 ## Commit it
 
-- The repository is public. Working for its owner, on their Mac, commit and push straight to `main`; GitHub lets only the owner change `main`, by push or by merge, and nobody rewrite or delete it. Everyone else opens a pull request, which is merged by rebase. There is no CI, so the checks above are the only ones.
+- The repository is public. Working for its owner, on their Mac, commit and push straight to `main`; GitHub lets only the owner change `main`, by push or by merge, and nobody rewrite or delete it. Everyone else opens a pull request, which is merged by rebase. GitHub runs the Go, page, terminal app and Mac app checks on every push and pull request (`.github/workflows/checks.yml`), but it holds nothing back and boots no VM, so run them here first.
 - Commit each finished, checked change on its own. One logical change per commit.
 - Enable the hooks once per clone: `git config core.hooksPath .githooks`. Never skip them with `--no-verify`.
 - First line: `type: summary` or `type(scope): summary`, lowercase type, at most 72 characters, no trailing period. Types: feat, fix, docs, test, ci, refactor, perf, style, chore, revert. Add a short body explaining why when it is not obvious.

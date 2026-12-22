@@ -15,5 +15,6 @@ n=1
 while gh release view "$tag" >/dev/null 2>&1; do n=$((n + 1)); tag=v$(date +%Y.%m.%d).$n; done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+(cd web && npm ci --silent && npm run build >/dev/null && npm test)
 go run ./cmd/orchy pack "$tmp/orchy.tar.gz"
 gh release create "$tag" "$tmp/orchy.tar.gz" --target "$(git rev-parse HEAD)" --title "$tag" --notes "$(git log -1 --format='Built from %h: %s')"

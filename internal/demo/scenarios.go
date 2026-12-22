@@ -305,12 +305,13 @@ var ballot = Scenario{
 		"!not ok 3 - a tie between three candidates",
 		"~Asking Kai whether a tie should eliminate both candidates",
 	},
-	Why: map[string]string{"s1": "T-8's tie rule took longer than its estimate, so $3 won't cover finishing and reviewing it. Stopping now ships T-7 without the tie rule."},
+	Why: map[string]string{"s1": "T-8's tie rule took longer than its estimate, so $3 won't cover finishing and reviewing it. Stopping now closes the goal with T-7 and T-8 unfinished."},
 	Approvals: map[string]func(bool) []*pb.Event{
 		"s1": func(ok bool) []*pb.Event {
 			if !ok {
 				return []*pb.Event{state(morgan, pb.MemberState_MEMBER_STATE_IDLE),
-					chat(morgan, "Stopping at $3. I'll park T-8 and ship T-7 alone for review.")}
+					chat(morgan, "Stopped at $3, so this goal is closed with T-7 and T-8 unfinished. Say so if you want them later."),
+					{ActorId: morgan, Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_DROPPED, Reason: "stopped at its budget"}}}}
 			}
 			return []*pb.Event{
 				{ActorId: morgan, Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "s1", Gate: pb.Gate_GATE_SPEND_PAST_BUDGET,

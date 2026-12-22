@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "test": "node --test --test-reporter=spec test/page.test.mjs",
     "gen": "cd .. && buf generate"
   },
   "dependencies": {
