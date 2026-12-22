@@ -4,7 +4,7 @@ import { command, usage, type KeyUsage as Usage } from "../lib/conn";
 import { now } from "../lib/derive";
 import { money } from "../lib/look";
 import { room } from "../lib/state";
-import { setView } from "../lib/view";
+import { setPart, setView } from "../lib/view";
 
 export const providerName: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI" };
 
@@ -56,7 +56,7 @@ export default function KeyUsage() {
         return (
           <div class="usage">
             <div class="usage-row"><b>{providerName[u.provider] ?? u.provider}</b>
-              <Show when={u.limit} fallback={<button class="linkbtn" onClick={() => setView("app")}>Set your monthly limit</button>}>
+              <Show when={u.limit} fallback={<button class="linkbtn" onClick={() => { setView("app"); setPart("Money"); }}>Set your monthly limit</button>}>
                 <Show when={known()} fallback={<span class="m">orchy used {money(u.spent)} of {money(u.limit)}</span>}>
                   <span class="m" style={{ color: left() > 0 ? undefined : "var(--red)" }}>{left() > 0 ? `about ${money(left())} left` : "used up"}</span>
                 </Show>

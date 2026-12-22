@@ -2,7 +2,7 @@ import { For, Show, createEffect, createSignal, on } from "solid-js";
 import { archived, command, rooms } from "../lib/conn";
 import { room } from "../lib/state";
 import { setView } from "../lib/view";
-import { Cell, Sect } from "./Sect";
+import { Cell } from "./Sect";
 
 // Putting the room on screen away: its crew stops and its tab goes.
 export function PutAway() {
@@ -24,7 +24,7 @@ export function PutAway() {
     if (r.ok) leave();
   }
   return (
-    <Sect title="Put it away" about="When you are done with this room.">
+    <>
       <Show when={ask() === "delete"} fallback={<>
         <Cell label="Archive" help={`Stops ${room.name}'s crew and takes its tab away. Everything is kept, and New room can restore it.`}>
           <Show when={ask() === "archive"} fallback={<button class="chip" onClick={() => setAsk("archive")}>Archive {room.name}</button>}>
@@ -35,7 +35,7 @@ export function PutAway() {
         <div class="cell wide"><Deleting name={room.name} onDelete={remove} onKeep={() => setAsk("")} /></div>
       </Show>
       <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show>
-    </Sect>
+    </>
   );
 }
 

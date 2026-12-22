@@ -1,14 +1,57 @@
-import { Show, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, type JSX } from "solid-js";
+import { openPart, part, small } from "../lib/view";
 
-/** One topic of a settings page: what it is for, and its settings beside each other. Two halves share a row where there is room. */
-export const Sect = (p: { title: string; about: JSX.Element; half?: boolean; children: JSX.Element }) => (
-  <section class="pnl sect" classList={{ half: p.half }} aria-label={p.title}>
-    <header><h2>{p.title}</h2><p>{p.about}</p></header>
-    <div class="cells">{p.children}</div>
+/** One section of a settings page. What can change is asked for, so that a section isn't drawn anew while something is typed into it. */
+export type Part = {
+  name: string;
+  about: JSX.Element;
+  /** What it is set to, in a few words, under its name. */
+  says: () => string;
+  /** Whether what it says needs looking at. */
+  poor?: () => boolean;
+  /** Whether something in it isn't saved yet. */
+  changed?: () => boolean;
+  /** A button beside its title. */
+  act?: () => JSX.Element;
+  body: () => JSX.Element;
+};
+
+/** A section on its own: what it is for, and its settings in rows. */
+export const Sect = (p: { part: Part }) => (
+  <section class="sect" aria-label={p.part.name}>
+    <header><div><h2>{p.part.name}</h2><p>{p.part.about}</p></div>{p.part.act?.()}</header>
+    <div class="pnl cells">{p.part.body()}</div>
   </section>
 );
 
-/** One setting: its name, the control, and what it does. */
+/** A settings page: its sections at the left and the open one beside them. A phone has the list, and then the section. */
+export function SetPage(p: { title: string; about: JSX.Element; swatch?: string; name?: string; parts: Part[]; foot?: JSX.Element }) {
+  const open = createMemo(() => p.parts.find((x) => x.name === part()) ?? (small() ? undefined : p.parts[0]));
+  let main!: HTMLDivElement;
+  createEffect(() => { open(); main?.scrollTo(0, 0); });
+  return (
+    <div class="page setpage" data-knows={p.foot !== undefined ? "" : undefined}>
+      <Show when={!small() || !open()}>
+        <nav class="setnav" aria-label={p.title}>
+          <header><h1><Show when={p.swatch}><span class="swatch" style={{ background: p.swatch }} /></Show>{p.name ?? p.title}</h1><p>{p.about}</p></header>
+          <div class="rows"><For each={p.parts}>{(x) => (
+            <button class="mrow" aria-current={open() === x ? "page" : undefined} onClick={() => openPart(x.name)}>
+              <span class="grow2">{x.name}<span class="note one" classList={{ warn: x.changed?.() || x.poor?.() }}>{x.changed?.() ? "Not saved yet" : x.says()}</span></span><span class="more on" />
+            </button>
+          )}</For></div>
+        </nav>
+      </Show>
+      <Show when={!small() || open() || p.foot}>
+        <div class="setmain">
+          <div class="setscroll" ref={main}><Show when={open()} keyed>{(x) => <Sect part={x} />}</Show></div>
+          {p.foot}
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** One setting: its name and what it does, and the control at the right. A wide one has it underneath. */
 export const Cell = (p: { label: JSX.Element; note?: string; help?: JSX.Element; wide?: boolean; field?: boolean; children?: JSX.Element }) => {
   const inside = () => <>
     <span class="cname">{p.label}<Show when={p.note}><span class="cnote" classList={{ changed: p.note!.startsWith("was") }}>{p.note}</span></Show></span>

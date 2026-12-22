@@ -23,6 +23,7 @@ const [small, setSmall] = createSignal(phone.matches);
 export { small };
 phone.addEventListener("change", (e) => { // a window made narrower, or a phone turned on its side
   setSmall(e.matches);
+  setPart("");
   if (e.matches) setView(view()); else if (pocket.includes(view())) setNow(home());
 });
 
@@ -44,7 +45,13 @@ const [under, setUnder] = createSignal<View>("mission");
 export const tab = () => tabOf(view()) ?? tabOf(under())!;
 /** Whether the page is over a tab, with a way back to it. */
 export const over = () => !tabOf(view());
-export const back = () => { const was = now(); step(() => setNow(was)); setNow(under()); };
+export const back = () => {
+  if (part()) return openPart("");
+  const was = now(); step(() => setNow(was)); setNow(under());
+};
+/** The open section of a settings page, by its name. A phone has a list of them first, which is "". */
+export const [part, setPart] = createSignal("");
+export const openPart = (name: string) => { const was = part(); if (name !== was) { step(() => setPart(was)); setPart(name); } };
 // Each tab opens on the page last seen under it.
 const last: Partial<Record<Tab, View>> = {};
 export const openTab = (t: Tab) => setView(last[t] ?? tabs[t][0]);
@@ -52,8 +59,9 @@ export const openTab = (t: Tab) => setView(last[t] ?? tabs[t][0]);
 export function setView(v: View) {
   if (v === now()) return;
   if (small()) {
-    const was = now(), base = under();
-    step(() => { setUnder(base); setNow(was); });
+    const was = now(), base = under(), at = part();
+    step(() => { setUnder(base); setNow(was); setPart(at); });
+    setPart("");
     const t = tabOf(v); if (t) { last[t] = v; setUnder(v); }
   }
   else if (isScreen(v)) { setPicked(v); localStorage.setItem(KEY, v); }

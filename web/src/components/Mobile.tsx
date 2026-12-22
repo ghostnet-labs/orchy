@@ -4,7 +4,7 @@ import { command, online, rooms, switchRoom } from "../lib/conn";
 import { agents, capToday, followed, goalEta, goalOver, goalTasks, nextOf, now, progressOf, runOf, setPicked, spentToday } from "../lib/derive";
 import { clock, hueOf, money, plural, roleName, stateName } from "../lib/look";
 import { looking, room, travel, type Member } from "../lib/state";
-import { back, home, onPocket, over, openTab, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
+import { back, home, onPocket, over, openTab, part, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
 import { missed, openBrief } from "./Brief";
 import { browserWaits, hasBrowser } from "./Browser";
 import { Changes } from "./Changes";
@@ -213,7 +213,7 @@ export default function Mobile(p: { children: JSX.Element }) {
   const [typing, setTyping] = createSignal(false);
   let body!: HTMLDivElement;
   // Each page is where it was left; a page opened over a tab starts at its top.
-  const left: Record<string, number> = {}, place = () => `${room.id} ${view()}`;
+  const left: Record<string, number> = {}, place = () => `${room.id} ${view()} ${part()}`;
   createEffect(on(place, (at) => body.scrollTo(0, over() ? 0 : left[at] ?? 0), { defer: true }));
   panel("watch", watching, setWatching, "");
   const go = (t: Tab) => (tab() === t && !over() ? body.scrollTo({ top: 0, behavior: "smooth" }) : openTab(t));
@@ -260,7 +260,7 @@ export default function Mobile(p: { children: JSX.Element }) {
   });
   const live = () => (!online() ? { t: "Offline", c: "var(--red)" } : room.paused ? { t: "Paused", c: "var(--amber)" } : { t: "Live", c: "var(--lime)" });
   const any = () => rooms().length > 0;
-  const title = () => (!any() ? "New room" : names[view()] ?? tabNames[tab()]);
+  const title = () => (!any() ? "New room" : part() || (names[view()] ?? tabNames[tab()]));
   return (
     <>
       <header class="mtop" classList={{ picking: picking() }}>

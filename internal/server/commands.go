@@ -310,25 +310,27 @@ func checkSettings(s *pb.RoomSettings) error {
 	if s == nil {
 		return fmt.Errorf("no settings")
 	}
+	if v := s.GetDailyCap().GetMicros(); v < 0 || v > 1_000_000_000 {
+		return fmt.Errorf("“Daily cap” must be between $0 and $1,000")
+	}
 	for _, c := range []struct {
-		name      string
+		name      string // as Room settings has it
 		v, lo, hi int64
 	}{
-		{"daily cap (micro-dollars)", s.GetDailyCap().GetMicros(), 0, 1_000_000_000},
-		{"heartbeat minutes", int64(s.HeartbeatMinutes), 1, 24 * 60},
-		{"active goals", int64(s.ActiveGoalLimit), 1, 10},
-		{"hop limit", int64(s.HopLimit), 1, 50},
-		{"fix attempts", int64(s.FixAttempts), 1, 10},
-		{"peer consults", int64(s.PeerConsults), 0, 10},
-		{"consult tokens", s.ConsultTokens, 0, 1_000_000},
-		{"needs-you reminder minutes", int64(s.NeedsYouReminderMinutes), 1, 24 * 60},
-		{"summary after messages", int64(s.SummaryAfterMessages), 5, 500},
-		{"helpers", int64(s.Helpers), 0, 4},
-		{"digest hour", int64(s.DigestHour), 0, 24},
-		{"summary after tokens", s.SummaryAfterTokens, 1_000, 500_000},
+		{"A sign of life every", int64(s.HeartbeatMinutes), 1, 24 * 60},
+		{"Active goals", int64(s.ActiveGoalLimit), 1, 10},
+		{"Replies going nowhere", int64(s.HopLimit), 1, 50},
+		{"Tries at a fix", int64(s.FixAttempts), 1, 10},
+		{"Second opinions", int64(s.PeerConsults), 0, 10},
+		{"Size of a second opinion", s.ConsultTokens, 0, 1_000_000},
+		{"Remind me of a decision after", int64(s.NeedsYouReminderMinutes), 1, 24 * 60},
+		{"Sum up after", int64(s.SummaryAfterMessages), 5, 500},
+		{"Helpers", int64(s.Helpers), 0, 4},
+		{"Daily summary", int64(s.DigestHour), 0, 24},
+		{"Or after", s.SummaryAfterTokens, 1_000, 500_000},
 	} {
 		if c.v < c.lo || c.v > c.hi {
-			return fmt.Errorf("%s must be between %d and %d", c.name, c.lo, c.hi)
+			return fmt.Errorf("“%s” must be between %d and %d", c.name, c.lo, c.hi)
 		}
 	}
 	for _, h := range s.Registries {
@@ -342,7 +344,7 @@ func checkSettings(s *pb.RoomSettings) error {
 		}
 	}
 	if s.TaskBudgetFactor < 1 || s.TaskBudgetFactor > 5 {
-		return fmt.Errorf("task budget must be 1× to 5× the estimate")
+		return fmt.Errorf("“A task may use” must be between 1 and 5 times its estimate")
 	}
 	return nil
 }

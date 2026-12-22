@@ -319,7 +319,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 ### Layout (web)
 
 - **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Pause.
-- **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Crew, Room settings; and a switcher for the other screens.
+- **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Crew, Room settings; and a switcher for the other screens. Both settings pages list their sections at the left and show one at a time; a phone shows the list, then the section.
 - **Flight recorder** across the top (below).
 - **Room stream** and **Inspector** side by side below it.
 - **Right column:** the Needs you card, the active goal's task graph and budget, the Queue, and models today (latency and cost per agent).

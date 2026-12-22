@@ -1,5 +1,5 @@
 import { Show, createEffect, createSignal } from "solid-js";
-import { Cell, Sect } from "./Sect";
+import { Cell, type Part } from "./Sect";
 import { addPasskey, canApprove, canNotify, getApp, hasApp, isIPhone, later, leaveToApp, notifyMe, onHomeScreen, onMac, phone, phoneDo, putOff, refetchPhone, subscribed, tryNotification, unlock } from "../lib/phone";
 
 // The one command that puts orchy on another Mac, to copy.
@@ -20,19 +20,22 @@ const devices = (n: number) => (n ? `${n} device${n === 1 ? "" : "s"}` : "None y
 
 // Which other devices are set up, on any of them. The code that lets one approve
 // is shown only on the Mac orchy runs on.
-export function Devices() {
+export const devicesPart: Part = {
+  name: "Phone and other computers", about: "Open orchy from anywhere, over your own Tailscale network.",
+  says: () => (phone()?.host ? "On" : "Off"), body: () => <Devices />,
+};
+function Devices() {
   const [code, setCode] = createSignal("");
   const [msg, setMsg] = createSignal("");
   const [tried, setTried] = createSignal<{ text: string; hidden?: boolean }>();
   const run = async (f: () => Promise<unknown>) => { setMsg(""); setTried(); try { await f(); } catch (e) { setMsg(String((e as Error).message)); } refetchPhone(); };
   return (
-    <Sect half title="Phone and other computers" about="Open orchy from anywhere, over your own Tailscale network.">
       <Show when={phone()?.host} fallback={
         <Cell label="Turn it on" wide help={<>Once Tailscale is signed in here and on the other device, run this on this Mac:<pre class="cmd">orchy phone on</pre></>} />}>
-        <Cell label="On your iPhone, or in any browser" help="Open this address. On the iPhone, then choose Share and Add to Home Screen."><b class="m">https://{phone()!.host}</b></Cell>
+        <Cell wide label="On your iPhone, or in any browser" help="Open this address. On the iPhone, then choose Share and Add to Home Screen."><b class="m">https://{phone()!.host}</b></Cell>
         <Show when={!(hasApp && phone()!.here)}><Cell label="On another Mac" help={<>For the orchy app there, run this in its Terminal:<GetApp /></>} /></Show>
-        <Cell label="Can approve" help={phone()!.here ? "To let another device approve, open orchy settings on the Mac orchy runs on." : "With Face ID or Touch ID. Everything else works without."}>
-          <b>{devices(phone()!.passkeys + phone()!.touchid)}</b><Show when={!phone()!.here}><button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let one approve</button></Show></Cell>
+        <Cell label="Can approve" help={phone()!.here ? "To let another device approve, open this page on the Mac orchy runs on." : "With Face ID or Touch ID. Everything else works without."}>
+          <b>{devices(phone()!.passkeys + phone()!.touchid)}</b><Show when={!phone()!.here}><button class="chip" onClick={() => run(async () => setCode((await phoneDo("code")).code))}>Let a device approve</button></Show></Cell>
         <Cell label="Get notifications" help={tried() ? <span role="status">{tried()!.text} <Show when={tried()!.hidden && onMac}><a href="x-apple.systempreferences:com.apple.Notifications-Settings.extension">Open notification settings</a></Show></span> : "When something needs you."}>
           <b>{devices(phone()!.notified + phone()!.macs)}</b><Show when={phone()!.notified + phone()!.macs}><button class="chip" onClick={() => run(async () => { setTried({ text: "Sending…" }); setTried(await tryNotification()); })}>Try one</button></Show></Cell>
         <Cell label="Copies of your rooms" help="If the Mac they are on breaks, a copy brings them back. Every other Mac with orchy keeps one by itself."><b>{Object.entries(phone()!.copies).map(([mac, at]) => `${mac}, ${ago(at)}`).join(" · ") || "None yet"}</b></Cell>
@@ -40,7 +43,6 @@ export function Devices() {
         <Show when={code()}><div class="cell wide"><p class="bigcode m" aria-live="polite">{code().slice(0, 3)} {code().slice(3)}</p><span class="hintline">Type this into orchy on the other device. In orchy-tui on another Mac, type /link and this code. It works once, for five minutes.</span></div></Show>
         <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show>
       </Show>
-    </Sect>
   );
 }
 
@@ -60,7 +62,7 @@ export function PhoneSetup() {
       <section class="pnl setup" aria-label="Set up this device">
         <Show when={step() === "home"}><h2>Add orchy to your Home Screen</h2><p>Tap Share (it may be under •••), then Add to Home Screen (it may be under View More), and open it from there. Apple allows notifications only that way.</p></Show>
         <Show when={step() === "key"}>
-          <h2>Approve with {unlock}</h2><p>On the Mac orchy runs on, open orchy settings and choose “Let a device approve”. Type the code it shows.</p>
+          <h2>Approve with {unlock}</h2><p>On the Mac orchy runs on, open orchy settings, then Phone and other computers, and choose “Let a device approve”. Type the code it shows.</p>
           <form onSubmit={(e) => { e.preventDefault(); run(() => addPasskey(code())); }}>
             <input inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="The code from the Mac orchy runs on" onInput={(e) => setCode(e.currentTarget.value)} />
             <button class="approve small" disabled={busy() || code().replace(/\D/g, "").length !== 6}>Set up {unlock}</button>

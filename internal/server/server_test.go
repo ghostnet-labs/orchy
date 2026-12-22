@@ -199,7 +199,7 @@ func TestSettingsAreCheckedBeforeTheyLand(t *testing.T) {
 			}}}}}})
 		return c.next().GetResult()
 	}
-	if r := set(0); r.GetOk() || !strings.Contains(r.Message, "hop limit") {
+	if r := set(0); r.GetOk() || !strings.Contains(r.Message, "Replies going nowhere") {
 		t.Fatalf("hop 0: %v", r)
 	}
 	if r := set(8); !r.GetOk() {

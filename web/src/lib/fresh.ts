@@ -2,7 +2,7 @@
 // has another page this one reloads by itself, when nobody would notice: with
 // nothing half written, and out of sight or left alone for a while.
 import { createEffect, createSignal, onCleanup } from "solid-js";
-import { setView, view, type View } from "./view";
+import { part, setPart, setView, view, type View } from "./view";
 
 const [next, setNext] = createSignal(""); // the files of the page orchyd has now, if it is another
 export const outdated = () => next() !== "";
@@ -36,20 +36,23 @@ const KEY = "orchy-fresh"; // what was reloaded for and from where, for the page
 const alone = () => (document.querySelector("[role=dialog], [role=menu]") || !getSelection()?.isCollapsed ? 300_000 : 20_000);
 const safe = () => ![...holds].some((f) => f()) && (document.hidden || Date.now() - last > alone());
 
+const place = () => (part() ? `${view()}/${part()}` : view()); // on a settings page, with its open section
 export function reload() {
-  sessionStorage.setItem(KEY, JSON.stringify({ for: next(), view: view() }));
+  sessionStorage.setItem(KEY, JSON.stringify({ for: next(), view: place() }));
   location.reload();
 }
 
 /** Reloads once it can, and puts the page back where it was after having done so. */
 export function keepFresh() {
-  const was: { for: string; view: View } | null = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+  const was: { for: string; view: string } | null = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
   sessionStorage.removeItem(KEY);
   // The Mac's window goes on in the new app, which gets the page in its address.
-  const url = new URL(location.href), told = url.searchParams.get("view") as View | null;
+  const url = new URL(location.href), told = url.searchParams.get("view");
   if (told) { url.searchParams.delete("view"); history.replaceState(history.state, "", url); }
-  createEffect(() => { document.documentElement.dataset.view = view(); });
-  if (was || told) setView(was?.view ?? told!);
+  createEffect(() => { document.documentElement.dataset.view = place(); });
+  const [page, section] = (was?.view ?? told ?? "").split("/");
+  if (page) setView(page as View);
+  if (section) setPart(section);
   createEffect(() => {
     // One that comes back as it was isn't tried again.
     if (!outdated() || next() === was?.for) return;
