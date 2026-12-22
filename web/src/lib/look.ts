@@ -64,4 +64,9 @@ export const money = (usd: number) => `$${usd.toFixed(2)}`;
 /** Tokens to the nearest thousand. */
 export const kilo = (n: number) => (n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
 export const tokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
-export const shortModel = (m: string) => m.replace(/^claude-/, "");
+/** A model's name from its id, as its maker writes it: claude-opus-5-6 is Opus 5.6, gpt-6.3-astra is GPT-6.3 Astra. */
+export const modelName = (id: string) => {
+  const [first, ...rest] = id.replace(/^claude-/, "").replace(/-\d{8}$/, "").split("-"), cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+  if (first === "gpt") return `GPT-${rest.map((w, i) => (i ? cap(w) : w)).join(" ")}`;
+  return first ? `${cap(first)} ${rest.join(".")}`.trim() : id;
+};

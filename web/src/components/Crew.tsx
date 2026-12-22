@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { MemberState, Role, TaskState } from "../gen/orchy/v1/common_pb";
-import { agents, capToday, contextOf, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
-import { clock, hueOf, kilo, money, roleName, shortModel, stateName } from "../lib/look";
+import { agents, capToday, contextOf, goalClosed, goalSpent, goalTasks, now, progressOf, runOf, spentToday, tokensPerMin } from "../lib/derive";
+import { clock, hueOf, kilo, money, modelName, roleName, stateName, tokens } from "../lib/look";
 import { room } from "../lib/state";
 import { openCrew } from "../lib/view";
 import { setOpen } from "./Detail";
@@ -42,7 +42,7 @@ export function CrewProgress() {
           : { t: "—", c: "var(--faint)" };
         const colour = () => (prog().over ? "var(--amber)" : hueOf(m));
         return (
-          <div class="crew-row" title={`${m.name} · ${roleName[m.role]} · ${shortModel(m.model)}`}>
+          <div class="crew-row" title={`${m.name} · ${roleName[m.role]} · ${modelName(m.model)}`}>
             <span class={`tile ${m.state === MemberState.WORKING ? "breathe" : ""}`} style={{ background: hueOf(m) }}>{m.name[0]}</span>
             <div class="crew-top">
               <button class="crew-name opens" title={`${m.name}'s settings: model, effort, budget`} onClick={() => openCrew(m.id)}>{m.name} <span style={{ color: "var(--muted)", "font-weight": 400 }}>· {roleName[m.role]}</span></button>
@@ -71,7 +71,7 @@ export function Board() {
   };
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Tasks">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.goal ? `${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal"}</span></div>
+      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Tasks</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.goal ? `${goalClosed() ? "last goal · " : ""}${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal"}</span></div>
       <div class="board">
         <For each={columns}>{([state, label]) => {
           const tasks = () => shown().filter((t) => t.state === state);
@@ -115,7 +115,7 @@ export function Spend() {
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Spend">
       <div class="pnl-head" style={{ "margin-bottom": "8px" }}>
         <span class="lbl">Spend today</span>
-        <span class="m" style={{ "font-size": "12px", color: "var(--fg-3)" }}>{money(burn())}/h</span>
+        <span class="m" style={{ "font-size": "12px", color: "var(--fg-3)" }}>{money(burn())}/h · {tokens(Math.round(tokensPerMin()))} tokens/min</span>
       </div>
       <div class="m" style={{ display: "flex", "align-items": "baseline", gap: "6px", "margin-bottom": "8px" }}>
         <span style={{ "font-size": "20px" }}>{money(spentToday())}</span>
@@ -125,7 +125,7 @@ export function Spend() {
       <For each={byAgent()}>{({ m, usd }) => (
         <div class="task" style={{ "justify-content": "space-between" }}>
           <span style={{ color: hueOf(m) }}>{m.name}</span>
-          <span class="m" style={{ color: "var(--fg-3)", "font-size": "12px" }}>{shortModel(m.model)} · {money(usd)}</span>
+          <span class="m" style={{ color: "var(--fg-3)", "font-size": "12px" }}>{modelName(m.model)} · {money(usd)}</span>
         </div>
       )}</For>
     </section>

@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, on } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
 import { command, keys, models } from "../lib/conn";
-import { duty, hue, kilo, roleName, shortModel, stateName } from "../lib/look";
+import { duty, hue, kilo, modelName, roleName, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
 import { openPart } from "../lib/view";
 import { hold } from "../lib/fresh";
@@ -40,12 +40,6 @@ const draftOf = (m: Member): Draft => ({ id: m.id, name: m.name, role: m.role, p
 
 const providerOf = (model: string) => (!model ? Provider.UNSPECIFIED : model.startsWith("claude-") ? Provider.ANTHROPIC : Provider.OPENAI);
 const helpersOf = (x: { helperModel: string; helperEffort: Effort }) => ({ helperModel: x.helperModel, helperEffort: x.helperModel ? x.helperEffort : Effort.UNSPECIFIED, helperProvider: providerOf(x.helperModel) });
-
-/** A member as orchyd takes it. */
-export const configOf = (m: Member) => ({
-  name: m.name, role: m.role, provider: m.provider, model: m.model, effort: fit(m.model, m.effort),
-  budget: { micros: BigInt(Math.round(m.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(m.ctxCap)), parentId: "", instructions: m.instructions, tools: m.tools, ...helpersOf(m),
-});
 
 const members = () => room.order.map((id) => room.members[id]).filter((m) => m && !m.left && m.role !== Role.PERSON && m.role !== Role.SUBAGENT);
 const isMember = (id: string) => members().some((m) => m.id === id);
@@ -98,7 +92,6 @@ function start(role: Role) {
   openPart(`Crew/${NEW}`);
 }
 
-const modelName = (id: string) => offered().find((m) => m.id === id)?.name ?? shortModel(id);
 const effortName = (e: Effort) => efforts.find(([x]) => x === e)?.[1] ?? "";
 const Tile = (p: { d: { name: string; role: Role } }) => <span class="tile big" style={{ background: hue(p.d.role) }}>{p.d.name[0] ?? "?"}</span>;
 

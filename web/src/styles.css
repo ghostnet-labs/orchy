@@ -160,9 +160,6 @@ button.qtext { cursor: text; }
 /* Composer */
 .composer { padding: 10px 14px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
 .composer-row { display: flex; gap: 8px; align-items: flex-end; }
-.modes { display: flex; font-size: 12px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; flex: none; }
-.modes button { background: none; border: 0; padding: 5px 10px; color: var(--fg-3); cursor: pointer; font-family: var(--mono); }
-.modes button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .composer textarea { flex: 1; min-width: 0; resize: none; line-height: 1.45; padding-block: 8px !important; overflow-y: auto; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 7px; color: var(--fg); font: inherit; height: 38px; padding: 0 12px; }
 .composer textarea:focus { border-color: var(--muted); outline: none; }
 .hint { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; min-height: 15px; }
@@ -303,8 +300,6 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .path { flex: 1; min-width: 0; display: flex; } .path .dir { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); } .path span:last-child { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .counts { flex: none; font-size: 12px; } .plus { color: var(--green); } .minus { color: var(--red); } .srow .changed { max-width: 440px; }
 .hintline { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.toggles { display: flex; gap: 6px; flex-wrap: wrap; }
-.toggles .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .archived { max-width: 620px; margin-top: 12px; }
 .deleting { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex-basis: 100%; }
 .deleting .hintline { flex-basis: 100%; }
@@ -376,7 +371,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .fleetcols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: start; }
 .fleetcols > .pnl { padding: 12px 14px 4px; }
 .fside { display: grid; gap: 12px; }
-.froom { display: grid; grid-template-columns: 18px minmax(130px, 1.6fr) minmax(80px, 1fr) 100px 88px 98px 64px 74px 42px; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.froom { display: grid; grid-template-columns: 18px minmax(130px, 1.6fr) minmax(80px, 1fr) 100px 88px 98px 84px 74px; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line-soft); }
 .pnl-head + .froom { border-top: 0; margin-top: 4px; }
 .froom.over { background: linear-gradient(var(--line-strong), var(--line-strong)) top / 100% 1px no-repeat; }
 .froom.paused > :not(.fmove):not(.fname):not(.fpause) { opacity: .5; }
@@ -394,8 +389,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .fpause { justify-self: end; min-width: 72px; text-align: center; }
 .fcrew { display: flex; gap: 3px; }
 .fspend, .fstate { font-size: 12.5px; text-align: right; }
-.fmove { display: flex; opacity: .35; }
-.froom:hover .fmove, .fmove:focus-within { opacity: 1; }
+.fmove { display: flex; } button.rank { background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; font-family: var(--mono); text-align: left; }
 .fmove button { background: none; border: 0; cursor: pointer; color: var(--fg-3); font-family: var(--mono); padding: 2px 5px; }
 .fmove button:disabled { opacity: .3; }
 .fcard { border-top: 1px solid color-mix(in srgb, var(--lime) 18%, var(--panel)); padding: 11px 0 12px; }
@@ -467,9 +461,10 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .pick select { margin-left: 6px; max-width: 420px; }
 
 /* Spend and models */
-.costgrid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(220px, .7fr); gap: 12px; align-items: start; }
-.stack { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.days { position: relative; display: flex; gap: 6px; align-items: flex-end; height: 190px; }
+/* Two columns that end together: the goals take what is left beside the others, and scroll. */
+.costgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .stack > :last-child { flex: 1 0 auto; } .stack > .goalcosts { flex: 1 1 0; min-height: 130px; overflow-y: auto; }
+.days { position: relative; display: flex; gap: 6px; align-items: flex-end; height: 150px; }
 .day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .day i { width: 100%; background: var(--fg-3); border-radius: 3px 3px 0 0; min-height: 1px; }
 .day:last-child i { background: var(--lime); }
@@ -477,7 +472,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .day .m { font-size: 11px; color: var(--muted); line-height: 14px; }
 .capline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--amber); }
 .capline span { position: absolute; left: 0; top: 2px; font-size: 11px; color: var(--amber); }
-.goalcost { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.goalcosts { align-content: start; } .goalcost { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .goalcost > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
 .goalcost b { font-weight: 500; }
 .goalcost .m { font-size: 12px; white-space: nowrap; }
@@ -520,7 +515,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .crewcard p { margin: 0; font-size: 14px; line-height: 1.45; min-height: 38px; }
 .crewcard footer { display: flex; justify-content: space-between; font-size: 12px; color: var(--fg-3); min-height: 16px; }
 
-@media (max-width: 1180px) { .costgrid { grid-template-columns: 1fr; } }
+@media (max-width: 1180px) { .costgrid { grid-template-columns: 1fr; } .stack > .goalcosts { flex: none; } }
 @media (max-width: 860px) { .gauges { grid-template-columns: 1fr 1fr; } }
 
 /* Narrower: what needs you goes first, full width; the live run goes last. */

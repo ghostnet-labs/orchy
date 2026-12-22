@@ -48,6 +48,10 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 		len(s.Crew) != 1 || s.Crew[0].Name != "Kai" || s.Needs != 1 || s.Waiting[0].Summary != "Ship it?" || s.Active.IsZero() {
 		t.Errorf("%+v %v", s, err)
 	}
+	add("orchyd", "", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "slow", State: pb.GoalState_GOAL_STATE_FINISHED}}})
+	if s, err := r.Summarize(ctx); err != nil || s.Goal != "" || s.Total != 0 {
+		t.Errorf("a goal that is over: %+v %v", s, err)
+	}
 	if old := r.summary(nil, time.Now()); old.Cap != 0 {
 		t.Errorf("%+v", old)
 	}

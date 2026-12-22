@@ -2,7 +2,7 @@ import { For, Show, createEffect, createResource, createSignal, onCleanup, onMou
 import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
-import { clock, dur, hueOf, money, shortModel, tokens, took } from "../lib/look";
+import { clock, dur, hueOf, money, modelName, tokens, took } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
@@ -106,7 +106,7 @@ function RunDetail(p: { r: Run }) {
       <header>
         <span class="m id">{kindWord[p.r.kind] ?? "run"}</span>
         <h2><span style={{ color: hueOf(room.members[p.r.member]) }}>{nameOf(room, p.r.member)}</span> {t() ? `on ${t()!.id}` : ""}</h2>
-        <p class="m facts">{result()} · {clock(p.r.start)} · {shortModel(p.r.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][p.r.effort]}</p>
+        <p class="m facts">{result()} · {clock(p.r.start)} · {modelName(p.r.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][p.r.effort]}</p>
       </header>
       <dl class="figs"><For each={facts()}>{([k, v]) => <div><dt class="lbl">{k}</dt><dd class="m">{v}</dd></div>}</For></dl>
       <Show when={p.r.summary}><section><span class="lbl">How it ended</span><p>{p.r.summary}</p></section></Show>
@@ -185,7 +185,7 @@ function Fork(p: { r: Run }) {
           <p class="hintline">{msg() || (coding() ? (fromStep() ? "The files and the conversation go back to just after that step. What came later on this task is undone." : "From where it is now, with everything it remembers. Or pick a step above to go back to.") : "From exactly what it was shown. It only says what it would do, and nothing in the room changes.")}</p>
         </Show>
         <For each={tries()}>{(r) => (
-          <div class="tried"><p class="m">{shortModel(r.model)} · {r.end ? `${money(r.cost)} · ${dur(r.end - r.start)}` : "thinking…"}</p><Said text={r.summary || r.writing} /></div>
+          <div class="tried"><p class="m">{modelName(r.model)} · {r.end ? `${money(r.cost)} · ${dur(r.end - r.start)}` : "thinking…"}</p><Said text={r.summary || r.writing} /></div>
         )}</For>
       </section>
     </Show>

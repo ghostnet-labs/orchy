@@ -39,6 +39,8 @@ export const spentToday = createMemo(() => {
 
 /** Whether the goal on screen is over: it stays there until the next one starts. */
 export const goalOver = () => [GoalState.FINISHED, GoalState.DROPPED].includes(room.goal?.state ?? 0) || (goalTasks().length > 0 && goalTasks().every((t) => t.state === TaskState.DONE));
+/** Whether the goal is closed, which is when the next one can start. */
+export const goalClosed = () => !room.goal || [GoalState.FINISHED, GoalState.DROPPED].includes(room.goal.state);
 // What an agent last posted holds until the task it was about is done.
 const stands = (id: string) => { const s = room.status[id]; return s && ![TaskState.DONE, TaskState.DROPPED].includes(room.tasks[s.task]?.state ?? 0) && !goalOver() ? s : undefined; };
 /** When the goal should be ready by its agents' word, or 0. */

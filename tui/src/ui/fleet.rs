@@ -64,7 +64,7 @@ fn rooms(f: &mut Frame, app: &App, area: Rect) {
             s(if i < 9 { format!("{} ", i + 1) } else { "  ".into() }, DIM),
             s("■", r.colour),
             if on { b(format!(" {}", fit(&r.name, 16)), HI) } else { s(format!(" {}", fit(&r.name, 16)), FG) },
-            s(fit(r.goal.as_ref().map_or("no goal yet", |g| &g.title), goal_w.saturating_sub(1)) + if goal_w > 0 { " " } else { "" }, FG),
+            s(fit(r.open_goal().map_or("no goal", |g| &g.title), goal_w.saturating_sub(1)) + if goal_w > 0 { " " } else { "" }, FG),
         ];
         a.extend(goal_bar(r, bar, "▰", "▱"));
         a.push(s(if working > 0 && !r.paused { format!(" {} ", spin(app)) } else { "   ".into() }, AMBER));

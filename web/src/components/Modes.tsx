@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { MemberState, TaskState } from "../gen/orchy/v1/common_pb";
 import { agents, capToday, goalSpent, goalTasks, nextOf, now, progressOf, runOf, spentToday } from "../lib/derive";
-import { dur, hueOf, money, plural, roleName, shortModel, stateName } from "../lib/look";
+import { dur, hueOf, money, plural, roleName, modelName, stateName } from "../lib/look";
 import { room } from "../lib/state";
 import { setOpen } from "./Detail";
 import { NeedsYou } from "./Right";
@@ -43,7 +43,7 @@ export function Cockpit() {
           return (
             <section class="pnl crewcard" style={{ "border-top-color": hueOf(m) }} aria-label={m.name}>
               <header><span class={`tile big ${run() ? "breathe" : ""}`} style={{ background: hueOf(m) }}>{m.name[0]}</span>
-                <div><b>{m.name}</b><span class="m">{roleName[m.role]} · {shortModel(m.model)}</span></div><span class="m state">{stateName[m.state]}</span></header>
+                <div><b>{m.name}</b><span class="m">{roleName[m.role]} · {modelName(m.model)}</span></div><span class="m state">{stateName[m.state]}</span></header>
               <p>{task() ? `${task()!.id} ${task()!.title}` : run() ? "Taking a turn" : m.state === MemberState.WAITING_ON_YOU ? "Waiting for your answer" : nextOf(m.id) ? `Next: ${nextOf(m.id)}` : "Free"}</p>
               <Show when={run()}><span class="bar"><span class="run" style={{ width: `${Math.round(progressOf(m.id).p * 100)}%`, "background-color": progressOf(m.id).over ? "var(--amber)" : hueOf(m) }} /></span>
               <footer class="m"><span>{dur(now() - run()!.start)}</span><button class="opens" onClick={() => setOpen({ run: run()!.id })}>{run()!.steps.at(-1)?.tool ?? "started"}</button></footer></Show>

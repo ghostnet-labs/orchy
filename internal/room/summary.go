@@ -194,10 +194,13 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 		}
 	}
 	s.Cap = max(s.Cap, lifted)
+	if !s.Open {
+		goal = "" // it is over: what is under way is what counts
+	}
 	s.Goal = titles[goal]
 	for _, t := range tasks {
 		s.Behind = s.Behind || t.behind
-		if t.goal == goal {
+		if goal != "" && t.goal == goal {
 			s.Total++
 			if t.done {
 				s.Done++

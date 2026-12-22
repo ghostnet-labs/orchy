@@ -195,7 +195,7 @@ export type Part = { kind: "system" | "tools" | "brief" | "said" | "result"; nam
 export const context = (run: string): Promise<Part[]> => fetch(`/api/context?room=${encodeURIComponent(room.id)}&run=${encodeURIComponent(run)}`).then((r) => r.json()).catch(() => []);
 
 /** What every room together may spend in a day (0 for no cap), and has today. */
-export const cap = (): Promise<{ limit: number; today: number; spent: number }> => fetch("/api/cap").then((r) => r.json());
+export const cap = (): Promise<{ limit: number; today: number; spent: number; rooms: Record<string, number> }> => fetch("/api/cap").then((r) => r.json());
 
 /** Whether orchy is in this Mac's menu bar. */
 export const menuBar = (): Promise<boolean> => fetch("/api/menubar").then((r) => r.json());

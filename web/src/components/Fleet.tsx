@@ -16,10 +16,20 @@ export default function Fleet() {
   const timer = setInterval(refetch, 10_000);
   onCleanup(() => clearInterval(timer));
   const [dragging, setDragging] = createSignal("");
+  // The arrow keys do what dragging does. The row is made anew where it lands, so it gets the focus back.
+  const move = async (e: KeyboardEvent, id: string, at: number) => {
+    const to = at + (e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0);
+    if (to === at || to < 0 || to >= rooms().length) return;
+    e.preventDefault();
+    await place(id, to);
+    document.querySelectorAll<HTMLElement>(".fleet .rank")[to]?.focus();
+  };
   const enter = (id: string) => asOne(() => { switchRoom(id); setView(home()); });
   const sum = (f: (r: RoomSummary) => number) => rooms().reduce((n, r) => n + f(r), 0);
   const limit = () => all()?.today ?? 0;
   const spent = () => all()?.spent || sum((r) => r.spent);
+  // What was spent today in rooms that aren't in the list: deleted, or put away.
+  const gone = () => Object.entries(all()?.rooms ?? {}).reduce((n, [id, usd]) => (rooms().some((r) => r.id === id) ? n : n + usd), 0);
   const hour = () => sum((r) => r.hour);
   // When the cap is reached if the last hour goes on; only worth saying for today.
   const capAt = () => {
@@ -34,7 +44,7 @@ export default function Fleet() {
     { k: "Agents at work", v: String(sum((r) => r.busy)), n: `of ${sum((r) => r.crew.length)}` },
     { k: "Needs you", v: String(sum((r) => r.needs)), n: "", hot: sum((r) => r.needs) > 0 },
     { k: "Behind", v: String(rooms().filter((r) => r.behind).length), n: rooms().some((r) => r.behind) ? "past an estimate" : "all on track" },
-    { k: "Spent today", v: money(spent()), n: limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour` },
+    { k: "Spent today", v: money(spent()), n: `${limit() ? `of ${money(limit())}${capAt() ? `, ${capAt()}` : ""}` : `${money(hour())} in the last hour`}${gone() >= 0.005 ? `, ${money(gone())} in rooms put away or deleted` : ""}` },
   ];
   const allPaused = () => rooms().every((r) => r.paused);
   const [pauseWrong, setPauseWrong] = createSignal("");
@@ -52,12 +62,13 @@ export default function Fleet() {
           <div class="pnl-head"><span class="lbl">Rooms</span><Show when={rooms().length}><button class="chip" onClick={() => run(allPaused() ? { case: "resumeAll", value: {} } : { case: "pauseAll", value: {} })}>{allPaused() ? "Resume all" : "Pause all"}</button></Show></div>
           <Show when={rooms().length > 1}><p class="hintline fhint">{small() ? "Use the arrows" : "Drag"} to put first what matters most. It keeps 30% of the cap across rooms.</p></Show>
           <Show when={pauseWrong()}><span class="fielderr" role="alert">{pauseWrong()}</span></Show>
-          <div class="froom fhead" aria-hidden="true"><span /><span>Room</span><span>Tasks done</span><span>Crew</span><span>Last active</span><span class="num">Spent today</span><span class="num">Now</span><span /><span /></div>
+          <div class="froom fhead" aria-hidden="true"><span /><span>Room</span><span>Tasks done</span><span>Crew</span><span>Last active</span><span class="num">Spent today</span><span class="num">Now</span><span /></div>
           <For each={rooms()}>{(r, i) => (
             <div class="froom" classList={{ over: dragging() !== "" && dragging() !== r.id, paused: r.paused }} draggable={rooms().length > 1}
               onDragStart={() => setDragging(r.id)} onDragEnd={() => setDragging("")} onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); const id = dragging(); setDragging(""); if (id && id !== r.id) place(id, i()); }}>
-              <span class="m rank">{r.priority || (rooms().length > 1 ? "–" : "")}</span>
+              <Show when={!small() && rooms().length > 1} fallback={<span class="m rank">{r.priority || (rooms().length > 1 ? "–" : "")}</span>}>
+                <button class="m rank" title="Drag, or press ↑ or ↓, to move it" aria-label={`Move ${r.name}: press the up or down arrow key`} onKeyDown={(e) => move(e, r.id, i())}>{r.priority || "–"}</button></Show>
               <button class="fname" onClick={() => enter(r.id)}><span class="swatch" style={{ background: r.colour }} /><b>{r.name}</b>
                 <span class="dim">{r.goal || "no goal"}</span></button>
               <div class="fgoal" title={`${r.done} of ${r.total} tasks done`}>
@@ -71,7 +82,7 @@ export default function Fleet() {
               <span class="m fspend">{money(r.spent)}<span class="dim">/{money(r.cap)}</span></span>
               <span class="m fstate" style={{ color: r.needs ? "var(--lime)" : r.behind ? "var(--amber)" : "var(--muted)" }}>{r.paused ? "paused" : r.needs ? `${r.needs} for you` : r.behind ? "behind" : r.busy ? "working" : "idle"}</span>
               <button class="chip fpause" aria-label={`${r.paused ? "Resume" : "Pause"} ${r.name}`} onClick={() => run(r.paused ? { case: "resumeRoom", value: {} } : { case: "pauseRoom", value: { reason: "" } }, r.id)}>{r.paused ? "Resume" : "Pause"}</button>
-              <Show when={rooms().length > 1}><span class="fmove">
+              <Show when={small() && rooms().length > 1}><span class="fmove">
                 <button aria-label={`Move ${r.name} up`} disabled={i() === 0} onClick={() => place(r.id, i() - 1)}>↑</button>
                 <button aria-label={`Move ${r.name} down`} disabled={i() === rooms().length - 1} onClick={() => place(r.id, i() + 1)}>↓</button>
               </span></Show>

@@ -1,13 +1,12 @@
-import { For, Show, createMemo, createResource } from "solid-js";
-import { Provider, Role, RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
+import { For, Show, createMemo } from "solid-js";
+import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { GoalState } from "../gen/orchy/v1/events_pb";
-import { command, models } from "../lib/conn";
-import { agents, capToday, now, spentToday, tokensPerMin } from "../lib/derive";
-import { dur, hueOf, money, plural, shortModel, tokens } from "../lib/look";
+import { agents, capToday, now, spentToday } from "../lib/derive";
+import { dur, hueOf, money, plural, modelName, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { Spend } from "./Crew";
-import { configOf } from "./CrewEditor";
 import KeyUsage from "./KeyUsage";
+import { openCrew } from "../lib/view";
 
 const DAY = 86_400_000;
 const runs = createMemo(() => room.runOrder.map((id) => room.runs[id]));
@@ -28,9 +27,8 @@ function sum(rs: Run[]) {
 }
 
 // Spend and models: where the money went and goes, and how each agent's model
-// is doing, with another a click away.
+// is doing. The models are changed in Room settings, a click away.
 export default function Costs() {
-  const [offered] = createResource(models, { initialValue: [] });
   const cap = () => capToday() / 1e6;
   const burn = () => runs().reduce((n, r) => (r.end > now() - 3_600_000 ? n + r.cost : n), 0);
   const capAt = () => {
@@ -60,23 +58,19 @@ export default function Costs() {
     const names = [...new Set(mine.map((r) => r.model))];
     return { m, rows: (names.includes(m.model) ? names : [...names, m.model]).map((model) => ({ model, now: model === m.model, ...sum(mine.filter((r) => r.model === model)) })).sort((a, b) => Number(b.now) - Number(a.now)) };
   }));
-  const swap = (id: string, model: string) => {
-    const x = offered().find((o) => o.id === model);
-    command({ case: "upsertMember", value: { memberId: id, config: { ...configOf(room.members[id]), model, provider: x?.provider === "openai" ? Provider.OPENAI : Provider.ANTHROPIC } } });
-  };
   return (
     <main class="page costs">
-      <header class="page-head"><div><h1>Spend and models</h1><p>{money(spentToday())} today of {money(cap())}, {money(burn())} in the last hour, {tokens(Math.round(tokensPerMin()))} tokens a minute now. {capAt()}</p></div></header>
+      <header class="page-head"><div><h1>Spend and models</h1><p>What this room costs, and how each model does. {capAt()}</p></div></header>
       <div class="costgrid">
         <div class="stack"><Spend /><KeyUsage /></div>
-        <section class="pnl card" aria-label="Last 14 days">
+        <div class="stack"><section class="pnl card" aria-label="Last 14 days">
           <span class="lbl">Last 14 days, in dollars</span>
           <div class="days" role="img" aria-label={days().map((d) => `${new Date(d.from).toLocaleDateString()}: ${money(d.usd)}`).join(", ")}>
             <div class="capline" style={{ bottom: `calc(18px + ${(cap() / most()) * 100}% * .82)` }}><span class="m">cap {money(cap())}</span></div>
             <For each={days()}>{(d) => <div class="day" title={money(d.usd)}><span class="m amount">{d.usd >= 0.01 ? short(d.usd) : ""}</span><i style={{ height: `${(d.usd / most()) * 82}%` }} /><span class="m">{new Date(d.from).getDate()}</span></div>}</For>
           </div>
         </section>
-        <section class="pnl card" aria-label="Goals">
+        <section class="pnl card goalcosts" aria-label="Goals">
           <span class="lbl">Goals against their budgets</span>
           <For each={goals()} fallback={<p class="dim">No goal yet.</p>}>{(x) => (
             <div class="goalcost">
@@ -85,7 +79,7 @@ export default function Costs() {
               <span class="m hintline">{x.done} of {plural(x.tasks, "task")} done{x.likely ? `, likely to come to ${money(x.likely)}` : ""}{x.likely && x.g.budget && x.likely > x.g.budget ? ", past its budget" : ""}</span>
             </div>
           )}</For>
-        </section>
+        </section></div>
       </div>
       <section class="pnl worktable" aria-label="Models">
         <table>
@@ -93,18 +87,15 @@ export default function Costs() {
           <tbody><For each={byModel()}>{({ m, rows }) => <For each={rows}>{(r, i) => (
             <tr classList={{ past: !r.now, none: !r.n }}>
               <td style={{ color: hueOf(m) }}>{i() === 0 ? nameOf(room, m.id) : ""}</td>
-              <td><Show when={r.now} fallback={<span class="m">{shortModel(r.model)} <span class="dim">before</span></span>}>
-                <select class="m" aria-label={`${m.name}'s model`} value={r.model} onChange={(e) => swap(m.id, e.currentTarget.value)}>
-                  <For each={offered().filter((o) => o.provider === "anthropic" || m.role !== Role.ENGINEER)}>{(o) => <option value={o.id} selected={o.id === r.model}>{shortModel(o.id)}</option>}</For>
-                  <Show when={!offered().some((o) => o.id === r.model)}><option value={r.model} selected>{shortModel(r.model)}</option></Show>
-                </select>
+              <td><Show when={r.now} fallback={<span class="m">{modelName(r.model)} <span class="dim">before</span></span>}>
+                <button class="opens" title={`Change ${m.name}'s model`} onClick={() => openCrew(m.id)}>{modelName(r.model)}</button>
               </Show></td>
               <td class="m r" data-is="Runs">{r.n}</td><td class="m r" data-is="Answers in">{r.p50 ? (r.p50 < 60_000 ? `${(r.p50 / 1000).toFixed(1)}s` : dur(r.p50)) : "–"}</td><td class="m r" data-is="Tokens">{tokens(r.tokens)}</td><td class="m r" data-is="Cached">{r.n ? `${r.cache}%` : "–"}</td>
               <td class="m r" data-is="Refused" classList={{ nil: !r.refused }}>{r.refused || "–"}</td><td class="m r" data-is="Failed" classList={{ nil: !r.failed }} style={{ color: r.failed ? "var(--red)" : undefined }}>{r.failed || "–"}</td><td class="m r" data-is="Per run">{r.n ? money(r.cost / r.n) : "–"}</td><td class="m r" data-is="Cost">{money(r.cost)}</td>
             </tr>
           )}</For>}</For></tbody>
         </table>
-        <p class="hintline">A new model takes over from the agent's next call. The rows marked “before” are what it did on others, to compare.</p>
+        <p class="hintline">Click a model to change it. The new one takes over from the agent's next call, and the rows marked “before” are what they did on others, to compare.</p>
       </section>
     </main>
   );

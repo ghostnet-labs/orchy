@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { MemberState, Role, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { agents, capToday, costOf, followed, goalEta, goalOver, goalSpent, goalTasks, leadOf, leads, now, progressOf, runOf, runsToday, spentToday, talks, tokensOf, tokensPerMin, waiting } from "../lib/derive";
-import { clock, dur, hueOf, money, plural, roleName, shortModel, stateName, tokens } from "../lib/look";
+import { clock, dur, hueOf, money, plural, roleName, modelName, stateName, tokens } from "../lib/look";
 import { looking, room, type Member } from "../lib/state";
 import { setOpen } from "./Detail";
 import { NeedsYou } from "./Right";
@@ -150,7 +150,7 @@ export default function Constellation() {
           const pause = async () => { const r = await command(paused() ? { case: "resumeMember", value: { memberId: m().id } } : { case: "pauseMember", value: { memberId: m().id, reason: "" } }); setWrong(r.ok ? "" : r.message); };
           return (
             <section class="hud agent" style={{ "--hue": hueOf(m()) }}>
-              <span class="lbl">{roleName[m().role]} · {shortModel(m().model)}</span>
+              <span class="lbl">{roleName[m().role]} · {modelName(m().model)}</span>
               <h2>{m().name}</h2>
               <p class="m">{runOf(m().id) ? `${room.tasks[run()!.task] ? `${run()!.task} · ` : ""}${dur(now() - run()!.start)}` : stateName[m().state]}</p>
               <dl class="tallies"><div><dt class="lbl">Runs</dt><dd class="m">{runs().length}</dd></div><div><dt class="lbl">Tokens</dt><dd class="m">{tokens(tokensOf(runs()))}</dd></div><div><dt class="lbl">Cost</dt><dd class="m">{money(costOf(runs()))}</dd></div></dl>

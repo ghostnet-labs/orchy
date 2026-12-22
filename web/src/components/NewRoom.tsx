@@ -27,6 +27,7 @@ export default function NewRoom() {
     const list = offered().filter((x) => x.provider === "anthropic" || (m.role !== Role.ENGINEER && present()?.openai)).map((x) => ({ id: x.id, name: `${x.name} · $${x.in} in, $${x.out} out` }));
     return list.some((x) => x.id === m.model) ? list : [{ id: m.model, name: `${offered().find((x) => x.id === m.model)?.name ?? m.model}${m.model.startsWith("claude-") || present()?.openai ? "" : " · needs an OpenAI key"}` }, ...list];
   };
+  const codes = () => crew().some((m) => m.role === Role.ENGINEER), inVM = () => codes() || crew().some((m) => m.role === Role.OPERATOR);
   let name!: HTMLInputElement, sites!: HTMLInputElement;
   let named = false; // the person wrote the name; until then it is the repository's
   const choose = (r: Repo) => { if (!named && r.name !== repo().name) name.value = r.name; setRepo(r); setError(""); };
@@ -35,7 +36,7 @@ export default function NewRoom() {
     e.preventDefault();
     if (busy()) return;
     setBusy(true);
-    const failed = await createRoom(name.value.trim(), repo().url, repo().branch, mac() ? Isolation.MACOS_VM : Isolation.LINUX_VM, like(),
+    const failed = await createRoom(name.value.trim(), repo().url, repo().branch, mac() && codes() ? Isolation.MACOS_VM : Isolation.LINUX_VM, like(),
       sites.value.toLowerCase().split(/[\s,]+/).map((s) => s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean), crew());
     setBusy(false);
     setError(failed);
@@ -56,7 +57,7 @@ export default function NewRoom() {
           <Show when={rooms().length}>
             <label><span>Crew and settings</span>
               <select value={like()} onChange={(e) => { setLike(e.currentTarget.value); setChanged({}); }}>
-                <option value="">The usual: Morgan, Kai and Rowan</option>
+                <option value="">The usual: {["Morgan", ...(repo().url ? ["Kai", "Rowan"] : []), ...(web() ? ["Wren"] : [])].join(", ")}</option>
                 <For each={rooms()}>{(r) => <option value={r.id}>The same as {r.name}</option>}</For>
               </select>
             </label>
@@ -74,14 +75,14 @@ export default function NewRoom() {
               )}</For></div>
             </div>
           </Show>
-          <div>
+          <Show when={codes()}><div>
             <span class="lbl2" id="vm-kind">Work happens in</span>
             <div class="effort" role="radiogroup" aria-labelledby="vm-kind">
               <button type="button" role="radio" aria-checked={!mac()} onClick={() => setMac(false)}>Linux VM</button>
               <button type="button" role="radio" aria-checked={mac()} onClick={() => setMac(true)}>macOS VM</button>
             </div>
-          </div>
-          <p class="note">The VM can reach nothing but orchyd: no internet, no files on your Mac. Package registries are off until you allow them in Room settings. Your clone is only read.</p>
+          </div></Show>
+          <Show when={inVM()}><p class="note">The VM can reach nothing but orchyd: no internet, no files on your Mac. Package registries are off until you allow them in Room settings. Your clone is only read.</p></Show>
           <Show when={present() && !present()!.anthropic}>
             <p class="err" role="alert">orchy has no Anthropic key yet. orchy settings shows the command that adds it.</p>
           </Show>

@@ -118,6 +118,7 @@ pub struct Goal {
     pub title: String,
     pub budget: f64,
     active: bool,
+    over: bool,
 }
 
 pub struct Queued {
@@ -161,6 +162,21 @@ fn usd(m: &Option<pb::Money>) -> f64 {
 
 fn millis(t: &prost_types::Timestamp) -> i64 {
     t.seconds * 1000 + t.nanos as i64 / 1_000_000
+}
+
+/// A model's name from its id, as its maker writes it: claude-opus-5-6 is
+/// Opus 5.6, gpt-6.3-astra is GPT-6.3 Astra.
+pub fn model_name(id: &str) -> String {
+    let cap = |w: &str| w.get(..1).map_or(String::new(), |c| c.to_uppercase() + &w[1..]);
+    let mut words: Vec<&str> = id.strip_prefix("claude-").unwrap_or(id).split('-').collect();
+    if words.len() > 1 && words.last().is_some_and(|w| w.len() == 8 && w.bytes().all(|b| b.is_ascii_digit())) {
+        words.pop(); // the day it was made
+    }
+    match words[..] {
+        ["gpt", version, ref rest @ ..] => std::iter::once(format!("GPT-{version}")).chain(rest.iter().map(|w| cap(w))).collect::<Vec<_>>().join(" "),
+        [name, ref version @ ..] if !version.is_empty() => format!("{} {}", cap(name), version.join(".")),
+        _ => cap(id),
+    }
 }
 
 pub fn effort(e: pb::Effort) -> &'static str {
@@ -236,7 +252,7 @@ impl Room {
             Body::MemberJoined(b) => {
                 let Some(c) = b.config else { return };
                 if c.role() != Role::Person {
-                    self.news(at, actor, format!("added {} ({}).", c.name, c.model));
+                    self.news(at, actor, format!("added {} ({}).", c.name, model_name(&c.model)));
                 }
                 self.members.insert(b.member_id.clone(), member(&c));
                 if !self.order.contains(&b.member_id) {
@@ -247,7 +263,7 @@ impl Room {
                 let (Some(c), Some(m)) = (b.config, self.members.get_mut(&b.member_id)) else { return };
                 let state = m.state;
                 *m = Member { state, ..member(&c) };
-                self.news(at, actor, format!("changed {}: {}, effort {}.", c.name, c.model, effort(c.effort())));
+                self.news(at, actor, format!("changed {}: {}, effort {}.", c.name, model_name(&c.model), effort(c.effort())));
             }
             Body::SubagentStarted(b) => {
                 let Some(c) = b.config else { return };
@@ -264,7 +280,7 @@ impl Room {
             }
             Body::RunForked(b) => {
                 if let Some(r) = self.runs.iter().find(|r| r.id == ev.run_id && r.kind == RunKind::Coding) {
-                    let text = format!("had {} carry on with {}.", r.task, b.model);
+                    let text = format!("had {} carry on with {}.", r.task, model_name(&b.model));
                     self.row(at, Kind::Event, actor, text);
                 }
             }
@@ -326,7 +342,7 @@ impl Room {
             Body::GoalStarted(b) => {
                 self.queue.retain(|q| q.id != b.queue_item_id);
                 self.row(at, Kind::Event, actor, format!("started the goal “{}”.", b.title));
-                let goal = Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget), active: true };
+                let goal = Goal { id: b.goal_id, title: b.title, budget: usd(&b.budget), active: true, over: false };
                 self.goals.insert(goal.id.clone(), goal.clone());
                 self.goal = Some(goal);
             }
@@ -334,9 +350,10 @@ impl Room {
                 let s = b.state();
                 let Some(g) = self.goals.get_mut(&b.goal_id) else { return };
                 g.active = s == pb::GoalState::Active;
+                g.over = matches!(s, pb::GoalState::Finished | pb::GoalState::Dropped);
                 let g = g.clone();
                 if let Some(now) = self.goal.as_mut().filter(|now| now.id == g.id) {
-                    now.active = g.active;
+                    (now.active, now.over) = (g.active, g.over);
                 }
                 match s {
                     pb::GoalState::Paused => self.row(at, Kind::Event, actor, format!("set the goal “{}” aside.", g.title)),
@@ -680,6 +697,11 @@ impl Room {
         self.runs.iter().rev().find(|r| r.end == 0 && r.member == member)
     }
 
+    /// The goal, until it is over.
+    pub fn open_goal(&self) -> Option<&Goal> {
+        self.goal.as_ref().filter(|g| !g.over)
+    }
+
     pub fn goal_tasks(&self) -> Vec<(&String, &Task)> {
         let goal = self.goal.as_ref().map_or("", |g| &g.id);
         self.task_order
@@ -770,6 +792,19 @@ pub mod tests {
 
     fn answer(id: &str, a: pb::ApprovalAnswer) -> Body {
         Body::ApprovalAnswered(pb::ApprovalAnswered { approval_id: id.into(), answer: a as i32, ..Default::default() })
+    }
+
+    #[test]
+    fn models_have_their_makers_names() {
+        for (id, name) in [
+            ("claude-opus-5-6", "Opus 5.6"),
+            ("claude-opus-5", "Opus 5"),
+            ("claude-haiku-4-5-20251001", "Haiku 4.5"),
+            ("gpt-6.3-astra", "GPT-6.3 Astra"),
+            ("", ""),
+        ] {
+            assert_eq!(model_name(id), name);
+        }
     }
 
     #[test]

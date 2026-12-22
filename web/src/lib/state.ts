@@ -1,6 +1,7 @@
 // The room as the UI sees it: every panel reads this store, and the store is
 // built only by folding the room's events (and live output) in order, the same
 // way orchyd builds its views.
+import { modelName } from "./look";
 import { batch, createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
@@ -173,13 +174,13 @@ function fold(r: Room, ev: Event) {
           state: MemberState.IDLE, left: false, parent: c.parentId, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools], helperModel: c.helperModel, helperEffort: c.helperEffort,
         };
         if (!r.order.includes(b.value.memberId)) r.order.push(b.value.memberId);
-        if (c.role !== Role.PERSON && r.loaded) row(r, ev, "EVENT", `added ${c.name} (${c.model}).`);
+        if (c.role !== Role.PERSON && r.loaded) row(r, ev, "EVENT", `added ${c.name} (${modelName(c.model)}).`);
         break;
       }
       case "memberUpdated": {
         const m = r.members[b.value.memberId], c = b.value.config!;
         if (m) Object.assign(m, { name: c.name, role: c.role, model: c.model, provider: c.provider, effort: c.effort, budget: usd(c.budget), ctxCap: num(c.contextCapTokens), instructions: c.instructions, tools: [...c.tools], helperModel: c.helperModel, helperEffort: c.helperEffort });
-        if (m && r.loaded) row(r, ev, "EVENT", `changed ${c.name}: ${c.model}, effort ${["", "low", "medium", "high", "xhigh", "max"][c.effort] ?? ""}.`);
+        if (m && r.loaded) row(r, ev, "EVENT", `changed ${c.name}: ${modelName(c.model)}, effort ${["", "low", "medium", "high", "xhigh", "max"][c.effort] ?? ""}.`);
         break;
       }
       case "subagentStarted": {
@@ -194,7 +195,7 @@ function fold(r: Room, ev: Event) {
       case "subagentFinished": { const m = r.members[b.value.subagentId]; if (m) m.left = true; break; }
       case "runForked": {
         const run = r.runs[ev.runId];
-        if (run?.kind === RunKind.CODING) row(r, ev, "EVENT", `had ${run.task} carry on${b.value.fromStep ? ` from step ${b.value.fromStep}` : ""} with ${b.value.model.replace(/^claude-/, "")}${b.value.steer ? `: ${b.value.steer}` : ""}.`);
+        if (run?.kind === RunKind.CODING) row(r, ev, "EVENT", `had ${run.task} carry on${b.value.fromStep ? ` from step ${b.value.fromStep}` : ""} with ${modelName(b.value.model)}${b.value.steer ? `: ${b.value.steer}` : ""}.`);
         break;
       }
       case "memberLeft": {

@@ -68,9 +68,9 @@ func TestARoomIsPutAwayTakenOutAndDeleted(t *testing.T) {
 	}
 	now := time.Now()
 	use, err := s.Usage(ctx, now)
-	day, derr := s.SpentSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
-	if err != nil || derr != nil || use[0].Spent != 2 || day != 2_000_000 {
-		t.Errorf("its cost was forgotten: %+v, %d today", use[0], day)
+	day, derr := s.SpentBy(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+	if err != nil || derr != nil || use[0].Spent != 2 || day[""] != 2_000_000 {
+		t.Errorf("its cost was forgotten: %+v, %v today", use[0], day)
 	}
 }
 

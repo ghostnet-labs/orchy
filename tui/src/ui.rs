@@ -11,7 +11,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::app::App;
 use crate::pb::TaskState;
-use crate::state::{Room, hhmm};
+use crate::state::{Room, hhmm, model_name};
 use crate::theme::*;
 
 type Spans = Vec<Span<'static>>;
@@ -202,10 +202,6 @@ fn count(n: f64) -> String {
     }
 }
 
-fn short_model(m: &str) -> &str {
-    m.strip_prefix("claude-").unwrap_or(m)
-}
-
 fn task_colour(t: TaskState) -> u32 {
     match t {
         TaskState::Done => GREEN,
@@ -275,7 +271,7 @@ fn top_bar(f: &mut Frame, app: &App, area: Rect) {
         }
         left.extend([Span::raw("   "), live(r.paused)]);
         extra.push(vec![s(format!(" {clock}"), DIM)]);
-        if let Some(g) = &r.goal {
+        if let Some(g) = r.open_goal() {
             extra.push(vec![s(format!("   {}  ", g.title), HI)]);
             extra.push(goal_bar(r, 16, "█", "█"));
             let eta = r.goal_eta();
@@ -462,7 +458,7 @@ fn jump(f: &mut Frame, app: &App) {
             Some(i) => {
                 let r = &app.rooms[*i];
                 let (state, rgb) = state_of(r);
-                let goal = r.goal.as_ref().map_or("", |g| &g.title);
+                let goal = r.open_goal().map_or("", |g| &g.title);
                 Line::from(vec![
                     mark,
                     s(if *i < 9 { format!("{}  ", i + 1) } else { "   ".into() }, DIM),
@@ -490,7 +486,7 @@ fn state_of(r: &Room) -> (&'static str, u32) {
         ("BEHIND", AMBER)
     } else if r.waiting().next().is_some() {
         ("NEEDS YOU", LIME)
-    } else if r.goal.is_none() {
+    } else if r.open_goal().is_none() {
         ("IDLE", DIM)
     } else {
         ("ON TRACK", GREEN)
@@ -530,7 +526,7 @@ fn inspector(f: &mut Frame, app: &mut App) {
     let took = dur(if r.end == 0 { app.now() } else { r.end } - r.start);
     let mut l = vec![
         Line::from(vec![b(room.name_of(&r.member), room.hue_of(&r.member)), b(fit(&task, wide.saturating_sub(12)), HI)]),
-        Line::from(s(format!("{} · {} · effort {} · {ended}", hhmm(r.start), short_model(&r.model), r.effort), DIM)),
+        Line::from(s(format!("{} · {} · effort {} · {ended}", hhmm(r.start), model_name(&r.model), r.effort), DIM)),
         Line::from(vec![
             s("took ", DIM),
             s(took, HI),
@@ -577,7 +573,7 @@ fn fork(f: &mut Frame, app: &App) {
         .models
         .iter()
         .enumerate()
-        .map(|(n, m)| Line::from(vec![b(if n == at { "› " } else { "  " }, LIME), s(short_model(&m.id).to_string(), if n == at { HI } else { FG })]))
+        .map(|(n, m)| Line::from(vec![b(if n == at { "› " } else { "  " }, LIME), s(model_name(&m.id), if n == at { HI } else { FG })]))
         .collect();
     l.push(Line::default());
     l.push(Line::from(s("A coding run carries on from where it is. A turn is asked again and only", DIM)));
@@ -596,7 +592,7 @@ fn crew(f: &mut Frame, app: &App) {
             b(if on { "› " } else { "  " }, LIME),
             b(fit(&m.name, 10), hue(m.role)),
             s(fit(&format!("{:?}", m.role).to_lowercase(), 11), DIM),
-            s(fit(short_model(&m.model), 16), if on { HI } else { FG }),
+            s(fit(&model_name(&m.model), 16), if on { HI } else { FG }),
             s(fit(crate::state::effort(m.config.effort()), 9), FG),
             s(if m.state == crate::pb::MemberState::Paused { "paused" } else { "" }, AMBER),
         ]));

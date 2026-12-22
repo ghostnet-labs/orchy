@@ -268,16 +268,8 @@ func (s *Server) DailyCap() int64 {
 // SetDailyCap changes it.
 func (s *Server) SetDailyCap(micros int64) error { return s.saveLimit(dailyCap, micros) }
 
-// SpentSince adds up what every real room has spent since a day began.
-func (s *Server) SpentSince(ctx context.Context, since time.Time) (micros int64, err error) {
-	by, err := s.SpentBy(ctx, since)
-	for _, n := range by {
-		micros += n
-	}
-	return micros, err
-}
-
-// SpentBy is the same by room, with rooms deleted since then together as "".
+// SpentBy adds up what every real room has spent since a day began, by
+// room, with rooms deleted since then together as "".
 func (s *Server) SpentBy(ctx context.Context, since time.Time) (map[string]int64, error) {
 	out := map[string]int64{}
 	ids, err := s.RoomIDs()

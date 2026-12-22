@@ -1,6 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import type { Action } from "../lib/conn";
 import { command, rooms } from "../lib/conn";
+import { goalClosed } from "../lib/derive";
 import { room } from "../lib/state";
 import Repeats from "./Repeats";
 import { small } from "../lib/view";
@@ -30,7 +31,7 @@ export function Queue() {
   }
   return (
     <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Queue">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.queue.length ? `${room.queue.length} waiting` : "after this goal"}</span></div>
+      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.queue.length ? `${room.queue.length} waiting` : goalClosed() ? "starts at once" : "after this goal"}</span></div>
       <ol class="queue">
         <For each={room.queue}>{(q, i) => (
           <li classList={{ urgent: q.urgent }}>

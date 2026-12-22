@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { Role } from "../gen/orchy/v1/common_pb";
 import { agents, now, setPicked, followed } from "../lib/derive";
-import { clock, dayOf, hueOf } from "../lib/look";
+import { clock, dayOf, hueOf, modelName } from "../lib/look";
 import { play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
 import { looking, room, type Run } from "../lib/state";
 import { small } from "../lib/view";
@@ -90,7 +90,7 @@ export default function Recorder() {
         if (open() && b - a > 34) {
           g.fillStyle = theme.fg; g.font = "11px 'Geist Variable', system-ui";
           g.save(); g.beginPath(); g.rect(a, y, b - a - 4, LANE); g.clip();
-          g.fillText(task ? `${task.id} ${task.title}` : r.model, a + 5, y + 18); g.restore();
+          g.fillText(task ? `${task.id} ${task.title}` : modelName(r.model), a + 5, y + 18); g.restore();
         }
         hits.push({ x0: a, x1: b, y0: y + top - 2, y1: y + top + tall + 2, id: r.id });
       }

@@ -285,7 +285,7 @@ fn spend(f: &mut Frame, app: &App, area: Rect) {
         let cost: f64 = r.runs.iter().filter(|x| x.member == *id).map(|x| x.cost).sum();
         l.push(Line::from(vec![
             s(fit(&m.name.to_lowercase(), 9), hue(m.role)),
-            s(format!("{} ", fit(short_model(&m.model), model)), DIM),
+            s(format!("{} ", fit(&model_name(&m.model), model)), DIM),
             s(format!("{}{:>7}", fit(&p50, 7), money(cost)), FG),
         ]));
     }
@@ -361,7 +361,7 @@ fn recorder(f: &mut Frame, app: &App, area: Rect) {
         l.push(Line::from(row));
     }
     if let Some(run) = app.scrub.as_ref().and_then(|id| r.runs.iter().find(|x| x.id == *id)) {
-        let what = r.tasks.get(&run.task).map_or(short_model(&run.model).to_string(), |t| format!("{} {}", run.task, t.title));
+        let what = r.tasks.get(&run.task).map_or(model_name(&run.model), |t| format!("{} {}", run.task, t.title));
         let till = if run.end == 0 { "now".into() } else { hhmm(run.end) };
         let took = dur(if run.end == 0 { now } else { run.end } - run.start);
         l.push(Line::from(vec![
@@ -652,7 +652,7 @@ fn live_run(f: &mut Frame, app: &mut App, area: Rect) {
     let gap = w.saturating_sub(who.width() + badge_text.width() + 1);
     let mut l = vec![Line::from(vec![b(who, r.hue_of(&run.member)), b(fit(&what, gap), HI), s(" ", FG), b(badge_text, rgb)])];
     let lead = r.members.get(&run.member).filter(|m| !m.parent.is_empty()).map_or(String::new(), |m| format!(" · led by {}", r.name_of(&m.parent)));
-    l.push(Line::from(s(format!("{} · {} effort{lead}", short_model(&run.model), run.effort), DIM)));
+    l.push(Line::from(s(format!("{} · {} effort{lead}", model_name(&run.model), run.effort), DIM)));
     let end = if run.end == 0 { now } else { run.end };
     let figures = if run.end == 0 { ("…".into(), "…".into()) } else { (count(run.tokens as f64), money(run.cost)) };
     l.push(Line::from(vec![

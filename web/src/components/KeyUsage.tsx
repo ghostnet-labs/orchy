@@ -65,7 +65,7 @@ export default function KeyUsage() {
             <Show when={u.limit}><span class="bar shared"><For each={parts()}>{([name, usd], i) => <span classList={{ other: i() > 0 }} style={{ width: width(usd), background: i() ? undefined : colour(), opacity: i() > 1 ? 0.6 : 1 }} title={`${name}: ${money(usd)}`} />}</For></span></Show>
             <div class="usage-row m dim">
               <span class="keyed"><Show when={known() || !u.limit} fallback="what else used the account isn't in this">
-                <For each={parts()}>{([name, usd], i) => <span><Show when={u.limit}><i style={{ background: i() ? "var(--muted)" : colour(), opacity: i() > 1 ? 0.6 : 1 }} /></Show>{name} {money(usd)}</span>}</For></Show></span>
+                <Show when={u.report}><span>by API key:</span></Show><For each={parts()}>{([name, usd], i) => <span><Show when={u.limit}><i style={{ background: i() ? "var(--muted)" : colour(), opacity: i() > 1 ? 0.6 : 1 }} /></Show>{name} {money(usd)}</span>}</For></Show></span>
               <span title={`Resets ${when(u.resets)}, your time`}>resets in {until(Date.parse(u.resets) - now())}</span>
             </div>
             <Show when={u.problem}><p class="hintline" role="alert" style={{ margin: 0, color: "var(--amber)" }}>{u.problem}.</p></Show>

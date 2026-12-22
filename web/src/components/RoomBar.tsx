@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
 import { online } from "../lib/conn";
-import { capToday, goalEta, goalTasks, now, spentToday } from "../lib/derive";
+import { capToday, goalClosed, goalEta, goalTasks, now, spentToday } from "../lib/derive";
 import { clock, money } from "../lib/look";
 import { home, isScreen, screens, setView, view, type Screen, type View } from "../lib/view";
 import { browserWaits, hasBrowser } from "./Browser";
@@ -88,7 +88,7 @@ export default function RoomBar() {
         )}</For>
       </div>
       <div class="aside">
-      <Show when={room.goal}>
+      <Show when={!goalClosed()}>
         <div class="goal" title={room.goal!.title} aria-label={`Goal ${room.goal!.title}, ${pct()}% done`}>
           <span style={{ "font-weight": 600 }}>{room.goal!.title}</span>
           <div class="segs">

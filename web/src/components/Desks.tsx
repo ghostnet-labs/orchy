@@ -2,7 +2,7 @@ import { For, Show, createSignal } from "solid-js";
 import { MemberState, MessageKind, TaskState } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { agents, capToday, costOf, goalTasks, leads, now, progressOf, runOf, runsToday, spentToday, tokensOf, waiting } from "../lib/derive";
-import { clock, dayOf, dur, hueOf, money, roleName, shortModel, stateName, tokens } from "../lib/look";
+import { clock, dayOf, dur, hueOf, money, roleName, modelName, stateName, tokens } from "../lib/look";
 import { room, type Member, type Task } from "../lib/state";
 import { setOpen } from "./Detail";
 import { NeedsYou } from "./Right";
@@ -65,7 +65,7 @@ function Desk(p: { m: Member }) {
     <section class="desk" classList={{ wide: helpers().length > 0 }} aria-label={m().name}>
       <header>
         <span class="monogram" style={{ color: hueOf(m()) }} aria-hidden="true">{m().name[0]}</span>
-        <div><h2>{m().name}</h2><span class="m">{roleName[m().role]} · {shortModel(m().model)}</span>
+        <div><h2>{m().name}</h2><span class="m">{roleName[m().role]} · {modelName(m().model)}</span>
           <span class="m badge2" style={{ background: badge() ?? "var(--chip)", color: badge() ? "var(--on)" : "var(--fg)" }}>{stateName[m().state]}</span></div>
       </header>
       <div class="nowon">

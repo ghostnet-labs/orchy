@@ -256,16 +256,21 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /api/cap", func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now()
-		spent, err := s.SpentSince(r.Context(), time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+		by, err := s.SpentBy(r.Context(), time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
+		}
+		spent, rooms := 0.0, map[string]float64{} // rooms deleted today together as ""
+		for id, micros := range by {
+			rooms[id] = float64(micros) / 1e6
+			spent += rooms[id]
 		}
 		today := s.DailyCap()
 		if s.CapToday != nil {
 			today = s.CapToday()
 		}
-		writeJSON(w, map[string]float64{"limit": float64(s.DailyCap()) / 1e6, "today": float64(today) / 1e6, "spent": float64(spent) / 1e6})
+		writeJSON(w, map[string]any{"limit": float64(s.DailyCap()) / 1e6, "today": float64(today) / 1e6, "spent": spent, "rooms": rooms})
 	})
 	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, r *http.Request) {
 		out, err := reposHere(r.Context())
