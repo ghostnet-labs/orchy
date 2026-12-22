@@ -34,12 +34,13 @@ private func built() -> Date? {
 }
 
 final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
-    private let frame = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    private let frame = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     private let web = WKWebView()
     private var page: URL
     private var up = false // orchy's page is on screen
     private let born = built()
     private var tint: NSKeyValueObservation?
+    private var pressed: NSEvent? // the last click, which may turn out to drag the window
 
     /// `behind` for one that takes the place of a window the person isn't in.
     init(_ page: URL, behind: Bool = false) {
@@ -49,13 +50,24 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         NSApp.mainMenu = menus()
         (web.navigationDelegate, web.uiDelegate, frame.delegate) = (self, self, self)
         web.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "orchy")
-        // The page leaves to the menu what is in it.
-        web.configuration.userContentController.addUserScript(WKUserScript(source: "document.documentElement.dataset.menus = ''", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // The page leaves to the menu what is in it, and its top row to the window's
+        // buttons. Where that row has nothing to click it is the title bar.
+        web.configuration.userContentController.addUserScript(WKUserScript(source: """
+            Object.assign(document.documentElement.dataset, { menus: '', bar: '' })
+            addEventListener('mousedown', (e) => {
+              if (e.button || e.clientY > 40 || !('bar' in document.documentElement.dataset) || e.target.closest('button, a, input, select, textarea, [role=tab], [role=dialog]')) return
+              e.preventDefault()
+              webkit.messageHandlers.orchy.postMessage({ do: e.detail === 2 ? 'zoom' : 'drag' })
+            })
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] in self?.pressed = $0; return $0 }
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page
         (frame.backgroundColor, frame.appearance) = (NSColor(srgbRed: 0.04, green: 0.043, blue: 0.051, alpha: 1), NSAppearance(named: .darkAqua))
         // The title bar takes the colour of the page, whatever its theme.
         tint = web.observe(\.themeColor) { [weak self] _, _ in self?.colour() }
         (frame.title, frame.titleVisibility, frame.titlebarAppearsTransparent) = ("orchy", .hidden, true)
+        // An empty toolbar has the buttons sit lower, in the middle of the page's row.
+        (frame.toolbar, frame.toolbarStyle, frame.titlebarSeparatorStyle) = (NSToolbar(), .unifiedCompact, .none)
         (frame.contentView, frame.contentMinSize) = (web, NSSize(width: 390, height: 560))
         frame.isReleasedWhenClosed = false
         frame.center()
@@ -98,6 +110,12 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
 
     func windowWillClose(_: Notification) { NSApp.terminate(nil) }
 
+    // A full screen has no buttons to make room for.
+    func windowWillEnterFullScreen(_: Notification) { frame.toolbar = nil; bar(false) }
+    func windowWillExitFullScreen(_: Notification) { bar(true) }
+    func windowDidExitFullScreen(_: Notification) { frame.toolbar = NSToolbar() }
+    private func bar(_ on: Bool) { web.evaluateJavaScript("document.documentElement.toggleAttribute('data-bar', \(on))") }
+
     // ---- The page ----
 
     /// orchy's own pages stay here; a link to anywhere else goes to the browser.
@@ -126,6 +144,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     func webView(_: WKWebView, didFinish _: WKNavigation!) {
         up = web.url?.host == page.host
         colour()
+        if frame.styleMask.contains(.fullScreen) { bar(false) }
         if up, built() != born { return again() }
         guard up, home.scheme == "https" else { return } // the Mac with the rooms asks in its setup
         center.getNotificationSettings { if $0.authorizationStatus == .notDetermined { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } } }
@@ -181,6 +200,19 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     /// from the other Mac, not from the page.
     func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         let from = message.frameInfo.securityOrigin
+        switch (message.body as? [String: Any])?["do"] as? String {
+        case "drag":
+            if let pressed, NSEvent.pressedMouseButtons & 1 == 1 { frame.performDrag(with: pressed) }
+            return (nil, nil)
+        case "zoom": // or what the person has macOS do instead
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+            case "None": break
+            case "Minimize": frame.performMiniaturize(nil)
+            default: frame.performZoom(nil)
+            }
+            return (nil, nil)
+        default: break
+        }
         guard message.frameInfo.isMainFrame, from.protocol == home.scheme, from.host == home.host, let x = message.body as? [String: Any] else { return (nil, "that isn't orchy's page") }
         do {
             switch x["do"] as? String {

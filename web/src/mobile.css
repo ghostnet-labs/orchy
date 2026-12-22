@@ -10,6 +10,7 @@
   :root { --top: env(safe-area-inset-top, 0px); --full: 100dvh; }
   .homeapp .viewer { padding-top: var(--top); }
   :root.homeapp { --top: calc(env(safe-area-inset-top, 0px) + 24px); }
+  :root[data-bar] { --top: calc(34px / var(--zoom, 1)); } /* a narrow window on a Mac: under its buttons */
   .roomy { display: none; }
   input, select, textarea { font-size: 16px !important; } /* smaller, and iOS zooms in */
 

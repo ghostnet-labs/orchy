@@ -242,6 +242,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 
 /* Room tabs and views */
 .tabs { display: flex; align-items: flex-end; gap: 12px; padding: 6px 12px 0 16px; min-height: 42px; border-bottom: 1px solid var(--line); background: var(--bg-bar); }
+/* Beside the buttons of the Mac's window, which text size doesn't change (mac/window.swift). */
+[data-bar] .tabs { min-height: 0; padding-top: 3px; padding-left: calc(88px / var(--zoom, 1)); } [data-bar] :is(.tabs, .mtop) { user-select: none; -webkit-user-select: none; cursor: default; } [data-bar] .viewer { padding-top: 44px; }
 .tabs .brand { height: 34px; margin-right: 4px; } .inmenu, [data-menus] .allset { display: none; } [data-menus] .inmenu { display: inline; } .allset { margin: 0 0 -1px auto; flex: none; gap: 7px; } .allset .ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; } .roomtab[aria-pressed="true"] { background: var(--line); color: var(--fg); }
 .roomtabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; margin-bottom: -1px; }
 .roomtab { display: flex; align-items: center; flex: none; gap: 8px; height: 34px; padding: 0 14px; border: 0; border-top: 2px solid transparent; border-radius: 7px 7px 0 0; background: transparent; color: var(--fg-3); font-size: 13.5px; cursor: pointer; white-space: nowrap; }
