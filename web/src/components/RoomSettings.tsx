@@ -1,14 +1,14 @@
 import { For, Show, batch, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { Isolation } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
-import { agents } from "../lib/derive";
 import { room, type Settings } from "../lib/state";
 import { PutAway } from "./Archive";
+import { crewChanged, crewEdits, crewPart, saveCrew, undoCrew } from "./CrewEditor";
 import { RepoPick, type Repo } from "./RepoPick";
 import { Cell, SetPage, type Part } from "./Sect";
 import { hold, holdHere } from "../lib/fresh";
 import { tell } from "../lib/toast";
-import { setView, small } from "../lib/view";
+import { small } from "../lib/view";
 
 // Until a room's first task, it can be given another repository.
 function OtherRepo() {
@@ -80,8 +80,7 @@ const registries: [string, string[]][] = [
 let unsaved: { room: string; form: Settings } | null = null;
 hold(() => unsaved !== null);
 
-// What holds for the room on screen. Models, effort and context limits are per
-// member, in Crew; what holds for every room is in OrchySettings.tsx.
+// What holds for the room on screen. Its crew is in CrewEditor.tsx; what holds for every room is in OrchySettings.tsx.
 export default function RoomSettings() {
   const [form, setForm] = createSignal<Settings>({ ...defaults });
   const [msg, setMsg] = createSignal<{ ok: boolean; text: string } | null>(null);
@@ -89,10 +88,13 @@ export default function RoomSettings() {
   createEffect(on(() => room.settings, () => {
     if (unsaved?.room === room.id) { setForm(unsaved.form); unsaved = null; } else if (room.settings) setForm({ ...room.settings });
   }));
-  onCleanup(() => { if (room.settings && dirty()) { unsaved = { room: shown, form: form() }; if (small()) tell("Not saved yet, but kept for you"); } });
+  onCleanup(() => {
+    if (room.settings && dirty()) unsaved = { room: shown, form: form() };
+    if (small() && (unsaved || crewChanged().length)) tell("Not saved yet, but kept for you");
+  });
   let shown = room.id;
   createEffect(() => { shown = room.id; });
-  createEffect(on(() => room.id, () => setMsg(null)));
+  createEffect(on([() => room.id, crewEdits], () => setMsg(null)));
   const dirty = () => JSON.stringify(form()) !== JSON.stringify(room.settings);
   holdHere(() => !!room.settings && dirty());
   const put = (key: Field["key"], v: number) => { setForm({ ...form(), [key]: v }); setMsg(null); };
@@ -104,6 +106,10 @@ export default function RoomSettings() {
   };
 
   async function save() {
+    const refused = (dirty() ? await saveForm() : "") || await saveCrew();
+    setMsg({ ok: !refused, text: refused || "Saved. The crew works to these from now on." });
+  }
+  async function saveForm() {
     const f = form();
     const res = await command({ case: "updateRoomSettings", value: { settings: {
       dailyCap: { micros: BigInt(Math.round(f.dailyCap * 1e6)) }, heartbeatMinutes: f.heartbeatMinutes, activeGoalLimit: f.activeGoalLimit,
@@ -112,7 +118,7 @@ export default function RoomSettings() {
       summaryAfterMessages: f.summaryAfterMessages, summaryAfterTokens: BigInt(f.summaryAfterTokens),
       registries: f.registries, digestHour: f.digestHour, helpers: f.helpers, sites: f.sites,
     } } });
-    setMsg({ ok: res.ok, text: res.ok ? "Saved. The crew works to these from now on." : res.message });
+    return res.ok ? "" : res.message;
   }
 
   const allow = (hosts: string[], on: boolean) => {
@@ -125,13 +131,13 @@ export default function RoomSettings() {
 
   const same = (keys: readonly (keyof Settings)[], as: Settings | null) => !as || keys.every((k) => JSON.stringify(form()[k]) === JSON.stringify(as[k]));
   const parts: Part[] = [
-    { name: "This room", about: "What it works on, where, and who does the work.", says: () => room.repo.replace(/\.git$/, "").split(/[/:]/).at(-1) || "No repository", body: () => <>
+    { name: "This room", about: "What it works on, and where.", says: () => room.repo.replace(/\.git$/, "").split(/[/:]/).at(-1) || "No repository", body: () => <>
       <Cell label="Repository"><b class="m">{room.repo || "None"}</b></Cell>
       <Show when={room.repo}><Cell label="Finished work goes to"><b class="m">{room.branch || "—"}</b></Cell></Show>
       <Cell label="Work happens in"><b>{room.isolation === Isolation.MACOS_VM ? "A macOS VM" : room.isolation === Isolation.LINUX_VM ? "A Linux VM" : "—"}</b></Cell>
-      <Cell label="Crew" help={<button class="linkbtn" onClick={() => setView("crew")}>Change their models and effort</button>}><b>{agents().map((m) => m.name).join(", ")}</b></Cell>
       <Show when={!room.taskOrder.length}><OtherRepo /></Show>
     </> },
+    crewPart,
     ...groups.map((g): Part => {
       const keys = g.fields.map((f) => f.key);
       return { name: g.title, about: g.about, says: () => g.says(form()), changed: () => !same(keys, room.settings),
@@ -159,12 +165,15 @@ export default function RoomSettings() {
     { name: "Put it away", about: "When you are done with this room.", says: () => "Archive or delete", body: () => <PutAway /> },
   ];
 
+  // What isn't saved: the sections, and by name whoever in the crew was changed.
+  const waiting = () => (room.settings ? [...parts.filter((x) => x !== crewPart && x.changed?.()).map((x) => x.name), ...crewChanged().map((m) => m.name)] : []);
+
   return (
     <SetPage title="Room settings" name={room.name} swatch={room.colour} about="Settings for this room only." parts={parts} foot={
-      <Show when={(room.settings && dirty()) || msg()}>
+      <Show when={waiting().length || msg()}>
         <div class="setfoot">
-          <Show when={msg()} fallback={<span>Not saved yet</span>}><span class={msg()!.ok ? "okmsg" : "fielderr"} role={msg()!.ok ? "status" : "alert"}>{msg()!.text}</span></Show>
-          <Show when={dirty()}><button class="chip" onClick={() => { setForm({ ...room.settings! }); setMsg(null); }}>Undo</button><button class="approve small" onClick={save}>Save</button></Show>
+          <Show when={msg()} fallback={<span>Not saved yet: {waiting().join(", ")}</span>}><span class={msg()!.ok ? "okmsg" : "fielderr"} role={msg()!.ok ? "status" : "alert"}>{msg()!.text}</span></Show>
+          <Show when={waiting().length}><button class="chip" onClick={() => { setForm({ ...room.settings! }); undoCrew(); setMsg(null); }}>Undo</button><button class="approve small" onClick={save}>Save</button></Show>
         </div>
       </Show>} />
   );

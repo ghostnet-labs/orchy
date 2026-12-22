@@ -367,7 +367,7 @@ impl App {
                     ("rowan", "Rowan", Role::Reviewer, Effort::High, 5, 200_000),
                 ];
                 let Some((id, name, role, effort, usd, cap)) = usual.into_iter().find(|u| all.iter().all(|a| a.1.role() != u.2)) else {
-                    self.say("every role has someone; add more on the Crew page".into(), false);
+                    self.say("every role has someone; add more in the web page's Room settings".into(), false);
                     return;
                 };
                 let config = pb::MemberConfig {

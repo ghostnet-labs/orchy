@@ -12,7 +12,7 @@ const segColour: Record<number, string> = {
   [TaskState.BLOCKED]: "var(--red)", [TaskState.TODO]: "transparent",
 };
 
-const views: [View, string][] = [["web", "Browser"], ["work", "Work"], ["costs", "Spend and models"], ["crew", "Crew"], ["settings", "Room settings"]];
+const views: [View, string][] = [["web", "Browser"], ["work", "Work"], ["costs", "Spend and models"], ["settings", "Room settings"]];
 
 // Mission control's tab, with an arrow beside it that opens a menu of the
 // ways it can look (lib/view.ts). The menu is placed on the page itself, as the

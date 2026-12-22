@@ -2,7 +2,7 @@
 // has another page this one reloads by itself, when nobody would notice: with
 // nothing half written, and out of sight or left alone for a while.
 import { createEffect, createSignal, onCleanup } from "solid-js";
-import { part, setPart, setView, view, type View } from "./view";
+import { openCrew, part, setPart, setView, view, type View } from "./view";
 
 const [next, setNext] = createSignal(""); // the files of the page orchyd has now, if it is another
 export const outdated = () => next() !== "";
@@ -50,9 +50,10 @@ export function keepFresh() {
   const url = new URL(location.href), told = url.searchParams.get("view");
   if (told) { url.searchParams.delete("view"); history.replaceState(history.state, "", url); }
   createEffect(() => { document.documentElement.dataset.view = place(); });
-  const [page, section] = (was?.view ?? told ?? "").split("/");
-  if (page) setView(page as View);
-  if (section) setPart(section);
+  const [page, ...section] = (was?.view ?? told ?? "").split("/");
+  if (page === "crew") openCrew(); // from before it was in Room settings
+  else if (page) setView(page as View);
+  if (section.length) setPart(section.join("/"));
   createEffect(() => {
     // One that comes back as it was isn't tried again.
     if (!outdated() || next() === was?.for) return;

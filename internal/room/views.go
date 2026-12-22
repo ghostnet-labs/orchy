@@ -65,6 +65,10 @@ func applyMembers(ctx context.Context, tx *sql.Tx, ev *pb.Event) error {
 		if err != nil {
 			return err
 		}
+		// Someone who was removed may come back under the same id.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM members WHERE member_id = ? AND left_seq IS NOT NULL`, b.MemberJoined.MemberId); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO members (member_id, name, role, parent_id, state, config, joined_seq) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			b.MemberJoined.MemberId, c.GetName(), c.GetRole(), nullable(c.GetParentId()), pb.MemberState_MEMBER_STATE_IDLE, cfg, ev.Seq)

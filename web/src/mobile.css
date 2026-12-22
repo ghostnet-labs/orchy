@@ -144,7 +144,6 @@
   .chain section { padding: 12px 14px; display: grid; gap: 4px; border-left-width: 4px; } .chain .opens { min-height: 30px; font-size: 16px; font-weight: 600; } .chain .opens .m, .chain .files { color: var(--fg-3); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
 
   /* Editing the crew: whom to add comes after who is there */
-  .crewpage { display: flex; flex-direction: column; } .crewpage .page-head > :last-child { order: 2; margin: 18px 0 0 !important; align-items: center; } .crewpage .hintline:first-child { flex-basis: 100%; font-size: 14px; font-weight: 600; } .crewpage .card-head .icbtn { margin-right: -8px; }
 
   /* The pages every size has */
   .mbody > :is(.page, .fleet, .desks, .constellation, .cockpit, .webview, .cols) { padding: 0; min-height: 0; overflow: visible; }
@@ -153,11 +152,12 @@
   .page-head > :has(.approve) { position: sticky; top: -12px; z-index: 5; padding: 10px 0; background: var(--bg); } /* Save stays in reach */
   .runson > div { grid-template-columns: 30px minmax(0, 1fr) 104px; gap: 6px 10px; padding-bottom: 8px; } .runson select:first-of-type { grid-column: 1 / -1; order: 1; }
   .setpage { display: flex; flex-direction: column; gap: 14px; } .setnav { padding: 0; border: 0; background: none; overflow: visible; } .setnav header { padding: 0 0 12px; } .setnav h1, .sect h2 { display: none; } .setnav header p, .sect > header p { font-size: 14px; } .sect > header { min-height: 0; }
+  .setback { display: none; } .member .more::before { content: none; } .cell:not(.wide) > .cval > input:not([type]) { width: 180px; } .cells .effort { max-width: none; }
   .setmain { display: contents; } .setscroll { padding: 0; overflow: visible; } .setscroll:empty { display: none; } .setfoot { position: sticky; bottom: -12px; margin: 0; z-index: 5; box-shadow: 0 24px 0 var(--bg); }
   .cells > * { padding: 12px 14px; } .cell { grid-template-columns: minmax(35%, 1fr) minmax(0, auto); gap: 4px 14px; } .cell > .cval { grid-row: 1; font-size: 15px; } .cell > .hintline { grid-column: 1 / -1; } .cname { font-size: 15px; } .cells .hintline { font-size: 13px; } .cells .linkbtn { font-size: 14px; }
   .sect :is(input, select) { height: 44px; font-size: 16px; } .sect input[type="number"] { width: 96px; } .sect input.short { width: 70px; }
-  .fields input, .fields select, .setting input, .newroom input, .newroom select, .forkbox :is(input, select) { height: 44px; } .effort button { padding: 12px 0; font-size: 14px; }
-  .cardcols, .two, .fields { grid-template-columns: 1fr; }
+  .newroom input, .newroom select, .forkbox :is(input, select) { height: 44px; } .effort button { padding: 12px 0; font-size: 14px; }
+  .cardcols, .two { grid-template-columns: 1fr; }
   .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; } .tile2 .big { font-size: 22px; }
   .froom { grid-template-columns: 18px 1fr auto; } .froom .fname { min-height: 44px; } .froom .fmove { display: flex; opacity: 1; grid-column: 3; justify-content: flex-end; } .froom .fpause { grid-column: 2; justify-self: start; position: relative; z-index: 1; } .fmove button { min-width: 40px; min-height: 40px; font-size: 16px; }
   .recorder .pnl-head { flex-wrap: wrap; } .recbar { width: 100%; justify-content: space-between; flex-wrap: wrap; } .recbar button { min-height: 42px; padding: 0 10px; font-size: 14px; } .recorder canvas { touch-action: pan-y; }

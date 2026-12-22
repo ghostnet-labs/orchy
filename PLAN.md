@@ -176,7 +176,7 @@ Each specialist can act as an orchestrator in its own area by starting subagents
 
 ## Default numbers (decided 2026-12-17)
 
-Starting values. A room's are changed in its Settings, and an agent's effort and context cap in Crew.
+Starting values. A room's are changed in its Settings, and an agent's effort and context cap under Crew there.
 
 | Setting | Default |
 |---|---|
@@ -290,7 +290,7 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 - **Chat:** the room and the box to write in.
 - **Work:** the tasks, the Queue with what was noticed, and the graph as a list.
 - **Crew:** a list, or Desks, Constellation and Cockpit, here called Desks, Graph and Gauges. What needs you isn't repeated on them.
-- **More:** everything else: the browser, spend, replay, editing the crew, settings (this room's, and orchy's own), pausing, all rooms, a new room, and the look.
+- **More:** everything else: the browser, spend, replay, settings (this room's, and orchy's own), pausing, all rooms, a new room, and the look.
 - **Getting around:** every page, panel and switch of room is a step that a swipe from the edge takes back, and each page is where it was left. What a tap opens comes from where the tap was. A whole card or row is what is tapped, not a word in it. What is half written or not saved is kept.
 
 ### Mission control is the pick (2026-12-17)
@@ -319,7 +319,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 ### Layout (web)
 
 - **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Pause.
-- **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Crew, Room settings; and a switcher for the other screens. Both settings pages list their sections at the left and show one at a time; a phone shows the list, then the section.
+- **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Room settings, which has the crew in it; and a switcher for the other screens. Both settings pages list their sections at the left and show one at a time; a phone shows the list, then the section.
 - **Flight recorder** across the top (below).
 - **Room stream** and **Inspector** side by side below it.
 - **Right column:** the Needs you card, the active goal's task graph and budget, the Queue, and models today (latency and cost per agent).

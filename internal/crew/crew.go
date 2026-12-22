@@ -714,7 +714,7 @@ func (c *Crew) dispatch(ctx context.Context) error {
 	if c.unanswered {
 		c.unanswered = false
 		if s.director() == nil {
-			return c.say(ctx, daemon, "", "Nobody can answer that: this room has no Director. Add one in Crew.")
+			return c.say(ctx, daemon, "", "Nobody can answer that: this room has no Director. Add one in Room settings, under Crew.")
 		}
 	}
 	for len(c.refuse) > 0 {

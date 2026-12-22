@@ -63,7 +63,7 @@ export default function NewRoom() {
           </Show>
           <Show when={crew().length}>
             <div role="group" aria-labelledby="runs-on">
-              <span class="lbl2" id="runs-on">What each runs on, in dollars per million tokens. You can change it later in Crew.</span>
+              <span class="lbl2" id="runs-on">What each runs on, in dollars per million tokens. You can change it later in Room settings.</span>
               <div class="runson"><For each={crew()}>{(m) => (
                 <div>
                   <span class="tile" aria-hidden="true" style={{ background: hue(m.role) }}>{m.name[0]}</span>

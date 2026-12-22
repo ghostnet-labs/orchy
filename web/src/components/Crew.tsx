@@ -3,6 +3,7 @@ import { MemberState, Role, TaskState } from "../gen/orchy/v1/common_pb";
 import { agents, capToday, contextOf, goalSpent, goalTasks, now, progressOf, runOf, spentToday } from "../lib/derive";
 import { clock, hueOf, kilo, money, roleName, shortModel, stateName } from "../lib/look";
 import { room } from "../lib/state";
+import { openCrew } from "../lib/view";
 import { setOpen } from "./Detail";
 import Graph from "./Graph";
 
@@ -44,7 +45,7 @@ export function CrewProgress() {
           <div class="crew-row" title={`${m.name} · ${roleName[m.role]} · ${shortModel(m.model)}`}>
             <span class={`tile ${m.state === MemberState.WORKING ? "breathe" : ""}`} style={{ background: hueOf(m) }}>{m.name[0]}</span>
             <div class="crew-top">
-              <span class="crew-name">{m.name} <span style={{ color: "var(--muted)", "font-weight": 400 }}>· {roleName[m.role]}</span></span>
+              <button class="crew-name opens" title={`${m.name}'s settings: model, effort, budget`} onClick={() => openCrew(m.id)}>{m.name} <span style={{ color: "var(--muted)", "font-weight": 400 }}>· {roleName[m.role]}</span></button>
               <span class="crew-task">{what()}</span>
             </div>
             <span class="m" style={{ "font-size": "12px", "text-align": "right", color: eta().c }}>{eta().t}</span>

@@ -1,10 +1,11 @@
-import { For, Show, createResource, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createResource, createRoot, createSignal, on } from "solid-js";
 import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
 import { command, keys, models } from "../lib/conn";
 import { duty, hue, kilo, roleName, shortModel, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
-import { small } from "../lib/view";
-import { hold, holdHere } from "../lib/fresh";
+import { openPart } from "../lib/view";
+import { hold } from "../lib/fresh";
+import { Cell, type Part } from "./Sect";
 
 // What a provider's agents start with; orchyd lists the rest, with prices.
 const first: Record<number, string> = { [Provider.ANTHROPIC]: "claude-opus-5-6", [Provider.OPENAI]: "gpt-6.3-astra" };
@@ -46,188 +47,159 @@ export const configOf = (m: Member) => ({
   budget: { micros: BigInt(Math.round(m.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(m.ctxCap)), parentId: "", instructions: m.instructions, tools: m.tools, ...helpersOf(m),
 });
 
-// The crew editor: change anyone's name, role, model, effort, budget and
-// context cap, add someone, or remove them. Every change lands as an event,
-// and the agent's next call uses it, with no restart.
-export default function CrewEditor() {
-  const members = () => room.order.map((id) => room.members[id]).filter((m) => m && !m.left && m.role !== Role.PERSON && m.role !== Role.SUBAGENT);
-  const subs = (id: string) => room.order.map((x) => room.members[x]).filter((m) => m && !m.left && m.parent === id);
-  const [adding, setAdding] = createSignal<Draft | null>(null);
+const members = () => room.order.map((id) => room.members[id]).filter((m) => m && !m.left && m.role !== Role.PERSON && m.role !== Role.SUBAGENT);
+const isMember = (id: string) => members().some((m) => m.id === id);
 
-  const startAdd = (role: Role) => {
-    const p = { ...preset[role] };
-    if (present()?.openai && (role === Role.TECH_LEAD || role === Role.REVIEWER)) Object.assign(p, { provider: Provider.OPENAI, model: first[Provider.OPENAI] });
-    const taken = members().some((m) => m.id === p.name.toLowerCase());
-    const name = taken ? `${roleName[role]} ${members().filter((m) => m.role === role).length + 1}` : p.name;
-    setAdding({ id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap, instructions: "", tools: [], helperModel: "", helperEffort: Effort.UNSPECIFIED });
-  };
+// What was changed and isn't saved, by room and member, and someone who isn't
+// added yet. It is kept while other pages are open, until it is what orchyd has too.
+const NEW = "new";
+const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
+const at = (id: string) => `${room.id} ${id}`;
+const keep = (key: string, d: Draft) => setDrafts({ ...drafts(), [key]: d });
+const drop = (key: string) => setDrafts(Object.fromEntries(Object.entries(drafts()).filter(([k]) => k !== key)));
+hold(() => Object.keys(drafts()).length > 0);
+createRoot(() => createEffect(() => {
+  for (const [key, d] of Object.entries(drafts())) {
+    const m = key === at(d.id) ? room.members[d.id] : undefined;
+    if (m && (m.left || JSON.stringify(d) === JSON.stringify(draftOf(m)))) drop(key);
+  }
+}));
 
-  return (
-    <div class="page crewpage" data-knows>
-      <header class="page-head">
-        <div>
-          <h1>Crew · {room.name}</h1>
-          <p>Only for this room: every room has a crew of its own. Changes land at once, from each agent's next model call. Opus is the default, and Sonnet for the Director; prices are per million tokens.</p>
-        </div>
-        <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
-          <span class="hintline">Add</span>
-          <For each={roles}>{(r) => <button class="chip" title={duty[r].does} onClick={() => startAdd(r)}>+ {roleName[r]}</button>}</For>
-        </div>
-      </header>
-      <div class="cards">
-        <Show when={adding()}>
-          <MemberCard draft={adding()!} fresh onDone={() => setAdding(null)} />
-        </Show>
-        <For each={members()}>{(m) => (
-          <MemberCard draft={draftOf(m)} member={m} subs={subs(m.id)} />
-        )}</For>
-      </div>
-    </div>
-  );
+/** Who has changes that aren't saved. */
+export const crewChanged = () => members().filter((m) => drafts()[at(m.id)]);
+export const undoCrew = () => crewChanged().forEach((m) => drop(at(m.id)));
+/** Goes up with each change someone makes. */
+export const [crewEdits, setCrewEdits] = createSignal(0);
+
+const save = (x: Draft) => command({ case: "upsertMember", value: { memberId: x.id, config: {
+  name: x.name, role: x.role, provider: x.provider, model: x.model, effort: x.effort,
+  budget: { micros: BigInt(Math.round(x.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(x.ctxCap)), parentId: "",
+  instructions: x.instructions, tools: x.tools, ...helpersOf(x),
+} } });
+const tidy = (x: Draft): Draft => ({ ...x, name: x.name.trim(), instructions: x.instructions.trim(), ctxCap: Math.round(x.ctxCap) });
+
+/** Saves everyone's changes, and says what was wrong with the first that was refused. */
+export async function saveCrew() {
+  for (const m of crewChanged()) {
+    const key = at(m.id), x = tidy(drafts()[key]);
+    keep(key, x);
+    const r = x.name ? await save(x) : { ok: false, message: "give them a name" };
+    if (!r.ok) return `${m.name}: ${r.message}`;
+  }
+  return "";
 }
 
-// What was changed and not saved when the page was left, for coming back to.
-const unsaved: Record<string, Draft> = {};
-hold(() => Object.keys(unsaved).length > 0);
+function start(role: Role) {
+  const p = { ...preset[role] };
+  if (present()?.openai && (role === Role.TECH_LEAD || role === Role.REVIEWER)) Object.assign(p, { provider: Provider.OPENAI, model: first[Provider.OPENAI] });
+  const taken = members().some((m) => m.id === p.name.toLowerCase());
+  const name = taken ? `${roleName[role]} ${members().filter((m) => m.role === role).length + 1}` : p.name;
+  keep(at(NEW), { id: name.toLowerCase().replace(/\s+/g, "-"), name, role, provider: p.provider, model: p.model, effort: p.effort, budget: p.budget, ctxCap: p.ctxCap, instructions: "", tools: [], helperModel: "", helperEffort: Effort.UNSPECIFIED });
+  openPart(`Crew/${NEW}`);
+}
 
-function MemberCard(p: { draft: Draft; member?: Member; subs?: Member[]; fresh?: boolean; onDone?: () => void }) {
-  const key = `${room.id} ${p.draft.id}`;
-  const [d, setD] = createSignal<Draft>({ ...(!p.fresh && unsaved[key]) || p.draft });
-  delete unsaved[key];
-  onCleanup(() => { if (!p.fresh && room.members[p.draft.id] && dirty()) unsaved[key] = d(); });
-  const [msg, setMsg] = createSignal<{ ok: boolean; text: string } | null>(null);
+const modelName = (id: string) => offered().find((m) => m.id === id)?.name ?? shortModel(id);
+const effortName = (e: Effort) => efforts.find(([x]) => x === e)?.[1] ?? "";
+const Tile = (p: { d: { name: string; role: Role } }) => <span class="tile big" style={{ background: hue(p.d.role) }}>{p.d.name[0] ?? "?"}</span>;
+
+// Everyone in the room, and a way to add someone.
+function CrewList() {
+  const Who = (p: { id: string; d: Draft; note: string }) => (
+    <button class="member" onClick={() => openPart(`Crew/${p.id}`)}>
+      <Tile d={p.d} />
+      <span><b>{p.d.name}</b><span class="hintline">{roleName[p.d.role]}</span></span>
+      <span class="runs"><span>{modelName(p.d.model)}</span><span class="hintline" classList={{ changed: !!p.note }}>{p.note || effortName(p.d.effort)}</span></span>
+      <span class="more on" />
+    </button>
+  );
+  return <>
+    <For each={members()}>{(m) => <Who id={m.id} d={drafts()[at(m.id)] ?? draftOf(m)} note={drafts()[at(m.id)] ? "Not saved yet" : ""} />}</For>
+    <Show when={drafts()[at(NEW)]}>{(d) => <Who id={NEW} d={d()} note="Not added yet" />}</Show>
+    <Show when={!drafts()[at(NEW)]}><Cell label="Add someone" wide><For each={roles}>{(r) => <button class="chip" title={duty[r].does} onClick={() => start(r)}>+ {roleName[r]}</button>}</For></Cell></Show>
+  </>;
+}
+
+/** The crew, in Room settings: a list, and each member's own settings. Every change lands as an event, and the agent's next call uses it, with no restart. */
+export const crewPart: Part = {
+  name: "Crew", about: "Who works in this room, and what each runs on. A change counts from their next model call.",
+  says: () => members().map((m) => m.name).join(", ") || "Nobody yet", changed: () => crewChanged().length > 0,
+  body: () => <CrewList />,
+  inner: { has: (id) => (id === NEW ? !!drafts()[at(NEW)] : isMember(id)), part: memberPart },
+};
+
+function memberPart(id: string) {
+  const fresh = id === NEW;
+  const d = createMemo<Draft>((was) => drafts()[at(id)] ?? (room.members[id] ? draftOf(room.members[id]) : was!));
+  return {
+    get name() { return d().name || "New member"; },
+    icon: () => <Tile d={d()} />,
+    about: <>{roleName[d().role]}. {duty[d().role]?.does} Never {duty[d().role]?.never}.</>,
+    body: () => <MemberSettings id={id} fresh={fresh} d={d()} />,
+  };
+}
+
+function MemberSettings(p: { id: string; fresh: boolean; d: Draft }) {
+  const [msg, setMsg] = createSignal("");
   const [confirming, setConfirming] = createSignal(false);
+  createEffect(on(() => room.id, () => { setMsg(""); setConfirming(false); }));
+  const subs = () => room.order.map((x) => room.members[x]).filter((m) => m && !m.left && m.parent === p.id);
   const change = (v: Partial<Draft>) => {
-    const x = { ...d(), ...v };
+    const x = { ...p.d, ...v };
+    if (x.role === Role.ENGINEER && x.provider === Provider.OPENAI && p.d.role !== Role.ENGINEER) Object.assign(x, { provider: Provider.ANTHROPIC, model: first[Provider.ANTHROPIC] });
     x.effort = fit(x.model, x.effort);
     if (x.helperModel) x.helperEffort = fit(x.helperModel, x.helperEffort);
-    setD(x); setMsg(null);
+    keep(at(p.id), x); setMsg(""); setCrewEdits(crewEdits() + 1);
   };
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => change({ [k]: v });
-  const dirty = () => p.fresh || JSON.stringify(d()) !== JSON.stringify(draftOf(p.member!));
-  holdHere(() => !!dirty());
-  const colour = () => hue(d().role);
-
-  async function save() {
-    const x = d();
-    const id = x.id.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
-    if (!id || !x.name.trim()) { setMsg({ ok: false, text: "Give them a name." }); return; }
-    const res = await command({ case: "upsertMember", value: { memberId: id, config: {
-      name: x.name.trim(), role: x.role, provider: x.provider, model: x.model.trim(), effort: x.effort,
-      budget: { micros: BigInt(Math.round(x.budget * 1e6)) }, contextCapTokens: BigInt(Math.round(x.ctxCap)), parentId: "",
-      instructions: x.instructions.trim(), tools: x.tools, ...helpersOf(x),
-    } } });
-    setMsg({ ok: res.ok, text: res.ok ? "Saved. Their next call uses it." : res.message });
-    if (res.ok) p.onDone?.();
+  async function add() {
+    const x = tidy(p.d);
+    x.id = x.id.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
+    if (!x.id || !x.name) { setMsg("Give them a name and a handle."); return; }
+    if (isMember(x.id)) { setMsg(`@${x.id} is someone else here. Give them another handle.`); return; }
+    const r = await save(x);
+    if (r.ok) leave(); else setMsg(r.message);
   }
+  const leave = () => { drop(at(p.id)); openPart("Crew"); };
   async function remove() {
-    const res = await command({ case: "removeMember", value: { memberId: p.member!.id } });
-    if (!res.ok) setMsg({ ok: false, text: res.message });
+    const r = await command({ case: "removeMember", value: { memberId: p.id } });
+    if (r.ok) leave(); else setMsg(r.message);
   }
-
-  // On a phone each is a row until tapped, as five of these forms are a long way to scroll.
-  const [open, setOpen] = createSignal(!small() || !!p.fresh);
-  let card: HTMLElement | undefined;
-  onMount(() => { if (p.fresh && small()) card?.scrollIntoView({ block: "start" }); });
-  return (
-    <Show when={open() || !small()} fallback={
-      <button class="mrow alone" aria-expanded="false" onClick={() => setOpen(true)}>
-        <span class="tile" style={{ background: colour() }}>{d().name[0] ?? "?"}</span>
-        <span class="grow2"><b>{d().name}</b><span class="note one">{roleName[d().role]} · {shortModel(d().model)} · {effortsFor(d().model).find(([e]) => e === d().effort)?.[1]}</span></span>
-        <Show when={dirty()}><span class="note warn">Not saved</span></Show><span class="more" /></button>
-    }>
-    <section ref={card} class="pnl card" style={{ "border-top": `2px solid ${colour()}` }} aria-label={`${d().name}, ${roleName[d().role]}`}>
-      <div class="card-head">
-        <span class="tile big" style={{ background: colour() }}>{d().name[0] ?? "?"}</span>
-        <div style={{ flex: 1, "min-width": 0 }}>
-          <input class="name-input" aria-label="Name" value={d().name} onInput={(e) => set("name", e.currentTarget.value)} />
-          <div class="m sub">
-            {p.fresh ? "new member" : `@${p.member!.id} · ${stateName[p.member!.state]}`}
-          </div>
-        </div>
-        <Show when={small() && !p.fresh}><button class="icbtn" aria-label={`Close ${d().name}`} aria-expanded="true" onClick={() => setOpen(false)}><span class="more up" /></button></Show>
-      </div>
-      <p class="duty">{duty[d().role]?.does} <span>Never {duty[d().role]?.never}.</span></p>
-      <div class="fields">
-        <label>Role
-          <select value={d().role} onChange={(e) => {
-            const role = Number(e.currentTarget.value) as Role;
-            change(role === Role.ENGINEER && d().provider === Provider.OPENAI ? { role, provider: Provider.ANTHROPIC, model: first[Provider.ANTHROPIC] } : { role });
-          }}>
-            <For each={roles}>{(r) => <option value={r}>{roleName[r]}</option>}</For>
-          </select>
-        </label>
-        <label>Provider
-          <select value={d().provider} onChange={(e) => {
-            const pv = Number(e.currentTarget.value) as Provider;
-            change({ provider: pv, model: first[pv] });
-          }}>
-            <option value={Provider.ANTHROPIC}>Anthropic</option>
-            <Show when={d().role !== Role.ENGINEER || d().provider === Provider.OPENAI}><option value={Provider.OPENAI}>OpenAI</option></Show>
-          </select>
-        </label>
-        <label class="wide">Model
-          <select value={d().model} onChange={(e) => set("model", e.currentTarget.value)}>
-            <For each={choicesFor(d().provider, d().model)}>{(m) => <option value={m.id} selected={m.id === d().model}>{m.label}</option>}</For>
-          </select>
-          <Show when={d().provider === Provider.OPENAI && present() && !present()!.openai}><span class="hintline">There's no OpenAI key yet, so they can't run. orchy settings says how to add one.</span></Show>
-        </label>
-        <label class="wide">Effort
-          <div class="effort" role="radiogroup" aria-label="Effort">
-            <For each={effortsFor(d().model)}>{([e, label]) => (
-              <button type="button" role="radio" aria-checked={d().effort === e} onClick={() => set("effort", e)}>{label}</button>
-            )}</For>
-          </div>
-        </label>
-        <label>Budget, $/day
-          <input type="number" inputmode="decimal" min="0" step="0.5" value={d().budget} onInput={(e) => set("budget", Number(e.currentTarget.value))} />
-        </label>
-        <label>Context limit, tokens
-          <input type="number" inputmode="numeric" min="0" step="1000" value={d().ctxCap} onInput={(e) => set("ctxCap", Number(e.currentTarget.value))} />
-          <span class="hintline">{d().role === Role.ENGINEER ? `Sums itself up at ${kilo(Math.max(100_000, d().ctxCap || 200_000))}. Lower is cheaper; higher forgets less. At least 100k, and 0 for the usual 200k.`
-            : `Shown up to this much as a turn begins. A turn that grows past ${kilo(Math.max(100_000, d().ctxCap || 200_000))} is summed up.`}</span>
-        </label>
-        <Show when={d().role !== Role.DIRECTOR}>
-          <label class="wide">Helpers run on
-            <span class="pair">
-              <select value={d().helperModel} onChange={(e) => change({ helperModel: e.currentTarget.value, helperEffort: e.currentTarget.value ? Effort.MEDIUM : Effort.UNSPECIFIED })}>
-                <option value="" selected={!d().helperModel}>the same as {d().name || "them"}</option>
-                <For each={offered().filter((m) => d().role !== Role.ENGINEER || m.provider === "anthropic")}>{(m) => <option value={m.id} selected={m.id === d().helperModel}>{m.name}</option>}</For>
-              </select>
-              <Show when={d().helperModel}><select aria-label="Helpers' effort" value={d().helperEffort} onChange={(e) => set("helperEffort", Number(e.currentTarget.value) as Effort)}>
-                <For each={effortsFor(d().helperModel)}>{([e, label]) => <option value={e} selected={e === d().helperEffort}>{label}</option>}</For></select></Show>
-            </span>
-          </label>
-        </Show>
-        <label class="wide">Your own instructions
-          <textarea rows="2" maxlength="8000" placeholder="Anything they in particular should always do" value={d().instructions} onInput={(e) => set("instructions", e.currentTarget.value)} />
-          <Show when={d().tools.length}><span class="hintline">Limited to these tools, by its crew file: {d().tools.join(", ")}.</span></Show>
-        </label>
-        <Show when={p.fresh}>
-          <label class="wide">Handle (for @mentions)
-            <input value={d().id} autocapitalize="none" autocorrect="off" onInput={(e) => set("id", e.currentTarget.value)} />
-          </label>
-        </Show>
-      </div>
-      <Show when={p.subs?.length}>
-        <div class="subs">
-          <span class="lbl">Subagents</span>
-          <For each={p.subs}>{(s) => <span class="m">{s.name} · {s.model.replace(/^claude-/, "")} · {stateName[s.state]}</span>}</For>
-        </div>
-      </Show>
-      <div class="card-foot">
-        <Show when={msg()}><span class={msg()!.ok ? "okmsg" : "fielderr"} role={msg()!.ok ? "status" : "alert"}>{msg()!.text}</span></Show>
-        <span style={{ flex: 1 }} />
-        <Show when={!p.fresh} fallback={<button class="chip" onClick={() => p.onDone?.()}>Cancel</button>}>
-          <Show when={confirming()} fallback={<button class="chip danger" onClick={() => setConfirming(true)}>Remove</button>}>
-            <span class="fielderr">Their messages stay; open tasks go back to the Director.</span>
-            <button class="chip danger" onClick={remove}>Remove {d().name}</button>
-            <button class="chip" onClick={() => setConfirming(false)}>Keep</button>
-          </Show>
-        </Show>
-        <button class="approve small" disabled={!dirty()} onClick={save}>{p.fresh ? "Add to crew" : "Save"}</button>
-      </div>
-    </section>
+  const sums = () => kilo(Math.max(100_000, p.d.ctxCap || 200_000));
+  // An Engineer runs on Claude only, unless one was set otherwise.
+  const makes = () => ([[Provider.ANTHROPIC, "Anthropic"], [Provider.OPENAI, "OpenAI"]] as [Provider, string][]).filter(([v]) => v === Provider.ANTHROPIC || p.d.role !== Role.ENGINEER || p.d.provider === v);
+  return <>
+    <Cell field label="Name"><input value={p.d.name} autocomplete="off" onInput={(e) => change({ name: e.currentTarget.value })} /></Cell>
+    <Show when={p.fresh}><Cell field label="Handle" help="For @mentions. It stays as it is once they are added."><input class="m" value={p.d.id} autocomplete="off" autocapitalize="none" autocorrect="off" onInput={(e) => change({ id: e.currentTarget.value })} /></Cell></Show>
+    <Cell field label="Role"><select onChange={(e) => change({ role: Number(e.currentTarget.value) as Role })}><For each={roles}>{(r) => <option value={r} selected={r === p.d.role}>{roleName[r]}</option>}</For></select></Cell>
+    <Cell field wide label="Model" help={<>Prices are in dollars per million tokens.<Show when={p.d.provider === Provider.OPENAI && present() && !present()!.openai}> <span class="fielderr">There's no OpenAI key yet, so they can't run. orchy settings says how to add one.</span></Show></>}>
+      <select onChange={(e) => { const model = e.currentTarget.value; change({ model, provider: providerOf(model) }); }}>
+        <For each={makes()}>{([v, name]) => <optgroup label={name}><For each={choicesFor(v, v === p.d.provider ? p.d.model : "")}>{(m) => <option value={m.id} selected={m.id === p.d.model}>{m.label}</option>}</For></optgroup>}</For>
+      </select>
+    </Cell>
+    <Cell wide label="Effort" help="How long they think. More costs more.">
+      <div class="effort" role="radiogroup" aria-label="Effort"><For each={effortsFor(p.d.model)}>{([e, label]) => <button type="button" role="radio" aria-checked={p.d.effort === e} onClick={() => change({ effort: e })}>{label}</button>}</For></div>
+    </Cell>
+    <Cell field label="Budget"><input type="number" inputmode="decimal" min="0" step="0.5" value={p.d.budget} onInput={(e) => change({ budget: Number(e.currentTarget.value) })} /><span class="unit">dollars a day</span></Cell>
+    <Cell field label="Context limit" help={p.d.role === Role.ENGINEER ? `Sums itself up at ${sums()}. Lower is cheaper; higher forgets less. At least 100k, and 0 for the usual 200k.` : `Shown up to this much as a turn begins. A turn that grows past ${sums()} is summed up.`}>
+      <input type="number" inputmode="numeric" min="0" step="1000" value={p.d.ctxCap} onInput={(e) => change({ ctxCap: Number(e.currentTarget.value) })} /><span class="unit">tokens</span></Cell>
+    <Show when={p.d.role !== Role.DIRECTOR}>
+      <Cell label="Helpers run on" wide>
+        <select aria-label="Helpers' model" onChange={(e) => change({ helperModel: e.currentTarget.value, helperEffort: e.currentTarget.value ? Effort.MEDIUM : Effort.UNSPECIFIED })}>
+          <option value="" selected={!p.d.helperModel}>The same as {p.d.name || "them"}</option>
+          <For each={offered().filter((m) => p.d.role !== Role.ENGINEER || m.provider === "anthropic")}>{(m) => <option value={m.id} selected={m.id === p.d.helperModel}>{m.name}</option>}</For>
+        </select>
+        <Show when={p.d.helperModel}><select aria-label="Helpers' effort" onChange={(e) => change({ helperEffort: Number(e.currentTarget.value) as Effort })}>
+          <For each={effortsFor(p.d.helperModel)}>{([e, label]) => <option value={e} selected={e === p.d.helperEffort}>{label}</option>}</For></select></Show>
+      </Cell>
     </Show>
-  );
+    <Cell field wide label="Your own instructions" help={p.d.tools.length ? `Limited to these tools, by its crew file: ${p.d.tools.join(", ")}.` : undefined}>
+      <textarea rows="3" maxlength="8000" placeholder="Anything they in particular should always do" value={p.d.instructions} onInput={(e) => change({ instructions: e.currentTarget.value })} /></Cell>
+    <Show when={subs().length}><Cell label="Helpers now"><b>{subs().map((s) => `${s.name}, ${stateName[s.state].toLowerCase()}`).join(" · ")}</b></Cell></Show>
+    <Show when={!p.fresh} fallback={<div class="acts"><button class="chip" onClick={leave}>Cancel</button><button class="approve small" onClick={add}>Add to the crew</button></div>}>
+      <Cell label={`Remove ${room.members[p.id]?.name}`} help="Their messages stay; open tasks go back to the Director.">
+        <Show when={confirming()} fallback={<button class="chip danger" onClick={() => setConfirming(true)}>Remove…</button>}>
+          <button class="chip danger" onClick={remove}>Remove them</button><button class="chip" onClick={() => setConfirming(false)}>Keep</button></Show>
+      </Cell>
+    </Show>
+    <Show when={msg()}><span class="fielderr" role="alert">{msg()}</span></Show>
+  </>;
 }

@@ -4,7 +4,7 @@ import { command, online, rooms, switchRoom } from "../lib/conn";
 import { agents, capToday, followed, goalEta, goalOver, goalTasks, nextOf, now, progressOf, runOf, setPicked, spentToday } from "../lib/derive";
 import { clock, hueOf, money, plural, roleName, stateName } from "../lib/look";
 import { looking, room, travel, type Member } from "../lib/state";
-import { back, home, onPocket, over, openTab, part, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
+import { back, home, onPocket, openCrew, over, openTab, part, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
 import { missed, openBrief } from "./Brief";
 import { browserWaits, hasBrowser } from "./Browser";
 import { Changes } from "./Changes";
@@ -25,12 +25,12 @@ const paths = {
   more: "M4 7h16M4 12h16M4 17h16", back: "M15 5l-7 7 7 7", down: "M6 9l6 6 6-6", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18",
   spend: "M12 3v18M16.5 7.5C16 6 14.3 5.2 12 5.2c-2.6 0-4.5 1.2-4.5 3.2 0 4.4 9.5 2.2 9.5 6.8 0 2-2 3.4-5 3.4-2.6 0-4.5-1-5-2.8", replay: "M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 8v4.5l3 2",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4", add: "M12 5v14M5 12h14", rooms: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-  look: "M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16", devices: "M8 3h8v18H8zM11 18h2", edit: "M4 20h4L19 9l-4-4L4 16z", web: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16",
+  look: "M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16", devices: "M8 3h8v18H8zM11 18h2", web: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16",
 };
 const Icon = (p: { n: keyof typeof paths }) => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[p.n]} /></svg>;
 
 const names: Partial<Record<View, string>> = {
-  chat: "Chat", more: "More", recorder: "Replay", costs: "Spend and models", crew: "Edit the crew", settings: "Room settings", app: "orchy settings", devices: "Phone and other devices", fleet: "All rooms", new: "New room", web: "Browser",
+  chat: "Chat", more: "More", recorder: "Replay", costs: "Spend and models", settings: "Room settings", app: "orchy settings", devices: "Phone and other devices", fleet: "All rooms", new: "New room", web: "Browser",
 };
 const tabNames: Record<Tab, string> = { now: "Now", chat: "Chat", work: "Work", crew: "Crew", more: "More" };
 const segments: Partial<Record<Tab, [View, string][]>> = {
@@ -191,7 +191,6 @@ function More() {
         <Show when={hasBrowser()}><Row n="web" label="Browser" dot={browserWaits()} go={() => setView("web")} /></Show>
         <Row n="spend" label="Spend and models" note={`${money(spentToday())} of ${money(capToday() / 1e6)}`} go={() => setView("costs")} />
         <Row n="replay" label="Replay" go={() => setView("recorder")} />
-        <Row n="edit" label="Edit the crew" go={() => setView("crew")} />
         <Row n="settings" label="Room settings" go={() => setView("settings")} />
       </section>
       <span class="lbl">Every room</span>
@@ -260,7 +259,8 @@ export default function Mobile(p: { children: JSX.Element }) {
   });
   const live = () => (!online() ? { t: "Offline", c: "var(--red)" } : room.paused ? { t: "Paused", c: "var(--amber)" } : { t: "Live", c: "var(--lime)" });
   const any = () => rooms().length > 0;
-  const title = () => (!any() ? "New room" : part() || (names[view()] ?? tabNames[tab()]));
+  const inPart = () => { const [section, who] = part().split("/"); return who ? room.members[who]?.name ?? "New member" : section; };
+  const title = () => (!any() ? "New room" : inPart() || (names[view()] ?? tabNames[tab()]));
   return (
     <>
       <header class="mtop" classList={{ picking: picking() }}>
@@ -292,7 +292,7 @@ export default function Mobile(p: { children: JSX.Element }) {
           <Show when={view() === "recorder"}><Recorder /><Stream quiet /></Show>
           <Show when={view() === "more"}><More /></Show>
         </Show>
-        <Show when={tab() === "crew" && !over()}><button class="mrow alone" onClick={() => setView("crew")}><span class="grow2">Edit the crew<span class="note">Models, effort and instructions</span></span><Icon n="right" /></button></Show>
+        <Show when={tab() === "crew" && !over()}><button class="mrow alone" onClick={() => openCrew()}><span class="grow2">Edit the crew<span class="note">Models, effort and instructions</span></span><Icon n="right" /></button></Show>
       </div>
       <Show when={any() && !typing()}>
         <nav class="tabbar" aria-label="Main"><For each={Object.keys(tabs) as Tab[]}>{(t) => (

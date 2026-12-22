@@ -141,6 +141,21 @@ func TestViewsFollowTheLogAndRebuildIdentically(t *testing.T) {
 	}
 }
 
+func TestSomeoneRemovedCanJoinAgain(t *testing.T) {
+	r, _ := open(t)
+	mustAppend(t, r,
+		joined("kai", "Kai", pb.Role_ROLE_ENGINEER),
+		&pb.Event{ActorId: "you", Body: &pb.Event_MemberLeft{MemberLeft: &pb.MemberLeft{MemberId: "kai"}}},
+		joined("kai", "Kai", pb.Role_ROLE_REVIEWER),
+	)
+	if here, err := r.HasMember(ctx, "kai"); err != nil || !here {
+		t.Fatalf("kai is here: %v, %v", here, err)
+	}
+	if _, err := r.Append(ctx, joined("kai", "Kai", pb.Role_ROLE_ENGINEER)); err == nil {
+		t.Fatal("someone who is here joined a second time")
+	}
+}
+
 func TestReopenContinuesTheLog(t *testing.T) {
 	r, path := open(t)
 	mustAppend(t, r, posted("you", "one"), posted("you", "two"))

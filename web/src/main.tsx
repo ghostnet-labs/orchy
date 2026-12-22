@@ -28,7 +28,6 @@ import Desks from "./components/Desks";
 import { Cockpit } from "./components/Modes";
 import { Viewer } from "./components/Attached";
 import Work from "./components/Work";
-import CrewEditor from "./components/CrewEditor";
 import RoomBar from "./components/RoomBar";
 import Mobile from "./components/Mobile";
 import NewRoom from "./components/NewRoom";
@@ -56,7 +55,6 @@ function Page() {
       <Match when={view() === "cockpit"}><Cockpit /></Match>
       <Match when={view() === "constellation"}><Constellation /></Match>
       <Match when={view() === "desks"}><Desks /></Match>
-      <Match when={view() === "crew"}><CrewEditor /></Match>
       <Match when={view() === "settings"}><RoomSettings /></Match>
       <Match when={view() === "app" || view() === "devices"}><OrchySettings /></Match>
       <Match when={view() === "mission" || view() === "web"}>

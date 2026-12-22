@@ -6,7 +6,7 @@ export type Screen = "mission" | "cockpit" | "constellation" | "desks";
 /** Pages only a phone has: a card or two of Mission control each, and the menu. */
 type Pocket = "chat" | "tasks" | "queue" | "team" | "recorder" | "more" | "app" | "devices";
 const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"], parts: View[] = ["app", "devices"]; // orchy's own settings, one page where there is room for it
-export type View = Screen | Pocket | "fleet" | "web" | "work" | "costs" | "crew" | "settings" | "new";
+export type View = Screen | Pocket | "fleet" | "web" | "work" | "costs" | "settings" | "new";
 /** A room's screens: its name in the switcher, and what it is for. */
 export const screens: Record<Screen, { label: string; about: string }> = {
   mission: { label: "All", about: "everything at once" },
@@ -46,10 +46,10 @@ export const tab = () => tabOf(view()) ?? tabOf(under())!;
 /** Whether the page is over a tab, with a way back to it. */
 export const over = () => !tabOf(view());
 export const back = () => {
-  if (part()) return openPart("");
+  if (part() && part() !== root) return openPart(part().split("/").slice(0, -1).join("/"));
   const was = now(); step(() => setNow(was)); setNow(under());
 };
-/** The open section of a settings page, by its name. A phone has a list of them first, which is "". */
+/** The open section of a settings page, by its name, and what is open in it: "Crew/kai". A phone has a list of them first, which is "". */
 export const [part, setPart] = createSignal("");
 export const openPart = (name: string) => { const was = part(); if (name !== was) { step(() => setPart(was)); setPart(name); } };
 // Each tab opens on the page last seen under it.
@@ -61,12 +61,16 @@ export function setView(v: View) {
   if (small()) {
     const was = now(), base = under(), at = part();
     step(() => { setUnder(base); setNow(was); setPart(at); });
-    setPart("");
+    setPart(""); root = "";
     const t = tabOf(v); if (t) { last[t] = v; setUnder(v); }
   }
   else if (isScreen(v)) { setPicked(v); localStorage.setItem(KEY, v); }
   setNow(v);
 }
+
+/** The crew's settings, or one member's. Going back from there leads to where one was, not to the other settings. */
+let root = "";
+export function openCrew(who = "") { setView("settings"); setPart(root = who ? `Crew/${who}` : "Crew"); }
 
 /** orchy's settings from the Mac's menu, and from there back to where one was. */
 let before: View = "mission";
