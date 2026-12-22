@@ -9,11 +9,11 @@ import { createSignal, onCleanup } from "solid-js";
 export function pinBottom() {
   let box: HTMLElement | undefined;
   const [away, setAway] = createSignal(false);
-  let top = 0, height = 0;
+  let top = 0, height = 0, room = 0; // room: how tall the box itself is
   const toEnd = () => {
     if (!box || away()) return;
     box.scrollTop = box.scrollHeight;
-    [top, height] = [box.scrollTop, box.scrollHeight];
+    [top, height, room] = [box.scrollTop, box.scrollHeight, box.clientHeight];
   };
   const ro = new ResizeObserver(toEnd);
   onCleanup(() => ro.disconnect());
@@ -25,11 +25,12 @@ export function pinBottom() {
     onScroll: () => {
       if (!box) return;
       // A gap at the bottom isn't enough to go by: content that has just been
-      // added, or another room's, makes one too. Only moving up over content
-      // that hasn't shrunk is the person's doing.
+      // added, or another room's, makes one too, and so does a keyboard that
+      // comes up. Only moving up over content that hasn't shrunk, in a box of
+      // the same size, is the person's doing.
       if (box.scrollHeight - box.scrollTop - box.clientHeight < 30) setAway(false);
-      else if (box.scrollTop < top && box.scrollHeight >= height) setAway(true);
-      [top, height] = [box.scrollTop, box.scrollHeight];
+      else if (box.scrollTop < top && box.scrollHeight >= height && box.clientHeight === room) setAway(true);
+      [top, height, room] = [box.scrollTop, box.scrollHeight, box.clientHeight];
     },
     /** Back to the newest, wherever they had scrolled to. */
     reset: () => { setAway(false); toEnd(); },

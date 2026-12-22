@@ -234,7 +234,8 @@ export default function Mobile(p: { children: JSX.Element }) {
         root.style.setProperty("--full", `${full}px`);
       }
       const under = full - v.height;
-      setTyping(under > 120);
+      // As a page opens, Safari can give a height that is as short without one.
+      setTyping(under > 120 && !!document.activeElement?.matches("input, select, textarea"));
       for (const [name, px] of [["--tall", v.height], ["--under", under]] as const) if (typing()) root.style.setProperty(name, `${px}px`); else root.style.removeProperty(name);
       scrollTo(0, 0);
       seen();
