@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +85,10 @@ func TestANewRoomCanStartWithAnothersCrew(t *testing.T) {
 		}
 	}
 	make(&pb.CreateRoom{Name: "one"})
+	one, _ := s.Room("one")
+	if evs, _ := one.Since(ctx, 0, 1); !slices.Contains(evs[0].GetRoomCreated().Settings.Registries, "proxy.golang.org") {
+		t.Error("a new room can't download packages")
+	}
 	set := DefaultSettings()
 	set.HopLimit, set.DigestHour, set.Registries = 3, 18, []string{"registry.npmjs.org"}
 	for _, c := range []*pb.Command{

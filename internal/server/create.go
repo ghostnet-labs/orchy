@@ -18,6 +18,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
@@ -31,6 +32,7 @@ func DefaultSettings() *pb.RoomSettings {
 	return &pb.RoomSettings{
 		DailyCap: &pb.Money{Micros: 20_000_000}, HeartbeatMinutes: 15, ActiveGoalLimit: 1, HopLimit: 8, FixAttempts: 3, PeerConsults: 2,
 		ConsultTokens: 50_000, TaskBudgetFactor: 1.5, NeedsYouReminderMinutes: 30, SummaryAfterMessages: 30, SummaryAfterTokens: 20_000, Helpers: 2,
+		Registries: slices.Clone(hands.Registries),
 	}
 }
 

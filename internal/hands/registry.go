@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// Registries are the package registries a room can allow with one choice.
+// Registries are the package registries a new room's VM may reach.
 var Registries = []string{
 	"registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "proxy.golang.org", "sum.golang.org",
 	"index.crates.io", "static.crates.io", "rubygems.org", "index.rubygems.org",
