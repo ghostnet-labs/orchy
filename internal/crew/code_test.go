@@ -1,6 +1,7 @@
 package crew
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -26,6 +27,7 @@ type bench struct {
 	jobs   []hands.Job
 	steers []string
 	resets int
+	warmed []string
 	saved  int
 	runs   []func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error)
 	github string
@@ -131,10 +133,21 @@ func (b *bench) Change(context.Context, string, string) (hands.Change, error) {
 	return hands.Change{Commits: 2}, nil
 }
 func (b *bench) Refresh(context.Context) error { return nil }
-func (b *bench) Reset(context.Context) error   { b.resets++; return nil }
-func (b *bench) StopIdle(time.Duration)        {}
-func (b *bench) Stop()                         {}
-func (b *bench) Repo() string                  { return "/copy.git" }
+func (b *bench) Reset(context.Context) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.resets++
+	return nil
+}
+func (b *bench) Warm(_ context.Context, task string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.warmed = append(b.warmed, fmt.Sprintf("%s after %d runs, %d resets", cmp.Or(task, "checks"), len(b.jobs), b.resets))
+	return nil
+}
+func (b *bench) StopIdle(time.Duration) {}
+func (b *bench) Stop()                  {}
+func (b *bench) Repo() string           { return "/copy.git" }
 
 // count waits until n coding runs have begun, and returns how many have.
 func (b *bench) count(ctx context.Context, n int) int {
@@ -361,5 +374,27 @@ func TestANewGoalCanBuildOnAnEarlierOnesBranch(t *testing.T) {
 	s.until("T-2 handed in", 1, became("T-2", pb.TaskState_TASK_STATE_REVIEW))
 	if b.resets != 2 {
 		t.Errorf("%d resets for two goals", b.resets)
+	}
+}
+
+// Booting a VM took most of a minute after everything else was ready.
+func TestMachinesStartWhileWorkIsStillBeingPlanned(t *testing.T) {
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}
+	rowan := model.NewFake(passes("1"), model.Calls("2", noReply, map[string]any{"why": "-"}))
+	s := workshop(t, b, model.NewFake(
+		model.Calls("1", "finish_goal", map[string]any{"state": "finished", "reason": "shipped"}), model.Says("Done."),
+		model.Says("Blue."),
+		model.Calls("2", "start_goal", map[string]any{"title": "more", "item": "Q-1", "budget_usd": 1}),
+		model.Calls("3", "create_task", map[string]any{"title": "extend it", "owner": "kai", "criteria": []string{"x"}, "minutes": 5, "tokens": 10}),
+		model.Says("Next.")), rowan, 5, "kai: first")
+	s.until("the first goal's end", 1, said("morgan", "Done."))
+	s.write("what colour is it?")
+	s.until("an answer", 1, said("morgan", "Blue."))
+	s.add(person, queued("Q-1", "more of it"))
+	b.count(s.ctx, 2)
+	s.stop()
+	// A question starts none, and what the next goal is given clean isn't wiped again.
+	if want := []string{"checks after 1 runs, 1 resets", "T-2 after 1 runs, 2 resets"}; !slices.Equal(slices.Compact(b.warmed), want) || b.resets != 2 {
+		t.Errorf("started early: %q, %d resets", b.warmed, b.resets)
 	}
 }

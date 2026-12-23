@@ -37,6 +37,7 @@ type Hands interface {
 	Change(ctx context.Context, base, branch string) (hands.Change, error)
 	Refresh(ctx context.Context) error
 	Reset(ctx context.Context) error
+	Warm(ctx context.Context, task string) error
 	StopIdle(d time.Duration)
 	Stop()
 	Repo() string
@@ -157,10 +158,16 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 
 // harness makes the VM ready, runs the harness and records what it does.
 func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *member, t *task, why []string, fin *pb.RunFinished, add func(*pb.Event)) (hands.Event, error) {
+	c.warming.Lock() // a machine being made ready for this
+	clean := c.clean
+	c.clean = false
+	c.warming.Unlock()
 	if s.cleanFor(t) { // nobody else is coding: dispatch saw to that
-		c.stopVMs()
-		if err := c.hands.Reset(ctx); err != nil {
-			return hands.Event{}, err
+		if !clean {
+			c.stopVMs()
+			if err := c.hands.Reset(ctx); err != nil {
+				return hands.Event{}, err
+			}
 		}
 		add(&pb.Event{ActorId: daemon, Body: &pb.Event_VmReset{VmReset: &pb.VmReset{VmId: c.room.ID}}})
 	}

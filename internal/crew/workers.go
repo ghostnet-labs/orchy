@@ -1,6 +1,7 @@
 package crew
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -51,6 +52,79 @@ func (c *Crew) checksAt() Hands {
 		return c.hands
 	}
 	return c.at("check")
+}
+
+// newWork reports whether a reason to wake the Director is surely new work: a
+// plain message may only be a question, and that needs no machine.
+func newWork(why string) bool {
+	return strings.Contains(why, "tart it with start_goal") || strings.Contains(why, "tart it now with start_goal") || strings.Contains(why, sentAs(pb.MessageKind_MESSAGE_KIND_QUEUE))
+}
+
+// soon is the task the crew is about to start on, while it is still being
+// planned: one waiting for its contract, or the first of new work.
+func (c *Crew) soon() string {
+	s, now := c.now, c.now.goalNow()
+	next, planned := fmt.Sprintf("T-%d", len(s.tasks)+1), false
+	for _, t := range s.tasks {
+		if t.goal != now {
+			continue
+		}
+		if m := s.members[t.owner]; m != nil && isEngineer(m) && t.state == pb.TaskState_TASK_STATE_TODO && len(t.contract.GetCriteria()) == 0 {
+			return t.id
+		}
+		planned = true
+	}
+	if now != "" && !planned {
+		return next
+	}
+	if d := s.director(); d != nil && now == "" && slices.ContainsFunc(c.pending[d.id], newWork) {
+		return next
+	}
+	return ""
+}
+
+// warm starts the machine that work will need while it is still being planned
+// or read, as booting one takes most of a minute. A wrong guess costs a VM that
+// stops when it has been idle a while, and what fails here is met again, and
+// said, when the work starts.
+func (c *Crew) warm(ctx context.Context) {
+	if c.hands == nil {
+		return
+	}
+	s := c.now
+	if c.toCheck && !c.alone() {
+		h := c.at("check")
+		c.errands.Go(func() { h.Warm(ctx, "") })
+	}
+	c.toCheck = false
+	es, id := s.withRole(pb.Role_ROLE_ENGINEER), c.soon()
+	if id == "" {
+		c.warmed = ""
+	}
+	if id == "" || id == c.warmed || len(es) == 0 || len(c.on) > 0 {
+		return
+	}
+	for who := range c.busy { // a check may be running on what would be wiped
+		if m := s.members[s.root(who)]; m == nil || (m.cfg.GetRole() != pb.Role_ROLE_DIRECTOR && m.cfg.GetRole() != pb.Role_ROLE_TECH_LEAD) {
+			return
+		}
+	}
+	if !c.warming.TryLock() { // here, so that a run started next waits for it
+		return
+	}
+	c.warmed = id
+	h, wipe := c.coderAt(es[0].id), s.cleanFor(&task{goal: cmp.Or(s.goalNow(), "the next")})
+	c.errands.Go(func() {
+		defer c.warming.Unlock()
+		if wipe && !c.clean {
+			c.stopVMs()
+			if c.hands.Reset(ctx) != nil {
+				return
+			}
+			c.clean = true
+		}
+		h.Warm(ctx, id)
+	})
 }
 
 func (c *Crew) stopVMs() {

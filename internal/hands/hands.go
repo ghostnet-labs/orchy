@@ -64,8 +64,9 @@ type Config struct {
 	PerTask  bool
 	Start    func(ctx context.Context, task string, logs io.Writer) (Machine, error)
 	Reset    func(ctx context.Context) error
-	Upstream string // the model API; "" for Anthropic's
-	GitHub   string // "" for https://github.com
+	Room     func() bool // whether another machine may start now; nil if always
+	Upstream string      // the model API; "" for Anthropic's
+	GitHub   string      // "" for https://github.com
 	// Registries are the package registries the VM may reach, by host name.
 	Registries func() []string
 	Dial       func(ctx context.Context, network, address string) (net.Conn, error) // nil for the real network
@@ -129,6 +130,11 @@ func InBrowserVM(c Config, room string, waiting func()) Config {
 }
 
 func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
+	slots := linuxes
+	if kind == pb.Isolation_ISOLATION_MACOS_VM {
+		slots = macs
+	}
+	c.Room = func() bool { return len(slots) < cap(slots) }
 	c.Start = func(ctx context.Context, task string, logs io.Writer) (Machine, error) {
 		name := base
 		if c.PerTask && task != "" {
@@ -149,10 +155,6 @@ func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 					vm.Halt(ctx, other)
 				}
 			}
-		}
-		slots := linuxes
-		if kind == pb.Isolation_ISOLATION_MACOS_VM {
-			slots = macs
 		}
 		select {
 		case slots <- struct{}{}:
@@ -361,6 +363,19 @@ func (h *Hands) forTask(task string) {
 		h.task = task
 		h.mu.Unlock()
 	}
+}
+
+// Warm starts a task's machine before it is needed, or the one checks run on
+// with task "", unless it would have to wait for another to stop.
+func (h *Hands) Warm(ctx context.Context, task string) error {
+	h.mu.Lock()
+	up, using := h.machine != nil, h.run != ""
+	h.mu.Unlock()
+	if using || (!up && h.cfg.Room != nil && !h.cfg.Room()) {
+		return nil
+	}
+	h.forTask(task)
+	return h.up(ctx)
 }
 
 // StopIdle shuts the machine down if nothing has used it for d, giving its

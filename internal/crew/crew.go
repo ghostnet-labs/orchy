@@ -61,6 +61,8 @@ type Crew struct {
 	ready   chan struct{}
 	handsMu sync.Mutex
 	workers map[string]Hands
+	warming sync.Mutex // held while the next goal's machine is made ready
+	clean   bool       // it is, and nothing has run on it
 
 	// Web, if set, makes the room's browser. It starts when it is first used.
 	Web   func() Web
@@ -91,6 +93,7 @@ type Crew struct {
 	pending     map[string][]string // why each agent should wake
 	busy        map[string]context.CancelFunc
 	runs        map[string]string      // run id → its agent, for the person's Stop
+	warmed      string                 // the task a machine was last started early for
 	hops        map[string]int         // agent-to-agent turns per thread since the last progress
 	told        map[string]bool        // things orchyd has already said
 	unanswered  bool                   // the person wrote and there was no Director
@@ -105,6 +108,7 @@ type Crew struct {
 	cut         map[string][]string    // what an agent was dealing with when a spending limit ended its turn; liveMu
 	passed      map[string]time.Time   // when each commit's checks were first seen to have all passed
 	every       time.Duration          // between looks
+	toCheck     bool                   // work was just handed in, so checks are about to run
 	caughtUp    bool                   // past the record, so what is noted is happening now
 	sumAgain    time.Time              // no summary is tried before then
 	digestAsked time.Time              // when the Director was last asked for a digest
@@ -544,6 +548,7 @@ func (c *Crew) note(ev *pb.Event) {
 		d := s.director()
 		switch x.State {
 		case pb.TaskState_TASK_STATE_REVIEW:
+			c.toCheck = c.caughtUp
 			if rs := s.withRole(pb.Role_ROLE_REVIEWER); len(rs) > 0 {
 				wake(rs[0].id, "%s handed in %s for review: %s\n  They ran only the checks that cover the change. Running all of the repository's is yours, once.", from, x.TaskId, withDetail(x))
 			} else if d != nil {
@@ -667,7 +672,7 @@ func (s *state) sortIt(to *member, k pb.MessageKind) string {
 		return ""
 	}
 	if s.goalNow() == "" && s.waitingGoal() == nil {
-		return "\n  Sort it yourself. A question or chat: answer it. New work: nothing is active, so start it with start_goal. If you can't tell which, ask them one short question."
+		return "\n  Sort it yourself. A question or chat: answer it. New work: nothing is active, so begin it with start_goal. If you can't tell which, ask them one short question."
 	}
 	change := "set that with write_contract if it changes what a task has to deliver, and its owner hears of it at once; if not, pass it on to " + s.atOwner()
 	if l := s.lead(); l != nil && s.leadPlans() {
@@ -774,6 +779,7 @@ func (c *Crew) dispatch(ctx context.Context) error {
 	if err := c.remember(ctx); err != nil {
 		return err
 	}
+	c.warm(ctx)
 	for _, m := range s.withRole(pb.Role_ROLE_ENGINEER) {
 		if err := c.dispatchEngineer(ctx, m); err != nil {
 			return err
