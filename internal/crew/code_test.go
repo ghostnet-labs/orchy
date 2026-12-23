@@ -379,7 +379,7 @@ func TestANewGoalCanBuildOnAnEarlierOnesBranch(t *testing.T) {
 
 // Booting a VM took most of a minute after everything else was ready.
 func TestMachinesStartWhileWorkIsStillBeingPlanned(t *testing.T) {
-	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn, handsIn}}
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn}} // and the second never finishes
 	rowan := model.NewFake(passes("1"), model.Calls("2", noReply, map[string]any{"why": "-"}))
 	s := workshop(t, b, model.NewFake(
 		model.Calls("1", "finish_goal", map[string]any{"state": "finished", "reason": "shipped"}), model.Says("Done."),
