@@ -17,13 +17,14 @@ const FEW = 3; // finished tasks shown before they share a line
 // under them the Queue. Click a run to see it under its agent; drag along the
 // times to see the room as it was then.
 export function TasksCard() {
-  const view = inView();
   const [all, setAll] = createSignal(false);
   const finished = () => shownTasks().filter((t) => t.state === TaskState.DONE);
   const folded = () => finished().length > FEW && !all();
   const tasks = () => (folded() ? shownTasks().filter((t) => t.state !== TaskState.DONE) : shownTasks());
   const runs = () => room.runOrder.map((id) => room.runs[id]);
   const others = () => runs().filter((r) => r.goal === room.goal?.id && !room.tasks[r.task]);
+  const shown = () => runs().filter((r) => shownTasks().some((t) => t.id === r.task) || others().includes(r));
+  const view = inView(shown);
   const x = (t: number) => { const { t0, t1 } = view(); return Math.max(0, Math.min(100, (100 * (t - t0)) / (t1 - t0))); };
   const inside = (r: Run) => (r.end || now()) > view().t0 && r.start < view().t1;
 
@@ -62,7 +63,7 @@ export function TasksCard() {
       </div>
       <div class="goalof"><span title={room.goal?.title}>{room.goal?.title ?? "Say what you want done, in the room."}</span><span class="m sum">{goalMoney()}</span></div>
       <Show when={shownTasks().length || others().length} fallback={<Show when={room.goal}><p class="hintline">Being planned.</p></Show>}>
-        <div class="lanes" classList={{ then: !!looking() }} style={{ "--now": `${x(now())}%` }}>
+        <div class="lanes" classList={{ then: !!looking() }} style={{ "--now": now() > view().t1 ? "-999px" : `${x(now())}%` }}>
           <div class="axis m" ref={axis} role="slider" tabindex="0" aria-label="Time. Arrows look back and forward." aria-valuetext={looking() ? clock(looking(), true) : "now"} aria-valuenow={looking() || 0}
             onKeyDown={keys} onPointerDown={(e) => { axis.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => axis.hasPointerCapture(e.pointerId) && scrub(e)}>
             <For each={ticks(view().t0, view().t1).filter((t) => x(t) > 4 && x(t) < 90)}>{(t) => <span style={{ left: `${x(t)}%` }}>{clock(t)}</span>}</For>
@@ -71,7 +72,7 @@ export function TasksCard() {
           <For each={tasks()}>{(t) => <One t={t} />}</For>
           <Show when={others().length}><div class="tline"><div><span class="rest">Planning and the rest</span><span class="m ttime">{dur(others().reduce((n, r) => n + (r.end || now()) - r.start, 0))}</span></div><Lane of={others()} /></div></Show>
         </div>
-        <Show when={!runs().some(inside)}><p class="hintline">Nothing ran in this time.</p></Show>
+        <Show when={!shown().some(inside)}><p class="hintline">Nothing ran in this time.</p></Show>
       </Show>
       <div class="upnext">
         <div class="pnl-head"><span class="lbl">Up next</span><span class="m sum">{queueNote()}</span></div>

@@ -269,6 +269,7 @@ var ballot = Scenario{
 				{ActorId: "orchyd", Body: &pb.Event_SubagentFinished{SubagentFinished: &pb.SubagentFinished{SubagentId: kai2, Result: pb.RunResult_RUN_RESULT_OK}}},
 				started("run-s6r", "T-6", rowan, pb.RunKind_RUN_KIND_CHECK, openai, astra),
 				finished("run-s6r", rowan, "T-6", 0.22, 70_000, 1_500, "format matches the plan", "dry run", 0, 0),
+				{ActorId: rowan, Body: &pb.Event_NoticeAdded{NoticeAdded: &pb.NoticeAdded{NoticeId: "o1", What: "An empty ballot counts as a vote for no one, and still raises the turnout.", Where: "lib/ballot.js"}}},
 				chat(morgan, "T-6 is in. Kai takes T-7 and hands T-8 to Kai·1 so they run side by side."),
 			})
 	},

@@ -186,6 +186,7 @@ test("Mission control has each run under its agent, and helpers under their lead
   await p.click(".under .peek");
   await until("all of Kai·1's run", async () => /Inspect[^]*Stop/.test(await p.text(".under .agent.open .agent-run")));
   await until("the files, and the lines changed in them", async () => /ballot\.js\s*\+88 −4/.test(await p.text(".tree")));
+  await until("where something was noticed, in full", () => p.run(() => { const w = document.querySelector(".qtext .where"); return !!w && w.scrollHeight <= w.clientHeight; }));
   // Cards arranged before there were fewer of them go to where they are now.
   await p.run(() => { localStorage.setItem("orchy-look", JSON.stringify({ size: 110, widths: [340, 440], columns: [["crew", "tasks", "changes", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]] })); location.reload(); });
   await until("the tasks on the right", () => p.run(() => document.documentElement.style.getPropertyValue("--zoom") === "1.1" && !!document.querySelector(".col.right .taskscard")));

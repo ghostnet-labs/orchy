@@ -1,7 +1,7 @@
 // Looking back along the room's time: how much of it is on screen, and replay.
 import { createSignal } from "solid-js";
 import { now } from "./derive";
-import { looking, oldest, room, travel } from "./state";
+import { looking, oldest, room, travel, type Run } from "./state";
 
 const MIN = 60_000;
 /** Name and length. Fit is the latest stretch of work, however long that is. */
@@ -11,15 +11,15 @@ const [playing, setPlaying] = createSignal(false);
 export { span, playing };
 export const setSpan = (i: number) => { keepSpan(i); localStorage.setItem("orchy-window", windows[i][0]); };
 
-/** From when to when a timeline shows. */
-export function stretch(): { t0: number; t1: number } {
+/** From when to when a timeline of these runs shows. */
+export function stretch(runs: Run[]): { t0: number; t1: number } {
   let w = windows[span()][1], t1 = now();
   if (!w) {
     // Back from the last run to the first with an hour's rest before it.
     let from = t1;
-    const runs = room.runOrder.map((id) => room.runs[id]), last = Math.max(0, ...runs.map((r) => r.end || t1));
+    const last = Math.max(0, ...runs.map((r) => r.end || t1));
     if (last && t1 - last > 10 * MIN) from = t1 = last;
-    for (const r of runs.reverse()) { if (from - (r.end || from) > 60 * MIN) break; from = Math.min(from, r.start); }
+    for (const r of [...runs].reverse()) { if (from - (r.end || from) > 60 * MIN) break; from = Math.min(from, r.start); }
     w = Math.max(5 * MIN, (t1 - from) * 1.02);
   }
   t1 += w * 0.06;
@@ -27,10 +27,10 @@ export function stretch(): { t0: number; t1: number } {
 }
 
 /** The stretch on screen, which holds still while looking back. */
-export function inView() {
+export function inView(runs = () => room.runOrder.map((id) => room.runs[id])) {
   let held = { t0: 0, t1: 0 }, over = -1;
   return () => {
-    if (!looking() || over !== span()) [held, over] = [stretch(), span()];
+    if (!looking() || over !== span()) [held, over] = [stretch(runs()), span()];
     return held;
   };
 }
