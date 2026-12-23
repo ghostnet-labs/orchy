@@ -117,3 +117,20 @@ func TestOneRoomAsksAboutTheCapTheyShare(t *testing.T) {
 		return ev.GetGateExecuted().GetResult() == "raised the daily cap across all rooms to $2.00 for today"
 	})
 }
+
+func TestAFinishedGoalsBudgetHoldsNothingBack(t *testing.T) {
+	s := play(t, 5)
+	s.stop()
+	c := New(s.r, nil)
+	for state, held := range map[pb.GoalState]bool{pb.GoalState_GOAL_STATE_ACTIVE: true, pb.GoalState_GOAL_STATE_FINISHED: false} {
+		st := fold(nil)
+		st.settings = &pb.RoomSettings{DailyCap: micros(5)}
+		st.goal = &goal{id: "g", state: state, budget: 1_000_000}
+		st.goals["g"] = st.goal
+		st.tasks = []*task{{id: "T-1", goal: "g", pr: pull{PullRequest: &pb.PullRequest{Url: link}, open: true}}}
+		st.spend = []spent{{who: "kai", task: "T-1", goal: "g", micros: 2_000_000, at: time.Now()}}
+		if x := c.reached(st, "kai", "T-1"); (x != nil) != held { // a fix to its pull request counts against the daily cap
+			t.Errorf("%s: %+v", short(state.String()), x)
+		}
+	}
+}

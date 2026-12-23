@@ -124,7 +124,7 @@ func (c *Crew) capOf(s *state, scope string) *spendCap {
 func (c *Crew) reached(s *state, id, taskID string) *spendCap {
 	scopes := []string{everyRoom, thisRoom, ofAgent + s.root(id)}
 	t := s.task(taskID)
-	if t != nil && s.goal != nil && s.goal.id == t.goal {
+	if t != nil && t.goal != "" && t.goal == s.goalNow() { // once it is over, a fix to its pull request is on the daily cap
 		scopes = append(scopes, ofGoal+t.goal)
 	}
 	for _, scope := range scopes {
