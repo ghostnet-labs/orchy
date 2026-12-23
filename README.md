@@ -2,7 +2,7 @@
 
 Crews of AI agents that work on your projects on your own Mac, in rooms you can join, steer and leave running.
 
-![A room in orchy: each agent with its run live inside on the left, the conversation in the middle, and on the right a pull request waiting for approval above the tasks](design/room.png)
+![A room in orchy: on the left a pull request waiting for approval, and each agent with its run live inside; the conversation in the middle; and the files changed on the right](design/room.png)
 
 You say what you want. Morgan, the Director, splits it into tasks. Kai, the Engineer, does them in a virtual machine that reaches nothing but orchy. Rowan, the Reviewer, checks the result. You see every step and what it costs, and nothing leaves your Mac, such as a pull request, until you approve it.
 

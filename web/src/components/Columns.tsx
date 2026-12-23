@@ -1,4 +1,6 @@
 import { For, Match, Show, Switch, createSignal } from "solid-js";
+import { goalTasks } from "../lib/derive";
+import { room } from "../lib/state";
 import { look, change, type Card } from "../lib/theme";
 import { Changes } from "./Changes";
 import { CrewCard } from "./CrewCard";
@@ -18,14 +20,16 @@ function One(p: { card: Card }) {
 
 // What each column needs to be readable: the outer two, and the middle one, which
 // they may never squeeze past it (.cols in styles.css has the middle's too).
-const least = [300, 380], middle = 420, most = 760;
+const least = [300, 300], middle = 420, most = 760;
 
 // Mission control's three columns, as the person arranged them. The outer two
 // have a width; dragging the gap beside one changes it.
 export default function Columns() {
   const [widths, setWidths] = createSignal<[number, number] | null>(null);
   const at = () => widths() ?? look().widths;
-  const cols = () => look().columns.map((c) => c.filter((x) => !look().hidden.includes(x)));
+  // These two show only with something in them, and a column of nothing else closes.
+  const empty = (x: Card) => (x === "changes" ? !goalTasks().some((t) => t.changed.length) : x === "noticed" && !room.notices.length);
+  const cols = () => look().columns.map((c) => c.filter((x) => !look().hidden.includes(x) && !empty(x)));
   let main!: HTMLElement;
   // As wide as asked, within what the other two leave.
   const size = (side: 0 | 1, n: number) => {
@@ -48,7 +52,7 @@ export default function Columns() {
   };
   const gutter = (side: 0 | 1) => <div class="gutter" role="separator" aria-orientation="vertical" aria-label="Resize the columns" aria-valuenow={Math.max(least[side], at()[side])} aria-valuemin={least[side]} aria-valuemax={most} tabindex="0" onPointerDown={drag(side)} onKeyDown={nudge(side)} />;
   return (
-    <main class="cols" ref={main} style={{ "--left": cols()[0].length ? `minmax(${least[0]}px, ${at()[0]}px)` : "0px", "--right": cols()[2].length ? `minmax(${least[1]}px, ${at()[1]}px)` : "0px" }}>
+    <main class="cols" ref={main} style={{ "--left": cols()[0].length ? `minmax(${least[0]}px, ${at()[0]}px) 12px` : "0px 0px", "--right": cols()[2].length ? `12px minmax(${least[1]}px, ${at()[1]}px)` : "0px 0px" }}>
       <div class="col"><For each={cols()[0]}>{(c) => <One card={c} />}</For></div>
       <Show when={cols()[0].length} fallback={<span />}>{gutter(0)}</Show>
       <div class="col"><For each={cols()[1]}>{(c) => <One card={c} />}</For></div>

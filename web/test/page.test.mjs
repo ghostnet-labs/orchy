@@ -187,9 +187,11 @@ test("Mission control has each run under its agent, and helpers under their lead
   await until("all of Kai·1's run", async () => /Inspect[^]*Stop/.test(await p.text(".under .agent.open .agent-run")));
   await until("the files, and the lines changed in them", async () => /ballot\.js\s*\+88 −4/.test(await p.text(".tree")));
   await until("where something was noticed, in full", () => p.run(() => { const w = document.querySelector(".qtext .where"); return !!w && w.scrollHeight <= w.clientHeight; }));
-  // Cards arranged before there were fewer of them go to where they are now.
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll(".col")].map((c) => [...c.children].map((x) => x.getAttribute("aria-label")).join())), ["Crew,Needs you,Tasks and Queue,Noticed", "Room", "Files changed"]);
+  await until("what waits on you, above the crew", () => p.run(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top; return top(".needs:not(.calm)") < top(".crewcard"); }));
+  // Cards arranged before these places go to them.
   await p.run(() => { localStorage.setItem("orchy-look", JSON.stringify({ size: 110, widths: [340, 440], columns: [["crew", "tasks", "changes", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]] })); location.reload(); });
-  await until("the tasks on the right", () => p.run(() => document.documentElement.style.getPropertyValue("--zoom") === "1.1" && !!document.querySelector(".col.right .taskscard")));
+  await until("the tasks on the left", () => p.run(() => document.documentElement.style.getPropertyValue("--zoom") === "1.1" && !!document.querySelector(".col:first-child .taskscard")));
   await p.run(() => localStorage.removeItem("orchy-look"));
   assert.deepEqual(p.errors, []);
   await p.close();

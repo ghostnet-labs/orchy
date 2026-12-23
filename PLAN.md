@@ -303,9 +303,10 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 - **Crew**, on the left, is crew progress and the live run in one. Each agent's box has its model, effort, context, steps or turns, cost, task and time, and under them the latest step and the last lines of its output, always as many so nothing jumps. A click opens the whole run there, with Inspect, Message, Ask a peer and Stop. An agent with nothing under way has two lines.
 - **Helpers** have boxes of their own under their lead, with the same figures. One that is finished is ticked off, and stays until the goal is over.
 - **Consults** are a box at the end of the crew: when each was asked, and the latest.
-- **The room** has the whole middle column.
-- **Tasks and Queue**, on the right under Needs you, has a line for each task of the goal with the runs on it along one stretch of time, one more for work on no task, and what is up next under them. More than three finished tasks share a line. It has the flight recorder's replay, its lengths of time, and its times to drag along.
-- **Files changed** is a tree, with the lines added and removed beside each file and folder.
+- **The left column** has what the person watches and answers: the crew, Needs you, the tasks and what was noticed. While something waits on them, Needs you goes above the crew, which can be taller than the window.
+- **The room** has the middle, and the right as well until a file has changed.
+- **Tasks and Queue**, under Needs you, has a line for each task of the goal with the runs on it along one stretch of time, one more for work on no task, and what is up next under them. More than three finished tasks share a line. It has the flight recorder's replay, its lengths of time, and its times to drag along.
+- **Files changed**, alone on the right, is a tree, with the lines added and removed beside each file and folder.
 
 ### Mission control is the pick (2026-12-17)
 
@@ -334,9 +335,9 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 
 - **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Pause.
 - **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Room settings, which has the crew in it; and a switcher for the other screens. Both settings pages list their sections at the left and show one at a time; a phone shows the list, then the section.
-- **Left column:** the crew, each agent with its run live in its box and its helpers under it, and the latest consults.
+- **Left column:** the crew, each agent with its run live in its box and its helpers under it, and the latest consults; the Needs you card, which goes above the crew while something waits; the goal's tasks along a stretch of time with the Queue under them; and what was noticed.
 - **Middle column:** the room.
-- **Right column:** the Needs you card, the goal's tasks along a stretch of time with the Queue under them, the files changed as a tree, and what was noticed.
+- **Right column:** the files changed, as a tree. It closes while there are none, and a narrower window has it under the room.
 
 ### Advanced tools
 

@@ -46,7 +46,8 @@ button { font: inherit; color: inherit; }
 /* What is under the rows on top scrolls, never the page itself, which on a Mac would take them along. */
 html { overflow: hidden; overscroll-behavior: none; }
 .app { zoom: var(--zoom, 1); height: calc(100dvh / var(--zoom, 1)); display: flex; flex-direction: column; }
-.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--left) 12px minmax(420px, 1fr) 12px var(--right); padding: 12px; }
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--left) minmax(420px, 1fr) var(--right); /* each side with the gap beside it */ padding: 12px; }
+.needs:not(.calm) { order: -1; } /* first in its column while something waits, however tall the crew is */
 .gutter { cursor: col-resize; touch-action: none; display: flex; justify-content: center; outline-offset: -4px; }
 .gutter::after { content: ""; width: 2px; border-radius: 1px; transition: background .12s; }
 .gutter:hover::after, .gutter:active::after { background: var(--line-strong); }
@@ -532,7 +533,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 
 @media (max-width: 1180px) { .costgrid { grid-template-columns: 1fr; } .stack > .goalcosts { flex: none; } }
 
-/* Narrower: what needs you goes first, full width; then the crew beside the room, and the rest under them. */
+/* Narrower: what needs you goes first, then the crew beside the room, and the rest under them. */
 @media (max-width: 1280px) {
   /* The columns scroll together here; the stream keeps a fixed height and scrolls inside. */
   .col { overflow: visible; }
@@ -540,7 +541,9 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
   .stream { flex: none; height: 60vh; }
   .cols { grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr); grid-auto-rows: max-content; gap: 12px; position: relative; overflow-y: auto; } /* what is placed in it scrolls along */
   .cols > .gutter, .cols > span { display: none; }
-  .col.right { display: contents; } .col.right > * { align-self: start; }
+  /* Files changed goes under the room; with Needs you on the right, its cards are placed one by one. */
+  .cols:not(:has(.right .needs)) { grid-template-rows: max-content minmax(max-content, 1fr); } .cols:not(:has(.right .needs)) > .col:first-child { grid-row: span 2; }
+  .col.right:has(.needs) { display: contents; } .col.right:has(.needs) > * { align-self: start; }
   .needs { grid-column: 1 / -1; order: -1; }
 }
 @media (max-width: 860px) {
