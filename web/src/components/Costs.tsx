@@ -15,11 +15,15 @@ const share = (rs: Run[]) => { const read = rs.reduce((n, r) => n + r.cacheRead,
 // An amount that fits over a day's bar.
 const short = (usd: number) => usd.toFixed(usd >= 100 ? 0 : usd >= 10 ? 1 : 2);
 
+// How long the model took to answer, on average. A coding run doesn't say, so
+// it is the time that went on no step, over the answers that led to them.
+const answers = (r: Run) => r.kind === RunKind.MODEL_CALL ? r.latency : r.kind === RunKind.CODING ? Math.max(0, r.end - r.start - r.steps.reduce((n, s) => n + s.ms, 0)) / (r.steps.length + 1) : 0;
+
 // What a group of runs comes to.
 function sum(rs: Run[]) {
   const over = rs.filter((r) => r.end);
   return {
-    n: over.length, cost: over.reduce((n, r) => n + r.cost, 0), p50: median(over.filter((r) => r.kind === RunKind.MODEL_CALL).map((r) => r.latency)),
+    n: over.length, cost: over.reduce((n, r) => n + r.cost, 0), p50: median(over.map(answers)),
     tokens: over.reduce((n, r) => n + r.tokensIn + r.cacheRead + r.tokensOut, 0), cache: share(over),
     refused: over.filter((r) => r.result === RunResult.REFUSED).length, failed: over.filter((r) => r.result === RunResult.FAILED).length,
   };
