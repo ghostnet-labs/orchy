@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createSignal, on } from "solid-js";
-import { archived, command, rooms } from "../lib/conn";
+import { archived, command, refreshRooms, rooms } from "../lib/conn";
 import { room } from "../lib/state";
 import { setView } from "../lib/view";
 import { Cell } from "./Sect";
@@ -12,6 +12,7 @@ export function PutAway() {
   const leave = () => setView(rooms().length ? "mission" : "new");
   async function archive() {
     const r = await command({ case: "archiveRoom", value: {} });
+    if (r.ok) await refreshRooms(); // where to go next depends on what is left
     setAsk("");
     setMsg(r.ok ? "" : r.message);
     if (r.ok) leave();
@@ -19,6 +20,7 @@ export function PutAway() {
   async function remove() {
     const name = room.name;
     const r = await command({ case: "deleteRoom", value: { name } });
+    if (r.ok) await refreshRooms();
     setAsk("");
     setMsg(r.ok ? "" : `${name} wasn't deleted: ${r.message}`);
     if (r.ok) leave();
@@ -60,6 +62,7 @@ export function Archived() {
   const [msg, setMsg] = createSignal("");
   const run = async (id: string, action: Parameters<typeof command>[0]) => {
     const r = await command(action, id);
+    if (r.ok) await refreshRooms(); // the row goes with the room, not before it
     setMsg(r.ok ? "" : r.message);
     if (r.ok) setDeleting("");
   };
