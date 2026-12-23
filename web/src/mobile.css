@@ -88,7 +88,7 @@
   .sheet > * { flex: none; } .sheet > header { display: flex; align-items: center; justify-content: space-between; } .sheet h2 { margin: 0; font-size: 18px; } .sheet > header .icbtn { margin-right: -12px; }
   .sheet .rows { background: var(--bg); }
   .setup { margin: 0; } .approve.small { min-height: 44px; }
-  .sheet .liverun { padding: 0; border: 0; } .sheet .term { height: 34vh; } .sheet .liverun .chip { flex: 1; }
+  .sheet .liverun { padding: 0; border: 0; } .sheet .term { height: 34vh; flex: none; } .sheet .liverun .chip { flex: 1; }
   .sheet .liverun > .pnl-head .lbl, .sheet .liverun .chip:disabled { display: none; }
   .sheet .term.over { height: auto; min-height: 0; max-height: 34vh; }
   .runhead { flex-direction: column; align-items: stretch; } .figures { justify-content: space-between; }
