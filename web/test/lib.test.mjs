@@ -20,7 +20,7 @@ registerHooks({
 });
 
 // As much of a browser as they touch. /api/rooms and commands wait to be answered.
-const asked = [], sent = [];
+const asked = [], sent = [], subscribed = [];
 let socket;
 const every = globalThis.setInterval;
 Object.assign(globalThis, {
@@ -36,7 +36,7 @@ Object.assign(globalThis, {
     static OPEN = 1;
     readyState = 1;
     constructor() { socket = this; }
-    send(bytes) { const f = fromBinary(ClientFrameSchema, bytes); if (f.frame.case === "command") sent.push({ id: f.requestId, room: f.frame.value.roomId, ...f.frame.value.action }); }
+    send(bytes) { const f = fromBinary(ClientFrameSchema, bytes); if (f.frame.case === "subscribe") subscribed.push([f.frame.value.roomId, Number(f.frame.value.afterSeq)]); if (f.frame.case === "command") sent.push({ id: f.requestId, room: f.frame.value.roomId, ...f.frame.value.action }); }
     close() {}
   },
 });
@@ -158,4 +158,103 @@ test("one more event doesn't copy the history", () => {
   try { state.applyEvents(events(1001, 1)); } finally { Array.prototype.concat = concat; }
   assert.deepEqual([state.newest(), copied], [1001n, 0]);
   state.resetRoom("");
+});
+
+// What orchyd has of each room, and answers a subscription with.
+const record = {};
+const frame = (name, value) => socket.onmessage({ data: toBinary(ServerFrameSchema, create(ServerFrameSchema, { frame: { case: name, value } })).slice().buffer });
+/** Adds events to a room's record, which is made anew if it has none. */
+const add = (roomId, ...bodies) => { for (const [name, value, runId = ""] of bodies) { const all = (record[roomId] ??= []); all.push({ seq: BigInt(all.length + 1), id: `${roomId}-${made++}`, roomId, at: { seconds: BigInt(all.length + 1), nanos: 0 }, actorId: "kai", runId, body: { case: name, value } }); } };
+let made = 0;
+const said = (text) => ["messagePosted", { text }];
+/** Answers the page's last subscription, and says what it asked for and how much it got. */
+const replay = () => {
+  const [roomId, after] = subscribed.at(-1), evs = (record[roomId] ?? []).slice(after);
+  for (const ev of evs) frame("event", ev);
+  frame("caughtUp", { roomId });
+  return [roomId, after, evs.length];
+};
+const visit = (id) => { conn.switchRoom(id); return replay(); };
+const texts = () => state.room.rows.map((r) => r.text).join();
+
+test("going back to a room gets only what is new", async () => {
+  conn.refreshRooms(); await list("a", "b", "c", "d", "e", "f", "g", "h");
+  add("e", said("one"), said("two"), said("three"));
+  add("f", said("other"));
+  assert.deepEqual(visit("e"), ["e", 0, 3]);
+  visit("f");
+  assert.equal(texts(), "other");
+  add("e", said("four"));
+  // The newest one it has comes again, to show that it is still the same room.
+  assert.deepEqual(visit("e"), ["e", 2, 2]);
+  assert.equal(texts(), "one,two,three,four");
+  assert.deepEqual([state.newest(), state.room.loaded, state.room.loadedSeq], [4n, true, 4]);
+  frame("event", (add("e", said("five")), record.e.at(-1)));
+  assert.equal(texts(), "one,two,three,four,five");
+  state.travel(2000);
+  assert.equal(texts(), "one,two", "the past from before is there to look back at");
+  visit("f");
+  assert.equal(state.looking(), 0);
+  visit("e");
+  assert.deepEqual([state.looking(), texts()], [0, "one,two,three,four,five"]);
+});
+
+test("a room that takes long to answer still has its past", async () => {
+  visit("f");
+  conn.switchRoom("e");
+  await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual([state.room.id, texts()], ["e", ""], "the other room was left on screen");
+  replay();
+  assert.equal(texts(), "one,two,three,four,five");
+});
+
+test("what was in flight from an earlier visit isn't taken for the answer", () => {
+  visit("f");
+  conn.switchRoom("e");
+  add("e", said("six"), said("seven"));
+  frame("event", record.e.at(-1));
+  replay();
+  assert.equal(texts(), "one,two,three,four,five,six,seven");
+});
+
+test("a room made again under its id shows nothing of the old one", () => {
+  for (const [what, again] of [["shorter", ["new"]], ["longer", Array.from({ length: 12 }, (_, i) => `new ${i}`)]]) {
+    visit("f");
+    delete record.e;
+    add("e", ...again.map(said));
+    visit("e");
+    assert.equal(texts(), "other", `${what}: something old is shown`); // the room it came from, until this one is here
+    assert.deepEqual(replay(), ["e", 0, again.length], what);
+    assert.equal(texts(), again.join(), what);
+  }
+});
+
+test("an orchyd put back to an older copy is believed, also for the room on screen", () => {
+  const late = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...a) => (ms === 500 ? (f(), 0) : late(f, ms, ...a)); // it reconnects at once
+  try { socket.onclose(); } finally { globalThis.setTimeout = late; }
+  record.e.splice(5);
+  socket.onopen();
+  replay();
+  assert.deepEqual(replay(), ["e", 0, 5]);
+  assert.equal(texts(), "new 0,new 1,new 2,new 3,new 4");
+});
+
+test("only the last few rooms are kept", () => {
+  for (const id of ["a", "b", "c", "d", "g", "h"]) { add(id, said(id), said(id)); visit(id); }
+  assert.deepEqual(visit("b"), ["b", 1, 1]);
+  assert.deepEqual(visit("e"), ["e", 0, 5]);
+});
+
+test("a run still going shows what it printed meanwhile, and a task its files once", () => {
+  add("e", ["taskCreated", { taskId: "T-1", contract: { files: ["a.go"] } }], ["taskFileApproved", { taskId: "T-1", path: "b.go" }], ["runStarted", { memberId: "kai" }, "r1"]);
+  const printed = (seq, text) => frame("output", { roomId: "e", runId: "r1", seq: BigInt(seq), stream: 1, data: new TextEncoder().encode(text) });
+  visit("f"); visit("e");
+  printed(1, "before\n");
+  for (let i = 0; i < 2; i++) {
+    visit("f"); visit("e");
+    printed(1, "before\n"); printed(2, "meanwhile\n"); // the tail orchyd sends
+    assert.deepEqual(state.room.runs.r1.out.map((l) => l.text), ["before", "meanwhile"]);
+    assert.deepEqual([...state.room.tasks["T-1"].files], ["a.go", "b.go"]);
+  }
 });

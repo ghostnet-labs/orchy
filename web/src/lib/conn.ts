@@ -12,7 +12,7 @@ import { setPicked } from "./derive";
 import { lookForNew } from "./fresh";
 import { stay } from "./lock";
 import { step } from "./steps";
-import { applyEvents, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
+import { applyEvents, applyOutput, forget, held, markLoaded, resetRoom, room } from "./state";
 
 type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
@@ -80,7 +80,7 @@ export async function connect() {
   open();
 }
 
-/** Shows another room: drops this one's subscription and replays that one. */
+/** Shows another room: drops this one's subscription and gets what is new in that one. */
 export function switchRoom(id: string) {
   if (id === roomId) return;
   const was = roomId;
@@ -99,21 +99,29 @@ export function switchRoom(id: string) {
 
 let slow: number | undefined;
 let arriving: Event[] | null = null; // a room's past, until all of it is here
+let before: Event[] = []; // the part of it that was here already
+let from = 1n; // the first event asked for
 const show = () => { setPicked(""); resetRoom(roomId); };
 
 function subscribe() {
   if (!roomId) return;
   clearTimeout(quiet);
   arriving = [];
-  send({ case: "subscribe", value: { roomId, afterSeq: room.id === roomId ? newest() : 0n, includeLiveOutput: true } });
+  before = held(roomId);
+  from = before.at(-1)?.seq ?? 1n;
+  // The newest event here is asked for again, to tell whether it is still the
+  // same room: one made again under its id, or an older copy, has another or none.
+  send({ case: "subscribe", value: { roomId, afterSeq: from - 1n, includeLiveOutput: true } });
 }
 
 function arrived() {
   clearTimeout(quiet);
-  const evs = arriving ?? [];
+  const evs = arriving ?? [], last = before.at(-1);
   arriving = null;
+  if (last && evs[0]?.id !== last.id) { forget(roomId); subscribe(); return; }
   batch(() => {
     if (room.id !== roomId) show();
+    applyEvents(before);
     applyEvents(evs);
     if (!room.loaded) markLoaded();
   });
@@ -140,6 +148,7 @@ function open() {
       case "event":
         if (f.frame.value.roomId !== roomId) return; // still in flight from the room just left
         if (!arriving) { applyEvents([f.frame.value]); break; }
+        if (f.frame.value.seq === from) arriving = []; // any before it were in flight from an earlier visit
         arriving.push(f.frame.value);
         // An orchyd from before it said so has sent it all once it stops for a moment.
         clearTimeout(quiet);
