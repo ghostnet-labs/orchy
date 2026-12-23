@@ -40,17 +40,18 @@ export function CrewProgress() {
           : task()?.behindMin ? { t: `+${task()!.behindMin}m`, c: "var(--amber)" }
           : st()?.eta && run() ? { t: clock(st()!.eta), c: "var(--fg-3)" }
           : { t: "—", c: "var(--faint)" };
+        const busy = () => !!run() || m.state === MemberState.WAITING_ON_YOU; // one line is enough for the rest
         const colour = () => (prog().over ? "var(--amber)" : hueOf(m));
         return (
-          <div class="crew-row" title={`${m.name} · ${roleName[m.role]} · ${modelName(m.model)}`}>
+          <div class="crew-row" classList={{ one: !busy(), idle: !busy() && m.state !== MemberState.THINKING }} title={`${m.name} · ${roleName[m.role]} · ${modelName(m.model)}`}>
             <span class={`tile ${m.state === MemberState.WORKING ? "breathe" : ""}`} style={{ background: hueOf(m) }}>{m.name[0]}</span>
             <div class="crew-top">
               <button class="crew-name opens" title={`${m.name}'s settings: model, effort, budget`} onClick={() => openCrew(m.id)}>{m.name} <span style={{ color: "var(--muted)", "font-weight": 400 }}>· {roleName[m.role]}</span></button>
               <span class="crew-task">{what()}</span>
             </div>
             <span class="m" style={{ "font-size": "12px", "text-align": "right", color: eta().c }}>{eta().t}</span>
-            <span class="bar crew-bar"><span class={run() ? "run" : "grow"} style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": colour() }} /></span>
-            <ContextBar id={m.id} />
+            <Show when={busy()}><span class="bar crew-bar"><span class={run() ? "run" : "grow"} style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": colour() }} /></span>
+            <ContextBar id={m.id} /></Show>
           </div>
         );
       }}</For>
