@@ -3,7 +3,7 @@ import "@fontsource-variable/geist-mono";
 import "./styles.css";
 import "./screens.css";
 import "./mobile.css";
-import { Match, Show, Switch } from "solid-js";
+import { Match, Show, Switch, createEffect } from "solid-js";
 import { render } from "solid-js/web";
 
 // As an app on an iPhone. Not every way of adding it says so, but Safari's own bars
@@ -63,6 +63,8 @@ function Page() {
 }
 
 function App() {
+  // On its icon, where it was put on a phone's Home Screen or a Dock.
+  createEffect(() => { const n = rooms().reduce((n, r) => n + r.needs, 0); if (online()) navigator.setAppBadge?.(n).catch(() => {}); });
   keepSeen();
   applyLook();
   keepFresh();

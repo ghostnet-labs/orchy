@@ -424,7 +424,11 @@ func (s *Server) Push(ctx context.Context, room, title, body string) error {
 	if err != nil || p.Host == "" {
 		return err
 	}
-	data, err := json.Marshal(map[string]string{"title": title, "body": body, "room": room})
+	st, err := s.state(ctx) // for the count on its icon
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(map[string]any{"title": title, "body": body, "room": room, "waiting": len(st.Waiting)})
 	if err != nil {
 		return err
 	}

@@ -12,6 +12,14 @@ struct Room: Decodable {
     let waiting: [Card]
 }
 
+/// The rooms in use with what waits in them, or nil if orchyd doesn't answer.
+func waiting(_ base: URL, _ done: @escaping ([Room]?) -> Void) {
+    URLSession.shared.dataTask(with: base.appending(path: "api/rooms")) { data, _, _ in
+        let got = data.flatMap { try? JSONDecoder().decode([Room].self, from: $0) }
+        DispatchQueue.main.async { done(got?.filter { !$0.archived }) }
+    }.resume()
+}
+
 final class Bar: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let base: URL
@@ -34,14 +42,11 @@ final class Bar: NSObject, NSMenuDelegate {
     }
 
     private func look() {
-        URLSession.shared.dataTask(with: base.appending(path: "api/rooms")) { data, _, _ in
-            let got = data.flatMap { try? JSONDecoder().decode([Room].self, from: $0) }
-            DispatchQueue.main.async {
-                self.answers = got != nil
-                self.rooms = (got ?? []).filter { !$0.archived }
-                self.draw()
-            }
-        }.resume()
+        waiting(base) {
+            self.answers = $0 != nil
+            self.rooms = $0 ?? []
+            self.draw()
+        }
     }
 
     private func draw() {

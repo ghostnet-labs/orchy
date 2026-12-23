@@ -40,6 +40,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     private var up = false // orchy's page is on screen
     private let born = built()
     private var tint: NSKeyValueObservation?
+    private var needs = 0 // the count on the Dock icon
     private var pressed: NSEvent? // the last click, which may turn out to drag the window
 
     /// `behind` for one that takes the place of a window the person isn't in.
@@ -76,6 +77,8 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
             self?.show(($0.object as? String).flatMap { $0.isEmpty ? nil : ownPage($0) })
         }
         load()
+        count()
+        Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.count() }
         if behind { frame.orderBack(nil) } else { show(nil) }
     }
 
@@ -95,6 +98,18 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     private func colour() {
         guard up, let colour = web.themeColor?.usingColorSpace(.sRGB) else { return }
         (frame.backgroundColor, frame.appearance) = (colour, NSAppearance(named: colour.brightnessComponent > 0.5 ? .aqua : .darkAqua))
+    }
+
+    /// How many decisions wait on you, on the Dock icon.
+    private func count() {
+        waiting(home) { [weak self] rooms in
+            guard let self, let rooms else { return }
+            let needs = rooms.reduce(0) { $0 + $1.waiting.count }
+            guard needs != self.needs else { return }
+            self.needs = needs
+            NSApp.dockTile.contentView = needs > 0 ? NSImageView(image: counted(needs)) : nil
+            NSApp.dockTile.display()
+        }
     }
 
     private func load() {
@@ -252,5 +267,20 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         add("View", [("Reload", #selector(reload), "r", .command), ("Open in Browser", #selector(browser), "", []), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
         add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", .command), ("Zoom", #selector(NSWindow.performZoom(_:)), "", []), ("Close", #selector(NSWindow.performClose(_:)), "w", .command)])
         return bar
+    }
+}
+
+/// The app's icon with a count on it. macOS draws its own only for an app that
+/// may show badges, which those who allowed notifications before weren't asked.
+private func counted(_ n: Int) -> NSImage {
+    NSImage(size: NSSize(width: 128, height: 128), flipped: false) { all in
+        NSApp.applicationIconImage.draw(in: all)
+        let text = NSAttributedString(string: "\(n)", attributes: [.font: NSFont.systemFont(ofSize: 28, weight: .medium), .foregroundColor: NSColor.white])
+        let size = text.size(), wide = max(44, size.width + 24)
+        let spot = NSRect(x: all.maxX - wide, y: all.maxY - 44, width: wide, height: 44)
+        NSColor.systemRed.setFill()
+        NSBezierPath(roundedRect: spot, xRadius: 22, yRadius: 22).fill()
+        text.draw(at: NSPoint(x: spot.midX - size.width / 2, y: spot.midY - size.height / 2))
+        return true
     }
 }

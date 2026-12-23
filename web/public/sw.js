@@ -6,6 +6,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (e) => {
   const x = e.data?.json() ?? {};
   e.waitUntil((async () => {
+    await self.navigator.setAppBadge?.(x.waiting ?? 0).catch(() => {});
     // One per room at a time, and each new one alerts again.
     await self.registration.showNotification(x.title ?? "orchy", { body: x.body, tag: x.room ?? "", renotify: !!x.room, icon: "/icon-192.png", data: { room: x.room } });
     for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) c.postMessage("notified");
