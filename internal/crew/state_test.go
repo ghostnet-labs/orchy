@@ -90,6 +90,9 @@ func eventful() []*pb.Event {
 	pull := func(st pb.PullRequestState) *pb.Event {
 		return &pb.Event{ActorId: daemon, TaskId: "T-1", Body: &pb.Event_PullRequestChanged{PullRequestChanged: &pb.PullRequestChanged{Url: "u", State: st, Log: "log"}}}
 	}
+	settings := func(setup ...string) *pb.Event {
+		return &pb.Event{ActorId: person, Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{HopLimit: 4, Setup: setup}}}}
+	}
 	return []*pb.Event{
 		{ActorId: person, Body: &pb.Event_RoomCreated{RoomCreated: &pb.RoomCreated{Name: "test", Repo: &pb.RepoBinding{Url: "/src", BaseBranch: "main"}, Settings: &pb.RoomSettings{HopLimit: 4}}}},
 		{ActorId: person, Body: &pb.Event_MemberJoined{MemberJoined: &pb.MemberJoined{MemberId: "morgan", Config: config("Morgan", pb.Role_ROLE_DIRECTOR)}}},
@@ -129,6 +132,9 @@ func eventful() []*pb.Event {
 		{ActorId: daemon, Body: &pb.Event_ApprovalReminded{ApprovalReminded: &pb.ApprovalReminded{ApprovalId: "A-1"}}},
 		{ActorId: person, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{ApprovalId: "A-1", Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}},
 		{ActorId: daemon, Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "A-1", Result: "opened it", Url: "u"}}},
+		{ActorId: "morgan", Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{ApprovalId: "A-2", Summary: "install it?", Setup: []string{"make tools"}}}},
+		{ActorId: person, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{ApprovalId: "A-2", Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}},
+		settings("make tools"), settings(),
 		pull(pb.PullRequestState_PULL_REQUEST_STATE_RETRYING), pull(pb.PullRequestState_PULL_REQUEST_STATE_FAILED), pull(pb.PullRequestState_PULL_REQUEST_STATE_MERGED),
 		{ActorId: daemon, TaskId: "T-1", Body: &pb.Event_PullRequestCommented{PullRequestCommented: &pb.PullRequestCommented{CommentId: "c1", Author: "pat"}}},
 		{ActorId: "kai", TaskId: "T-1", Body: &pb.Event_NoticeAdded{NoticeAdded: &pb.NoticeAdded{NoticeId: "N-1", What: "a typo"}}},
