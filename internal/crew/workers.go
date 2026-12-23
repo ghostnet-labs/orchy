@@ -57,7 +57,7 @@ func (c *Crew) checksAt() Hands {
 // newWork reports whether a reason to wake the Director is surely new work: a
 // plain message may only be a question, and that needs no machine.
 func newWork(why string) bool {
-	return strings.Contains(why, "tart it with start_goal") || strings.Contains(why, "tart it now with start_goal") || strings.Contains(why, sentAs(pb.MessageKind_MESSAGE_KIND_QUEUE))
+	return (strings.Contains(why, "start_goal") || strings.Contains(why, sentAs(pb.MessageKind_MESSAGE_KIND_QUEUE))) && !strings.Contains(why, sortIt)
 }
 
 // soon is the task the crew is about to start on, while it is still being

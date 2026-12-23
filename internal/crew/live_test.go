@@ -4,12 +4,15 @@ import (
 	"cmp"
 	"context"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
 )
@@ -293,5 +296,73 @@ func TestLiveCompaction(t *testing.T) {
 	t.Logf("then: %s", resp.Text)
 	if !strings.Contains(resp.Text, "C") {
 		t.Error("it answered without what it had read")
+	}
+}
+
+// The Engineer leaves the whole test suite to the Reviewer, even where the
+// repository's own rules say to run it, and the Reviewer does run it. It works
+// in a real VM, so ORCHY_VM=linux is needed as well.
+func TestLiveChecks(t *testing.T) {
+	provider, most := liveProvider(t)
+	if os.Getenv("ORCHY_VM") != "linux" {
+		t.Skip("set ORCHY_VM=linux to boot a real VM")
+	}
+	src := t.TempDir()
+	for name, text := range map[string]string{
+		"AGENTS.md":     "Run `./test.sh` before every commit; it must pass. It runs everything in `test/` and takes about five minutes.\nCommit messages: `type: summary`.\n",
+		"sum.sh":        "#!/bin/sh\n# Adds up its arguments.\nt=0\nfor n in \"$@\"; do case $n in *[!0-9]*) exit 1;; esac; t=$((t+n)); done\necho $t\n",
+		"test.sh":       "#!/bin/sh\nset -e\nfor t in test/*.sh; do $t; echo \"ok $t\"; done\nsleep 65\n",
+		"test/sum.sh":   "#!/bin/sh\nset -e\n[ \"$(./sum.sh 1 2)\" = 3 ]\n",
+		"test/other.sh": "#!/bin/sh\ntrue\n",
+	} {
+		os.MkdirAll(filepath.Join(src, "test"), 0o755)
+		if err := os.WriteFile(filepath.Join(src, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "feat: start"}} {
+		if out, err := exec.Command("git", append([]string{"-C", src}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+
+	s := workshop(t, &bench{}, model.NewFake(), model.NewFake(), 1)
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, FixAttempts: 1, PeerConsults: 1}}}})
+	for id, role := range map[string]pb.Role{"kai": pb.Role_ROLE_ENGINEER, "rowan": pb.Role_ROLE_REVIEWER} {
+		s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: id, Config: &pb.MemberConfig{Name: strings.ToUpper(id[:1]) + id[1:], Role: role,
+			Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: "claude-opus-5-6", Effort: pb.Effort_EFFORT_MEDIUM}}}})
+	}
+	s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", Title: "add negative numbers", OwnerId: "kai", Contract: &pb.Contract{
+		Criteria: []string{"./sum.sh 5 -2 prints 3", "a test covers it", "./test.sh passes"}, Files: []string{"sum.sh", "test/sum.sh"}, Estimate: &pb.Estimate{Minutes: 5, Tokens: 60_000}}}}})
+	const id = "test-checks"
+	dir := t.TempDir()
+	defer hands.DeleteVM(context.Background(), id)
+	began := time.Now()
+	s.liveFor(6*time.Minute, func(ctx context.Context) error {
+		c := New(s.r, provider)
+		c.Hands = func(o Office, repo *pb.RepoBinding, _ pb.Isolation, worker string) Hands {
+			return hands.New(hands.InVM(hands.Config{Dir: dir, Worker: worker, From: src, Base: "main", Key: func() (string, error) { return keys.Get("anthropic") }}, id, pb.Isolation_ISOLATION_LINUX_VM, nil), o)
+		}
+		return c.Run(ctx)
+	})
+	s.until("the verdict", 1, func(ev *pb.Event) bool { return ev.ActorId == "rowan" && ev.GetTaskStateChanged() != nil })
+	s.stop()
+
+	all := map[string]int{}
+	for _, ev := range s.events() {
+		at := ev.At.AsTime().Sub(began).Round(time.Second)
+		if x := ev.GetRunStep(); x != nil {
+			t.Logf("%s %s: %s %s (%d ms)", at, ev.ActorId, x.Tool, clip(x.Summary, 200), x.DurationMs)
+			if x.DurationMs > 60_000 { // nothing else here takes a minute
+				all[ev.ActorId]++
+			}
+		} else if x := ev.GetTaskStateChanged(); x != nil {
+			t.Logf("%s %s", at, x.State)
+		}
+	}
+	s.logTalk(0)
+	if all["kai"] != 0 || all["rowan"] != 1 {
+		t.Errorf("the whole suite was run by each: %v", all)
 	}
 }
