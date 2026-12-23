@@ -72,6 +72,7 @@ type folded struct {
 	costs []cost
 	by    map[string]pb.Provider // runs, and what those still going have cost
 	sofar map[string]int64
+	going []string // runs that haven't ended, in the order they started
 }
 
 type tally struct {
@@ -121,6 +122,16 @@ func (f *folded) spent(since time.Time) map[pb.Provider]int64 {
 	return out
 }
 
+// Going is the runs that haven't ended, in the order they started.
+func (r *Room) Going(ctx context.Context) ([]string, error) {
+	r.folded.mu.Lock()
+	defer r.folded.mu.Unlock()
+	if err := r.fold(ctx); err != nil {
+		return nil, err
+	}
+	return slices.Clone(r.folded.going), nil
+}
+
 // Summarize is the room's Summary as of now.
 func (r *Room) Summarize(ctx context.Context) (Summary, error) {
 	r.folded.mu.Lock()
@@ -135,15 +146,19 @@ func (f *folded) apply(ev *pb.Event) {
 	s, at := &f.s, ev.At.AsTime()
 	s.Queue.Apply(ev)
 	did := func() { s.Active = at }
+	ended := func() { f.going = slices.DeleteFunc(f.going, func(id string) bool { return id == ev.RunId }) }
 	switch b := ev.Body.(type) {
 	case *pb.Event_RunStarted:
 		f.by[ev.RunId] = b.RunStarted.Provider
+		f.going = append(f.going, ev.RunId)
 	case *pb.Event_RunCostRecorded:
 		f.sofar[ev.RunId] = b.RunCostRecorded.GetCost().GetMicros()
 	case *pb.Event_RunFinished:
+		ended()
 		f.costs = append(f.costs, cost{at, f.by[ev.RunId], b.RunFinished.GetCost().GetMicros()})
 		delete(f.sofar, ev.RunId)
 	case *pb.Event_RunInterrupted:
+		ended()
 		// Cut off by orchyd stopping, so it never finishes.
 		if micros, ok := f.sofar[ev.RunId]; ok && ev.ActorId == "orchyd" {
 			f.costs = append(f.costs, cost{at, f.by[ev.RunId], micros})

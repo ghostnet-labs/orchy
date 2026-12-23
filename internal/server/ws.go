@@ -126,6 +126,13 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 	if err != nil {
 		return err
 	}
+	// Asked before the past is read, which has whatever starts or ends meanwhile.
+	var going []string
+	if sub.IncludeLiveOutput {
+		if going, err = r.Going(ctx); err != nil {
+			return err
+		}
+	}
 	past, live, err := r.Subscribe(ctx, sub.AfterSeq, sub.IncludeLiveOutput)
 	if err != nil {
 		return err
@@ -149,7 +156,7 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 			return
 		}
 		if sub.IncludeLiveOutput {
-			c.sendRecentOutput(sctx, r, past)
+			c.sendRecentOutput(sctx, r, going, past)
 		}
 		for {
 			select {
@@ -170,10 +177,13 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 }
 
 // sendRecentOutput sends the tail of each run still going, so a client that
-// joins mid-run sees its recent output.
-func (c *conn) sendRecentOutput(ctx context.Context, r *room.Room, past []*pb.Event) {
-	running := map[string]bool{}
-	var order []string
+// joins mid-run sees its recent output. Those are the runs that were going, some
+// perhaps from before the past it asked for, as that past leaves them.
+func (c *conn) sendRecentOutput(ctx context.Context, r *room.Room, going []string, past []*pb.Event) {
+	running, order := map[string]bool{}, going
+	for _, id := range going {
+		running[id] = true
+	}
 	for _, ev := range past {
 		switch ev.Body.(type) {
 		case *pb.Event_RunStarted:

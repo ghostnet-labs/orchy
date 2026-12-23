@@ -114,6 +114,69 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 	}
 }
 
+// A page that comes back to a room, or reconnects, asks only for what is new.
+func TestARunStartedBeforeWhatIsAskedForSendsItsOutput(t *testing.T) {
+	s, url := start(t)
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	started := func() *pb.Event {
+		return &pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{MemberId: "kai"}}}
+	}
+	finished := func() *pb.Event { return &pb.Event{Body: &pb.Event_RunFinished{RunFinished: &pb.RunFinished{}}} }
+	add := func(run string, ev *pb.Event) int64 {
+		t.Helper()
+		ev.ActorId, ev.RunId = "kai", run
+		if ev, err = r.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+		return ev.Seq
+	}
+	printed := func(run, text string) {
+		t.Helper()
+		if err := r.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, run := range []string{"over", "stopped", "going", "ends"} {
+		add(run, started())
+		printed(run, run+" before\n")
+	}
+	add("over", finished())
+	seen := add("stopped", &pb.Event{Body: &pb.Event_RunInterrupted{RunInterrupted: &pb.RunInterrupted{}}})
+	printed("going", "going meanwhile\n")
+	add("ends", finished())
+	add("new", started())
+	printed("new", "new\n")
+
+	for after, want := range map[int64]string{
+		seen:     "caught up, going before, going meanwhile, new",
+		seen + 2: "caught up, going before, going meanwhile, new", // nothing is new
+		0:        "caught up, going before, going meanwhile, new",
+	} {
+		c := dial(t, url)
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "demo", AfterSeq: after, IncludeLiveOutput: true}}})
+		var got []string
+		for len(got) < 4 {
+			switch f := c.next().Frame.(type) {
+			case *pb.ServerFrame_Event:
+				if f.Event.Seq <= after {
+					t.Errorf("after %d: event %d came again", after, f.Event.Seq)
+				}
+			case *pb.ServerFrame_CaughtUp:
+				got = append(got, "caught up")
+			case *pb.ServerFrame_Output:
+				got = append(got, strings.TrimSpace(string(f.Output.Data)))
+			}
+		}
+		if got := strings.Join(got, ", "); got != want {
+			t.Errorf("after %d: got %s, want %s", after, got, want)
+		}
+	}
+}
+
 // counted counts what a client reads from its connection.
 type counted struct {
 	net.Conn
