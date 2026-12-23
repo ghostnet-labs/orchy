@@ -63,6 +63,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] in self?.pressed = $0; return $0 }
         web.setValue(false, forKey: "drawsBackground") // no white flash before the page
+        web.configuration.preferences.inactiveSchedulingPolicy = .throttle // behind other windows it would be stopped, and miss updates
         (frame.backgroundColor, frame.appearance) = (NSColor(srgbRed: 0.04, green: 0.043, blue: 0.051, alpha: 1), NSAppearance(named: .darkAqua))
         // The title bar takes the colour of the page, whatever its theme.
         tint = web.observe(\.themeColor) { [weak self] _, _ in self?.colour() }
