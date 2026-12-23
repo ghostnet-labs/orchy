@@ -137,7 +137,7 @@ export function applyEvents(evs: Event[]) {
   const from = newest(); // replays after a reconnect may overlap
   const fresh = evs.filter((ev) => ev.seq > from);
   if (!fresh.length) return;
-  history = history.concat(fresh);
+  for (const ev of fresh) history.push(ev); // not all in one call, which has a limit, nor as a copy, which grows with the room
   if (!past()) setRoom(produce((r) => { for (const ev of fresh) fold(r, ev); }));
 }
 
