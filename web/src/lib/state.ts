@@ -104,7 +104,28 @@ export function travel(to: number) {
   });
 }
 
-export const resetRoom = (id: string) => { history = []; outputs = []; setPast(0); setRoom(empty(id)); };
+// The last few rooms shown, the latest last, so that going back to one gets only
+// what is new. What runs printed isn't kept, as it would lack what came meanwhile:
+// orchyd sends it for those still going, and the page asks for it for the others.
+const KEEP = 5;
+const visited = new Map<string, Event[]>();
+/** What there is of a room's past, on screen or from when it last was. */
+export const held = (id: string) => (id === room.id && history.length ? history : visited.get(id) ?? []);
+/** Drops what there is of a room's past, as it isn't that room's any more. */
+export function forget(id: string) {
+  visited.delete(id);
+  if (id === room.id) resetRoom(id);
+}
+
+/** Clears the screen for a room, and keeps the past of the one that was on it. */
+export function resetRoom(id: string) {
+  if (id !== room.id && history.length) {
+    visited.delete(room.id);
+    visited.set(room.id, history);
+    if (visited.size > KEEP) visited.delete(visited.keys().next().value!);
+  }
+  history = []; outputs = []; setPast(0); setRoom(empty(id));
+}
 
 const num = (b: bigint | undefined) => Number(b ?? 0n);
 const usd = (m?: { micros: bigint }) => num(m?.micros) / 1e6;
@@ -294,14 +315,14 @@ function fold(r: Room, ev: Event) {
         const est = b.value.contract?.estimate;
         r.tasks[b.value.taskId] = {
           id: b.value.taskId, title: b.value.title, owner: b.value.ownerId, goal: b.value.goalId, state: TaskState.TODO,
-          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: b.value.contract?.files ?? [], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [], deps: [...b.value.dependsOn], changed: [],
+          estMin: est?.minutes ?? 0, estTokens: num(est?.tokens), files: [...(b.value.contract?.files ?? [])], criteria: b.value.contract?.criteria ?? [], behindMin: 0, createdAt: at, moves: [], deps: [...b.value.dependsOn], changed: [],
         };
         r.taskOrder.push(b.value.taskId);
         break;
       }
       case "taskContractSet": {
         const t = r.tasks[b.value.taskId], c = b.value.contract;
-        if (t) Object.assign(t, { estMin: c?.estimate?.minutes ?? 0, estTokens: num(c?.estimate?.tokens), files: c?.files ?? [], criteria: c?.criteria ?? [] });
+        if (t) Object.assign(t, { estMin: c?.estimate?.minutes ?? 0, estTokens: num(c?.estimate?.tokens), files: [...(c?.files ?? [])], criteria: c?.criteria ?? [] });
         break;
       }
       case "taskFileApproved": { const t = r.tasks[b.value.taskId]; if (t) t.files.push(b.value.path); break; }
