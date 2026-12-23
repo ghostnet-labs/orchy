@@ -78,7 +78,7 @@ export function Changes() {
   const show = (path: string) => setOpen({ task: goalTasks().filter((t) => t.changed.some((f) => placeOf(f.path) === path)).at(-1)!.id });
   return (
     <Show when={all().length}>
-      <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Files changed">
+      <section class="pnl filescard" style={{ padding: "12px 14px" }} aria-label="Files changed">
         <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Files changed {all().length}</span><Counts added={sum(all())[0]} removed={sum(all())[1]} /></div>
         <Show when={small()} fallback={<Tree of={all()} open={show} />}><Files of={all()} most={8} open={show} /></Show>
       </section>

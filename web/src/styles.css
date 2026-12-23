@@ -119,7 +119,10 @@ html { overflow: hidden; overscroll-behavior: none; }
 .recbar select { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 5px; color: var(--fg-3); font-size: 12px; padding: 1px 3px; }
 
 /* The files changed, under their folders */
-.tree { max-height: 340px; overflow-y: auto; } .tree .cfile { padding-left: calc(var(--depth) * 13px); } .tree .file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tree .cfile:hover .file { text-decoration: underline; text-underline-offset: 3px; }
+/* It takes the height that is left in its column, all of it when it is last, and scrolls only past that. */
+.filescard { display: flex; flex-direction: column; } .filescard .tree { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+@media (min-width: 1281px) { .col > .filescard { min-height: 160px; } .col > .filescard:last-child { flex-grow: 1; } }
+.tree .cfile { padding-left: calc(var(--depth) * 13px); } .tree .file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tree .cfile:hover .file { text-decoration: underline; text-underline-offset: 3px; }
 .tree .folder { color: var(--muted); } .tree .folder .file::before { content: "▾ "; } .tree .folder[aria-expanded="false"] .file::before { content: "▸ "; } .tree .folder .counts { opacity: .7; }
 
 /* Task board */

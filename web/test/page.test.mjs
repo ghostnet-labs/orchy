@@ -201,6 +201,17 @@ test("Mission control has each run under its agent, and helpers under their lead
   await until("where something was noticed, in full", () => p.run(() => { const w = document.querySelector(".qtext .where"); return !!w && w.scrollHeight <= w.clientHeight; }));
   assert.deepEqual(await p.run(() => [...document.querySelectorAll(".col")].map((c) => [...c.children].map((x) => x.getAttribute("aria-label")).join())), ["Crew,Needs you,Tasks and Queue,Noticed", "Room", "Files changed"]);
   await until("what waits on you, above the crew", () => p.run(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top; return top(".needs:not(.calm)") < top(".crewcard"); }));
+  // Files changed ends where the room does, and scrolls only when its files don't fit in that.
+  const files = () => p.run(() => {
+    const [card, room, tree] = [".filescard", ".roomp", ".tree"].map((s) => document.querySelector(s));
+    return { ends: Math.abs(card.getBoundingClientRect().bottom - room.getBoundingClientRect().bottom) < 2, scrolls: tree.scrollHeight > tree.clientHeight + 1 };
+  });
+  assert.deepEqual(await files(), { ends: true, scrolls: false });
+  const grow = (n) => p.run((n) => { const t = document.querySelector(".tree"), row = t.firstElementChild; for (let i = 0; i < n; i++) t.append(row.cloneNode(true)); }, n);
+  await grow(18); // more than the 340 px it used to stop at
+  assert.deepEqual(await files(), { ends: true, scrolls: false });
+  await grow(80);
+  assert.deepEqual(await files(), { ends: true, scrolls: true });
   // Cards arranged before these places go to them.
   await p.run(() => { localStorage.setItem("orchy-look", JSON.stringify({ size: 110, widths: [340, 440], columns: [["crew", "tasks", "changes", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]] })); location.reload(); });
   await until("the tasks on the left", () => p.run(() => document.documentElement.style.getPropertyValue("--zoom") === "1.1" && !!document.querySelector(".col:first-child .taskscard")));
