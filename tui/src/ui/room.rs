@@ -747,14 +747,12 @@ fn trace(l: &mut Vec<Line<'static>>, r: &Room, run: &Run, app: &App, w: usize, k
         return;
     }
     let est = r.tasks.get(&run.task).map_or(0, |t| t.est_min as i64 * 60_000);
-    let span = (est.max(end - run.start) as f64 * 1.15).max(60_000.0);
-    let x = |ms: i64| ((ms as f64 / span * lane as f64) as usize).min(lane - 1);
+    // From its start on the left to now, or its end, on the right, for every run.
+    let span = (end - run.start).max(1);
+    let x = |ms: i64| ((ms as f64 / span as f64 * lane as f64) as usize).min(lane - 1);
     let marks = |cells: &mut Vec<(char, u32)>| {
-        if est > 0 {
+        if est > 0 && est < span {
             cells[x(est)] = ('┆', AMBER);
-        }
-        if run.end == 0 {
-            cells[x(end - run.start)] = ('│', LIME);
         }
     };
     let mut row = |icon: (&'static str, u32), text: &str, from: i64, ms: i64, live: bool| {

@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { Gate, OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command, output } from "../lib/conn";
@@ -102,9 +102,8 @@ export function RunBody(p: { r: Run }) {
   // How long since the last step ended: a test suite can print nothing for minutes.
   const onStep = () => { const last = p.r.steps.at(-1); return now() - Math.max(p.r.start, last ? last.at + last.ms : 0); };
   const est = () => (room.tasks[p.r.task]?.estMin ?? 0) * 60_000;
-  // Scale: while it runs, the larger of the estimate and the elapsed time, plus
-  // headroom; then just the time it took, or a quick run would be all at one end.
-  const span = createMemo(() => (running(p.r) ? Math.max(est(), elapsed()) * 1.15 : elapsed()) || 60_000);
+  // From its start on the left to now, or its end, on the right, for every run.
+  const span = () => elapsed() || 60_000;
   // A run that ended before the page opened hasn't sent its output.
   createEffect(on(() => (p.r.end && !p.r.out.length && !looking() ? p.r.id : ""), (id) => { if (id) output(id).then((all) => all.forEach(applyOutput)); }));
   // Asked twice, as what it was in the middle of is lost.
@@ -118,9 +117,6 @@ export function RunBody(p: { r: Run }) {
       <div class="trace">
         <Show when={est() && est() < span()}>
           <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${est() / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${est() / 60_000} min`} />
-        </Show>
-        <Show when={running(p.r)}>
-          <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "var(--lime)", "box-shadow": "0 0 8px var(--lime)", "z-index": 1 }} />
         </Show>
         <Show when={steps().length < p.r.steps.length}><button class="linkbtn" onClick={() => setOpen({ run: p.r.id })}>See all {p.r.steps.length} steps</button></Show>
         <For each={steps()}>{(s) => {
