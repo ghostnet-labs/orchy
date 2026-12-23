@@ -20,7 +20,7 @@ export type Member = {
 export type Settings = {
   dailyCap: number; heartbeatMinutes: number; activeGoalLimit: number; hopLimit: number; fixAttempts: number;
   peerConsults: number; consultTokens: number; taskBudgetFactor: number; needsYouReminderMinutes: number;
-  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number; helpers: number; sites: string[];
+  summaryAfterMessages: number; summaryAfterTokens: number; registries: string[]; digestHour: number; helpers: number; sites: string[]; setup: string[];
 };
 export type Changed = { path: string; added: number; removed: number }; // what a branch does to one file
 export type Task = {
@@ -117,7 +117,7 @@ function setSettings(r: Room, s: RoomSettings) {
     dailyCap: usd(s.dailyCap), heartbeatMinutes: s.heartbeatMinutes, activeGoalLimit: s.activeGoalLimit, hopLimit: s.hopLimit,
     fixAttempts: s.fixAttempts, peerConsults: s.peerConsults, consultTokens: num(s.consultTokens), taskBudgetFactor: s.taskBudgetFactor,
     needsYouReminderMinutes: s.needsYouReminderMinutes, summaryAfterMessages: s.summaryAfterMessages, summaryAfterTokens: num(s.summaryAfterTokens),
-    registries: [...s.registries], digestHour: s.digestHour, helpers: s.helpers, sites: [...s.sites],
+    registries: [...s.registries], digestHour: s.digestHour, helpers: s.helpers, sites: [...s.sites], setup: [...s.setup],
   };
 }
 

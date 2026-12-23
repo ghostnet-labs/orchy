@@ -130,6 +130,26 @@ func Reset(ctx context.Context, name string) error {
 	return err
 }
 
+// Rename gives a VM that isn't running another name.
+func Rename(ctx context.Context, from, to string) error {
+	_, err := tart(ctx, "rename", from, to)
+	return err
+}
+
+// Stamp tells one build of an image from the next, by when its disk was written.
+func Stamp(name string) string {
+	home := os.Getenv("TART_HOME")
+	if home == "" {
+		h, _ := os.UserHomeDir()
+		home = filepath.Join(h, ".tart")
+	}
+	f, err := os.Stat(filepath.Join(home, "vms", name, "disk.img"))
+	if err != nil {
+		return ""
+	}
+	return f.ModTime().UTC().Format(time.RFC3339)
+}
+
 // Start boots the VM called name, cloning it from golden if there is none yet.
 // It returns once the VM is booting; nothing in it has answered yet.
 func Start(ctx context.Context, name, golden string, logs io.Writer) (v *VM, err error) {

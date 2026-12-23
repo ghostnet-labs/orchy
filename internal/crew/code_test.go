@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/model"
@@ -431,5 +433,38 @@ func TestMachinesStartWhileWorkIsStillBeingPlanned(t *testing.T) {
 	// A question starts none, and what the next goal is given clean isn't wiped again.
 	if want := []string{"checks after 1 runs, 1 resets", "T-2 after 1 runs, 2 resets"}; !slices.Equal(slices.Compact(b.warmed), want) || b.resets != 2 {
 		t.Errorf("started early: %q, %d resets", b.warmed, b.resets)
+	}
+}
+
+func TestWhatThePersonAddsToTheSetupIsInTheNextVMs(t *testing.T) {
+	want := "sudo apt-get install -y ffmpeg"
+	ask := model.Calls("1", "request_setup", map[string]any{"setup": []string{want, " "}, "why": "The tests make a video."})
+	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(context.Context, *bench, hands.Job) (hands.Event, error) {
+			return hands.Event{}, errors.New("there is no ffmpeg")
+		}, handsIn}}
+	s := workshop(t, b, model.NewFake(ask, quiet,
+		model.Calls("2", "set_task_state", map[string]any{"task": "T-1", "state": "todo", "reason": "It is there now."}), quiet, quiet, quiet), nil, 5, "kai: film it")
+	ev := s.until("the card", 1, func(ev *pb.Event) bool { return len(ev.GetApprovalRequested().GetSetup()) > 0 })
+	if x := ev.GetApprovalRequested(); !slices.Equal(x.Setup, []string{want}) || x.Evidence[0] != want {
+		t.Errorf("the card: %v", x)
+	}
+	s.answer(ev, pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE, 0)
+	s.until("T-1 handed in", 1, became("T-1", pb.TaskState_TASK_STATE_REVIEW))
+	st := fold(s.events())
+	if !slices.Equal(st.settings.GetSetup(), []string{want}) || st.settings.GetDailyCap().GetMicros() == 0 || b.resets != 2 {
+		t.Errorf("settings %v, %d resets", st.settings, b.resets)
+	}
+
+	// Taken off again, it stays off, though its card was approved.
+	set := proto.CloneOf(st.settings)
+	set.Setup = nil
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: set}}})
+	s.stop()
+	s.start()
+	time.Sleep(50 * time.Millisecond)
+	if got := fold(s.events()).settings.GetSetup(); len(got) != 0 {
+		t.Errorf("after a restart the setup has %q again", got)
 	}
 }

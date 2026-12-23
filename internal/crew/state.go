@@ -233,6 +233,7 @@ type approval struct {
 	task            string
 	pr              *pb.PullRequest // what it asks to open, if it does
 	press           *pb.Press       // what it asks to press in the browser, if it does
+	setup           []string        // what it asks to add to the room's setup, if anything
 	done            bool            // orchyd carried out the answer, or tried to
 	ahead           bool            // the person had approved it already
 }
@@ -430,6 +431,14 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_RepoMoved:
 		s.repo, s.branch = b.RepoMoved.Url, cmp.Or(b.RepoMoved.BaseBranch, s.branch)
 	case *pb.Event_RoomSettingsChanged:
+		if was := s.settings.GetSetup(); !slices.Equal(was, b.RoomSettingsChanged.GetSettings().GetSetup()) {
+			s.vmGoal = "" // the next task to start gets VMs that have it
+		}
+		for _, a := range s.approvals { // what an answer adds is added once: they may take it off again
+			if !a.open && (len(a.setup) > 0 || askedFor(a.id) != nil) {
+				a.done = true
+			}
+		}
 		s.settings = b.RoomSettingsChanged.GetSettings()
 	case *pb.Event_RoomPrioritySet:
 		s.priority = b.RoomPrioritySet.Priority
@@ -624,7 +633,7 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_ApprovalRequested:
 		x := b.ApprovalRequested
 		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
-			open: true, at: at, task: ev.TaskId, pr: x.PullRequest, press: x.Press, ahead: x.InAdvance})
+			open: true, at: at, task: ev.TaskId, pr: x.PullRequest, press: x.Press, setup: x.Setup, ahead: x.InAdvance})
 		say(false, " asked the person to decide: %s", x.Summary)
 	case *pb.Event_ApprovalAnswered:
 		x := b.ApprovalAnswered

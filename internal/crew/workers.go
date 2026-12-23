@@ -127,8 +127,9 @@ func (c *Crew) warm(ctx context.Context) {
 	})
 }
 
-// discard deletes the machines of tasks that are done, once nobody is on them:
-// each takes several GB. After a restart it looks again at every task done.
+// discard deletes the machines helpers had for tasks that are done, once nobody
+// is on them: each takes several GB. After a restart it looks again at every
+// task done.
 func (c *Crew) discard(ctx context.Context) {
 	if c.hands == nil {
 		return
@@ -144,7 +145,7 @@ func (c *Crew) discard(ctx context.Context) {
 		return
 	}
 	c.errands.Go(func() {
-		if err := c.hands.Discard(ctx, tasks...); err != nil {
+		if err := c.hands.Discard(ctx, tasks...); err != nil && ctx.Err() == nil {
 			c.oops(err)
 		}
 	})

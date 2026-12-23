@@ -187,6 +187,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 				return hands.New(hands.InVM(hands.Config{
 					Dir: filepath.Join(dataDir, "work", r.ID), Worker: worker, From: repo.Url, Base: repo.BaseBranch,
 					Key: func() (string, error) { return keys.Get("anthropic") }, Registries: c.Registries,
+					Setup: c.Setup, Say: func(text string) { c.Say(ctx, text) },
 				}, r.ID, kind, func() {
 					c.Say(ctx, "Waiting for a VM: as many are running as this Mac has room for.")
 				}), office)

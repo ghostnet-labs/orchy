@@ -178,7 +178,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 	}
 	files, attached := c.forVM(ctx, s)
 	job := hands.Job{Files: files, Run: run, Task: t.id, Branch: t.branch(), Start: s.start(t), Model: me.cfg.Model, Effort: me.cfg.Effort,
-		Role: named(role+"\n\n"+inTheVM(s.settings.GetRegistries())) + callThem() + personal(me.cfg), Prompt: assignment(s, me, t, why) + attached, Author: me.cfg.Name, Back: t.back, CompactAt: compactAt(me)}
+		Role: named(role+"\n\n"+inTheVM(s.settings.GetRegistries(), c.alone())) + callThem() + personal(me.cfg), Prompt: assignment(s, me, t, why) + attached, Author: me.cfg.Name, Back: t.back, CompactAt: compactAt(me)}
 
 	out := func(stream pb.OutputStream, text string) {
 		c.room.AppendOutput(life, run, stream, []byte(strings.TrimRight(text, "\n")+"\n"))
@@ -267,18 +267,22 @@ func plural(n int, what string) string {
 }
 
 // inTheVM is what the Engineer needs to know about the machine it works on.
-func inTheVM(registries []string) string {
+func inTheVM(registries []string, mac bool) string {
 	reach := "The VM has no internet and no package registries, only the tools already installed."
 	if len(registries) > 0 {
 		reach = "The VM has no internet but these package registries, through a proxy that is set up already: " + strings.Join(registries, ", ") + ". Add a dependency only if the task needs it, and say so when you hand in."
 	}
-	return strings.Replace(theVM, "{reach}", reach, 1)
+	missing := "If the task needs something that isn't here, say exactly what, and stop."
+	if !mac {
+		missing = "What the repository's lock files name is downloaded already, so installing it is quick. If the task needs a tool that isn't here, install it from those registries if you can, and give the command when you hand in, so that it can join the room's setup. If you can't, say exactly what it needs, and stop."
+	}
+	return strings.NewReplacer("{reach}", reach, "{missing}", missing).Replace(theVM)
 }
 
 const theVM = `# Where you are working
 
-- You are in a VM made for this room, in the task's own checkout, on its branch. The machine is yours: run what you need.
-- {reach} If the task needs something that isn't here, say exactly what, and stop.
+- You are in a VM made for this room, in the task's own checkout, on its branch. The machine is yours: run what you need. What you install stays until the goal is over, and other tasks' checkouts may be beside yours: leave those alone.
+- {reach} {missing}
 - You can't push, and there is nothing to push to. orchyd collects your commits when you call finish_task, and only commits count: leave nothing uncommitted.
 - Your plain text goes to the live output, which the person may be watching; nobody is asked to reply to it. To tell the room something, use post_status, but not just before finish_task: that says it. To ask a peer, use ask_peer; their answer arrives as a message while you work.
 - When the criteria pass, commit and call finish_task. Then stop.`
@@ -351,6 +355,16 @@ func (c *Crew) Registries() []string {
 		return nil
 	}
 	return s.settings.GetRegistries()
+}
+
+// Setup is what the person has the room's VMs set up with, besides what the
+// repository's lock files name.
+func (c *Crew) Setup() []string {
+	s, err := c.state(context.Background())
+	if err != nil {
+		return nil
+	}
+	return s.settings.GetSetup()
 }
 
 // ---- What a coding run asks for ----

@@ -39,10 +39,10 @@ function OtherRepo() {
 const defaults: Settings = {
   dailyCap: 20, heartbeatMinutes: 15, activeGoalLimit: 1, hopLimit: 8, fixAttempts: 3, peerConsults: 2,
   consultTokens: 50_000, taskBudgetFactor: 1.5, needsYouReminderMinutes: 30, summaryAfterMessages: 30, summaryAfterTokens: 20_000,
-  registries: [], digestHour: 0, helpers: 2, sites: [],
+  registries: [], digestHour: 0, helpers: 2, sites: [], setup: [],
 };
 
-type Field = { key: Exclude<keyof Settings, "registries" | "sites">; label: string; unit: string; step: number; min: number; max: number; help: string; choices?: [number, string][] };
+type Field = { key: Exclude<keyof Settings, "registries" | "sites" | "setup">; label: string; unit: string; step: number; min: number; max: number; help: string; choices?: [number, string][] };
 const hours: [number, string][] = [[0, "Off"], ...Array.from({ length: 24 }, (_, i): [number, string] => [i + 1, i === 23 ? "Midnight" : `${String(i + 1).padStart(2, "0")}:00`])];
 const groups: { title: string; about: string; says: (s: Settings) => string; fields: Field[] }[] = [
   { title: "Money", about: "What it may spend before it stops.", says: (s) => `$${s.dailyCap} a day`, fields: [
@@ -116,7 +116,7 @@ export default function RoomSettings() {
       hopLimit: f.hopLimit, fixAttempts: f.fixAttempts, peerConsults: f.peerConsults, consultTokens: BigInt(f.consultTokens),
       taskBudgetFactor: f.taskBudgetFactor, needsYouReminderMinutes: f.needsYouReminderMinutes,
       summaryAfterMessages: f.summaryAfterMessages, summaryAfterTokens: BigInt(f.summaryAfterTokens),
-      registries: f.registries, digestHour: f.digestHour, helpers: f.helpers, sites: f.sites,
+      registries: f.registries, digestHour: f.digestHour, helpers: f.helpers, sites: f.sites, setup: f.setup.map((c) => c.trim()).filter(Boolean),
     } } });
     return res.ok ? "" : res.message;
   }
@@ -129,6 +129,7 @@ export default function RoomSettings() {
   const allowed = (hosts: string[]) => hosts.every((h) => form().registries.includes(h));
   const others = () => form().registries.filter((h) => !registries.some(([, hosts]) => hosts.includes(h)));
 
+  const mac = () => room.isolation === Isolation.MACOS_VM;
   const same = (keys: readonly (keyof Settings)[], as: Settings | null) => !as || keys.every((k) => JSON.stringify(form()[k]) === JSON.stringify(as[k]));
   const parts: Part[] = [
     { name: "This room", about: "What it works on, and where.", says: () => room.repo.replace(/\.git$/, "").split(/[/:]/).at(-1) || "No repository", body: () => <>
@@ -162,6 +163,13 @@ export default function RoomSettings() {
             onChange={(e) => { const listed = form().registries.filter((h) => !others().includes(h)); setForm({ ...form(), registries: [...listed, ...e.currentTarget.value.toLowerCase().split(/[\s,]+/).filter(Boolean)] }); setMsg(null); }} />
         </Cell>
       </> },
+    { name: "Setup", about: "What its VMs have before the crew starts. orchy reads the repository's lock files (npm, Go, Rust, Python) and installs what they name.", changed: () => !same(["setup"], room.settings),
+      says: () => mac() ? "Not for a Mac yet" : form().setup.length ? `Lock files and ${form().setup.length} more` : "From its lock files", body: () => <Show when={!mac()} fallback={<Cell label="Also run"><b>orchy can't set up a macOS VM yet. The crew installs what it needs as it works.</b></Cell>}>
+        <Cell field wide label="Also run" help="One command per line, such as sudo apt-get install -y ffmpeg. They run where Debian's packages and the sites under Downloads can be reached. After a change, the next task starts on new VMs, which takes a few minutes.">
+          <textarea class="m" rows="4" placeholder="go install github.com/zricethezav/gitleaks/v8@latest" value={form().setup.join("\n")} autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck={false}
+            onInput={(e) => { setForm({ ...form(), setup: e.currentTarget.value ? e.currentTarget.value.split("\n") : [] }); setMsg(null); }} />
+        </Cell>
+      </Show> },
     { name: "Put it away", about: "When you are done with this room.", says: () => "Archive or delete", body: () => <PutAway /> },
   ];
 

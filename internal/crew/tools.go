@@ -40,7 +40,7 @@ type args struct {
 	CostUSD                          float64  `json:"cost_usd"`
 	DependsOn                        []string `json:"depends_on"`
 	Facts, Options, Criteria, Files  []string
-	Sites                            []string
+	Sites, Setup                     []string
 	Minutes, Recommended, Number     int32
 	Tokens                           int64
 }
@@ -578,11 +578,55 @@ var tools = []tool{
 				ApprovalId: ulid.Make().String(), Gate: pb.Gate_GATE_DECISION, Summary: c.in.Question, Evidence: c.in.Facts,
 				Options: c.in.Options, RecommendedOption: c.in.Recommended}}})
 		}},
+	{name: "request_setup", director: true, desc: "Ask the person to add commands to the room's setup: what its VMs need besides what the repository's lock files name, which they have already, such as a tool its commit hooks call. orchyd runs them as an ordinary user with sudo, in a checkout of the base branch, when it builds the image the VMs start from. There, and nowhere else, Debian's packages can be reached (sudo apt-get install -y NAME), and so can the room's registries. Put all that is needed in one card. Once they say yes, the next task to start gets new VMs that have it: set a blocked task back to todo then.",
+		props: list("setup", "The commands, one tool each") + "," + p("why", forPerson+" What they are needed for"), required: []string{"setup", "why"},
+		do: func(c *call) (string, error) {
+			if c.c.alone() {
+				return "", errors.New("this room's VM is a Mac, which has no setup of its own yet: ask the person with request_approval")
+			}
+			var add []string
+			for _, x := range c.in.Setup {
+				if x = strings.TrimSpace(x); x != "" && !slices.Contains(c.s.settings.GetSetup(), x) && !slices.Contains(add, x) {
+					add = append(add, x)
+				}
+			}
+			if len(add) == 0 {
+				return "", errors.New("name a command that isn't in the room's setup already")
+			}
+			if err := CheckSetup(append(slices.Clone(c.s.settings.GetSetup()), add...)); err != nil {
+				return "", err
+			}
+			for _, a := range c.s.approvals {
+				if a.open && len(a.setup) > 0 {
+					return "", errors.New("they have a card about the room's setup already")
+				}
+			}
+			ask := "Install this in the room's VMs?"
+			if len(add) > 1 {
+				ask = "Install these in the room's VMs?"
+			}
+			return "They have the card; you'll wake with the answer.", c.add(&pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
+				ApprovalId: ulid.Make().String(), Gate: pb.Gate_GATE_DECISION, Summary: ask, Setup: add, Options: []string{"Add to the setup"},
+				Evidence: append(slices.Clone(add), plain(c.in.Why), "it stays until you take it off in Room settings, under Setup")}}})
+		}},
 	{name: "request_pr", slow: true, director: true, desc: "Propose a pull request for a finished task's branch. orchyd checks that it can be opened, then shows the person a card with your title and description; if they approve, orchyd pushes the branch and opens exactly that. You wake if that fails, or if a goal is still active. Where tasks build on each other, propose the last one once all are done: its branch holds them all. For a task whose pull request is already open, this proposes pushing its fix there.",
 		props: p("task", "The finished task whose branch it is") + "," + p("title", "Its title, in the form the repository's rules ask for") + "," +
 			p("body", "Its description in Markdown: the repository's pull request template filled in, if it has one, with only what you know to be true") + "," +
 			p("check", "The repository's own check of a pull request's title, description and commits, if its rules name one, as a shell command. It runs in the VM on the branch, with PR_TITLE, PR_BODY, PR_BASE and PR_HEAD set; it must push and open nothing"), required: []string{"task", "title", "body"},
 		do: requestPR},
+}
+
+// CheckSetup keeps a room's setup to what fits its settings page and a card.
+func CheckSetup(commands []string) error {
+	if len(commands) > 20 {
+		return errors.New("a room's setup can have 20 commands")
+	}
+	for _, c := range commands {
+		if c = strings.TrimSpace(c); c == "" || len(c) > 500 || strings.ContainsAny(c, "\n\r") {
+			return errors.New("each command in a room's setup is one line of up to 500 letters")
+		}
+	}
+	return nil
 }
 
 func micros(usd float64) *pb.Money { return &pb.Money{Micros: int64(max(usd, 0)*1e6 + 0.5)} }

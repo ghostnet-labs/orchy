@@ -1696,7 +1696,10 @@ type RoomSettings struct {
 	Helpers int32 `protobuf:"varint,14,opt,name=helpers,proto3" json:"helpers,omitempty"`
 	// Websites the room's browser may open, by host name, each with the names
 	// under it. Empty means none.
-	Sites         []string `protobuf:"bytes,15,rep,name=sites,proto3" json:"sites,omitempty"`
+	Sites []string `protobuf:"bytes,15,rep,name=sites,proto3" json:"sites,omitempty"`
+	// Commands that install what a Linux room's VMs need besides what the
+	// repository's lock files name. orchyd runs them when it builds their image.
+	Setup         []string `protobuf:"bytes,16,rep,name=setup,proto3" json:"setup,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1832,6 +1835,13 @@ func (x *RoomSettings) GetHelpers() int32 {
 func (x *RoomSettings) GetSites() []string {
 	if x != nil {
 		return x.Sites
+	}
+	return nil
+}
+
+func (x *RoomSettings) GetSetup() []string {
+	if x != nil {
+		return x.Setup
 	}
 	return nil
 }
@@ -5041,6 +5051,7 @@ type ApprovalRequested struct {
 	PullRequest       *PullRequest           `protobuf:"bytes,8,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"` // with GATE_OPEN_PR
 	Press             *Press                 `protobuf:"bytes,9,opt,name=press,proto3" json:"press,omitempty"`                                // with GATE_PURCHASE or GATE_OUTWARD_FACING
 	InAdvance         bool                   `protobuf:"varint,10,opt,name=in_advance,json=inAdvance,proto3" json:"in_advance,omitempty"`     // the person had said yes to it already: orchyd answers it
+	Setup             []string               `protobuf:"bytes,11,rep,name=setup,proto3" json:"setup,omitempty"`                               // commands to add to the room's setup if they say yes
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -5143,6 +5154,13 @@ func (x *ApprovalRequested) GetInAdvance() bool {
 		return x.InAdvance
 	}
 	return false
+}
+
+func (x *ApprovalRequested) GetSetup() []string {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
 }
 
 // The button orchyd presses in the room's browser if the person says so, and
@@ -6980,7 +6998,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\vRepoBinding\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1f\n" +
 	"\vbase_branch\x18\x02 \x01(\tR\n" +
-	"baseBranch\"\xe5\x04\n" +
+	"baseBranch\"\xfb\x04\n" +
 	"\fRoomSettings\x12,\n" +
 	"\tdaily_cap\x18\x01 \x01(\v2\x0f.orchy.v1.MoneyR\bdailyCap\x12+\n" +
 	"\x11heartbeat_minutes\x18\x02 \x01(\x05R\x10heartbeatMinutes\x12*\n" +
@@ -7000,7 +7018,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\vdigest_hour\x18\r \x01(\x05R\n" +
 	"digestHour\x12\x18\n" +
 	"\ahelpers\x18\x0e \x01(\x05R\ahelpers\x12\x14\n" +
-	"\x05sites\x18\x0f \x03(\tR\x05sites\"\xec\x01\n" +
+	"\x05sites\x18\x0f \x03(\tR\x05sites\x12\x14\n" +
+	"\x05setup\x18\x10 \x03(\tR\x05setup\"\xec\x01\n" +
 	"\vRoomCreated\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06colour\x18\x02 \x01(\tR\x06colour\x12)\n" +
@@ -7235,7 +7254,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"decisionId\x12\x12\n" +
 	"\x04what\x18\x02 \x01(\tR\x04what\x12\x10\n" +
 	"\x03why\x18\x03 \x01(\tR\x03why\x12%\n" +
-	"\x0ewithout_person\x18\x04 \x01(\bR\rwithoutPerson\"\xfc\x02\n" +
+	"\x0ewithout_person\x18\x04 \x01(\bR\rwithoutPerson\"\x92\x03\n" +
 	"\x11ApprovalRequested\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\"\n" +
@@ -7249,7 +7268,8 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x05press\x18\t \x01(\v2\x0f.orchy.v1.PressR\x05press\x12\x1d\n" +
 	"\n" +
 	"in_advance\x18\n" +
-	" \x01(\bR\tinAdvance\"I\n" +
+	" \x01(\bR\tinAdvance\x12\x14\n" +
+	"\x05setup\x18\v \x03(\tR\x05setup\"I\n" +
 	"\x05Press\x12\x12\n" +
 	"\x04site\x18\x01 \x01(\tR\x04site\x12\x16\n" +
 	"\x06button\x18\x02 \x01(\tR\x06button\x12\x14\n" +

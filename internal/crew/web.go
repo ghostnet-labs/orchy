@@ -303,7 +303,7 @@ func requestPress(c *call) (string, error) {
 		Press: &pb.Press{Site: b.Site, Button: b.Button, Total: total}}}})
 }
 
-// carryOut does what the person's answers about the browser ask for. Unlike a
+// carryOut does what the person's answers about the browser and the setup ask for. Unlike a
 // pull request, a press cut off by orchyd stopping isn't tried again: nobody
 // could say whether it had gone through.
 func (c *Crew) carryOut(ctx context.Context, answers []*pb.ApprovalAnswered) error {
@@ -321,6 +321,21 @@ func (c *Crew) carryOut(ctx context.Context, answers []*pb.ApprovalAnswered) err
 					}
 				}
 				if len(set.Sites) == len(c.now.settings.GetSites()) {
+					continue
+				}
+				if _, err := c.room.Append(ctx, &pb.Event{ActorId: person, Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: set}}}); err != nil {
+					return err
+				}
+			}
+			if len(a.setup) > 0 {
+				a.done = true
+				set := proto.CloneOf(c.now.settings)
+				for _, x := range a.setup {
+					if !slices.Contains(set.Setup, x) {
+						set.Setup = append(set.Setup, x)
+					}
+				}
+				if len(set.Setup) == len(c.now.settings.GetSetup()) {
 					continue
 				}
 				if _, err := c.room.Append(ctx, &pb.Event{ActorId: person, Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: set}}}); err != nil {

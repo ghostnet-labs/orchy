@@ -3,6 +3,7 @@ package crew
 import (
 	"cmp"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -371,5 +372,37 @@ func TestLiveChecks(t *testing.T) {
 	s.logTalk(0)
 	if all["kai"] != 0 || all["rowan"] != 1 {
 		t.Errorf("the whole suite was run by each: %v", all)
+	}
+}
+
+// What a task can't install by itself goes on a card for the room's setup, with
+// a command that works there.
+func TestLiveSetup(t *testing.T) {
+	provider, most := liveProvider(t)
+	b := &bench{files: map[string]string{"README.md": "Makes clips. The tests call ffmpeg.\n"}, runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(context.Context, *bench, hands.Job) (hands.Event, error) {
+			return hands.Event{}, errors.New("the tests need the ffmpeg program. It isn't in this VM, and npm and PyPI only have wrappers that expect it to be installed")
+		}}}
+	s := workshop(t, b, model.NewFake(), nil, 1)
+	s.stop()
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, FixAttempts: 2, PeerConsults: 2, Registries: hands.Registries, DigestHour: 24}}}})
+	s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "morgan", Config: &pb.MemberConfig{Name: "Morgan", Role: pb.Role_ROLE_DIRECTOR,
+		Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: model.DefaultDirector, Effort: pb.Effort_EFFORT_HIGH}}}})
+	last := s.last()
+	s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", Title: "Trim a clip", OwnerId: "kai",
+		Contract: &pb.Contract{Criteria: []string{"the tests pass"}, Estimate: &pb.Estimate{Minutes: 20}}}}})
+	s.liveFor(3*time.Minute, func(ctx context.Context) error {
+		c := New(s.r, provider)
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { b.office = o; return b }
+		return c.Run(ctx)
+	})
+	ev := s.until("Morgan's card", 1, func(ev *pb.Event) bool { return ev.GetApprovalRequested() != nil })
+	s.until("Morgan's turn ending", 1, func(ev *pb.Event) bool { return ev.Seq > last && ev.ActorId == "morgan" && ev.GetRunFinished() != nil })
+	s.stop()
+	s.logTalk(last)
+	x := ev.GetApprovalRequested()
+	t.Logf("the card: %s %q", x.Summary, x.Evidence)
+	if len(x.Setup) != 1 || !strings.Contains(x.Setup[0], "apt-get install -y") || !strings.Contains(x.Setup[0], "ffmpeg") {
+		t.Errorf("it would run %q", x.Setup)
 	}
 }

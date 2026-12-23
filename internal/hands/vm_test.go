@@ -65,7 +65,7 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	defer api.Close()
 	dir := t.TempDir()
 	var allowed []string
-	h := New(InVM(Config{Registries: func() []string { return allowed }, Upstream: api.URL, Dir: dir, From: src, Base: "main", Key: func() (string, error) { return "k", nil }}, "test-"+os.Getenv("ORCHY_VM"), kind, nil), &office{})
+	h := New(InVM(Config{Worker: "kai", Registries: func() []string { return allowed }, Upstream: api.URL, Dir: dir, From: src, Base: "main", Key: func() (string, error) { return "k", nil }}, "test-"+os.Getenv("ORCHY_VM"), kind, nil), &office{})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	defer func() {
@@ -95,7 +95,7 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := h.up(ctx); err != nil {
-		log, _ := os.ReadFile(dir + "/vm.log")
+		log, _ := os.ReadFile(dir + "/vmkai.log")
 		t.Fatalf("%v\n%s", err, log)
 	}
 	t.Logf("clone, boot and runner connected: %s", time.Since(began).Round(100*time.Millisecond))
@@ -176,30 +176,41 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 		t.Error("it didn't go back to just after the first step")
 	}
 
-	// A finished task's machine goes, whether or not it is running, and more
-	// work on it gets a new one with what it had committed.
+	// The Engineer's machine is there for the whole goal. A helper's goes with its
+	// task, whether or not it is running, and what it had committed goes on.
 	if h.cfg.PerTask {
-		if _, _, err := h.exec(ctx, "", "cd ~/work/T-2 && git add -A && git commit -qm 'feat: a step'", time.Minute); err != nil {
+		if other, _, _ := h.exec(ctx, "", "cat ~/work/T-1/a.txt", time.Minute); strings.TrimSpace(other) != "one" {
+			t.Errorf("T-2's machine isn't the one T-1 was on: %q", other)
+		}
+		cfg := h.cfg
+		cfg.Worker = "kai.1"
+		helper := New(InVM(cfg, "test-linux", kind, nil), &office{})
+		defer helper.Stop()
+		job := Job{Run: "r5", Task: "T-3", Branch: "orchy/t-3", Start: "main", Model: "claude-opus-5-5", Author: "Kai", Prompt: "Say hello."}
+		if end, err := helper.Code(ctx, job, func(Event) {}); err != nil || !end.OK {
+			t.Errorf("a helper beside it: %+v, %v", end, err)
+		}
+		if _, _, err := helper.exec(ctx, "", "cd ~/work/T-3 && echo done > c.txt && git add -A && git commit -qm 'feat: a step'", time.Minute); err != nil {
 			t.Error(err)
 		}
-		if _, err := h.Collect(ctx, "T-2", "main", "orchy/t-2", false); err != nil {
+		if _, err := helper.Collect(ctx, "T-3", "main", "orchy/t-3", false); err != nil {
 			t.Error(err)
 		}
 		began = time.Now()
-		if err := h.Discard(ctx, "T-1", "T-2", "T-9"); err != nil {
+		if err := h.Discard(ctx, "T-1", "T-3"); err != nil {
 			t.Error(err)
 		}
 		left, _, err := vm.Named(ctx, vmName("test-linux"))
-		t.Logf("two tasks' machines deleted in %s", time.Since(began).Round(100*time.Millisecond))
-		if err != nil || slices.ContainsFunc(left, func(n string) bool { return strings.Contains(n, ".") }) {
-			t.Errorf("still there: %q %v", left, err)
+		t.Logf("the helper's machine deleted in %s, leaving %q", time.Since(began).Round(100*time.Millisecond), left)
+		if err != nil || slices.Contains(left, vmName("test-linux")+".t-3") || !slices.Contains(left, vmName("test-linux")+".kai") {
+			t.Errorf("left: %q %v", left, err)
 		}
-		steps.Run, steps.Prompt, steps.Back = "r5", "Say hello.", Point{}
-		if end, err := h.Code(ctx, steps, func(Event) {}); err != nil || !end.OK {
+		job.Run = "r6"
+		if end, err := h.Code(ctx, job, func(Event) {}); err != nil || !end.OK {
 			t.Errorf("more work on it: %+v, %v", end, err)
 		}
-		if again, _, _ := h.exec(ctx, "", "cat ~/work/T-2/steps.txt", time.Minute); strings.TrimSpace(again) != "step1" {
-			t.Errorf("the new machine has %q", again)
+		if again, _, _ := h.exec(ctx, "", "cat ~/work/T-3/c.txt", time.Minute); strings.TrimSpace(again) != "done" {
+			t.Errorf("its Engineer has %q", again)
 		}
 	}
 

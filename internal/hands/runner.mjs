@@ -46,14 +46,16 @@ function useOrchydsDNS() {
 
 // ---- Commands ----
 
-const env = { ...process.env, ORCHYD, NO_COLOR: "1", GIT_TERMINAL_PROMPT: "0" };
+// Where Go, Rust and Python put the programs they install.
+const PATH = [...["go/bin", ".cargo/bin", ".local/bin"].map((d) => join(homedir(), d)), process.env.PATH].join(":");
+const env = { ...process.env, PATH, ORCHYD, NO_COLOR: "1", GIT_TERMINAL_PROMPT: "0" };
 // The way to the package registries the person allowed, if any: through orchyd.
 async function proxied() {
   const list = await fetch(`${ORCHYD}/registries`).then((r) => r.json()).catch(() => []);
   if (!list.length) return {};
+  const via = /:\d+$/.test(ORCHYD) ? ORCHYD : `${ORCHYD}:80`; // curl and cargo take a proxy without a port to mean 1080
   const direct = "10.77.0.1,localhost,127.0.0.1";
   const go = list.includes("proxy.golang.org") ? { GOPROXY: `${ORCHYD}/go` } : {}; // it sends large modules on to a host that isn't allowed; orchyd follows that
-  const via = /:\d+$/.test(ORCHYD) ? ORCHYD : `${ORCHYD}:80`; // curl and cargo take a proxy without a port to mean 1080
   return { HTTPS_PROXY: via, https_proxy: via, NO_PROXY: direct, no_proxy: direct, ...go };
 }
 const kill = (child) => { try { child && process.kill(-child.pid, "SIGKILL"); } catch {} };

@@ -61,11 +61,12 @@ type Config struct {
 	From   string // the person's clone, or a URL
 	Base   string // the base branch
 	Key    func() (string, error)
-	// PerTask gives each task a machine of its own; otherwise the room has one.
+	// PerTask starts each task on a machine without the last one's processes;
+	// otherwise the room has one that runs on.
 	PerTask  bool
 	Start    func(ctx context.Context, task string, logs io.Writer) (Machine, error)
 	Reset    func(ctx context.Context) error
-	Discard  func(ctx context.Context, tasks ...string) error // deletes these tasks' own machines
+	Discard  func(ctx context.Context, tasks ...string) error // deletes what these tasks' helpers worked on
 	Room     func() bool                                      // whether another machine may start now; nil if always
 	Upstream string                                           // the model API; "" for Anthropic's
 	GitHub   string                                           // "" for https://github.com
@@ -73,9 +74,15 @@ type Config struct {
 	Registries func() []string
 	Dial       func(ctx context.Context, network, address string) (net.Conn, error) // nil for the real network
 	Network    http.RoundTripper                                                    // nil for the real one
+	// Setup is the room's own commands for its VM image, run after what the
+	// repository's lock files name is installed.
+	Setup func() []string
+	// Say tells the room something, if set.
+	Say func(text string)
 	// Sites are the websites a room's browser may open, by host name.
 	Sites   func() []string
-	browser bool // it is a browser's machine, not one for code
+	room    string // where each has an image of its own
+	browser bool   // it is a browser's machine, not one for code
 }
 
 // Golden is the image each kind of room's VM is cloned from.
@@ -110,7 +117,7 @@ func webName(room string) string { return "orchy-web-" + room }
 
 // DeleteVM deletes a room's VMs, if it has any.
 func DeleteVM(ctx context.Context, room string) error {
-	return errors.Join(deleteVMs(ctx, vmName(room)), deleteVMs(ctx, webName(room)))
+	return errors.Join(deleteVMs(ctx, vmName(room)), deleteVMs(ctx, webName(room)), deleteVMs(ctx, imageName(room)))
 }
 
 func deleteVMs(ctx context.Context, base string) error {
@@ -121,12 +128,15 @@ func deleteVMs(ctx context.Context, base string) error {
 	return err
 }
 
-// InVM fills in how a room's VMs are started and reset. A Linux room has one
-// for each task, so that what one task does to its machine never reaches the
-// next; macOS allows too few at once, so a macOS room has one for each goal.
+// InVM fills in how a room's VMs are started and reset. In a Linux room each
+// Engineer has one for the whole goal, and so has whoever checks their work, so
+// what is installed for one task is there for the next. A helper works beside
+// its Engineer, so it gets one for its task. macOS allows too few at once, so a
+// macOS room has one for everybody.
 // waiting, if set, is called when it has to wait for another room's to stop.
 func InVM(c Config, room string, kind pb.Isolation, waiting func()) Config {
 	c.PerTask = kind != pb.Isolation_ISOLATION_MACOS_VM
+	c.room = room
 	return inVM(c, vmName(room), kind, waiting)
 }
 
@@ -142,9 +152,18 @@ func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 	}
 	c.Room = func() bool { return len(slots) < cap(slots) }
 	c.Start = func(ctx context.Context, task string, logs io.Writer) (Machine, error) {
+		all, left, err := vm.Named(ctx, base)
+		if err != nil {
+			return nil, err
+		}
 		name := base
 		if c.PerTask && task != "" {
-			name += "." + strings.ToLower(task)
+			name += "." + c.Worker
+			// A helper's id is its lead's with a number. What one began and its
+			// lead takes up again goes on where it was.
+			if own := base + "." + strings.ToLower(task); strings.Contains(c.Worker, ".") || slices.Contains(all, own) {
+				name = own
+			}
 		}
 		clearing.Lock()
 		heldMu.Lock()
@@ -154,47 +173,19 @@ func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 		if mine != nil {
 			mine.Stop()
 		}
-		if _, left, err := vm.Named(ctx, base); err == nil {
-			for _, other := range left {
-				heldMu.Lock()
-				known := held[other] != nil
-				heldMu.Unlock()
-				if !known && other != name { // Start sees to its own
-					vm.Halt(ctx, other)
-				}
-			}
-		}
-		select {
-		case slots <- struct{}{}:
-		default:
-			if waiting != nil {
-				waiting()
-			}
-			select {
-			case slots <- struct{}{}:
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
-		}
-		give := func() { <-slots }
-		v, err := vm.Start(ctx, name, Golden[kind], logs)
-		if err != nil {
-			give()
-			return nil, err
-		}
-		heldMu.Lock()
-		held[name] = v
-		heldMu.Unlock()
-		go func() {
-			<-v.Gone()
-			give()
+		for _, other := range left {
 			heldMu.Lock()
-			if held[name] == v {
-				delete(held, name)
-			}
+			known := held[other] != nil
 			heldMu.Unlock()
-		}()
-		return v, nil
+			if !known && other != name { // Start sees to its own
+				vm.Halt(ctx, other)
+			}
+		}
+		golden := Golden[kind]
+		if c.PerTask && !slices.Contains(all, name) {
+			golden = c.image(ctx, slots, waiting)
+		}
+		return boot(ctx, name, golden, logs, slots, waiting)
 	}
 	c.Reset = func(ctx context.Context) error { return deleteVMs(ctx, base) }
 	c.Discard = func(ctx context.Context, tasks ...string) error {
@@ -220,6 +211,42 @@ func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 		return err
 	}
 	return c
+}
+
+// boot starts a VM once this Mac has room for one more, cloning it from golden if
+// there is none by that name.
+func boot(ctx context.Context, name, golden string, logs io.Writer, slots chan struct{}, waiting func()) (Machine, error) {
+	select {
+	case slots <- struct{}{}:
+	default:
+		if waiting != nil {
+			waiting()
+		}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	give := func() { <-slots }
+	v, err := vm.Start(ctx, name, golden, logs)
+	if err != nil {
+		give()
+		return nil, err
+	}
+	heldMu.Lock()
+	held[name] = v
+	heldMu.Unlock()
+	go func() {
+		<-v.Gone()
+		give()
+		heldMu.Lock()
+		if held[name] == v {
+			delete(held, name)
+		}
+		heldMu.Unlock()
+	}()
+	return v, nil
 }
 
 // Hands works for one room. One coding run uses it at a time; commands can
@@ -425,9 +452,9 @@ func (h *Hands) Reset(ctx context.Context) error {
 	return h.cfg.Reset(ctx)
 }
 
-// Discard throws finished tasks' own machines away, whichever worker had them.
-// Their commits are in orchyd's copy of the repository; one that needs more
-// work gets a new machine. Where the room has only one machine, it stays.
+// Discard throws away the machines that helpers had for finished tasks. Their
+// commits are in orchyd's copy of the repository, so more work on one goes on
+// from there on its Engineer's machine, which stays until the next goal.
 func (h *Hands) Discard(ctx context.Context, tasks ...string) error {
 	return h.cfg.Discard(ctx, tasks...)
 }
@@ -773,6 +800,10 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 	// reset, is cloned and picks up any commits already collected.
 	name, email := h.repo.author(ctx, job.Author)
 	home, err := h.must(ctx, "getting the code", where+`
+		# The disk holds a whole goal's tasks. When it runs low, what the others built goes.
+		if [ "$(df -Pk "$HOME" | awk 'NR==2{print $4}')" -lt 4000000 ]; then
+			for other in "$HOME"/work/*/; do [ "${other%/}" = "$dir" ] || git -C "$other" clean -fdXq 2>/dev/null || true; done
+		fi
 		curl -sf "$ORCHYD/code.bundle" -o "/tmp/$1.bundle"
 		if [ ! -d "$dir/.git" ]; then
 			mkdir -p "$HOME/work"; rm -rf "$dir"

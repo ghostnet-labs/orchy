@@ -353,6 +353,9 @@ func checkSettings(s *pb.RoomSettings) error {
 			return fmt.Errorf("%q isn't a site's host name, such as example.com", h)
 		}
 	}
+	if err := crew.CheckSetup(s.Setup); err != nil {
+		return err
+	}
 	if s.TaskBudgetFactor < 1 || s.TaskBudgetFactor > 5 {
 		return fmt.Errorf("“A task may use” must be between 1 and 5 times its estimate")
 	}

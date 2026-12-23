@@ -148,6 +148,9 @@ message RoomSettings {
   // Websites the room's browser may open, by host name, each with the names
   // under it. Empty means none.
   repeated string sites = 15;
+  // Commands that install what a Linux room's VMs need besides what the
+  // repository's lock files name. orchyd runs them when it builds their image.
+  repeated string setup = 16;
 }
 
 message RoomCreated {
@@ -511,6 +514,7 @@ message ApprovalRequested {
   PullRequest pull_request = 8; // with GATE_OPEN_PR
   Press press = 9; // with GATE_PURCHASE or GATE_OUTWARD_FACING
   bool in_advance = 10; // the person had said yes to it already: orchyd answers it
+  repeated string setup = 11; // commands to add to the room's setup if they say yes
 }
 
 // The button orchyd presses in the room's browser if the person says so, and
