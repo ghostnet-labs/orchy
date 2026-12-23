@@ -99,7 +99,7 @@ export function switchRoom(id: string) {
 let slow: number | undefined;
 let arriving: Event[] | null = null; // a room's past, until all of it is here
 let before: Event[] = []; // the part of it that was here already
-let from = 1n; // the first event asked for
+let unanswered = ""; // the subscription just asked for, until orchyd says that it starts
 const show = () => { setPicked(""); resetRoom(roomId); };
 
 function subscribe() {
@@ -107,10 +107,10 @@ function subscribe() {
   clearTimeout(quiet);
   arriving = [];
   before = held(roomId);
-  from = before.at(-1)?.seq ?? 1n;
+  unanswered = String(nextId++);
   // The newest event here is asked for again, to tell whether it is still the
   // same room: one made again under its id, or an older copy, has another or none.
-  send({ case: "subscribe", value: { roomId, afterSeq: from - 1n, includeLiveOutput: true } });
+  send({ case: "subscribe", value: { roomId, afterSeq: (before.at(-1)?.seq ?? 1n) - 1n, includeLiveOutput: true } }, unanswered);
 }
 
 function arrived() {
@@ -139,11 +139,12 @@ function open(attempt: number) {
   };
   ws.onmessage = (m) => {
     const f = fromBinary(ServerFrameSchema, new Uint8Array(m.data as ArrayBuffer));
+    // Until then, what comes of a room is left from an earlier subscription, maybe to this same room.
+    if (unanswered && (["event", "caughtUp", "output"].includes(f.frame.case!) || (f.frame.case === "error" && f.frame.value.code === "behind"))) return;
     switch (f.frame.case) {
       case "event":
         if (f.frame.value.roomId !== roomId) return; // still in flight from the room just left
         if (!arriving) { applyEvents([f.frame.value]); break; }
-        if (f.frame.value.seq === from) arriving = []; // any before it were in flight from an earlier visit
         arriving.push(f.frame.value);
         // An orchyd from before it said so has sent it all once it stops for a moment.
         clearTimeout(quiet);
@@ -151,7 +152,10 @@ function open(attempt: number) {
         break;
       case "caughtUp": if (f.frame.value.roomId === roomId && arriving) arrived(); break;
       case "output": if (f.frame.value.roomId === roomId) applyOutput(f.frame.value); break;
-      case "result": pending.get(f.frame.value.requestId)?.(f.frame.value); pending.delete(f.frame.value.requestId); break;
+      case "result":
+        if (f.frame.value.requestId === unanswered) { unanswered = ""; break; }
+        pending.get(f.frame.value.requestId)?.(f.frame.value); pending.delete(f.frame.value.requestId);
+        break;
       case "error":
         if (f.frame.value.code === "behind") ws?.close(); // resubscribe from lastSeq
         else if (f.frame.value.message.startsWith("no room")) { // gone, or a stale link
