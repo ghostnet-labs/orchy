@@ -39,7 +39,7 @@ button { font: inherit; color: inherit; }
 .fresh { animation: fresh .5s ease-out both; }
 @keyframes fresh { from { opacity: 0; transform: translateY(4px) } }
 @media (prefers-reduced-motion: reduce) {
-  .run, .grow, .pulse, .breathe, .caret, .fresh { animation: none; }
+  .run, .grow, .pulse, .breathe, .caret, .fresh { animation: none; } .rail.on i { animation: none; transform: translateX(-30%); } .rail.on i + i { transform: translateX(-70%); }
 }
 
 /* Layout: three columns, stacked on narrow screens. */
@@ -75,19 +75,50 @@ html { overflow: hidden; overscroll-behavior: none; }
 .banner { background: color-mix(in srgb, var(--red) 16%, var(--panel)); color: var(--red); padding: 6px 16px; font-size: 13px; border-bottom: 1px solid color-mix(in srgb, var(--red) 28%, var(--panel)); }
 .banner.new { background: var(--panel); color: var(--fg); border-bottom-color: var(--line); }
 
-/* Crew */
-.crew-row { display: grid; grid-template-columns: 22px 1fr 54px; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
-.crew-row:last-child { border-bottom: 0; } .crew-row.one { padding: 5px 0; } .crew-row.one .tile { grid-row: auto; } .crew-row.idle { opacity: .75; }
+/* The crew: a box per agent in its colour (--c), its run live inside, its helpers' boxes under it */
 .tile { width: 20px; height: 20px; border-radius: 5px; color: var(--on); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; grid-row: span 2; }
-.crew-top { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
-.crew-name { font-size: 13.5px; font-weight: 500; white-space: nowrap; }
-.crew-task { font-size: 12.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crew-bar { grid-column: 2 / span 2; height: 5px; }
 .context { grid-column: 2 / span 2; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); } .context .bar { flex: 1; height: 3px; } .context .m { white-space: nowrap; } .liverun > .context { margin: 2px 0 8px; font-size: 12px; }
+.sum { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.crewcard { padding: 12px 14px 14px; } .crewcard > .pnl-head { margin-bottom: 8px; }
+.agent { display: grid; gap: 5px; min-width: 0; padding: 8px 11px 9px; border: 1px solid color-mix(in srgb, var(--c) 34%, var(--line)); border-radius: calc(var(--radius, 10px) * .7); font-size: 12.5px; color: var(--fg-3); }
+.agent.on { border-color: color-mix(in srgb, var(--c) 85%, var(--line)); background: color-mix(in srgb, var(--c) 5%, var(--panel)); }
+.agent.waits { border-color: var(--lime); }
+.agent-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.agent-name { font-size: 13.5px; font-weight: 600; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .agent-name span { font-weight: 400; color: var(--fg-3); }
+.agent-state { flex: none; background: none; border: 0; padding: 0; font-size: 12px; cursor: pointer; } .agent-state:hover:enabled { text-decoration: underline; text-underline-offset: 3px; } .agent-state:disabled { cursor: default; }
+.agent-facts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; } .agent-facts > * { white-space: nowrap; } .agent-facts b { font-weight: 500; color: var(--fg); } .agent-cost { margin-left: auto; font-size: 12px; color: var(--fg); }
+.notches { display: inline-block; width: calc(var(--n) * 6px); height: 8px; margin-right: 5px; background: linear-gradient(to right, var(--fill) var(--full), color-mix(in srgb, var(--muted) 35%, transparent) 0); mask: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 6px); }
+.agent-task { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; color: var(--fg); } .agent-task > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .agent-task .m { font-size: 11.5px; color: var(--muted); flex: none; white-space: nowrap; } .agent-task .m.late { color: var(--amber); }
+.agent-bar { height: 3px; }
+.peek { display: grid; grid-template-rows: repeat(var(--lines), 18px); width: 100%; margin-top: 2px; padding: 5px 9px; background: var(--bg-deep); border: 1px solid var(--line-soft); border-radius: 5px; text-align: left; font-size: 11.5px; line-height: 18px; color: var(--fg-2); cursor: pointer; } .peek:hover { border-color: var(--line-strong); }
+.peek > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; } .peek .last { display: flex; gap: 7px; color: var(--fg-3); } .peek .last > :nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.agent-run { display: grid; gap: 10px; margin-top: 4px; min-width: 0; } .agent-run .term { height: 280px; flex: none; } .agent-run .term.over { height: auto; min-height: 0; max-height: 280px; } .agent-run .linkbtn { font-size: 12px; } .agent-run .trace-row .n { font-size: 12px; }
+.under { display: grid; gap: 7px; margin: 0 0 0 12px; padding: 7px 0 0 12px; border-left: 1px solid color-mix(in srgb, var(--c) 40%, var(--line)); }
+.rail { position: relative; height: 18px; margin: 0 4px; overflow: hidden; } .rail::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; border-top: 1px solid var(--line-strong); }
+.rail i { display: none; position: absolute; inset: 0; transform: translateX(-100%); } .rail.on i { display: block; animation: along 5s linear infinite; } .rail.on i + i { animation-delay: -2.5s; }
+.rail i::before, .rail i::after { content: ""; position: absolute; top: 6px; right: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--c); } .rail i::before { top: 7px; right: 11px; width: 5px; height: 5px; opacity: .45; }
+@keyframes along { to { transform: none } }
+.consults { margin-top: 12px; } .consults .agent-task { color: var(--fg-3); }
+.asked { position: relative; height: 10px; margin: 0 5px; } .asked::before { content: ""; position: absolute; left: -5px; right: -5px; top: 5px; border-top: 1px solid var(--line-strong); } .asked i { position: absolute; top: 2px; width: 7px; height: 7px; margin-left: -3.5px; background: var(--c); transform: rotate(45deg); }
 
-/* Who talks to whom */
-.graph { display: block; width: 100%; margin: 2px 0 4px; }
-.graph text { font: 700 11px var(--sans); fill: var(--on); text-anchor: middle; }
+/* The goal's tasks along one stretch of time, and what comes after them */
+.taskscard { padding: 12px 14px; }
+.goalof { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 5px 0 8px; font-size: 13px; color: var(--fg-2); } .goalof > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lanes { position: relative; display: grid; gap: 7px; }
+.axis { position: relative; height: 18px; font-size: 11px; color: var(--muted); cursor: ew-resize; touch-action: none; border-bottom: 1px solid var(--line); } .axis span { position: absolute; transform: translateX(-50%); pointer-events: none; }
+:is(.axis, .tlane)::after { content: ""; position: absolute; left: var(--now); inset-block: 0; width: 2px; margin-left: -1px; background: var(--lime); pointer-events: none; } .axis::after { top: auto; height: 5px; } .then :is(.axis, .tlane)::after { background: var(--blue); }
+.tline { display: grid; gap: 4px; min-width: 0; } .tline > div:first-child { position: relative; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; color: var(--fg-2); }
+.tline .opens { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tline .opens .m { font-size: 11.5px; color: var(--muted); } .tline .rest { color: var(--fg-3); } .tline .rest + .ttime, .tline .who { margin-left: auto; } .tline .who { flex: none; font-size: 12px; }
+.ttime { flex: none; min-width: 52px; text-align: right; font-size: 11.5px; color: var(--muted); } .ttime.late { color: var(--amber); }
+.tlane { position: relative; height: 6px; background: var(--line-soft); border-radius: 3px; overflow: hidden; } .tlane button { position: absolute; inset-block: 0; min-width: 3px; padding: 0; border: 0; background: color-mix(in srgb, var(--c) 60%, var(--panel)); cursor: pointer; } .tlane button.going, .tlane button:hover { background: var(--c); }
+.tlane button.late { background: repeating-linear-gradient(135deg, var(--amber) 0 3px, var(--c) 3px 7px); }
+.folded { justify-self: start; padding: 0; background: none; border: 0; font-size: 12.5px; color: var(--green); cursor: pointer; } .folded:hover { text-decoration: underline; text-underline-offset: 3px; }
+.upnext { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); } .upnext > .pnl-head { margin-bottom: 4px; }
+.recbar select { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 5px; color: var(--fg-3); font-size: 12px; padding: 1px 3px; }
+
+/* The files changed, under their folders */
+.tree { max-height: 340px; overflow-y: auto; } .tree .cfile { padding-left: calc(var(--depth) * 13px); } .tree .file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tree .cfile:hover .file { text-decoration: underline; text-underline-offset: 3px; }
+.tree .folder { color: var(--muted); } .tree .folder .file::before { content: "▾ "; } .tree .folder[aria-expanded="false"] .file::before { content: "▸ "; } .tree .folder .counts { opacity: .7; }
 
 /* Task board */
 .board { display: grid; gap: 6px; }
@@ -294,7 +325,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .newroom .err { margin: 0; font-size: 13.5px; color: var(--red); }
 .okmsg { color: var(--green); font-size: 12.5px; }
 /* Files and the lines changed in them. A long path loses its folders first. */
-.changed { display: grid; gap: 1px; margin-top: 6px; } .pnl > .changed { margin-top: 0; } .changed .linkbtn { justify-self: start; font-size: 12.5px; }
+.changed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin-top: 6px; } .pnl > .changed { margin-top: 0; } .changed .linkbtn { justify-self: start; font-size: 12.5px; }
 .cfile { display: flex; gap: 14px; align-items: baseline; width: 100%; padding: 2px 0; background: none; border: 0; text-align: left; font-size: 12px; color: var(--fg-2); } button.cfile { cursor: pointer; } button.cfile:hover .path { text-decoration: underline; text-underline-offset: 3px; }
 .path { flex: 1; min-width: 0; display: flex; } .path .dir { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); } .path span:last-child { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .counts { flex: none; font-size: 12px; } .plus { color: var(--green); } .minus { color: var(--red); } .srow .changed { max-width: 440px; }
@@ -411,7 +442,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .compact .srow { padding: 6px 0; }
 .compact .cols { padding: 8px; }
 .compact .col, .compact .fleet, .compact .cockpit { gap: 8px; }
-.compact .crew-row { padding: 5px 0; }
+.compact .agent { padding-block: 5px 6px; gap: 3px; } .compact .rail { height: 12px; } .compact .rail :is(i::before, i::after), .compact .rail::before { translate: 0 -3px; }
 .compact .board-col { padding: 3px 0; }
 .custom { width: min(560px, 100vw); box-shadow: -24px 0 60px color-mix(in srgb, black 30%, transparent); }
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
@@ -519,18 +550,16 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 @media (max-width: 1180px) { .costgrid { grid-template-columns: 1fr; } .stack > .goalcosts { flex: none; } }
 @media (max-width: 860px) { .gauges { grid-template-columns: 1fr 1fr; } }
 
-/* Narrower: what needs you goes first, full width; the live run goes last. */
+/* Narrower: what needs you goes first, full width; then the crew beside the room, and the rest under them. */
 @media (max-width: 1280px) {
-  /* The columns scroll together here; the stream and live output keep fixed heights and scroll inside. */
+  /* The columns scroll together here; the stream keeps a fixed height and scrolls inside. */
   .col { overflow: visible; }
-  .roomp, .liverun, .streambox { flex: none; }
+  .roomp, .streambox { flex: none; }
   .stream { flex: none; height: 60vh; }
-  .term { flex: none; height: 340px; }
-  .cols { grid-template-columns: 300px minmax(0, 1fr); grid-auto-rows: max-content; gap: 12px; position: relative; overflow-y: auto; } /* what is placed in it scrolls along */
+  .cols { grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr); grid-auto-rows: max-content; gap: 12px; position: relative; overflow-y: auto; } /* what is placed in it scrolls along */
   .cols > .gutter, .cols > span { display: none; }
-  .col.right { display: contents; }
+  .col.right { display: contents; } .col.right > * { align-self: start; }
   .needs { grid-column: 1 / -1; order: -1; }
-  .liverun { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) {
   .cols { display: flex; flex-direction: column; } .cols > * { flex: none; }

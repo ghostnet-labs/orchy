@@ -248,7 +248,7 @@ var atlas = Scenario{
 	},
 }
 
-// ballot: Kai fans two tasks out to a subagent, one falls behind, and the goal
+// ballot: Kai fans tasks out to two subagents, one falls behind, and the goal
 // needs more budget to finish.
 var ballot = Scenario{
 	ID: "demo-ballot", Lead: morgan,
@@ -256,16 +256,17 @@ var ballot = Scenario{
 		return join(
 			[]*pb.Event{created("ballot", "#B79CFF", "local: ~/dev/ballot", pb.Isolation_ISOLATION_LINUX_VM, 5)},
 			crew(false),
-			[]*pb.Event{subagent(kai1, "Kai·1", kai, opus)},
+			[]*pb.Event{subagent(kai1, "Kai·1", kai, opus), subagent(kai2, "Kai·2", kai, opus)},
 			goal("q1", "Ranked-choice results", 70, 600_000, 2.6, 3),
 			[]*pb.Event{
-				task("T-6", "ballot format", 15, 90_000, "lib/ballot.js"),
+				taskFor(kai2, "T-6", "ballot format", 15, 90_000, "lib/ballot.js"),
 				task("T-7", "round runner", 30, 260_000, "lib/rounds.js"),
 				taskFor(kai1, "T-8", "vote tally", 20, 150_000, "lib/tally.js", "test/tally.test.js"),
-				handedIn(kai, "T-6", "Ballots can rank their choices.", file("lib/ballot.js", 88, 4)),
+				handedIn(kai2, "T-6", "Ballots can rank their choices.", file("lib/ballot.js", 88, 4)),
 				taskState(rowan, "T-6", pb.TaskState_TASK_STATE_DONE, "format reviewed"),
-				started("run-s6", "T-6", kai, pb.RunKind_RUN_KIND_CODING, anthropic, opus),
-				finished("run-s6", kai, "T-6", 0.74, 160_000, 8_000, "ballot format with ranked choices", "dry run: 3 ballots", 88, 4),
+				started("run-s6", "T-6", kai2, pb.RunKind_RUN_KIND_CODING, anthropic, opus),
+				finished("run-s6", kai2, "T-6", 0.74, 160_000, 8_000, "ballot format with ranked choices", "dry run: 3 ballots", 88, 4),
+				{ActorId: "orchyd", Body: &pb.Event_SubagentFinished{SubagentFinished: &pb.SubagentFinished{SubagentId: kai2, Result: pb.RunResult_RUN_RESULT_OK}}},
 				started("run-s6r", "T-6", rowan, pb.RunKind_RUN_KIND_CHECK, openai, astra),
 				finished("run-s6r", rowan, "T-6", 0.22, 70_000, 1_500, "format matches the plan", "dry run", 0, 0),
 				chat(morgan, "T-6 is in. Kai takes T-7 and hands T-8 to Kai·1 so they run side by side."),

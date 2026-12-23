@@ -289,7 +289,7 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 
 **Kept (2026-12-20):** the screens are Mission control (All), Cockpit, Constellation and Desks. Focus, Score and Briefing were built, tried and removed, to keep the app simpler; Briefing's catch-up lives on as Brief me.
 
-**Easier to read (2026-12-20):** text a size up and labels in plain sentence case; spend in one place (a line in the header that opens Spend and models, where today's spend by agent and tokens a minute now live); Pause turns red only while the room is paused; the room opens on Main (what's said, decided and asked, and tasks moving) with the rest under All; the flight recorder is one thin lane until expanded; and a pull request's description is shown formatted, with Raw for exactly what will be published. Shortcut hints show only while ⌘ or Ctrl is held, and every screen uses the person's theme, as a screen switching it was jarring.
+**Easier to read (2026-12-20):** text a size up and labels in plain sentence case; spend in one place (a line in the header that opens Spend and models, where today's spend by agent and tokens a minute now live); Pause turns red only while the room is paused; the room opens on Main (what's said, decided and asked, and tasks moving) with the rest under All; and a pull request's description is shown formatted, with Raw for exactly what will be published. Shortcut hints show only while ⌘ or Ctrl is held, and every screen uses the person's theme, as a screen switching it was jarring.
 
 **On a phone (2026-12-20):** one page at a time, with five tabs at the bottom, instead of Mission control's cards in one long column. The room you are in is at the top (tap it to switch, with the count waiting in others), then the page's name.
 - **Now:** what needs you, the goal, each agent, and what happened since you last looked. Tap an agent to watch their run and steer or stop it.
@@ -298,6 +298,14 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 - **Crew:** a list, or Desks, Constellation and Cockpit, here called Desks, Graph and Gauges. What needs you isn't repeated on them.
 - **More:** everything else: the browser, spend, replay, settings (this room's, and orchy's own), pausing, all rooms, a new room, and the look.
 - **Getting around:** every page, panel and switch of room is a step that a swipe from the edge takes back, and each page is where it was left. What a tap opens comes from where the tap was. A whole card or row is what is tapped, not a word in it. What is half written or not saved is kept.
+
+**Six cards instead of nine (2026-12-22):** Mission control shows each thing once, in the style of claude-flightdeck, which the person liked the look of: outlined boxes in each agent's colour, joined by rails with dots that move while there is work.
+- **Crew**, on the left, is crew progress and the live run in one. Each agent's box has its model, effort, context, steps or turns, cost, task and time, and under them the latest step and the last lines of its output, always as many so nothing jumps. A click opens the whole run there, with Inspect, Message, Ask a peer and Stop. An agent with nothing under way has two lines.
+- **Helpers** have boxes of their own under their lead, with the same figures. One that is finished is ticked off, and stays until the goal is over.
+- **Consults** are a box at the end of the crew: when each was asked, and the latest.
+- **The room** has the whole middle column.
+- **Tasks and Queue**, on the right under Needs you, has a line for each task of the goal with the runs on it along one stretch of time, one more for work on no task, and what is up next under them. More than three finished tasks share a line. It has the flight recorder's replay, its lengths of time, and its times to drag along.
+- **Files changed** is a tree, with the lines added and removed beside each file and folder.
 
 ### Mission control is the pick (2026-12-17)
 
@@ -319,20 +327,20 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 - **Text size:** 90, 100, 110 or 125 percent.
 - **Density:** compact or roomy row and panel spacing.
 - **Side column:** left or right.
-- **Cards:** show or hide each card (flight recorder, room, inspector, needs you, active goal, queue, models) and reorder them; in the full app, drag a card's title bar to move it and an edge to resize it.
+- **Cards:** show or hide each card (crew, room, needs you, tasks and Queue, files changed, noticed) and reorder them; in the full app, drag a card's title bar to move it and an edge to resize it.
 - **Saved layouts:** per room and per device, so the laptop and the big monitor can differ; reset to the default any time.
 
 ### Layout (web)
 
 - **System bar:** room and repo, live clock, tokens per minute, burn rate with a sparkline, spend against the cap and when the cap will be hit at this rate, the ⌘K palette, Pause.
 - **Tabs:** Mission control, Work (task graph, branches, diffs), Spend and models, Room settings, which has the crew in it; and a switcher for the other screens. Both settings pages list their sections at the left and show one at a time; a phone shows the list, then the section.
-- **Flight recorder** across the top (below).
-- **Room stream** and **Inspector** side by side below it.
-- **Right column:** the Needs you card, the active goal's task graph and budget, the Queue, and models today (latency and cost per agent).
+- **Left column:** the crew, each agent with its run live in its box and its helpers under it, and the latest consults.
+- **Middle column:** the room.
+- **Right column:** the Needs you card, the goal's tasks along a stretch of time with the Queue under them, the files changed as a tree, and what was noticed.
 
 ### Advanced tools
 
-- **Flight recorder:** a swimlane per agent and subagent over time (15 min to 24 h). Every run is a block, consults are arcs between lanes, the now line moves, and a task that runs past its estimate turns into an amber hatched overrun. Scrub or replay any window; click a run to inspect it.
+- **Flight recorder** (a phone's Replay page and the terminal app; Mission control has a lane per task instead): a swimlane per agent and subagent over time (15 min to 24 h). Every run is a block, consults are arcs between lanes, the now line moves, and a task that runs past its estimate turns into an amber hatched overrun. Scrub or replay any window; click a run to inspect it.
 - **Inspector, the context X-ray:** for any run, what the agent actually saw: its context window as a stacked bar (system, board, decisions, thread, summary, tool results), tokens, cost, cache hit rate, every tool call, the worktree diff and the check that proves it. Actions: open the worktree, replay the run, **fork from here** (rerun from that point with a different model or a steer).
 - **Task graph:** each goal as a graph of tasks with dependencies, state and overruns; tasks whose file lists overlap are linked, so you can see what can run in parallel.
 - **Burn and forecast:** live burn rate, cost per goal against its budget, and when today's cap will be hit at the current rate.

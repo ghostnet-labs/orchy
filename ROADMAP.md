@@ -141,7 +141,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] The Director plans simple tasks and leaves the hard ones to the Tech Lead, saying why
 - [x] TUI room view in Rust and Ratatui (design TUIStage, in `tui/`): numbered panes, crew graph, crew progress, spend and models, flight recorder, room, needs-you with `a`/`h`/`w`, live run with `s` steer, `p` ask a peer, `x` stop (asks first), `tab` next run, footer keys (`P` pauses the room), `--no-motion` and `NO_COLOR`, 256-colour fallback for SSH, and layouts for 170, 100 and 80 columns
 - [x] TUI: `i` inspector, `C` crew editor with `+` to add a member; settings through `orchy crew`. Keys for features that land later (`f` fork, `b` brief me, full `/` search, `c` customize) arrive with them in v0.4 and v0.5
-- [x] Crew graph on the web, under Crew progress once there are four agents
+- [x] Crew graph on the web, under Crew progress once there are four agents (2026-12-22: the rails and Consults in the Crew card took its place)
 - [x] Theme tokens file (`design/themes.json`) shared by the web CSS and the TUI colours
 
 ## v0.3 Many rooms

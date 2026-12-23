@@ -1,19 +1,17 @@
 import { For, Match, Show, Switch, createSignal } from "solid-js";
 import { look, change, type Card } from "../lib/theme";
 import { Changes } from "./Changes";
-import { Board, CrewProgress } from "./Crew";
-import { Noticed, Queue } from "./Queue";
-import Recorder from "./Recorder";
-import { LiveRun, NeedsYou } from "./Right";
+import { CrewCard } from "./CrewCard";
+import { Noticed } from "./Queue";
+import { NeedsYou } from "./Right";
 import { Stream } from "./Stream";
+import { TasksCard } from "./TasksCard";
 
 function One(p: { card: Card }) {
   return (
     <Switch>
-      <Match when={p.card === "crew"}><CrewProgress /></Match><Match when={p.card === "tasks"}><Board /></Match><Match when={p.card === "changes"}><Changes /></Match><Match when={p.card === "queue"}><Queue /></Match>
-      <Match when={p.card === "noticed"}><Noticed /></Match>
-      <Match when={p.card === "recorder"}><Recorder /></Match><Match when={p.card === "room"}><Stream /></Match>
-      <Match when={p.card === "needs"}><NeedsYou /></Match><Match when={p.card === "run"}><LiveRun /></Match>
+      <Match when={p.card === "crew"}><CrewCard /></Match><Match when={p.card === "room"}><Stream /></Match><Match when={p.card === "needs"}><NeedsYou /></Match>
+      <Match when={p.card === "tasks"}><TasksCard /></Match><Match when={p.card === "changes"}><Changes /></Match><Match when={p.card === "noticed"}><Noticed /></Match>
     </Switch>
   );
 }

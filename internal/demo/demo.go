@@ -22,6 +22,7 @@ const (
 	quinn  = "quinn"
 	kai    = "kai"
 	kai1   = "kai-1"
+	kai2   = "kai-2"
 	rowan  = "rowan"
 	you    = "you"
 )

@@ -5,8 +5,8 @@ import { command, output } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
 import { followed, leadOf, now, running, usually, waiting } from "../lib/derive";
-import { dur, hueOf, money, modelName, tokens, took } from "../lib/look";
-import { applyOutput, looking, nameOf, room } from "../lib/state";
+import { dur, effortName, hueOf, money, modelName, tokens, took } from "../lib/look";
+import { applyOutput, looking, nameOf, room, type Run } from "../lib/state";
 import { OpenBrowser } from "./Browser";
 import { ContextBar } from "./Crew";
 import { setOpen } from "./Detail";
@@ -88,34 +88,83 @@ export function NeedsYou() {
   );
 }
 
-const icon = (tool: string, failed: boolean) =>
+/** The sign for a step, and its colour. */
+export const icon = (tool: string, failed: boolean) =>
   failed ? ["✗", "var(--red)"] : tool === "Edit" || tool === "Write" ? ["✎", "var(--fg-2)"] : tool === "ask_peer" ? ["⇄", "var(--blue)"] : tool === "Bash" ? ["✓", "var(--green)"] : ["·", "var(--muted)"];
-const lineColour: Record<number, string> = { [OutputStream.STDERR]: "var(--red)", [OutputStream.NARRATION]: "var(--green)", [OutputStream.STDOUT]: "var(--fg-2)" };
+export const lineColour: Record<number, string> = { [OutputStream.STDERR]: "var(--red)", [OutputStream.NARRATION]: "var(--green)", [OutputStream.STDOUT]: "var(--fg-2)" };
 
-// The live run panel: the followed run's steps against its estimate and now,
-// its elapsed time, tokens and cost, and its output as it streams.
-export function LiveRun() {
-  const r = followed;
+/** A run's steps against its estimate and now, its output as it streams, and the ways to change it. */
+export function RunBody(p: { r: Run }) {
   // The output stays on its newest line unless the person scrolls up.
   const pin = pinBottom();
-  createEffect(on(() => r()?.id, pin.reset));
-  const task = () => (r() ? room.tasks[r()!.task] : undefined);
-  const member = () => (r() ? room.members[r()!.member] : undefined);
-  const elapsed = () => (r() ? (r()!.end || now()) - r()!.start : 0);
+  createEffect(on(() => p.r.id, pin.reset));
+  const elapsed = () => (p.r.end || now()) - p.r.start;
   // How long since the last step ended: a test suite can print nothing for minutes.
-  const onStep = () => { const last = r()!.steps.at(-1); return now() - Math.max(r()!.start, last ? last.at + last.ms : 0); };
-  const est = () => (task()?.estMin ?? 0) * 60_000;
+  const onStep = () => { const last = p.r.steps.at(-1); return now() - Math.max(p.r.start, last ? last.at + last.ms : 0); };
+  const est = () => (room.tasks[p.r.task]?.estMin ?? 0) * 60_000;
   // Scale: while it runs, the larger of the estimate and the elapsed time, plus
   // headroom; then just the time it took, or a quick run would be all at one end.
-  const span = createMemo(() => (r() && !running(r()!) ? elapsed() : Math.max(est(), elapsed()) * 1.15) || 60_000);
+  const span = createMemo(() => (running(p.r) ? Math.max(est(), elapsed()) * 1.15 : elapsed()) || 60_000);
   // A run that ended before the page opened hasn't sent its output.
-  createEffect(on(() => (r() && r()!.end && !r()!.out.length && !looking() ? r()!.id : ""), (id) => { if (id) output(id).then((all) => all.forEach(applyOutput)); }));
+  createEffect(on(() => (p.r.end && !p.r.out.length && !looking() ? p.r.id : ""), (id) => { if (id) output(id).then((all) => all.forEach(applyOutput)); }));
   // Asked twice, as what it was in the middle of is lost.
   const [sure, setSure] = createSignal("");
-  const stop = () => { const id = r()!.id; if (sure() === id) { setSure(""); command({ case: "stopRun", value: { runId: id } }); } else { setSure(id); setTimeout(() => setSure(""), 4000); } };
-  // A phone has room for the last few steps, in words; Inspect has them all.
-  const steps = () => (small() ? r()!.steps.slice(-6) : r()!.steps);
-  const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - r()!.start) / span()) * 100))}%`;
+  const stop = () => { const id = p.r.id; if (sure() === id) { setSure(""); command({ case: "stopRun", value: { runId: id } }); } else { setSure(id); setTimeout(() => setSure(""), 4000); } };
+  // A phone has room for the last few steps, in words, and so has an agent's box; Inspect has them all.
+  const steps = () => p.r.steps.slice(small() ? -6 : -12);
+  const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - p.r.start) / span()) * 100))}%`;
+  return (
+    <>
+      <div class="trace">
+        <Show when={est() && est() < span()}>
+          <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${est() / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${est() / 60_000} min`} />
+        </Show>
+        <Show when={running(p.r)}>
+          <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "var(--lime)", "box-shadow": "0 0 8px var(--lime)", "z-index": 1 }} />
+        </Show>
+        <Show when={steps().length < p.r.steps.length}><button class="linkbtn" onClick={() => setOpen({ run: p.r.id })}>See all {p.r.steps.length} steps</button></Show>
+        <For each={steps()}>{(s) => {
+          const [i, c] = icon(s.tool, s.failed);
+          return (
+            <div class="trace-row">
+              <span class="i m" style={{ color: c }}>{i}</span>
+              <span class="n" title={s.summary}>{s.tool} {s.summary}</span>
+              <div class="lane"><span class="grow" style={{ left: pos(s.at), width: `${Math.max(0.8, (s.ms / span()) * 100)}%`, background: c }} /></div>
+              <span class="m took">{took(s.ms)}</span>
+            </div>
+          );
+        }}</For>
+      </div>
+      <div class="term m" classList={{ over: !running(p.r) }} role="log" aria-label="Live output" ref={pin.box} onScroll={pin.onScroll}>
+        <div class="term-head"><span>{running(p.r) ? `live output · step ${p.r.steps.length}` : "output"}</span><span>stdout + stderr</span></div>
+        <div ref={pin.content}>
+          <For each={p.r.out}>{(l, i) => (
+            <div class={i() === p.r.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "var(--fg-2)" }}>
+              {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
+            </div>
+          )}</For>
+          <Show when={!running(p.r) && !p.r.out.length}><div style={{ color: "var(--fg-3)" }}>It printed nothing.</div></Show>
+          <Show when={running(p.r)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "var(--green)", "vertical-align": "-2px" }} />
+            <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step{usually(p.r) ? `, usually ${dur(usually(p.r))}` : ""}</span></Show>
+          </div></Show>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
+        <button class="chip" onClick={() => setOpen({ run: p.r.id })}>Inspect</button>
+        <Show when={room.members[leadOf(p.r.member)]}>{(m) => <button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `)}>Message {m().name}</button>}</Show>
+        <button class="chip" onClick={() => focusComposer("@rowan ")}>Ask a peer</button>
+        <button class="chip danger" classList={{ sure: sure() === p.r.id }} disabled={!running(p.r)} onClick={stop}>{sure() === p.r.id ? "Sure?" : "Stop"}</button>
+      </div>
+    </>
+  );
+}
+
+// An agent's run on a phone: what it is on, its elapsed time, tokens and cost, and its body.
+export function LiveRun() {
+  const r = followed;
+  const task = () => (r() ? room.tasks[r()!.task] : undefined);
+  const member = () => (r() ? room.members[r()!.member] : undefined);
+  const elapsed = () => (r()!.end || now()) - r()!.start;
   const badge = () => {
     if (!r()) return { t: "", c: "" };
     if (running(r()!)) return task()?.behindMin ? { t: `RUNNING · +${task()!.behindMin} MIN`, c: "var(--amber)" } : { t: "RUNNING", c: "var(--green)" };
@@ -134,7 +183,7 @@ export function LiveRun() {
             <div style={{ "font-size": "16px", "font-weight": 600, color: hueOf(member()) }}>
               <span class="roomy">{member()?.name ?? r()!.member}<span style={{ color: "var(--fg)" }}> · </span></span><span style={{ color: "var(--fg)" }}>{task() ? `${task()!.id} ${task()!.title}` : "turn"}</span>
             </div>
-            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{modelName(r()!.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][r()!.effort]}{est() ? ` · estimated ${task()!.estMin} min` : ""}</div>
+            <div class="m" style={{ "font-size": "12px", color: "var(--fg-3)", "margin-top": "3px" }}>{modelName(r()!.model)} · effort {effortName[r()!.effort]}{task()?.estMin ? ` · estimated ${task()!.estMin} min` : ""}</div>
           </div>
           <div class="figures m">
             <div><div class="lbl">Elapsed</div><div>{dur(elapsed())}</div></div>
@@ -143,46 +192,7 @@ export function LiveRun() {
           </div>
         </div>
         <ContextBar id={r()!.member} />
-        <div class="trace">
-          <Show when={est() && est() < span()}>
-            <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${est() / span()})`, top: 0, bottom: 0, "border-left": "1px dashed var(--amber)", "z-index": 1 }} title={`estimate ${task()!.estMin} min`} />
-          </Show>
-          <Show when={running(r()!)}>
-            <div class="mark" style={{ position: "absolute", left: `calc(166px + (100% - 166px) * ${elapsed() / span()})`, top: 0, bottom: 0, width: "1px", background: "var(--lime)", "box-shadow": "0 0 8px var(--lime)", "z-index": 1 }} />
-          </Show>
-          <Show when={steps().length < r()!.steps.length}><button class="linkbtn" onClick={() => setOpen({ run: r()!.id })}>See all {r()!.steps.length} steps</button></Show>
-          <For each={steps()}>{(s) => {
-            const [i, c] = icon(s.tool, s.failed);
-            return (
-              <div class="trace-row">
-                <span class="i m" style={{ color: c }}>{i}</span>
-                <span class="n" title={s.summary}>{s.tool} {s.summary}</span>
-                <div class="lane"><span class="grow" style={{ left: pos(s.at), width: `${Math.max(0.8, (s.ms / span()) * 100)}%`, background: c }} /></div>
-                <span class="m took">{took(s.ms)}</span>
-              </div>
-            );
-          }}</For>
-        </div>
-        <div class="term m" classList={{ over: !running(r()!) }} role="log" aria-label="Live output" ref={pin.box} onScroll={pin.onScroll}>
-          <div class="term-head"><span>{running(r()!) ? `live output · step ${r()!.steps.length}` : "output"}</span><span>stdout + stderr</span></div>
-          <div ref={pin.content}>
-            <For each={r()!.out}>{(l, i) => (
-              <div class={i() === r()!.out.length - 1 ? "fresh" : ""} style={{ color: lineColour[l.stream] ?? "var(--fg-2)" }}>
-                {l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text}
-              </div>
-            )}</For>
-            <Show when={!running(r()!) && !r()!.out.length}><div style={{ color: "var(--fg-3)" }}>It printed nothing.</div></Show>
-            <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "var(--green)", "vertical-align": "-2px" }} />
-              <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step{usually(r()!) ? `, usually ${dur(usually(r()!))}` : ""}</span></Show>
-            </div></Show>
-          </div>
-        </div>
-        <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
-          <button class="chip" onClick={() => setOpen({ run: r()!.id })}>Inspect</button>
-          <Show when={room.members[leadOf(r()!.member)]}>{(m) => <button class="chip" onClick={() => focusComposer(`@${m().name.toLowerCase()} `)}>Message {m().name}</button>}</Show>
-          <button class="chip" onClick={() => focusComposer("@rowan ")}>Ask a peer</button>
-          <button class="chip danger" classList={{ sure: sure() === r()!.id }} disabled={!running(r()!)} onClick={stop}>{sure() === r()!.id ? "Sure?" : "Stop"}</button>
-        </div>
+        <RunBody r={r()!} />
       </Show>
     </section>
   );

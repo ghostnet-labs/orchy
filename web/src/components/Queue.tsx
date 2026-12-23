@@ -6,9 +6,20 @@ import { room } from "../lib/state";
 import Repeats from "./Repeats";
 import { small } from "../lib/view";
 
-// The Queue: work waiting behind the active goal, in your order, and yours to
-// change. The first starts by itself when the goal ends.
-export function Queue() {
+/** How much waits, or when what you add would start. */
+export const queueNote = () => (room.queue.length ? `${room.queue.length} waiting` : goalClosed() ? "starts at once" : "after this goal");
+
+// The Queue on a phone, where it has a page of its own.
+export const Queue = () => (
+  <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Queue">
+    <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{queueNote()}</span></div>
+    <QueueList />
+  </section>
+);
+
+// Work waiting behind the active goal, in your order, and yours to change. The
+// first starts by itself when the goal ends.
+export function QueueList() {
   const [editing, setEditing] = createSignal("");
   const [opened, setOpened] = createSignal(""); // on a phone, the one whose controls are out
   const [failed, setFailed] = createSignal("");
@@ -30,8 +41,7 @@ export function Queue() {
     if (add.value.trim() && await run({ case: "queueAdd", value: { text: add.value } })) add.value = "";
   }
   return (
-    <section class="pnl" style={{ padding: "12px 14px" }} aria-label="Queue">
-      <div class="pnl-head" style={{ "margin-bottom": "6px" }}><span class="lbl">Queue</span><span class="m" style={{ "font-size": "11.5px", color: "var(--muted)" }}>{room.queue.length ? `${room.queue.length} waiting` : goalClosed() ? "starts at once" : "after this goal"}</span></div>
+    <>
       <ol class="queue">
         <For each={room.queue}>{(q, i) => (
           <li classList={{ urgent: q.urgent }}>
@@ -62,7 +72,7 @@ export function Queue() {
       </form>
       <Show when={failed()}><span class="fielderr" role="alert">{failed()}</span></Show>
       <Repeats />
-    </section>
+    </>
   );
 }
 

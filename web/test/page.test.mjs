@@ -179,6 +179,21 @@ test("the chat draws its latest messages, and older ones as you scroll up", asyn
   await p.close();
 });
 
+test("Mission control has each run under its agent, and helpers under their lead", async () => {
+  const p = await open("?room=demo-ballot", 1440, 900);
+  const helpers = () => p.run(() => [...document.querySelectorAll(".agent + .under")].map((u) => `${u.previousElementSibling.querySelector(".agent-name").innerText}: ${[...u.querySelectorAll(".agent-name")].map((n) => n.innerText)}`).join());
+  await until("Kai's helpers, the finished one too", async () => (await helpers()) === "Kai · Engineer: Kai·1,Kai·2");
+  await p.click(".under .peek");
+  await until("all of Kai·1's run", async () => /Inspect[^]*Stop/.test(await p.text(".under .agent.open .agent-run")));
+  await until("the files, and the lines changed in them", async () => /ballot\.js\s*\+88 −4/.test(await p.text(".tree")));
+  // Cards arranged before there were fewer of them go to where they are now.
+  await p.run(() => { localStorage.setItem("orchy-look", JSON.stringify({ size: 110, widths: [340, 440], columns: [["crew", "tasks", "changes", "queue", "noticed"], ["recorder", "room"], ["needs", "run"]] })); location.reload(); });
+  await until("the tasks on the right", () => p.run(() => document.documentElement.style.getPropertyValue("--zoom") === "1.1" && !!document.querySelector(".col.right .taskscard")));
+  await p.run(() => localStorage.removeItem("orchy-look"));
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
 test("a goal that is over leaves the header", async () => {
   const p = await open("?room=demo-ballot", 1440, 900);
   await until("the goal", async () => (await p.text(".goal")).includes("Ranked-choice"));

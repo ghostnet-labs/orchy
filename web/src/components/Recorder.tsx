@@ -2,35 +2,24 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid
 import { Role } from "../gen/orchy/v1/common_pb";
 import { agents, now, setPicked, followed } from "../lib/derive";
 import { clock, dayOf, hueOf, modelName } from "../lib/look";
-import { play, playing, seek, setSpan, span, stepped, stretch, ticks, windows } from "../lib/replay";
+import { inView, play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
 import { looking, room, type Run } from "../lib/state";
-import { small } from "../lib/view";
 import { colours } from "../lib/theme";
-import { setOpen as openDetail } from "./Detail";
+import { setOpen } from "./Detail";
 
 const MIN = 60_000;
-const LANE = 28, TICKS = 16;
-// Shut, it is one thin lane for the whole crew; open, a lane for each agent.
-const [wanted, setWanted] = createSignal(localStorage.getItem("orchy-recorder") === "open");
-const open = () => small() || wanted(); // a page of its own on a phone
-const toggle = () => { setWanted(!wanted()); localStorage.setItem("orchy-recorder", wanted() ? "open" : "shut"); };
+const LANE = 28, TICKS = 16, NAMES = 96;
 
-// Flight recorder: each agent's runs on Canvas, consults as arcs between them,
-// with the now line and hatching where a run went past its task's estimate.
-// Click a run to follow it; drag along the times to see the room as it was then.
+// Flight recorder, a phone's Replay page: each agent's runs on Canvas, consults
+// as arcs between them, with the now line and hatching where a run went past its
+// task's estimate. Tap a run to open it; drag to see the room as it was then.
 export default function Recorder() {
   let canvas!: HTMLCanvasElement;
   const [width, setWidth] = createSignal(600);
   let hits: { x0: number; x1: number; y0: number; y1: number; id: string }[] = [];
   const [hatched, setHatched] = createSignal(false), [empty, setEmpty] = createSignal(false);
-  let held = { t0: 0, t1: 0 }, over = -1; // what is in view holds still while looking back
-  const names = () => (open() ? 96 : 0);
-  const laneHeight = () => (open() ? LANE : 20);
   const lastRun = () => Math.max(0, ...room.runOrder.map((id) => room.runs[id].start));
-  const bounds = () => {
-    if (!looking() || over !== span()) [held, over] = [stretch(), span()];
-    return held;
-  };
+  const bounds = inView();
 
   onMount(() => {
     const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
@@ -44,8 +33,7 @@ export default function Recorder() {
     // Helpers keep their lane for as long as something they did is in view.
     const seen = new Set(room.runOrder.map((id) => room.runs[id]).filter((r) => !r.end || r.end > t0).map((r) => r.member));
     const lanes = room.order.map((id) => room.members[id]).filter((m) => m && m.role !== Role.PERSON && (!m.left || (m.parent && seen.has(m.id))));
-    const NAMES = names(), L = laneHeight(), rows = open() ? lanes.length : 1;
-    const w = width(), h = TICKS + rows * L + 2;
+    const w = width(), h = TICKS + lanes.length * LANE + 2;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = `${h}px`;
     const g = canvas.getContext("2d")!;
@@ -61,12 +49,12 @@ export default function Recorder() {
     let late = false;
     const follow = followed()?.id;
     const lane: Record<string, number> = {};
-    const top = L === LANE ? 6 : 3, tall = L === LANE ? 16 : 14;
+    const top = 6, tall = 16;
     lanes.forEach((m, i) => {
-      const y = TICKS + (open() ? i : 0) * L;
+      const y = TICKS + i * LANE;
       lane[m.id] = y + 14;
-      if (open() || i === 0) { g.strokeStyle = theme["line-soft"]; g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
-      if (open()) { g.font = "500 12.5px 'Geist Variable', system-ui"; g.textAlign = "left"; g.fillStyle = hueOf(m); g.fillText(m.name, 0, y + 18); }
+      g.strokeStyle = theme["line-soft"]; g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke();
+      g.font = "500 12.5px 'Geist Variable', system-ui"; g.textAlign = "left"; g.fillStyle = hueOf(m); g.fillText(m.name, 0, y + 18);
       const runs = room.runOrder.map((id) => room.runs[id]).filter((r: Run) => r.member === m.id && (r.end === 0 || r.end > t0) && r.start < t1);
       for (const r of runs) {
         const till = r.end || now();
@@ -85,7 +73,7 @@ export default function Recorder() {
           g.restore();
         }
         if (r.id === follow) { g.strokeStyle = theme.lime; g.lineWidth = 1.5; g.beginPath(); g.roundRect(a - 1, y + top - 1, b - a + 2, tall + 2, 4); g.stroke(); g.lineWidth = 1; }
-        if (open() && b - a > 34) {
+        if (b - a > 34) {
           g.fillStyle = theme.fg; g.font = "11px 'Geist Variable', system-ui";
           g.save(); g.beginPath(); g.rect(a, y, b - a - 4, LANE); g.clip();
           g.fillText(task ? `${task.id} ${task.title}` : modelName(r.model), a + 5, y + 18); g.restore();
@@ -95,7 +83,7 @@ export default function Recorder() {
     });
     // Second opinions, from who asked to who was asked.
     g.strokeStyle = theme["fg-2"]; g.fillStyle = theme["fg-2"]; g.lineWidth = 1.2;
-    for (const r of open() ? room.rows : []) {
+    for (const r of room.rows) {
       if (!r.to || r.at < t0 || lane[r.actor] === undefined || lane[r.to] === undefined) continue;
       const at = x(r.at), from = lane[r.actor], to = lane[r.to], out = 10 + Math.abs(to - from) / 4;
       g.beginPath(); g.moveTo(at, from); g.bezierCurveTo(at + out, from, at + out, to, at, to); g.stroke();
@@ -111,27 +99,27 @@ export default function Recorder() {
   const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; };
   const scrub = (px: number) => {
     const { t0, t1 } = bounds();
-    seek(t0 + ((px - names()) / (width() - names())) * (t1 - t0));
+    seek(t0 + ((px - NAMES) / (width() - NAMES)) * (t1 - t0));
   };
   let dragging = false, touched = NaN; // where a finger came down
   const down = (e: PointerEvent) => {
     const { px, py } = at(e);
     if (e.pointerType === "touch") { touched = px; return; }
-    if (px < names() || py > TICKS) return;
+    if (px < NAMES || py > TICKS) return;
     dragging = true; canvas.setPointerCapture(e.pointerId); scrub(px);
   };
   const move = (e: PointerEvent) => {
     const { px, py } = at(e);
     // The times are too thin for a finger, so it may drag anywhere; a tap still picks a run.
     if (e.pointerType === "touch" && !dragging && Math.abs(px - touched) > 8) { dragging = true; canvas.setPointerCapture(e.pointerId); }
-    if (dragging) scrub(Math.max(names(), Math.min(width(), px)));
-    else canvas.style.cursor = px >= names() && py <= TICKS ? "ew-resize" : hits.some((h) => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1) ? "pointer" : "default";
+    if (dragging) scrub(Math.max(NAMES, Math.min(width(), px)));
+    else canvas.style.cursor = px >= NAMES && py <= TICKS ? "ew-resize" : hits.some((h) => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1) ? "pointer" : "default";
   };
   const lift = () => { dragging = false; touched = NaN; };
   const click = (e: MouseEvent) => {
     const { px, py } = at(e);
     const hit = hits.find((h) => px >= h.x0 && px <= h.x1 && py >= h.y0 && py <= h.y1);
-    if (hit) { setPicked(hit.id); if (small()) openDetail({ run: hit.id }); } // no live run panel beside it there
+    if (hit) { setPicked(hit.id); setOpen({ run: hit.id }); }
   };
   const keys = (e: KeyboardEvent) => {
     const to = stepped(e.key, bounds().t1 - bounds().t0);
@@ -147,7 +135,6 @@ export default function Recorder() {
         <span class="recbar">
           <button class="m" onClick={() => play(bounds().t0)} aria-pressed={playing()} title="A minute of the room a second">{playing() ? "❚❚ pause" : "▶ replay"}</button>
           <Show when={looking()}><button class="m back" onClick={() => seek(0)}>{clock(looking(), true)} · back to now</button></Show>
-          <button class="m roomy" onClick={toggle} aria-expanded={open()} title={open() ? "One thin lane for the whole crew" : "A lane for each agent"}>{open() ? "Collapse" : "Expand"}</button>
           <span class="m spans" role="radiogroup" aria-label="How far back"><For each={windows}>{([name], i) => <button role="radio" aria-checked={span() === i()} onClick={() => setSpan(i())}>{name}</button>}</For></span>
         </span>
       </div>

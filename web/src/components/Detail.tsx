@@ -2,7 +2,7 @@ import { For, Show, createEffect, createResource, createSignal, onCleanup, onMou
 import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
-import { clock, dur, hueOf, money, modelName, tokens, took } from "../lib/look";
+import { clock, dur, effortName, hueOf, money, modelName, tokens, took } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
@@ -106,7 +106,7 @@ function RunDetail(p: { r: Run }) {
       <header>
         <span class="m id">{kindWord[p.r.kind] ?? "run"}</span>
         <h2><span style={{ color: hueOf(room.members[p.r.member]) }}>{nameOf(room, p.r.member)}</span> {t() ? `on ${t()!.id}` : ""}</h2>
-        <p class="m facts">{result()} · {clock(p.r.start)} · {modelName(p.r.model)} · effort {["", "low", "medium", "high", "xhigh", "max"][p.r.effort]}</p>
+        <p class="m facts">{result()} · {clock(p.r.start)} · {modelName(p.r.model)} · effort {effortName[p.r.effort]}</p>
       </header>
       <dl class="figs"><For each={facts()}>{([k, v]) => <div><dt class="lbl">{k}</dt><dd class="m">{v}</dd></div>}</For></dl>
       <Show when={p.r.summary}><section><span class="lbl">How it ended</span><p>{p.r.summary}</p></section></Show>

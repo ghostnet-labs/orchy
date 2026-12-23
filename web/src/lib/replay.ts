@@ -11,7 +11,7 @@ const [playing, setPlaying] = createSignal(false);
 export { span, playing };
 export const setSpan = (i: number) => { keepSpan(i); localStorage.setItem("orchy-window", windows[i][0]); };
 
-/** From when to when the flight recorder shows. */
+/** From when to when a timeline shows. */
 export function stretch(): { t0: number; t1: number } {
   let w = windows[span()][1], t1 = now();
   if (!w) {
@@ -24,6 +24,15 @@ export function stretch(): { t0: number; t1: number } {
   }
   t1 += w * 0.06;
   return { t0: t1 - w * 1.06, t1 };
+}
+
+/** The stretch on screen, which holds still while looking back. */
+export function inView() {
+  let held = { t0: 0, t1: 0 }, over = -1;
+  return () => {
+    if (!looking() || over !== span()) [held, over] = [stretch(), span()];
+    return held;
+  };
 }
 
 /** Shows the room at a time, stopping any replay; now or later is live. */

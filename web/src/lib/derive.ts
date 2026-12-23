@@ -32,6 +32,17 @@ export const goalTasks = createMemo(() => room.taskOrder.map((id) => room.tasks[
 // The work on the goal's tasks, and the planning and reviews done for it.
 export const goalSpent = createMemo(() => room.runOrder.reduce((n, id) => (room.goal && room.runs[id].goal === room.goal.id ? n + room.runs[id].cost : n), 0));
 
+/** What each agent has done for the goal on screen, helpers by themselves, and its latest run of any. */
+export const crewWork = createMemo(() => {
+  const out: Record<string, { usd: number; turns: number; ms: number; last: Run }> = {};
+  for (const id of room.runOrder) {
+    const r = room.runs[id], w = (out[r.member] ??= { usd: 0, turns: 0, ms: 0, last: r });
+    w.last = r;
+    if (r.goal === room.goal?.id) { w.usd += r.cost; w.turns++; w.ms += Math.max(0, r.end - r.start); }
+  }
+  return out;
+});
+
 export const spentToday = createMemo(() => {
   const midnight = new Date(now()).setHours(0, 0, 0, 0);
   return room.runOrder.reduce((sum, id) => (room.runs[id].end >= midnight ? sum + room.runs[id].cost : sum), 0);

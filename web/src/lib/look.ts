@@ -41,6 +41,9 @@ export const stateName: Record<number, string> = {
   [MemberState.WAITING_ON_YOU]: "waiting on you", [MemberState.PAUSED]: "paused", [MemberState.UNSPECIFIED]: "idle",
 };
 
+/** How hard a model is asked to think, by Effort. */
+export const effortName = ["", "low", "medium", "high", "xhigh", "max"];
+
 const pad = (n: number) => String(n).padStart(2, "0");
 export const clock = (ms: number, secs = false) => {
   const d = new Date(ms);
