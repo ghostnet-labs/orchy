@@ -114,7 +114,7 @@ func TestAReviewCommentReachesTheDirectorOnce(t *testing.T) {
 func TestThePersonIsCaughtUpOnWhatTheyMissed(t *testing.T) {
 	s := play(t, 20, model.Says("The typo is fixed."))
 	s.add("kai", &pb.Event{Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: "seen before", Fix: "x", Check: "ok"}}})
-	seen := s.events()[len(s.events())-1].Seq
+	seen := s.last()
 	s.add("kai", &pb.Event{Body: &pb.Event_FixRecorded{FixRecorded: &pb.FixRecorded{Cause: "a typo", Fix: "x", Check: "ok"}}})
 	s.add(person, &pb.Event{Body: &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: seen}}})
 	ev := s.until("Morgan", 1, said("morgan", "The typo is fixed."))
@@ -125,7 +125,7 @@ func TestThePersonIsCaughtUpOnWhatTheyMissed(t *testing.T) {
 	}
 	// Asked again with nothing new, orchyd answers itself, for free.
 	s.add("morgan", &pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{ApprovalId: "a", Summary: "Ship it?", Options: []string{"Yes"}}}})
-	last := s.events()[len(s.events())-1].Seq
+	last := s.last()
 	s.add(person, &pb.Event{Body: &pb.Event_RepeatSet{RepeatSet: &pb.RepeatSet{RepeatId: "R-1", Text: "tidy up", Off: true, Budget: micros(1)}}}) // their own doing isn't news
 	s.add(person, &pb.Event{Body: &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: last}}})
 	free := func(ev *pb.Event) bool {

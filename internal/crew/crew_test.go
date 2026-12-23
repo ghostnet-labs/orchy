@@ -75,6 +75,12 @@ func (s *scene) events() []*pb.Event {
 	return evs
 }
 
+// last is the newest event's number, read once: another may come at any time.
+func (s *scene) last() int64 {
+	evs := s.events()
+	return evs[len(evs)-1].Seq
+}
+
 // until waits for the n-th event that fits, and returns it.
 func (s *scene) until(what string, n int, ok func(*pb.Event) bool) *pb.Event {
 	s.t.Helper()

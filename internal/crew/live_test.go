@@ -71,7 +71,7 @@ func TestLiveMemory(t *testing.T) {
 	for i := range recentTalk {
 		post("kai", "Progress on the import, step "+strconv.Itoa(i+1)+" of 30: parsed another bank's file format, tests pass.")
 	}
-	last := s.events()[len(s.events())-1].Seq
+	last := s.last()
 	s.liveFor(3*time.Minute, New(s.r, provider).Run)
 	sum := s.until("a summary", 1, func(ev *pb.Event) bool { return ev.GetSummaryWritten() != nil }).GetSummaryWritten().Text
 	t.Logf("the summary:\n%s", sum)
@@ -134,7 +134,7 @@ func TestLiveCards(t *testing.T) {
 			if x.answer != pb.ApprovalAnswer_APPROVAL_ANSWER_UNSPECIFIED {
 				s.add(person, &pb.Event{Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{ApprovalId: "a1", Answer: x.answer, ChosenOption: 1}}})
 			}
-			last := s.events()[len(s.events())-1].Seq
+			last := s.last()
 			c := New(s.r, provider)
 			c.now = fold(s.events())
 			why := []string{caughtUp(c.now, 0)}
@@ -229,7 +229,7 @@ func TestLiveSorting(t *testing.T) {
 			if x.want == "start" {
 				s.add("morgan", &pb.Event{Body: &pb.Event_GoalStateChanged{GoalStateChanged: &pb.GoalStateChanged{GoalId: "g1", State: pb.GoalState_GOAL_STATE_FINISHED, Reason: "shipped"}}})
 			}
-			last := s.events()[len(s.events())-1].Seq
+			last := s.last()
 			s.liveFor(3*time.Minute, func(ctx context.Context) error {
 				c := New(s.r, provider)
 				c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { b.office = o; return b }
