@@ -137,7 +137,7 @@ button.qtext { cursor: text; }
 .filters button[aria-pressed="true"] { background: var(--line); color: var(--fg); }
 .srow { display: flex; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); align-items: baseline; }
 .srow .t { font-size: 12px; color: var(--muted); width: 38px; flex: none; }
-.srow .k { font-size: 11px; letter-spacing: .08em; width: 70px; flex: none; }
+.srow .k { font-size: 11px; letter-spacing: .08em; flex: none; order: 1; margin-left: auto; } .srow .k:is([data-kind="CHAT"], [data-kind="ASK"], [data-kind="EVENT"]) { display: none; }
 .srow .x { font-size: 13.5px; line-height: 1.5; color: var(--fg-3); flex: 1; min-width: 0; max-width: 76ch; overflow-wrap: anywhere; }
 .srow .x.saying { font-size: 14.5px; line-height: 1.6; color: var(--fg); }
 .by { display: flex; flex-wrap: wrap; gap: 3px 7px; align-items: baseline; font-size: 13.5px; color: var(--fg-2); }

@@ -107,7 +107,7 @@ function Who(p: { id: string }) {
 
 const Face = (p: { id: string }) => <span class="tile" aria-hidden="true" style={{ background: p.id === "you" ? "var(--fg-2)" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)[0]}</span>;
 
-// The room stream: every message kind in its own colour, filters, consult rows
+// The room stream: who said it by their face, what isn't plain talk marked at the end in its own colour, filters, consult rows
 // that open to their thread, and who is thinking right now.
 const PAGE = 100;
 export function Stream(p: { quiet?: boolean }) {
@@ -148,14 +148,14 @@ export function Stream(p: { quiet?: boolean }) {
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
             <span class="k m" data-kind={r.kind} style={{ color: kindColour[r.kind] }}>{r.kind}</span>
-            <Show when={small()}><Face id={r.actor} /></Show>
+            <Face id={r.actor} />
             <Entry r={r} />
           </div>
         </>)}</For>
         <For each={thinking()}>{(m) => (
           <div class="srow">
-            <span class="t m">now</span><span class="k m" style={{ color: hueOf(m) }}>{runOf(m.id)?.writing ? "WRITING" : "TYPING"}</span>
-            <Show when={small()}><Face id={m.id} /></Show>
+            <span class="t m">now</span><span class="k m" style={{ color: hueOf(m) }}>{runOf(m.id)?.writing ? "WRITING" : ""}</span>
+            <Face id={m.id} />
             <Show when={runOf(m.id)?.writing} fallback={<span class="x" style={{ color: "var(--fg-3)" }}><b style={{ color: hueOf(m) }}>{m.name}</b> is thinking
               <span class="pulse" style={{ display: "inline-block", width: "6px", height: "6px", "border-radius": "50%", background: hueOf(m), "margin-left": "6px" }} /></span>}>
               <div class="x saying"><div class="by"><b style={{ color: hueOf(m) }}>{m.name}</b></div><div class="msg"><Said text={runOf(m.id)!.writing} /></div></div>
