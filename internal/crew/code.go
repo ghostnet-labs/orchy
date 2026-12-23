@@ -105,7 +105,7 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	case l.capped != "": // the task waits on the board until the cap is raised
 		fin.Result, fin.Summary = pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED, l.capped+" is reached"
 	case ctx.Err() != nil:
-		fin.Result, blocked = pb.RunResult_RUN_RESULT_INTERRUPTED, "the person stopped the run"
+		fin.Result, blocked = pb.RunResult_RUN_RESULT_INTERRUPTED, named("the person stopped the run")
 	case err != nil:
 		fin.Result, blocked = pb.RunResult_RUN_RESULT_FAILED, err.Error()
 	case !end.OK:
@@ -177,7 +177,7 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 	}
 	files, attached := c.forVM(ctx, s)
 	job := hands.Job{Files: files, Run: run, Task: t.id, Branch: t.branch(), Start: s.start(t), Model: me.cfg.Model, Effort: me.cfg.Effort,
-		Role: role + "\n\n" + inTheVM(s.settings.GetRegistries()) + personal(me.cfg), Prompt: assignment(s, me, t, why) + attached, Author: me.cfg.Name, Back: t.back, CompactAt: compactAt(me)}
+		Role: named(role+"\n\n"+inTheVM(s.settings.GetRegistries())) + callThem() + personal(me.cfg), Prompt: assignment(s, me, t, why) + attached, Author: me.cfg.Name, Back: t.back, CompactAt: compactAt(me)}
 
 	out := func(stream pb.OutputStream, text string) {
 		c.room.AppendOutput(life, run, stream, []byte(strings.TrimRight(text, "\n")+"\n"))

@@ -422,7 +422,7 @@ func (c *Crew) note(ev *pb.Event) {
 	from := s.nameOf(ev.ActorId)
 	wake := func(id, format string, args ...any) {
 		if id != "" && id != person && id != ev.ActorId {
-			c.pending[id] = append(c.pending[id], "- "+fmt.Sprintf(format, args...))
+			c.pending[id] = append(c.pending[id], "- "+fmt.Sprintf(named(format), args...))
 		}
 	}
 	fromPerson := ev.ActorId == person
@@ -980,7 +980,7 @@ func (c *Crew) wake(ctx, life context.Context, id string, why []string) {
 		c.oops(err)
 	}
 	if stopped {
-		c.dropped(ctx, s, id, "the person stopped the run")
+		c.dropped(ctx, s, id, named("the person stopped the run"))
 	} else if said != "" {
 		c.dropped(ctx, s, id, said)
 	}

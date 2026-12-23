@@ -11,11 +11,13 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/crew"
@@ -73,6 +75,8 @@ Options:
 		followAnother(ctx, url, ln, *dataDir)
 		return
 	}
+
+	crew.Owner = firstName()
 
 	// Both before any agent wakes: a second orchyd on the same rooms would run
 	// every agent twice.
@@ -326,4 +330,18 @@ func provider(p pb.Provider) (model.Provider, error) {
 		return model.NewOpenAI(key, nil), nil
 	}
 	return nil, errors.New("orchy connects only to Anthropic and OpenAI; choose one for this agent in Crew")
+}
+
+// firstName is the first name of whoever's account this is, or nothing if it
+// has none.
+func firstName() string {
+	me, err := user.Current()
+	if err != nil {
+		return ""
+	}
+	name, _, _ := strings.Cut(strings.TrimSpace(me.Name), " ")
+	if strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsLetter(r) && !strings.ContainsRune("-'’.", r) }) {
+		return ""
+	}
+	return name
 }

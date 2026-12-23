@@ -611,8 +611,8 @@ func toolsFor(m *member, coding bool) (out []model.Tool) {
 			continue
 		}
 		req, _ := json.Marshal(t.required)
-		out = append(out, model.Tool{Name: t.name, Description: t.desc,
-			Schema: json.RawMessage(`{"type":"object","properties":{` + t.props + `},"required":` + string(req) + `}`)})
+		out = append(out, model.Tool{Name: t.name, Description: named(t.desc),
+			Schema: json.RawMessage(`{"type":"object","properties":{` + named(t.props) + `},"required":` + string(req) + `}`)})
 	}
 	return out
 }

@@ -54,7 +54,7 @@ func TestLiveMemory(t *testing.T) {
 	provider, most := liveProvider(t)
 	s := play(t, 1)
 	s.stop()
-	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, SummaryAfterMessages: 5, DigestHour: 1}}}})
+	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, SummaryAfterMessages: 5, DigestHour: 24}}}})
 	post := func(who, text string) {
 		s.add(who, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: text}}})
 	}
@@ -84,7 +84,7 @@ func TestLiveMemory(t *testing.T) {
 
 	c := New(s.r, provider)
 	c.now = fold(s.events())
-	c.digest(today0(time.Now()).Add(25 * time.Hour))
+	c.digest(today0(time.Now()).Add(24*time.Hour + time.Minute))
 	ctx := context.Background()
 	c.wake(ctx, ctx, "morgan", c.pending["morgan"])
 	s.logTalk(last)
@@ -94,8 +94,11 @@ func TestLiveMemory(t *testing.T) {
 }
 
 // What waits on the person gets a card before a digest or a catch-up says so,
-// what has one or was skipped gets no second one, and nothing is made up.
+// what has one or was skipped gets no second one, and nothing is made up. All of
+// it calls the person by name, though the talk before didn't.
 func TestLiveCards(t *testing.T) {
+	Owner = "Sam"
+	defer func() { Owner = "" }()
 	provider, most := liveProvider(t)
 	secret := [2]string{"kai", "The nightly backup is written and its tests pass. It can't run yet: somebody with owner rights has to add the BACKUP_TOKEN secret in the repository's settings on GitHub. No agent can."}
 	phone := [2]string{"rowan", "The backup code holds up. One thing I can't check: whether the restore screen fits on a real iPhone. It needs a look on the person's own phone."}
@@ -117,7 +120,7 @@ func TestLiveCards(t *testing.T) {
 		t.Run(x.name, func(t *testing.T) {
 			s := play(t, 1)
 			s.stop()
-			s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, DigestHour: 1}}}})
+			s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: most, HopLimit: 8, DigestHour: 24}}}})
 			s.add(person, &pb.Event{Body: &pb.Event_MemberUpdated{MemberUpdated: &pb.MemberUpdated{MemberId: "morgan", Config: &pb.MemberConfig{Name: "Morgan", Role: pb.Role_ROLE_DIRECTOR,
 				Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: model.DefaultDirector, Effort: pb.Effort_EFFORT_HIGH}}}})
 			s.add(person, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: cmp.Or(x.ask, "please get us a nightly backup")}}})
@@ -136,16 +139,17 @@ func TestLiveCards(t *testing.T) {
 			c.now = fold(s.events())
 			why := []string{caughtUp(c.now, 0)}
 			if x.digest {
-				c.digest(today0(time.Now()).Add(25 * time.Hour))
+				c.digest(today0(time.Now()).Add(24*time.Hour + time.Minute))
 				why = c.pending["morgan"]
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
 			c.wake(ctx, ctx, "morgan", why)
-			cards, text := 0, ""
+			cards, text, said := 0, "", ""
 			for _, ev := range s.events() {
 				if a := ev.GetApprovalRequested(); a != nil && ev.Seq > last {
 					cards++
+					said += a.Summary + strings.Join(append(a.Evidence, a.Options...), " ")
 					t.Logf("card: %s %q, recommends %d", a.Summary, a.Options, a.RecommendedOption)
 				}
 				if m := ev.GetMessagePosted(); m != nil && ev.Seq > last {
@@ -153,6 +157,9 @@ func TestLiveCards(t *testing.T) {
 				}
 			}
 			s.logTalk(last)
+			if strings.Contains(strings.ToLower(said+text), "the person") {
+				t.Errorf("said “the person”: %s %s", said, text)
+			}
 			if cards != x.want || text == "" {
 				t.Errorf("%d cards, not %d, and the message %q", cards, x.want, text)
 			}

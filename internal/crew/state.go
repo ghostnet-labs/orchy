@@ -281,7 +281,7 @@ func fold(evs []*pb.Event) *state {
 func (s *state) nameOf(id string) string {
 	switch m := s.members[id]; {
 	case id == person:
-		return "the person"
+		return named("the person")
 	case m != nil:
 		return m.cfg.GetName()
 	}
@@ -416,7 +416,7 @@ func (s *state) spentSince(t time.Time, who string) (micros int64) {
 func (s *state) apply(ev *pb.Event) {
 	at := ev.At.AsTime().Local()
 	say := func(said bool, format string, args ...any) {
-		s.talk = append(s.talk, line{ev.Seq, at, ev.ActorId, s.nameOf(ev.ActorId) + fmt.Sprintf(format, args...), said})
+		s.talk = append(s.talk, line{ev.Seq, at, ev.ActorId, s.nameOf(ev.ActorId) + fmt.Sprintf(named(format), args...), said})
 	}
 	s.applyRepeat(ev)
 	switch b := ev.Body.(type) {

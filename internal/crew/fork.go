@@ -138,7 +138,7 @@ func (c *Crew) fork(ev *pb.Event) {
 	}
 	how := "Carry on from where it is."
 	if x.FromStep > 0 {
-		how = fmt.Sprintf("The person had you go back to just after step %d of an earlier run. The checkout is as it was then, and what came later is undone.", x.FromStep)
+		how = fmt.Sprintf(named("The person had you go back to just after step %d of an earlier run. The checkout is as it was then, and what came later is undone."), x.FromStep)
 	}
 	if x.Steer != "" {
 		how += " They want it done differently from here: " + x.Steer
@@ -214,7 +214,7 @@ func (c *Crew) wouldDo(ctx context.Context, run string, me *member, p pb.Provide
 		case "brief":
 			text := part.Text
 			if x.Steer != "" {
-				text += "\n\n## From the person, about this turn in particular\n" + x.Steer
+				text += named("\n\n## From the person, about this turn in particular\n") + x.Steer
 			}
 			req.Messages = []model.Message{{Role: model.User, Text: text}}
 		}
