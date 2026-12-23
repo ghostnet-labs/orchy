@@ -2,7 +2,7 @@ import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid
 import { Role } from "../gen/orchy/v1/common_pb";
 import { agents, now, setPicked, followed } from "../lib/derive";
 import { clock, dayOf, hueOf, modelName } from "../lib/look";
-import { play, playing, seek, setSpan, span, stepped, ticks, windows } from "../lib/replay";
+import { play, playing, seek, setSpan, span, stepped, stretch, ticks, windows } from "../lib/replay";
 import { looking, room, type Run } from "../lib/state";
 import { small } from "../lib/view";
 import { colours } from "../lib/theme";
@@ -23,15 +23,13 @@ export default function Recorder() {
   const [width, setWidth] = createSignal(600);
   let hits: { x0: number; x1: number; y0: number; y1: number; id: string }[] = [];
   const [hatched, setHatched] = createSignal(false), [empty, setEmpty] = createSignal(false);
-  let end = 0; // the right edge holds still while looking back
+  let held = { t0: 0, t1: 0 }, over = -1; // what is in view holds still while looking back
   const names = () => (open() ? 96 : 0);
   const laneHeight = () => (open() ? LANE : 20);
   const lastRun = () => Math.max(0, ...room.runOrder.map((id) => room.runs[id].start));
   const bounds = () => {
-    const w = windows[span()][1];
-    const right = looking() && end ? end : now() + w * 0.06;
-    if (!looking()) end = right;
-    return { t0: right - w, t1: right };
+    if (!looking() || over !== span()) [held, over] = [stretch(), span()];
+    return held;
   };
 
   onMount(() => {
@@ -136,7 +134,7 @@ export default function Recorder() {
     if (hit) { setPicked(hit.id); if (small()) openDetail({ run: hit.id }); } // no live run panel beside it there
   };
   const keys = (e: KeyboardEvent) => {
-    const to = stepped(e.key);
+    const to = stepped(e.key, bounds().t1 - bounds().t0);
     if (to === undefined) return;
     seek(to);
     e.preventDefault();
