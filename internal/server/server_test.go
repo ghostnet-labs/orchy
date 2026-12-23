@@ -177,6 +177,67 @@ func TestARunStartedBeforeWhatIsAskedForSendsItsOutput(t *testing.T) {
 	}
 }
 
+// A page that leaves a room while it loads and comes back has to know which
+// frames answer the second visit.
+func TestASubscriptionWithARequestIDSaysWhereItStarts(t *testing.T) {
+	s, url := start(t)
+	if _, err := s.CreateRoom("other"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const events = 2000 // of 8 KB: more than the connection holds, so the first replay is cut off halfway
+	for range events {
+		if _, err := r.Append(context.Background(), &pb.Event{ActorId: "kai", Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Text: strings.Repeat("long ", 1600)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	subscribe := func(c *client, id, room string) {
+		c.send(&pb.ClientFrame{RequestId: id, Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: room, IncludeLiveOutput: true}}})
+	}
+	leave := func(c *client, room string) {
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Unsubscribe{Unsubscribe: &pb.Unsubscribe{RoomId: room}}})
+	}
+
+	c := dial(t, url)
+	subscribe(c, "first", "demo")
+	if f := c.next(); f.GetResult().GetRequestId() != "first" || !f.GetResult().GetOk() {
+		t.Fatalf("before its events came %v", f)
+	}
+	for seq := int64(1); seq <= 3; seq++ {
+		if ev := c.next().GetEvent(); ev.GetSeq() != seq {
+			t.Fatalf("got %v, want event %d", ev, seq)
+		}
+	}
+	leave(c, "demo")
+	subscribe(c, "between", "other")
+	leave(c, "other")
+	subscribe(c, "second", "demo")
+	left := 0
+	for c.next().GetResult().GetRequestId() != "second" {
+		left++
+	}
+	if left >= events {
+		t.Fatalf("%d frames came before it: the first replay wasn't cut off", left)
+	}
+	for seq := int64(1); seq <= events; seq++ {
+		if f := c.next(); f.GetEvent().GetSeq() != seq {
+			t.Fatalf("after the answer came %.200s, want event %d", f, seq)
+		}
+	}
+	if f := c.next(); f.GetCaughtUp() == nil {
+		t.Fatalf("after the past came %.200s", f)
+	}
+
+	without := dial(t, url)
+	subscribe(without, "", "demo")
+	if f := without.next(); f.GetEvent().GetSeq() != 1 {
+		t.Fatalf("without a request id came %.200s", f)
+	}
+}
+
 // counted counts what a client reads from its connection.
 type counted struct {
 	net.Conn
