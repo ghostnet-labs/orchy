@@ -2,6 +2,7 @@ package crew
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -120,5 +121,24 @@ func TestTheRoomPutFirstKeepsAShareAndGoesFirst(t *testing.T) {
 	g.gone("top")
 	if g.rank("low") != 0 {
 		t.Error("a room that is gone still goes first")
+	}
+}
+
+func TestTheCardSaysWhatIsKeptForAnotherRoom(t *testing.T) {
+	g := NewGovernor(nil, func() int64 { return 10_000_000 })
+	g.set("top", "Top", 1)
+	s := play(t, 20)
+	s.stop()
+	g.set(s.r.ID, "Low", 2)
+	g.add(s.r.ID, 7_000_000)
+	c := New(s.r, nil)
+	c.Governor = g
+	if held, err := c.overCap(t.Context(), fold(nil), "morgan", ""); !held || err != nil {
+		t.Fatal(held, err)
+	}
+	evs := s.events()
+	card := evs[len(evs)-1].GetApprovalRequested()
+	if card.GetSummary() != "What Top leaves of the $10.00 daily cap across all rooms is used up. Raise it?" || !slices.Contains(card.GetEvidence(), "$3.00 is kept for Top, which goes first") {
+		t.Errorf("%v", card)
 	}
 }

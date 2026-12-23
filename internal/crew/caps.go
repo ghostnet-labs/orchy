@@ -34,6 +34,7 @@ type spendCap struct {
 	name         string // as it is said in a sentence
 	who, its     string // "This room" has reached "its"
 	limit, spent int64
+	kept         string // the room that goes first, if part of the limit is kept for it
 }
 
 // key tells one limit at one amount from another: each day's own, or the
@@ -98,16 +99,16 @@ func (c *Crew) capOf(s *state, scope string) *spendCap {
 		if kept != "" {
 			name += ", less what is kept for " + kept + ", which goes first"
 		}
-		return &spendCap{scope, name, "All rooms together", "their", limit, spent}
+		return &spendCap{scope, name, "All rooms together", "their", limit, spent, kept}
 	case scope == thisRoom:
 		limit := s.roomCap()
 		return &spendCap{scope, fmt.Sprintf("the room's %s daily cap", dollars(limit)), "This room", "its", limit,
-			s.spentSince(day, "") + running(func(*live) bool { return true })}
+			s.spentSince(day, "") + running(func(*live) bool { return true }), ""}
 	case strings.HasPrefix(scope, ofGoal):
 		if s.goal == nil || s.goal.budget <= 0 || scope != ofGoal+s.goal.id {
 			return nil
 		}
-		return &spendCap{scope, fmt.Sprintf("the goal's %s budget", dollars(s.goal.budget)), "The goal", "its", s.goal.budget, c.goalCost(s, s.goal.id)}
+		return &spendCap{scope, fmt.Sprintf("the goal's %s budget", dollars(s.goal.budget)), "The goal", "its", s.goal.budget, c.goalCost(s, s.goal.id), ""}
 	}
 	m := s.members[strings.TrimPrefix(scope, ofAgent)]
 	if m == nil || m.left || m.cfg.GetBudget().GetMicros() <= 0 {
@@ -115,7 +116,7 @@ func (c *Crew) capOf(s *state, scope string) *spendCap {
 	}
 	limit := s.daily(scope, m.cfg.Budget.Micros)
 	return &spendCap{scope, fmt.Sprintf("%s's own %s daily budget", m.cfg.Name, dollars(limit)), m.cfg.Name, "their own", limit,
-		s.spentSince(day, m.id) + running(func(l *live) bool { return s.root(l.who) == m.id })}
+		s.spentSince(day, m.id) + running(func(l *live) bool { return s.root(l.who) == m.id }), ""}
 }
 
 // reached is the limit that holds an agent back, or nil. A task's own counts
@@ -199,7 +200,11 @@ func (c *Crew) askToRaise(ctx context.Context, s *state, x *spendCap) error {
 	} else if strings.HasPrefix(x.scope, ofAgent) {
 		waits, what = "only their work is on hold, until you answer or midnight", "daily budget"
 	}
-	facts := []string{dollars(x.spent) + " spent"}
+	facts, summary := []string{dollars(x.spent) + " spent"}, fmt.Sprintf("%s used up %s %s %s. Raise it?", has(x), x.its, dollars(c.shown(x)), what)
+	if x.kept != "" {
+		facts = append(facts, fmt.Sprintf("%s is kept for %s, which goes first", dollars(c.shown(x)-x.limit), x.kept))
+		summary = fmt.Sprintf("What %s leaves of the %s daily cap across all rooms is used up. Raise it?", x.kept, dollars(c.shown(x)))
+	}
 	if goal {
 		left := 0
 		for _, t := range s.tasks {
@@ -211,7 +216,7 @@ func (c *Crew) askToRaise(ctx context.Context, s *state, x *spendCap) error {
 	}
 	_, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
 		ApprovalId: id, Gate: pb.Gate_GATE_SPEND_PAST_BUDGET, Cost: &pb.Money{Micros: some}, Options: options, Evidence: append(facts, waits),
-		Summary: fmt.Sprintf("%s used up %s %s %s. Raise it?", has(x), x.its, dollars(c.shown(x)), what)}}})
+		Summary: summary}}})
 	return err
 }
 
@@ -253,9 +258,13 @@ func (c *Crew) warn(ctx context.Context, s *state) error {
 		if strings.HasPrefix(scope, ofAgent) {
 			what = "daily budget"
 		}
+		text := fmt.Sprintf("%s spent %s of %s %s %s.", has(x), dollars(x.spent), x.its, dollars(c.shown(x)), what)
+		if x.kept != "" {
+			text += fmt.Sprintf(" The last %s is kept for %s, which goes first.", dollars(c.shown(x)-x.limit), x.kept)
+		}
 		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, Body: &pb.Event_CapNear{CapNear: &pb.CapNear{
 			Key: key, Limit: &pb.Money{Micros: x.limit}, Spent: &pb.Money{Micros: x.spent},
-			Text: fmt.Sprintf("%s spent %s of %s %s %s.", has(x), dollars(x.spent), x.its, dollars(c.shown(x)), what)}}}); err != nil {
+			Text: text}}}); err != nil {
 			return err
 		}
 	}
