@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,9 +65,10 @@ type Config struct {
 	PerTask  bool
 	Start    func(ctx context.Context, task string, logs io.Writer) (Machine, error)
 	Reset    func(ctx context.Context) error
-	Room     func() bool // whether another machine may start now; nil if always
-	Upstream string      // the model API; "" for Anthropic's
-	GitHub   string      // "" for https://github.com
+	Discard  func(ctx context.Context, tasks ...string) error // deletes these tasks' own machines
+	Room     func() bool                                      // whether another machine may start now; nil if always
+	Upstream string                                           // the model API; "" for Anthropic's
+	GitHub   string                                           // "" for https://github.com
 	// Registries are the package registries the VM may reach, by host name.
 	Registries func() []string
 	Dial       func(ctx context.Context, network, address string) (net.Conn, error) // nil for the real network
@@ -95,6 +97,10 @@ var (
 	heldMu sync.Mutex
 	held   = map[string]*vm.VM{}
 )
+
+// clearing is held while tasks' VMs are deleted, so that none is started again
+// halfway through.
+var clearing sync.Mutex
 
 func vmName(room string) string { return "orchy-room-" + room }
 
@@ -140,9 +146,11 @@ func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 		if c.PerTask && task != "" {
 			name += "." + strings.ToLower(task)
 		}
+		clearing.Lock()
 		heldMu.Lock()
 		mine := held[name]
 		heldMu.Unlock()
+		clearing.Unlock()
 		if mine != nil {
 			mine.Stop()
 		}
@@ -189,6 +197,28 @@ func inVM(c Config, base string, kind pb.Isolation, waiting func()) Config {
 		return v, nil
 	}
 	c.Reset = func(ctx context.Context) error { return deleteVMs(ctx, base) }
+	c.Discard = func(ctx context.Context, tasks ...string) error {
+		if !c.PerTask {
+			return nil
+		}
+		clearing.Lock()
+		defer clearing.Unlock()
+		all, _, err := vm.Named(ctx, base)
+		for _, task := range tasks {
+			name := base + "." + strings.ToLower(task)
+			if !slices.Contains(all, name) {
+				continue
+			}
+			heldMu.Lock()
+			v := held[name]
+			heldMu.Unlock()
+			if v != nil {
+				v.Stop()
+			}
+			err = errors.Join(err, vm.Reset(ctx, name))
+		}
+		return err
+	}
 	return c
 }
 
@@ -393,6 +423,13 @@ func (h *Hands) StopIdle(d time.Duration) {
 func (h *Hands) Reset(ctx context.Context) error {
 	h.Stop()
 	return h.cfg.Reset(ctx)
+}
+
+// Discard throws finished tasks' own machines away, whichever worker had them.
+// Their commits are in orchyd's copy of the repository; one that needs more
+// work gets a new machine. Where the room has only one machine, it stays.
+func (h *Hands) Discard(ctx context.Context, tasks ...string) error {
+	return h.cfg.Discard(ctx, tasks...)
 }
 
 // ---- What the VM can reach ----

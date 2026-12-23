@@ -110,6 +110,7 @@ type Crew struct {
 	cut         map[string][]string        // what an agent was dealing with when a spending limit ended its turn; liveMu
 	passed      map[string]time.Time       // when each commit's checks were first seen to have all passed
 	every       time.Duration              // between looks
+	over        map[string]bool            // tasks that are done, whose machines can go
 	toCheck     bool                       // work was just handed in, so checks are about to run
 	caughtUp    bool                       // past the record, so what is noted is happening now
 	sumAgain    time.Time                  // no summary is tried before then
@@ -140,7 +141,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, cut: map[string][]string{}, tried: map[string]map[string]bool{}, every: time.Minute}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, over: map[string]bool{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, cut: map[string][]string{}, tried: map[string]map[string]bool{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -223,6 +224,7 @@ func (c *Crew) follow(ctx context.Context, sub *room.Sub, last *int64) error {
 		}
 	}
 	for {
+		c.discard(ctx)
 		if err := c.dispatch(ctx); err != nil && ctx.Err() == nil {
 			c.oops(err)
 		}
@@ -557,6 +559,7 @@ func (c *Crew) note(ev *pb.Event) {
 		clear(c.hops) // progress
 		x := b.TaskStateChanged
 		d := s.director()
+		delete(c.over, x.TaskId)
 		switch x.State {
 		case pb.TaskState_TASK_STATE_REVIEW:
 			c.toCheck = c.caughtUp
@@ -577,6 +580,7 @@ func (c *Crew) note(ev *pb.Event) {
 				wake(d.id, "%s is blocked: %s\n  Decide what happens: set it back to todo to try again, with what should be different in the reason, split it, or ask the person.", x.TaskId, withDetail(x))
 			}
 		case pb.TaskState_TASK_STATE_DONE:
+			c.over[x.TaskId] = true
 			if t := s.task(x.TaskId); d != nil && ev.ActorId != daemon && t != nil && t.pr.open {
 				wake(d.id, "%s passed %s, a fix to its open pull request: %s\n  Propose it with request_pr, with the title and description it should have now.", from, x.TaskId, withDetail(x))
 			} else if d != nil && ev.ActorId != daemon {

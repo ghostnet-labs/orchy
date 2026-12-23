@@ -27,6 +27,7 @@ type bench struct {
 	jobs   []hands.Job
 	steers []string
 	resets int
+	gone   []string // tasks whose machines were deleted
 	warmed []string
 	saved  int
 	runs   []func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error)
@@ -139,6 +140,20 @@ func (b *bench) Reset(context.Context) error {
 	b.resets++
 	return nil
 }
+func (b *bench) Discard(_ context.Context, tasks ...string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.gone = append(b.gone, tasks...)
+	return nil
+}
+
+// discarded reports whether these tasks' machines were deleted, or with none
+// named, whether any was.
+func (b *bench) discarded(tasks ...string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.gone) > 0 && !slices.ContainsFunc(tasks, func(t string) bool { return !slices.Contains(b.gone, t) })
+}
 func (b *bench) Warm(_ context.Context, task string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -241,6 +256,12 @@ func TestATaskIsDoneReviewedAndDelivered(t *testing.T) {
 	s.until("where T-1 is", 1, said(daemon, "git fetch '/copy.git' orchy/t-1-write-the-parser:orchy/t-1-write-the-parser"))
 	s.until("Morgan told", 1, said("morgan", "All in."))
 
+	for s.ctx.Err() == nil && !b.discarded("T-1", "T-2") {
+		time.Sleep(time.Millisecond)
+	}
+	if !b.discarded("T-1", "T-2") {
+		t.Errorf("the machines deleted after review: %q", b.gone)
+	}
 	if got := rowan.Calls()[1].Messages[2].ToolResults[0].Content; !strings.Contains(got, "diff of orchy/t-1-write-the-parser from main") {
 		t.Errorf("Rowan saw %q", got)
 	}
@@ -261,6 +282,17 @@ func TestATaskIsDoneReviewedAndDelivered(t *testing.T) {
 	if coding.GetCost().GetMicros() != 100_000 || coding.GetLinesAdded() != 10 || coding.GetCheck() == "" {
 		t.Errorf("the coding run: %v", coding)
 	}
+
+	// Any left from before orchyd last stopped go when it starts.
+	s.stop()
+	b.gone = nil
+	s.start()
+	for s.ctx.Err() == nil && !b.discarded("T-1", "T-2") {
+		time.Sleep(time.Millisecond)
+	}
+	if !b.discarded("T-1", "T-2") {
+		t.Errorf("deleted after a restart: %q", b.gone)
+	}
 }
 
 func TestASendBackReturnsWithItsEvidenceThenStopsForHelp(t *testing.T) {
@@ -274,6 +306,9 @@ func TestASendBackReturnsWithItsEvidenceThenStopsForHelp(t *testing.T) {
 		return became("T-1", pb.TaskState_TASK_STATE_BLOCKED)(ev) && strings.Contains(ev.GetTaskStateChanged().Reason, "sent it back 2 times")
 	})
 	s.until("Morgan stepping in", 1, said("morgan", "I'll split it."))
+	if b.discarded() {
+		t.Errorf("the machine of a task that needs more work was deleted: %q", b.gone)
+	}
 	if !strings.Contains(b.jobs[1].Prompt, "TestX fails on empty input") {
 		t.Errorf("Kai wasn't told why:\n%s", b.jobs[1].Prompt)
 	}

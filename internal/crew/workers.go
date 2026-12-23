@@ -127,6 +127,29 @@ func (c *Crew) warm(ctx context.Context) {
 	})
 }
 
+// discard deletes the machines of tasks that are done, once nobody is on them:
+// each takes several GB. After a restart it looks again at every task done.
+func (c *Crew) discard(ctx context.Context) {
+	if c.hands == nil {
+		return
+	}
+	var tasks []string
+	for id := range c.over {
+		if !slices.Contains(slices.Collect(maps.Values(c.on)), id) {
+			tasks = append(tasks, id)
+			delete(c.over, id)
+		}
+	}
+	if len(tasks) == 0 {
+		return
+	}
+	c.errands.Go(func() {
+		if err := c.hands.Discard(ctx, tasks...); err != nil {
+			c.oops(err)
+		}
+	})
+}
+
 func (c *Crew) stopVMs() {
 	c.handsMu.Lock()
 	all := slices.Collect(maps.Values(c.workers))

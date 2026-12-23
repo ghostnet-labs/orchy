@@ -37,6 +37,7 @@ type Hands interface {
 	Change(ctx context.Context, base, branch string) (hands.Change, error)
 	Refresh(ctx context.Context) error
 	Reset(ctx context.Context) error
+	Discard(ctx context.Context, tasks ...string) error
 	Warm(ctx context.Context, task string) error
 	StopIdle(d time.Duration)
 	Stop()

@@ -10,11 +10,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/vm"
 )
 
 // The real thing, on demand: ORCHY_VM=linux or macos. It needs the golden
@@ -172,6 +174,33 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	t.Logf("steps.txt: %q, then %q; %d answers in the conversation", whole, half, strings.Count(last, `"tool_result"`))
 	if strings.Fields(whole + " x")[1] != "step2" || strings.TrimSpace(half) != "step1" || !strings.Contains(last, "echo step1") || strings.Contains(last, "echo step2") || !strings.Contains(last, "Go on differently.") {
 		t.Error("it didn't go back to just after the first step")
+	}
+
+	// A finished task's machine goes, whether or not it is running, and more
+	// work on it gets a new one with what it had committed.
+	if h.cfg.PerTask {
+		if _, _, err := h.exec(ctx, "", "cd ~/work/T-2 && git add -A && git commit -qm 'feat: a step'", time.Minute); err != nil {
+			t.Error(err)
+		}
+		if _, err := h.Collect(ctx, "T-2", "main", "orchy/t-2", false); err != nil {
+			t.Error(err)
+		}
+		began = time.Now()
+		if err := h.Discard(ctx, "T-1", "T-2", "T-9"); err != nil {
+			t.Error(err)
+		}
+		left, _, err := vm.Named(ctx, vmName("test-linux"))
+		t.Logf("two tasks' machines deleted in %s", time.Since(began).Round(100*time.Millisecond))
+		if err != nil || slices.ContainsFunc(left, func(n string) bool { return strings.Contains(n, ".") }) {
+			t.Errorf("still there: %q %v", left, err)
+		}
+		steps.Run, steps.Prompt, steps.Back = "r5", "Say hello.", Point{}
+		if end, err := h.Code(ctx, steps, func(Event) {}); err != nil || !end.OK {
+			t.Errorf("more work on it: %+v, %v", end, err)
+		}
+		if again, _, _ := h.exec(ctx, "", "cat ~/work/T-2/steps.txt", time.Minute); strings.TrimSpace(again) != "step1" {
+			t.Errorf("the new machine has %q", again)
+		}
 	}
 
 	// A registry the person allows can be reached, and still nothing else.
