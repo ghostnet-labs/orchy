@@ -130,15 +130,6 @@ func Reset(ctx context.Context, name string) error {
 	return err
 }
 
-// cores is how many processors a VM gets: as many as this Mac has fast ones.
-// They are shared, not set aside, so a VM that has nothing to do costs nothing.
-func cores() int {
-	if n, err := syscall.SysctlUint32("hw.perflevel0.logicalcpu"); err == nil && n > 4 {
-		return int(n)
-	}
-	return 4
-}
-
 // Start boots the VM called name, cloning it from golden if there is none yet.
 // It returns once the VM is booting; nothing in it has answered yet.
 func Start(ctx context.Context, name, golden string, logs io.Writer) (v *VM, err error) {
