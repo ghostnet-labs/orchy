@@ -53,6 +53,9 @@ func TestACodingRunCarriesOnWithAnotherModel(t *testing.T) {
 	if j := b.jobs[1]; j.Model != "claude-fable-5-2" || !strings.Contains(j.Prompt, "use a table") || b.jobs[0].Model != "claude-opus-5-5" {
 		t.Errorf("carried on with %s:\n%s", j.Model, j.Prompt)
 	}
+	if st, err := b.office.(*Crew).state(context.Background()); err != nil || st.members["kai"].cfg.Model != "claude-opus-5-5" {
+		t.Errorf("the run changed the state that others read, %v", err)
+	}
 	parts, _ := s.r.Context(context.Background(), run)
 	var kinds []string
 	for _, p := range parts {

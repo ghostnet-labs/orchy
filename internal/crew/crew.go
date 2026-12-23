@@ -85,6 +85,9 @@ type Crew struct {
 
 	toolMu sync.Mutex // one room tool at a time
 
+	foldMu sync.Mutex
+	folded *state // what state last returned; read-only, as others hold it
+
 	liveMu sync.Mutex
 	live   map[string]*live // runs under way, whose cost isn't in the record yet
 
@@ -140,7 +143,7 @@ type live struct {
 // New makes a room's crew. providers returns the model provider for a member,
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
-	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
+	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), folded: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
 		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, over: map[string]bool{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, cut: map[string][]string{}, tried: map[string]map[string]bool{}, every: time.Minute}
 }
 
@@ -151,12 +154,24 @@ func (c *Crew) oops(err error) {
 	}
 }
 
+// state is the room as of the last event in its record. It reads only what is
+// new since it was last asked. Callers share what it returns, on any goroutine,
+// so they must not change it; it never changes under them either.
 func (c *Crew) state(ctx context.Context) (*state, error) {
-	evs, err := c.room.Since(ctx, 0, -1)
+	c.foldMu.Lock()
+	defer c.foldMu.Unlock()
+	evs, err := c.room.Since(ctx, c.folded.seq, -1)
 	if err != nil {
 		return nil, err
 	}
-	return fold(evs), nil
+	if len(evs) > 0 {
+		s := c.folded.clone()
+		for _, ev := range evs {
+			s.apply(ev)
+		}
+		c.folded = s
+	}
+	return c.folded, nil
 }
 
 // Run works the room until ctx ends, then waits for wakes to wind down. What
