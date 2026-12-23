@@ -43,6 +43,7 @@ Object.assign(globalThis, {
 const { create, fromBinary, toBinary } = await import("@bufbuild/protobuf");
 const { ClientFrameSchema, ServerFrameSchema } = await import("../src/gen/orchy/v1/client_pb.ts");
 const conn = await import("../src/lib/conn.ts");
+const state = await import("../src/lib/state.ts");
 
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const answer = (requestId, message = "") => socket.onmessage({ data: toBinary(ServerFrameSchema, create(ServerFrameSchema, { frame: { case: "result", value: { requestId, ok: true, message } } })).slice().buffer });
@@ -132,4 +133,29 @@ test("an order cut off by a lost connection isn't held for good", async () => {
   globalThis.setTimeout = late;
   conn.refreshRooms(); await list("a", "b", "c");
   assert.equal(order(), "abc");
+});
+
+const events = (from, n) => Array.from({ length: n }, (_, i) => ({ seq: BigInt(from + i), at: { seconds: BigInt(from + i), nanos: 0 }, actorId: "", taskId: "", runId: "", body: { case: "roomPaused", value: { reason: "" } } }));
+
+test("a history of 100,000 events is taken in at once, and what comes again is left out", () => {
+  state.resetRoom("long");
+  state.applyEvents(events(1, 100_000));
+  assert.deepEqual([state.newest(), state.room.rows.length], [100_000n, 100_000]);
+  state.applyEvents(events(99_999, 3)); // two of them again, after a reconnect
+  assert.deepEqual([state.newest(), state.room.rows.length], [100_001n, 100_001]);
+  assert.equal(state.oldest(), 1000);
+  state.travel(5000);
+  assert.equal(state.room.rows.length, 5, "the past is all there");
+  state.resetRoom("");
+});
+
+test("one more event doesn't copy the history", () => {
+  state.resetRoom("long");
+  state.applyEvents(events(1, 1000));
+  const { concat } = Array.prototype;
+  let copied = 0;
+  Array.prototype.concat = function (...a) { copied += this.length; return concat.apply(this, a); };
+  try { state.applyEvents(events(1001, 1)); } finally { Array.prototype.concat = concat; }
+  assert.deepEqual([state.newest(), copied], [1001n, 0]);
+  state.resetRoom("");
 });
