@@ -38,6 +38,7 @@ export type Run = {
   partial: boolean; // the last line isn't finished
   context: number; limit: number; // tokens in its context at its latest step, and where that is summed up
   writing: string; // what the agent has written since its last step
+  doing: string; // the command it is waiting for, if that is known
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
 export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
@@ -405,14 +406,14 @@ function fold(r: Room, ev: Event) {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, goal: r.tasks[ev.taskId]?.goal || b.value.goalId || activeGoal(r), kind: b.value.kind, model: b.value.model, effort: b.value.effort,
           start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, latency: 0, forkedFrom: b.value.forkedFromRunId,
-          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "", context: 0, limit: num(b.value.contextLimit),
+          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "", doing: "", context: 0, limit: num(b.value.contextLimit),
         };
         r.runOrder.push(ev.runId);
         break;
       }
       case "runStep": {
         const run = r.runs[ev.runId];
-        if (run) run.writing = "";
+        if (run) run.writing = run.doing = "";
         if (run && (b.value.contextTokens || b.value.tool === "Sum up")) run.context = num(b.value.contextTokens);
         if (run) run.steps.push({
           index: b.value.index, tool: b.value.tool, summary: b.value.summary,
@@ -458,6 +459,7 @@ function showOutput(c: OutputChunk) {
     const said = new TextDecoder().decode(c.data);
     if (c.stream === OutputStream.NARRATION && !run.end) run.writing += said;
     const lines = said.replace(/\n$/, "").split("\n"), last = run.out[run.out.length - 1];
+    run.doing = c.stream === OutputStream.STDOUT && said.startsWith("$ ") ? said.slice(2).trim() : "";
     // An agent's words come a few at a time, and go on where the last ones stopped.
     if (run.partial && last?.stream === c.stream) last.text += lines.shift();
     run.partial = !said.endsWith("\n");

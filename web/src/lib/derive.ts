@@ -67,6 +67,19 @@ export const runOf = (member: string) => {
   }
 };
 
+export const median = (n: number[]) => { const s = n.filter(Boolean).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+
+/** The parts of a command line that could be the slow one. */
+const parts = (line: string) => line.split(/&&|\|\||[;|\n]/).map((x) => x.replace(/\s*\d?>.*$/, "").trim()).filter((x) => x.length > 5 && !/^(cd|echo|cat|tail|head|grep|sed|git|exit)\b/.test(x));
+/** How long what a run is waiting for took before in this room, in ms, or 0. */
+export function usually(run: Run) {
+  if (!run.doing) return 0;
+  const its = parts(run.doing), before = room.runOrder.flatMap((id) => room.runs[id].steps).filter((s) => s.ms >= 5000);
+  // A Reviewer's check is kept by its task, not its command.
+  if (run.kind === RunKind.MODEL_CALL) return median(before.filter((s) => s.tool === "run_check").map((s) => s.ms));
+  return Math.max(0, ...its.map((x) => median(before.filter((s) => parts(s.summary).includes(x)).map((s) => s.ms))));
+}
+
 /** How far along a member is on its current task, 0–1, and whether it is over. */
 export function progressOf(member: string): { p: number; over: boolean } {
   const m = room.members[member];

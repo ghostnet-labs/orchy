@@ -1,7 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { GoalState } from "../gen/orchy/v1/events_pb";
-import { agents, capToday, now, spentToday } from "../lib/derive";
+import { agents, capToday, median, now, spentToday } from "../lib/derive";
 import { dur, hueOf, money, plural, modelName, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { Spend } from "./Crew";
@@ -10,7 +10,6 @@ import { openCrew } from "../lib/view";
 
 const DAY = 86_400_000;
 const runs = createMemo(() => room.runOrder.map((id) => room.runs[id]));
-const median = (n: number[]) => { const s = n.filter(Boolean).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const share = (rs: Run[]) => { const read = rs.reduce((n, r) => n + r.cacheRead, 0), all = read + rs.reduce((n, r) => n + r.tokensIn, 0); return all ? Math.round((100 * read) / all) : 0; };
 
 // An amount that fits over a day's bar.

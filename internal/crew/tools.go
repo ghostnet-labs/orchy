@@ -269,6 +269,7 @@ var tools = []tool{
 				return "", err
 			}
 			limit := time.Duration(min(max(c.in.Minutes, 5), 20)) * time.Minute
+			c.c.room.AppendOutput(c.ctx, c.run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte("$ "+c.in.Command+"\n")) // it can take minutes
 			out, code, err := c.c.checksAt().Check(c.ctx, t.id, t.branch(), c.in.Command, limit)
 			if err != nil {
 				return "", err

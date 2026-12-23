@@ -4,7 +4,7 @@ import { Gate, OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command, output } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
-import { followed, leadOf, now, running, waiting } from "../lib/derive";
+import { followed, leadOf, now, running, usually, waiting } from "../lib/derive";
 import { dur, hueOf, money, modelName, tokens, took } from "../lib/look";
 import { applyOutput, looking, nameOf, room } from "../lib/state";
 import { OpenBrowser } from "./Browser";
@@ -173,7 +173,7 @@ export function LiveRun() {
             )}</For>
             <Show when={!running(r()!) && !r()!.out.length}><div style={{ color: "var(--fg-3)" }}>It printed nothing.</div></Show>
             <Show when={running(r()!)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "var(--green)", "vertical-align": "-2px" }} />
-              <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step</span></Show>
+              <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step{usually(r()!) ? `, usually ${dur(usually(r()!))}` : ""}</span></Show>
             </div></Show>
           </div>
         </div>
