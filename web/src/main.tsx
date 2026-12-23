@@ -25,7 +25,6 @@ import Customize from "./components/Customize";
 import Costs from "./components/Costs";
 import Constellation from "./components/Constellation";
 import Desks from "./components/Desks";
-import { Cockpit } from "./components/Modes";
 import { Viewer } from "./components/Attached";
 import Work from "./components/Work";
 import RoomBar from "./components/RoomBar";
@@ -52,7 +51,6 @@ function Page() {
       <Match when={view() === "web" && hasBrowser()}><BrowserView /></Match>
       <Match when={view() === "work"}><Work /></Match>
       <Match when={view() === "costs"}><Costs /></Match>
-      <Match when={view() === "cockpit"}><Cockpit /></Match>
       <Match when={view() === "constellation"}><Constellation /></Match>
       <Match when={view() === "desks"}><Desks /></Match>
       <Match when={view() === "settings"}><RoomSettings /></Match>

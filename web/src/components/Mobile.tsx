@@ -35,7 +35,7 @@ const names: Partial<Record<View, string>> = {
 const tabNames: Record<Tab, string> = { now: "Now", chat: "Chat", work: "Work", crew: "Crew", more: "More" };
 const segments: Partial<Record<Tab, [View, string][]>> = {
   work: [["tasks", "Tasks"], ["queue", "Queue"], ["work", "Graph"]],
-  crew: [["team", "List"], ["desks", "Desks"], ["constellation", "Graph"], ["cockpit", "Gauges"]],
+  crew: [["team", "List"], ["desks", "Desks"], ["constellation", "Graph"]],
 };
 
 const waitingElsewhere = () => rooms().filter((r) => r.id !== room.id && r.needs);

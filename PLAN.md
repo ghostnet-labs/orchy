@@ -287,7 +287,7 @@ A first pass at "five styles" was one layout in five colour schemes; those are n
 
 These can coexist: Briefing for coming back, Desks or Constellation for overview, Mission control or Score for detail. The choice is the default screen and how much to build first.
 
-**Kept (2026-12-20):** the screens are Mission control (All), Cockpit, Constellation and Desks. Focus, Score and Briefing were built, tried and removed, to keep the app simpler; Briefing's catch-up lives on as Brief me.
+**Kept (2026-12-20, changed 2026-12-22):** the screens are Mission control (All), Constellation and Desks. Focus, Score, Briefing and Cockpit were built, tried and removed, to keep the app simpler; Briefing's catch-up lives on as Brief me.
 
 **Easier to read (2026-12-20):** text a size up and labels in plain sentence case; spend in one place (a line in the header that opens Spend and models, where today's spend by agent and tokens a minute now live); Pause turns red only while the room is paused; the room opens on Main (what's said, decided and asked, and tasks moving) with the rest under All; and a pull request's description is shown formatted, with Raw for exactly what will be published. Shortcut hints show only while ⌘ or Ctrl is held, and every screen uses the person's theme, as a screen switching it was jarring.
 
@@ -295,7 +295,7 @@ These can coexist: Briefing for coming back, Desks or Constellation for overview
 - **Now:** what needs you, the goal, each agent, and what happened since you last looked. Tap an agent to watch their run and steer or stop it.
 - **Chat:** the room and the box to write in.
 - **Work:** the tasks, the Queue with what was noticed, and the graph as a list.
-- **Crew:** a list, or Desks, Constellation and Cockpit, here called Desks, Graph and Gauges. What needs you isn't repeated on them.
+- **Crew:** a list, or Desks and Constellation, here called Desks and Graph. What needs you isn't repeated on them.
 - **More:** everything else: the browser, spend, replay, settings (this room's, and orchy's own), pausing, all rooms, a new room, and the look.
 - **Getting around:** every page, panel and switch of room is a step that a swipe from the edge takes back, and each page is where it was left. What a tap opens comes from where the tap was. A whole card or row is what is tapped, not a word in it. What is half written or not saved is kept.
 

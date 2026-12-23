@@ -145,7 +145,7 @@
   /* Editing the crew: whom to add comes after who is there */
 
   /* The pages every size has */
-  .mbody > :is(.page, .fleet, .desks, .constellation, .cockpit, .webview, .cols) { padding: 0; min-height: 0; overflow: visible; }
+  .mbody > :is(.page, .fleet, .desks, .constellation, .webview, .cols) { padding: 0; min-height: 0; overflow: visible; }
   .page-head h1, #new-room { display: none; } .page > .pnl:has(.newroom) { padding: 0 !important; background: none; border: 0; } .page-head { display: contents; } .page-head p { margin-bottom: 14px; } .page-head > :last-child:not(:first-child) { margin-bottom: 14px; }
   .page-head > div { flex-wrap: wrap; } .page-head :is(.okmsg, .fielderr) { flex-basis: 100%; font-size: 14px; }
   .page-head > :has(.approve) { position: sticky; top: -12px; z-index: 5; padding: 10px 0; background: var(--bg); } /* Save stays in reach */
@@ -163,14 +163,13 @@
   .mbody:has(> .recorder) { overflow: hidden; } .recorder + .roomp { flex: 1; min-height: 0; } .recorder + .roomp .streambox { flex: 1; } .recorder + .roomp .stream { flex: 1; height: auto; }
   .steps li { grid-template-columns: auto 1fr auto; } .steps .what { grid-column: 1 / -1; order: 1; } .steps .here { min-height: 36px; }
   /* What needs you is on Now, with its count on the tab; here it would push the crew off the screen. */
-  .mbody :is(.desks, .constellation, .cockpit) .needs { display: none; }
-  .desks { gap: 0; margin: 0 -16px; } .constellation { background: none; } .cockpit { display: flex; flex-direction: column; gap: 12px; }
+  .mbody :is(.desks, .constellation) .needs { display: none; }
+  .desks { gap: 0; margin: 0 -16px; } .constellation { background: none; }
   /* The graph is at under half size here, so its words grow; helpers stand too close together for that. A swipe up or down scrolls the page. */
   .sky { touch-action: pan-y; }
   .node:not(.helper) .name { font-size: 28px; transform: translateY(8px); } .node:not(.helper) .m { font: 24px var(--sans); transform: translateY(20px); } .node:not(.helper) .tag { transform: translateY(32px); }
   .lensbar p { text-align: left; font-size: 13.5px; } .pick { display: grid; gap: 6px; width: 100%; } .pick select { width: 100%; max-width: none; height: 44px; margin: 0; }
   .pipeline { display: grid; grid-template-columns: repeat(3, 1fr); } .pipeline section { min-width: 0; padding: 10px 12px; } .till { border: 0; }
-  .gauges > :last-child:nth-child(odd) { grid-column: 1 / -1; } .crewcard p { min-height: 0; }
   /* A model's row as a card, as ten columns don't fit. */
   .worktable { overflow: visible; } .worktable :is(table, tbody) { display: block; } .worktable thead { display: none; }
   .worktable tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; padding: 14px 0; border-top: 1px solid var(--line); } .worktable tr:first-child { border-top: 0; } .worktable td, .worktable td.r { display: block; padding: 0; border: 0; text-align: left; }

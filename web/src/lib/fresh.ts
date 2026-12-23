@@ -52,7 +52,7 @@ export function keepFresh() {
   createEffect(() => { document.documentElement.dataset.view = place(); });
   const [page, ...section] = (was?.view ?? told ?? "").split("/");
   if (page === "crew") openCrew(); // from before it was in Room settings
-  else if (page) setView(page as View);
+  else if (page && page !== "cockpit") setView(page as View); // which was a screen until 2026-12-22
   if (section.length) setPart(section.join("/"));
   createEffect(() => {
     // One that comes back as it was isn't tried again.

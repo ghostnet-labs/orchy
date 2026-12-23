@@ -2,7 +2,7 @@
 import { createSignal } from "solid-js";
 import { step } from "./steps";
 
-export type Screen = "mission" | "cockpit" | "constellation" | "desks";
+export type Screen = "mission" | "constellation" | "desks";
 /** Pages only a phone has: a card or two of Mission control each, and the menu. */
 type Pocket = "chat" | "tasks" | "queue" | "team" | "recorder" | "more" | "app" | "devices";
 const pocket: View[] = ["chat", "tasks", "queue", "team", "recorder", "more"], parts: View[] = ["app", "devices"]; // orchy's own settings, one page where there is room for it
@@ -10,7 +10,6 @@ export type View = Screen | Pocket | "fleet" | "web" | "work" | "costs" | "setti
 /** A room's screens: its name in the switcher, and what it is for. */
 export const screens: Record<Screen, { label: string; about: string }> = {
   mission: { label: "All", about: "everything at once" },
-  cockpit: { label: "Cockpit", about: "five gauges and a card for each agent" },
   constellation: { label: "Constellation", about: "the crew as a live graph" },
   desks: { label: "Desks", about: "a column for each agent" },
 };
@@ -38,7 +37,7 @@ export const view = now;
 export type Tab = "now" | "chat" | "work" | "crew" | "more";
 /** The pages under each of a phone's tabs. Any other page opens over the tab it was reached from. */
 export const tabs: Record<Tab, View[]> = {
-  now: ["mission"], chat: ["chat"], work: ["tasks", "queue", "work"], crew: ["team", "desks", "constellation", "cockpit"], more: ["more"],
+  now: ["mission"], chat: ["chat"], work: ["tasks", "queue", "work"], crew: ["team", "desks", "constellation"], more: ["more"],
 };
 const tabOf = (v: View) => (Object.keys(tabs) as Tab[]).find((t) => tabs[t].includes(v));
 const [under, setUnder] = createSignal<View>("mission");
