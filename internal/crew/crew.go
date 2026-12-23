@@ -542,7 +542,7 @@ func (c *Crew) note(ev *pb.Event) {
 		switch x.State {
 		case pb.TaskState_TASK_STATE_REVIEW:
 			if rs := s.withRole(pb.Role_ROLE_REVIEWER); len(rs) > 0 {
-				wake(rs[0].id, "%s handed in %s for review: %s", from, x.TaskId, withDetail(x))
+				wake(rs[0].id, "%s handed in %s for review: %s\n  They ran only the checks that cover the change. Running all of the repository's is yours, once.", from, x.TaskId, withDetail(x))
 			} else if d != nil {
 				wake(d.id, "%s handed in %s: %s\n  There is no Reviewer, so check it yourself: read_diff, run_check with the repository's own checks, then set it done, or back to todo with what is wrong.", from, x.TaskId, withDetail(x))
 			}

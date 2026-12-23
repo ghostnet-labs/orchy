@@ -206,6 +206,7 @@ Starting values. A room's are changed in its Settings, and an agent's effort and
 ## Worktrees
 
 - (2026-12-18: the "worktree" of a task is its own checkout inside the room's VM, and the Reviewer checks a second, clean checkout of the same commits. The rules below hold otherwise.)
+- **All of a repository's checks run once per change (decided 2026-12-22):** the Engineer runs those that cover the change, and the Reviewer runs them all, on the clean checkout. A suite under a minute the Engineer may run too.
 - **One worktree per task**, not per agent or per room: task = branch = worktree = PR. Parallel tasks never collide, and an agent juggling two tasks never mixes them.
 - The Engineer writes in the task's worktree; the Reviewer reads the same worktree and runs its tests there.
 - **The room gets a repo binding** (repo and base branch) **and one read-only reference checkout** at the base branch, refreshed on each merge, for the agents that only read code (Director, Tech Lead, Reviewer planning). Nobody reads your own checkout while you work in it.
