@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use base64::prelude::*;
 use futures_util::{SinkExt, StreamExt};
 use prost::Message as _;
 use serde::Deserialize;
@@ -20,6 +21,8 @@ pub enum Net {
     Usage(Vec<KeyUsage>),
     Models(Vec<Model>),
     Frame(Box<pb::ServerFrame>),
+    /// What a run that is over had printed: its room, and the end of it.
+    Printed(String, Vec<pb::OutputChunk>),
     /// What became of asking for Touch ID: what to say, and whether it went well.
     TouchId(String, bool),
     /// This Mac has no key for it yet.
@@ -117,6 +120,28 @@ pub async fn rooms(addr: String, tx: UnboundedSender<Net>) {
             }
         }
         tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+}
+
+/// Fetches the end of what a run printed: orchyd sends it by itself only for
+/// runs under way.
+pub async fn printed(addr: String, room: String, run: String, tx: UnboundedSender<Net>) {
+    #[derive(Deserialize)]
+    struct Chunk {
+        seq: i64,
+        stream: i32,
+        data: String,
+    }
+    if let Ok(list) = get::<Vec<Chunk>>(&addr, &format!("output?room={room}&run={run}")).await {
+        let chunk = |c: Chunk| pb::OutputChunk {
+            room_id: room.clone(),
+            run_id: run.clone(),
+            seq: c.seq,
+            stream: c.stream,
+            data: BASE64_STANDARD.decode(c.data).unwrap_or_default(),
+        };
+        let list = list.into_iter().map(chunk).collect();
+        let _ = tx.send(Net::Printed(room, list));
     }
 }
 

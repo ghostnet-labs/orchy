@@ -61,9 +61,10 @@ async fn main() -> Result<()> {
 
     theme::load();
     // Only for the orchyd this Mac follows, not another one given with --addr.
-    let touch_id = if addr == "127.0.0.1:7477" { touchid::app().map(|a| (a, net_tx)) } else { None };
+    let touch_id = if addr == "127.0.0.1:7477" { touchid::app().map(|a| (a, net_tx.clone())) } else { None };
     let mut app = app::App::new(out_tx, addr, room, motion);
     app.touch_id = touch_id;
+    app.net_tx = Some(net_tx);
     let mut term = ratatui::try_init()?; // restores the terminal on panic too
     let mut keys = EventStream::new();
     // Animation needs 8 frames a second; without it, once a second moves the clocks.

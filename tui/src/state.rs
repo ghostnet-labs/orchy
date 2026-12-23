@@ -53,6 +53,7 @@ pub struct Run {
     pub summary: String, // how it ended, or what a fork answered
     pub out: Vec<(OutputStream, String)>,
     last_out: i64,
+    fetched: bool, // its output was asked for
     partial: bool, // the last line isn't finished
 }
 
@@ -566,6 +567,7 @@ impl Room {
                 latency: 0,
                 out: vec![],
                 last_out: 0,
+                fetched: false,
                 summary: String::new(),
                 partial: false,
             }),
@@ -605,6 +607,13 @@ impl Room {
             }
             _ => {}
         }
+    }
+
+    /// The followed run, if it is over and what it printed isn't here; once each.
+    pub fn unfetched(&mut self) -> Option<String> {
+        let id = self.followed().filter(|r| r.end != 0 && r.out.is_empty() && !r.fetched)?.id.clone();
+        self.run_mut(&id)?.fetched = true;
+        Some(id)
     }
 
     pub fn output(&mut self, c: pb::OutputChunk) {
@@ -874,6 +883,15 @@ pub mod tests {
             r.apply(ev(seq, "orchyd", Body::HeartbeatPosted(pb::HeartbeatPosted { text: "no change".into(), ..Default::default() })));
         }
         assert_eq!((r.rows.len(), r.rows[0].repeats), (1, 3));
+    }
+
+    #[test]
+    fn output_of_a_run_that_is_over_is_asked_for_once() {
+        let mut r = Room::new("r", "r", 0);
+        r.apply(pb::Event { run_id: "x".into(), ..ev(1, "kai", Body::RunStarted(pb::RunStarted::default())) });
+        assert_eq!(r.unfetched(), None); // orchyd sends it as it comes
+        r.apply(pb::Event { run_id: "x".into(), ..ev(2, "kai", Body::RunFinished(pb::RunFinished::default())) });
+        assert_eq!((r.unfetched(), r.unfetched()), (Some("x".into()), None));
     }
 
     #[test]

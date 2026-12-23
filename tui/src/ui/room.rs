@@ -697,7 +697,8 @@ fn live_run(f: &mut Frame, app: &mut App, area: Rect) {
         up.push(Line::from(s(fit(&format!("still working · {} on this step", dur(quiet)), ow.saturating_sub(1)).trim_end().to_string(), DIM)));
     }
     let want = oh + app.out_scroll;
-    let mut shown: Vec<Line> = if run.out.is_empty() { vec![Line::from(s("No output yet.", DIM))] } else { vec![] };
+    let mut shown: Vec<Line> =
+        if run.out.is_empty() { vec![Line::from(s(if run.end == 0 { "No output yet." } else { "It printed nothing." }, DIM))] } else { vec![] };
     for (stream, text) in run.out.iter().rev() {
         if up.len() >= want {
             break;

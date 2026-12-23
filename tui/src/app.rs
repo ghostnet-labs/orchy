@@ -122,6 +122,7 @@ pub struct App {
     pub inbox: usize,                                      // fleet: selected decision
     pub other: usize,                                      // options stepped past the recommended one on the card
     pub touch_id: Option<(PathBuf, UnboundedSender<Net>)>, // the app that asks for it, on a Mac that follows another
+    pub net_tx: Option<UnboundedSender<Net>>,              // where what is fetched for it arrives
     asking: bool,                                          // it is on screen now
     card: Option<(String, Instant)>,                       // the decision the answer keys act on
     pub toast: Option<(String, bool, Instant)>,
@@ -165,6 +166,7 @@ impl App {
             inbox: 0,
             other: 0,
             touch_id: None,
+            net_tx: None,
             asking: false,
             card: None,
             toast: None,
@@ -233,6 +235,11 @@ impl App {
                     "Link this Mac once: in orchy settings on the Mac it runs on, choose Let a device approve, and type its code here".into(),
                     false,
                 );
+            }
+            Net::Printed(id, list) => {
+                if let Some(r) = self.rooms.iter_mut().find(|r| r.id == id) {
+                    list.into_iter().for_each(|c| r.output(c));
+                }
             }
             Net::Usage(list) => self.usage = list,
             Net::Models(list) => self.models = list,
@@ -422,6 +429,12 @@ impl App {
 
     /// Called on every frame: animation, expiring messages, and what depends on time.
     pub fn on_tick(&mut self) {
+        // What the shown run printed, if it ended before this was opened.
+        if let (Some(r), Some(tx)) = (self.cur.and_then(|i| self.rooms.get_mut(i)), &self.net_tx)
+            && let Some(run) = r.unfetched()
+        {
+            tokio::spawn(crate::net::printed(self.addr.clone(), r.id.clone(), run, tx.clone()));
+        }
         if self.motion {
             self.tick = self.tick.wrapping_add(1);
         }
