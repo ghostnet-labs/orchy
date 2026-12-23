@@ -3,7 +3,7 @@ import { Effort, Provider, Role } from "../gen/orchy/v1/common_pb";
 import { command, keys, models } from "../lib/conn";
 import { duty, hue, kilo, modelName, roleName, stateName } from "../lib/look";
 import { room, type Member } from "../lib/state";
-import { openPart } from "../lib/view";
+import { openPart, part } from "../lib/view";
 import { hold } from "../lib/fresh";
 import { Cell, type Part } from "./Sect";
 
@@ -151,7 +151,8 @@ function MemberSettings(p: { id: string; fresh: boolean; d: Draft }) {
     const r = await save(x);
     if (r.ok) leave(); else setMsg(r.message);
   }
-  const leave = () => { drop(at(p.id)); openPart("Crew"); };
+  // Only from their page: the event can close it before the reply comes, and something else may be open by then.
+  const leave = () => { drop(at(p.id)); if (part() === `Crew/${p.id}`) openPart("Crew"); };
   async function remove() {
     const r = await command({ case: "removeMember", value: { memberId: p.id } });
     if (r.ok) leave(); else setMsg(r.message);
