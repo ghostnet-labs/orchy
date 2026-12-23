@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from "solid-js";
 import { MessageKind } from "../gen/orchy/v1/common_pb";
 import { command } from "../lib/conn";
 import { pinBottom } from "../lib/pin";
@@ -109,12 +109,26 @@ const Face = (p: { id: string }) => <span class="tile" aria-hidden="true" style=
 
 // The room stream: every message kind in its own colour, filters, consult rows
 // that open to their thread, and who is thinking right now.
+const PAGE = 100;
 export function Stream(p: { quiet?: boolean }) {
+  let box!: HTMLDivElement;
   const rows = createMemo(() => room.rows.filter(filters[filter()][1]));
   const thinking = createMemo(() => agents().filter((m) => m.state === MemberState.THINKING));
 
   // Another room or filter, and anything you say yourself, starts at the newest.
   const pin = pinBottom();
+  // Only the latest are drawn, and those before them once you scroll up to the
+  // first: a long record is thousands. While you read, what is drawn holds still.
+  const [from, setFrom] = createSignal(Infinity);
+  const first = () => Math.min(from(), Math.max(0, rows().length - PAGE));
+  const drawn = createMemo(() => rows().slice(first()));
+  createEffect(on(pin.away, (reading) => setFrom(reading ? untrack(first) : Infinity)));
+  const older = () => {
+    if (!pin.away() || !first() || box.scrollTop > 400) return;
+    const below = box.scrollHeight - box.scrollTop;
+    setFrom(first() - Math.min(PAGE, first()));
+    box.scrollTop = box.scrollHeight - below;
+  };
   createEffect(on([() => room.id, filter, () => room.rows.filter((r) => r.actor === "you").length], pin.reset));
 
   return (
@@ -127,10 +141,10 @@ export function Stream(p: { quiet?: boolean }) {
         <button class="brief" onClick={openBrief} title="What happened since you last looked">Brief me<Show when={missed()}><span class="m count">{missed()}</span></Show></button>
       </div>
       <div class="streambox">
-      <div class="stream" ref={pin.box} onScroll={pin.onScroll} aria-live="polite">
+      <div class="stream" ref={(e) => { box = e; pin.box(e); }} onScroll={() => { pin.onScroll(); older(); }} aria-live="polite">
       <div ref={pin.content}>
-        <For each={rows()}>{(r, i) => (<>
-          <Show when={dayOf(r.at) !== (i() ? dayOf(rows()[i() - 1].at) : "Today")}><div class="day-rule"><span>{dayOf(r.at)}</span></div></Show>
+        <For each={drawn()}>{(r, i) => (<>
+          <Show when={dayOf(r.at) !== (i() ? dayOf(drawn()[i() - 1].at) : "Today")}><div class="day-rule"><span>{dayOf(r.at)}</span></div></Show>
           <div class={`srow ${r.kind === "HEARTBEAT" ? "muted" : ""} ${room.loaded && r.seq > room.loadedSeq ? "fresh" : ""}`}>
             <span class="t m">{clock(r.at)}</span>
             <span class="k m" data-kind={r.kind} style={{ color: kindColour[r.kind] }}>{r.kind}</span>

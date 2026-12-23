@@ -156,6 +156,29 @@ test("the arrow keys put rooms in order", async () => {
   await p.close();
 });
 
+test("the chat draws its latest messages, and older ones as you scroll up", async () => {
+  const ws = new WebSocket(`${site.replace("http", "ws")}ws?json=1`);
+  await new Promise((r) => (ws.onopen = r));
+  let answered = 0;
+  ws.onmessage = () => answered++;
+  for (let i = 1; i <= 150; i++) ws.send(JSON.stringify({ requestId: String(i), command: { roomId: "demo-inkwell", sendMessage: { kind: "MESSAGE_KIND_CHAT", text: `line ${i}` } } }));
+  await until("all of them sent", () => answered >= 150);
+  ws.close();
+  const p = await open("?room=demo-inkwell", 1440, 900);
+  const rows = () => p.run(() => document.querySelectorAll(".stream .srow").length);
+  await until("the newest", async () => (await p.text(".stream")).includes("line 150"));
+  assert.ok((await rows()) < 110, `${await rows()} drawn at first`);
+  const place = () => p.run(() => { const box = document.querySelector(".stream").getBoundingClientRect(); return [...document.querySelectorAll(".stream .srow")].find((e) => e.getBoundingClientRect().bottom > box.top + 1).innerText; });
+  await p.run(() => (document.querySelector(".stream").scrollTop -= 500));
+  await sleep(100);
+  await p.run(() => (document.querySelector(".stream").scrollTop = 300));
+  const before = await place();
+  await until("older ones", async () => (await rows()) > 140);
+  assert.equal(await place(), before);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
 test("a goal that is over leaves the header", async () => {
   const p = await open("?room=demo-ballot", 1440, 900);
   await until("the goal", async () => (await p.text(".goal")).includes("Ranked-choice"));
