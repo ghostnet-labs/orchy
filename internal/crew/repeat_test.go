@@ -36,12 +36,20 @@ func TestARepeatRunsOnceAndOnItsOwnBudget(t *testing.T) {
 	c := New(s.r, nil)
 	due := func(now time.Time) int {
 		t.Helper()
+		items := func() (n int) { // the room's own crew is at work too
+			for _, ev := range s.events() {
+				if ev.GetQueueItemAdded() != nil {
+					n++
+				}
+			}
+			return n
+		}
 		c.now = fold(s.events())
-		before := len(s.events())
+		before := items()
 		if err := c.comeUp(t.Context(), now); err != nil {
 			t.Fatal(err)
 		}
-		return len(s.events()) - before
+		return items() - before
 	}
 	tomorrow := time.Now().Add(25 * time.Hour)
 	if due(time.Now()) != 0 {
