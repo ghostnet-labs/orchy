@@ -2,6 +2,15 @@ package tailnet
 
 import "testing"
 
+func TestWhatADeviceRuns(t *testing.T) {
+	status := []byte(`{"Self":{"OS":"macOS","TailscaleIPs":["100.64.0.1"]},"Peer":{"a":{"OS":"iOS","TailscaleIPs":["100.64.0.7","fd7a::7"]},"b":{"OS":"","TailscaleIPs":["100.64.0.8"]},"c":{"OS":"linux"}}}`)
+	for ip, want := range map[string]string{"100.64.0.7": "iOS", "fd7a::7": "iOS", "100.64.0.1": "macOS", "100.64.0.8": "", "100.64.0.9": "", "": ""} {
+		if got, err := osOf(status, ip); got != want || (err == nil) != (want != "") {
+			t.Errorf("%q: %q %v, not %q", ip, got, err, want)
+		}
+	}
+}
+
 func TestWhoTailscaleSaysThisIs(t *testing.T) {
 	me, err := Parse([]byte(`{"BackendState":"Running","Self":{"DNSName":"studio.tail1.ts.net.","UserID":42},"User":{"42":{"LoginName":"pat@example.com"},"7":{"LoginName":"eve@example.com"}},
 		"Peer":{"a":{"DNSName":"air.tail1.ts.net.","OS":"macOS","Online":true,"UserID":42},"b":{"DNSName":"off.tail1.ts.net.","OS":"macOS","UserID":42},

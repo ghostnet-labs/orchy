@@ -111,13 +111,13 @@ func (s *Server) touchIDRoutes(post func(path, where string, do func(r *http.Req
 		b := make([]byte, 32)
 		rand.Read(b)
 		challenge := base64.RawURLEncoding.EncodeToString(b)
-		id := s.keep(ceremony{challenge: challenge, answer: approve(x.Room, x.Approval, x.Option, x.Choose)})
+		id := s.keep(ceremony{kind: "mac", challenge: challenge, answer: approve(x.Room, x.Approval, x.Option, x.Choose)})
 		return map[string]string{"id": id, "challenge": challenge, "what": what}, nil
 	})
 	post("/api/mac/answer/done", "phone", func(r *http.Request, body []byte) (any, error) {
-		c, err := s.take(r.URL.Query().Get("id"))
-		if err != nil || c.answer == nil || c.challenge == "" {
-			return nil, errors.Join(errors.New("start again"), err)
+		c, err := s.take(r.URL.Query().Get("id"), "mac")
+		if err != nil {
+			return nil, err
 		}
 		var x struct {
 			Key       string

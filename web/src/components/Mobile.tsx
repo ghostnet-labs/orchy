@@ -3,6 +3,7 @@ import { MemberState, Role, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, online, rooms, switchRoom } from "../lib/conn";
 import { agents, capToday, crewWork, followed, goalEta, goalOver, goalSpent, goalTasks, nextOf, now, progressOf, runOf, setPicked, spentToday } from "../lib/derive";
 import { clock, hueOf, money, plural, roleName, stateName } from "../lib/look";
+import { fullHeight } from "../lib/phone";
 import { looking, room, travel, type Member } from "../lib/state";
 import { back, home, onPocket, openCrew, over, openTab, part, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
 import { missed, openBrief } from "./Brief";
@@ -228,11 +229,7 @@ export default function Mobile(p: { children: JSX.Element }) {
       const root = document.documentElement;
       let full = root.clientHeight; // not innerHeight, which on an iPhone shrinks with the keyboard
       if (root.classList.contains("homeapp")) {
-        // Once a keyboard has been up there, iOS goes on giving a shorter height
-        // until the app is closed, so the tallest it has given is the screen's.
-        const key = `orchy-full-${v.width}`;
-        full = Math.max(v.height, Number(sessionStorage.getItem(key)));
-        sessionStorage.setItem(key, String(full));
+        full = fullHeight();
         root.style.setProperty("--full", `${full}px`);
       }
       const under = full - v.height;

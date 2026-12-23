@@ -668,3 +668,13 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 /* A goal's pull request, approved in advance. */
 .ahead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; padding: 12px 16px; } .ahead b { font-weight: 600; font-size: 14px; } .ahead .note { display: block; margin-top: 3px; } .ahead .switch { margin-top: 1px; flex: none; }
 .repform label.tick { display: flex; align-items: flex-start; gap: 8px; color: var(--fg-2); font-size: 13px; line-height: 1.4; } .repform .tick input { width: auto; margin: 2px 0 0; accent-color: var(--lime); }
+
+/* A locked phone: orchy's mark with its moon going round, and Face ID. */
+.lock { position: fixed; inset: 0; z-index: 100; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: max(18vh, 60px) 28px 40px; text-align: center; background: radial-gradient(230px 200px at 50% calc(max(18vh, 60px) + 50px), color-mix(in srgb, var(--lime) 9%, transparent), transparent), var(--bg); color: var(--fg); }
+.lock svg { width: 92px; height: 92px; overflow: visible; } .lock .core { fill: var(--lime); } .lock .ring { fill: none; stroke: var(--line-strong); stroke-width: .7; } .lock .moon { fill: var(--fg); transform-origin: 10px 10px; animation: orbit 9s linear infinite; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lock .moon { animation: none; } }
+.lock h1 { margin: 6px 0 14px; font-size: 27px; font-weight: 650; letter-spacing: -.02em; }
+.lock .approve { flex: none; width: min(320px, 100%); min-height: 52px; font-size: 16px; } .lock .linkbtn { min-height: 44px; font-size: 14px; color: var(--fg-3); }
+.lock form { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 340px; } .lock p { margin: 0; color: var(--fg-2); font-size: 14.5px; line-height: 1.5; } .lock p.fielderr { color: var(--red); max-width: 320px; }
+.lock input { width: min(320px, 100%); min-height: 56px; border: 1px solid var(--line-strong); border-radius: var(--radius, 12px); background: var(--panel); color: var(--fg); font: 600 24px var(--mono); letter-spacing: .12em; text-align: center; }

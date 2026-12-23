@@ -47,6 +47,7 @@ func ask(t *testing.T, s *Server, method, host, login, origin, path, body string
 func withPhone(t *testing.T) *Server {
 	t.Helper()
 	s, _ := start(t)
+	s.lookOS = func(context.Context, string) (string, error) { return "macOS", nil } // another computer
 	if code, out := ask(t, s, "POST", "127.0.0.1:7477", "", "", "/api/phone/on", `{"host":"`+macName+`","login":"`+owner+`"}`); code != 200 {
 		t.Fatal(code, out)
 	}
@@ -64,8 +65,8 @@ func TestOnlyTheOwnersDevicesGetIn(t *testing.T) {
 		want                                    int
 	}{
 		{"the Mac", "GET", "127.0.0.1:7477", "", "", "/api/rooms", 200},
-		{"the phone", "GET", macName, owner, "", "/api/rooms", 200},
-		{"the phone, passed on as localhost", "GET", "127.0.0.1:7477", owner, "", "/api/rooms", 200},
+		{"another computer", "GET", macName, owner, "", "/api/rooms", 200},
+		{"another computer, passed on as localhost", "GET", "127.0.0.1:7477", owner, "", "/api/rooms", 200},
 		{"someone else on the network", "GET", macName, "eve@example.com", "", "/api/rooms", 403},
 		{"someone else, passed on as localhost", "GET", "127.0.0.1:7477", "eve@example.com", "", "/api/rooms", 403},
 		{"a device without a login", "GET", macName, "", "", "/api/rooms", 403},
@@ -93,12 +94,18 @@ func TestOnlyApprovingFromAwayTakesMore(t *testing.T) {
 		return &pb.Command{Action: &pb.Command_ApproveAhead{ApproveAhead: &pb.ApproveAhead{Off: off}}}
 	}
 	for _, no := range []*pb.Command{approve, choose, ahead(false), repeat(&pb.RepeatSet{OpenPr: true}), {Action: &pb.Command_AnswerApproval{}}} {
-		if fromAway(no) == "" {
+		if fromAway(no, "") == "" {
 			t.Errorf("%v was allowed without a passkey", no)
 		}
 	}
+	// A phone that Face ID opened may approve, though never in advance.
+	for c, want := range map[*pb.Command]bool{approve: true, choose: true, ahead(false): false, repeat(&pb.RepeatSet{OpenPr: true}): false} {
+		if got := fromAway(c, "open") == ""; got != want {
+			t.Errorf("%v on an open phone: %v", c, got)
+		}
+	}
 	for _, yes := range []*pb.Command{hold, ahead(true), repeat(&pb.RepeatSet{}), repeat(&pb.RepeatSet{OpenPr: true, Off: true}), say("hi").GetCommand(), {Action: &pb.Command_PauseAll{}}, {Action: &pb.Command_UpdateRoomSettings{}}, {Action: &pb.Command_SetDailyCap{}}} {
-		if why := fromAway(yes); why != "" {
+		if why := fromAway(yes, ""); why != "" {
 			t.Errorf("%T: %s", yes.Action, why)
 		}
 	}
@@ -145,7 +152,7 @@ func (k *key) sign(challenge, origin string) string {
 	return string(b)
 }
 
-func TestApprovingFromThePhoneTakesFaceID(t *testing.T) {
+func TestApprovingFromAnotherComputerTakesItsKey(t *testing.T) {
 	s := withPhone(t)
 	ctx := context.Background()
 	r, _ := s.Room("demo")

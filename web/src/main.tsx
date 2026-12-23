@@ -8,7 +8,11 @@ import { render } from "solid-js/web";
 
 // As an app on an iPhone. Not every way of adding it says so, but Safari's own bars
 // would leave the page much shorter than the screen.
-if (isIPhone && (onHomeScreen() || screen.height - innerHeight < 70)) document.documentElement.classList.add("homeapp");
+if (isIPhone && (onHomeScreen() || screen.height - innerHeight < 70)) {
+  document.documentElement.classList.add("homeapp");
+  fullHeight(); // before Face ID's sheet is up
+  visualViewport!.addEventListener("resize", fullHeight);
+}
 
 // Shortcut hints show only while ⌘ (or Ctrl) is held, so they don't crowd the page.
 const keys = (on: boolean) => document.documentElement.classList.toggle("keys", on);
@@ -28,15 +32,17 @@ import Desks from "./components/Desks";
 import { Viewer } from "./components/Attached";
 import Work from "./components/Work";
 import RoomBar from "./components/RoomBar";
+import Lock from "./components/Lock";
 import Mobile from "./components/Mobile";
 import NewRoom from "./components/NewRoom";
 import OrchySettings from "./components/OrchySettings";
 import RoomSettings from "./components/RoomSettings";
 import SetupWizard, { MovedAway } from "./components/Setup";
 import Tabs from "./components/Tabs";
-import { connect, online, rooms, switchRoom } from "./lib/conn";
+import { connect, online, reconnect, rooms, switchRoom } from "./lib/conn";
 import { hold, keepFresh, outdated, reload } from "./lib/fresh";
-import { isIPhone, onHomeScreen } from "./lib/phone";
+import { whenOpen } from "./lib/lock";
+import { fullHeight, isIPhone, onHomeScreen } from "./lib/phone";
 import { looking, room } from "./lib/state";
 import { applyLook } from "./lib/theme";
 import { ask, brief, settingUp } from "./lib/setup";
@@ -66,7 +72,6 @@ function App() {
   // On its icon, where it was put on a phone's Home Screen or a Dock.
   createEffect(() => { const n = rooms().reduce((n, r) => n + r.needs, 0); if (online()) navigator.setAppBadge?.(n).catch(() => {}); });
   keepSeen();
-  applyLook();
   keepFresh();
   return (
     <Show when={!brief()?.moved} fallback={<MovedAway />}>
@@ -94,4 +99,7 @@ addEventListener("orchy-settings", flipSettings); // its menu's Settings…, ⌘
 hold(settingUp); // the wizard is somewhere in its steps
 
 // Known before anything is drawn, so that a new Mac opens on its setup.
-ask().then(() => { render(() => <App />, document.getElementById("root")!); connect(); });
+// A phone is asked for Face ID before that, and has nothing to draw until then.
+const lock = document.body.appendChild(document.createElement("div"));
+render(() => { applyLook(); return <Lock />; }, lock);
+whenOpen(() => ask().then(() => { render(() => <App />, document.getElementById("root")!); connect(); }), reconnect);

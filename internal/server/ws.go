@@ -20,7 +20,8 @@ type conn struct {
 	s    *Server
 	ws   *websocket.Conn
 	json bool
-	away bool // it is on another of the person's devices
+	away bool   // it is on another of the person's devices
+	lock string // of the phone it is on, or ""
 
 	wmu  sync.Mutex
 	mu   sync.Mutex
@@ -38,7 +39,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws.SetReadLimit(1 << 20)
-	c := &conn{s: s, ws: ws, json: r.URL.Query().Get("json") == "1", away: isPhone(r.Context()), subs: map[string]context.CancelFunc{}}
+	c := &conn{s: s, ws: ws, json: r.URL.Query().Get("json") == "1", away: isPhone(r.Context()), lock: lockOf(r.Context()), subs: map[string]context.CancelFunc{}}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer func() {
 		cancel()
@@ -102,7 +103,7 @@ func (c *conn) handle(ctx context.Context, f *pb.ClientFrame) {
 		c.mu.Unlock()
 	case *pb.ClientFrame_Command:
 		var res *pb.CommandResult
-		if why := fromAway(x.Command); c.away && why != "" {
+		if why := fromAway(x.Command, c.lock); c.away && why != "" {
 			res = &pb.CommandResult{Message: why}
 		} else {
 			res = c.s.command(ctx, x.Command)

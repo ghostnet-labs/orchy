@@ -29,8 +29,8 @@ import (
 // The person's phone and other computers. They reach orchyd through `tailscale
 // serve`, which runs on this Mac, takes connections from the person's own
 // network only, and says who each is from. They may do what can be done here,
-// but approving takes Face ID or Touch ID, with a passkey that was made with a
-// code shown on this Mac.
+// but approving on another computer takes Touch ID, and a phone takes Face ID to
+// open at all (lock.go), with a passkey that was made with a code shown on this Mac.
 
 // phone is what is kept of it, in phone.json.
 type phone struct {
@@ -50,6 +50,7 @@ func (p phone) WebAuthnCredentials() []webauthn.Credential { return p.Passkeys }
 
 // ceremony is a passkey being made or used.
 type ceremony struct {
+	kind      string // what it is for; it is no good for anything else
 	session   webauthn.SessionData
 	challenge string      // what a Mac's own key signs instead of a passkey
 	answer    *pb.Command // what it approves, if it is being used
@@ -105,12 +106,21 @@ func (s *Server) phone() (phone, error) {
 
 type fromPhone struct{}
 
+// away is a request from another of the person's devices: lock is "locked" or
+// "open" on a phone, and "" on a computer, which has none.
+type away struct{ lock string }
+
 func isPhone(ctx context.Context) bool { return ctx.Value(fromPhone{}) != nil }
+
+func lockOf(ctx context.Context) string {
+	a, _ := ctx.Value(fromPhone{}).(away)
+	return a.lock
+}
 
 // onlyMine lets in this machine, and the person's own devices on their network.
 // Any other Host is refused, so a web page can't reach orchyd through DNS
 // rebinding, and so is a page of another site that sends something.
-func (s *Server) onlyMine(next http.Handler) http.Handler {
+func (s *Server) onlyMine(next *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)
 		if err != nil {
@@ -127,7 +137,22 @@ func (s *Server) onlyMine(next http.Handler) http.Handler {
 				http.Error(w, "orchyd answers only on this machine, and to its owner's devices", http.StatusForbidden)
 				return
 			}
-			r = r.WithContext(context.WithValue(r.Context(), fromPhone{}, true))
+			from, ctx := away{}, r.Context()
+			if s.locks(r) {
+				from.lock = "locked"
+				if o := s.opened(r); o != nil {
+					from.lock = "open"
+					// What it has open ends when it locks.
+					c, cancel := context.WithCancel(ctx)
+					defer cancel()
+					defer context.AfterFunc(o.ctx, cancel)()
+					ctx = c
+				} else if _, pattern := next.Handler(r); !slices.Contains(whileLocked, pattern) {
+					http.Error(w, "orchy is locked on this phone", http.StatusUnauthorized)
+					return
+				}
+			}
+			r = r.WithContext(context.WithValue(ctx, fromPhone{}, from))
 		}
 		if o := r.Header.Get("Origin"); r.Method != http.MethodGet && o != "" && o != "http://"+r.Host && o != "https://"+r.Host {
 			http.Error(w, "another site can't do that", http.StatusForbidden)
@@ -138,14 +163,15 @@ func (s *Server) onlyMine(next http.Handler) http.Handler {
 }
 
 // fromAway reports why a command can't be given from another device, or "". The
-// person's devices may all do the same, but approving there takes a passkey.
-func fromAway(c *pb.Command) string {
+// person's devices may all do the same, but approving takes a passkey: each time
+// on a computer, and once to open a phone.
+func fromAway(c *pb.Command, lock string) string {
 	if x := c.GetSetRepeat().GetRepeat(); (x.GetOpenPr() && !x.GetOff()) || (c.GetApproveAhead() != nil && !c.GetApproveAhead().Off) {
 		return "pull requests can be approved in advance only on the Mac orchy runs on"
 	}
-	if a, ok := c.Action.(*pb.Command_AnswerApproval); ok {
+	if a, ok := c.Action.(*pb.Command_AnswerApproval); ok && lock != "open" {
 		if x := a.AnswerApproval.GetAnswer(); x != pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD && x != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
-			return "approving from another device takes Face ID or Touch ID"
+			return "approving from another computer takes Touch ID or a passkey"
 		}
 	}
 	return ""
@@ -185,14 +211,17 @@ func (s *Server) keep(c ceremony) string {
 	return id
 }
 
-// take gives a ceremony back, once.
-func (s *Server) take(id string) (ceremony, error) {
+// take gives a ceremony back, once, for what it was started for.
+func (s *Server) take(id, kind string) (ceremony, error) {
 	s.phoneMu.Lock()
 	defer s.phoneMu.Unlock()
 	c, ok := s.ceremonies[id]
 	delete(s.ceremonies, id)
 	if !ok || time.Now().After(c.until) {
 		return c, errors.New("that took too long; try again")
+	}
+	if c.kind != kind {
+		return ceremony{}, errors.New("start again")
 	}
 	return c, nil
 }
@@ -251,6 +280,10 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			if err == nil {
 				var out any
 				if out, err = do(r, body); err == nil {
+					if u, ok := out.(unlocked); ok {
+						http.SetCookie(w, u.cookie)
+						out = true
+					}
 					writeJSON(w, out)
 					return
 				}
@@ -259,6 +292,7 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		})
 	}
 	s.touchIDRoutes(post)
+	s.lockRoutes(post)
 	s.hostRoutes(mux, post)
 	s.setupRoutes(mux, post)
 	mux.HandleFunc("GET /api/phone", func(w http.ResponseWriter, r *http.Request) {
@@ -267,7 +301,11 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "copies": s.copies(), "push": p.Public})
+		if lockOf(r.Context()) == "locked" { // only what unlocking takes
+			writeJSON(w, map[string]any{"here": true, "lock": "locked", "host": p.Host, "passkeys": len(p.Passkeys), "notified": 0, "macs": 0, "touchid": 0, "copies": map[string]string{}, "push": ""})
+			return
+		}
+		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "lock": lockOf(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "copies": s.copies(), "push": p.Public})
 	})
 	post("/api/phone/on", "mac", func(_ *http.Request, body []byte) (any, error) {
 		var x struct{ Host, Login string }
@@ -280,7 +318,9 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		return true, s.changePhone(func(p *phone) error { p.Host = ""; return nil })
 	})
 	post("/api/phone/forget", "both", func(*http.Request, []byte) (any, error) {
-		return true, s.changePhone(func(p *phone) error { p.Passkeys, p.Subs, p.Macs = nil, nil, nil; return nil })
+		err := s.changePhone(func(p *phone) error { p.Passkeys, p.Subs, p.Macs = nil, nil, nil; return nil })
+		s.lockAll()
+		return true, err
 	})
 	post("/api/phone/code", "mac", func(*http.Request, []byte) (any, error) {
 		if p, err := s.phone(); err != nil || p.Host == "" {
@@ -310,18 +350,20 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"id": s.keep(ceremony{session: *session}), "options": options.Response}, nil
+		return map[string]any{"id": s.keep(ceremony{kind: "new", session: *session}), "options": options.Response}, nil
 	})
 	post("/api/phone/passkey/done", "phone", func(r *http.Request, body []byte) (any, error) {
-		c, err := s.take(r.URL.Query().Get("id"))
-		if err != nil || c.answer != nil {
-			return nil, errors.Join(errors.New("start again"), err)
+		c, err := s.take(r.URL.Query().Get("id"), "new")
+		if err != nil {
+			return nil, err
 		}
 		made, err := protocol.ParseCredentialCreationResponseBytes(body)
 		if err != nil {
 			return nil, err
 		}
-		return true, s.changePhone(func(p *phone) error {
+		var host string
+		if err := s.changePhone(func(p *phone) error {
+			host = p.Host
 			wa, err := webAuthnFor(*p)
 			if err != nil {
 				return err
@@ -332,7 +374,10 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			}
 			p.Passkeys = append(p.Passkeys, *key)
 			return nil
-		})
+		}); err != nil {
+			return nil, err
+		}
+		return s.unlock(host), nil // Face ID was just asked for it
 	})
 
 	// Approving: the challenge the phone signs belongs to this one answer.
@@ -345,52 +390,19 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 		if err := json.Unmarshal(body, &x); err != nil {
 			return nil, err
 		}
-		p, err := s.phone()
-		if err != nil {
-			return nil, err
-		}
-		if len(p.Passkeys) == 0 {
-			return nil, errors.New("no device has a passkey yet; add one first")
-		}
-		wa, err := webAuthnFor(p)
-		if err != nil {
-			return nil, err
-		}
-		options, session, err := wa.BeginLogin(p, webauthn.WithUserVerification(protocol.VerificationRequired))
+		options, session, err := s.askFaceID()
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{"options": options.Response,
-			"id": s.keep(ceremony{session: *session, answer: approve(x.Room, x.Approval, x.Option, x.Choose)})}, nil
+			"id": s.keep(ceremony{kind: "answer", session: *session, answer: approve(x.Room, x.Approval, x.Option, x.Choose)})}, nil
 	})
 	post("/api/phone/answer/done", "phone", func(r *http.Request, body []byte) (any, error) {
-		c, err := s.take(r.URL.Query().Get("id"))
-		if err != nil || c.answer == nil || c.challenge != "" {
-			return nil, errors.Join(errors.New("start again"), err)
-		}
-		signed, err := protocol.ParseCredentialRequestResponseBytes(body)
+		c, err := s.take(r.URL.Query().Get("id"), "answer")
 		if err != nil {
 			return nil, err
 		}
-		if err := s.changePhone(func(p *phone) error {
-			wa, err := webAuthnFor(*p)
-			if err != nil {
-				return err
-			}
-			key, err := wa.ValidateLogin(*p, c.session, signed)
-			if err != nil {
-				return err
-			}
-			if key.Authenticator.CloneWarning {
-				return errors.New("that passkey may have been copied; remove it in orchy settings on the Mac orchy runs on")
-			}
-			for i := range p.Passkeys {
-				if slices.Equal(p.Passkeys[i].ID, key.ID) {
-					p.Passkeys[i] = *key
-				}
-			}
-			return nil
-		}); err != nil {
+		if err := s.checkFaceID(c, body); err != nil {
 			return nil, err
 		}
 		if res := s.command(r.Context(), c.answer); !res.Ok {

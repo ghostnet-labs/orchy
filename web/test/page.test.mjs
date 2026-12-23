@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createSite, request } from "node:http";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -41,7 +42,7 @@ after(async () => {
 });
 
 /** Opens a page of the demo at a size. Anything it throws or logs as an error is in errors. */
-async function open(query, width, height) {
+async function open(query, width, height, at = site, there = () => !!document.querySelector(".app")?.innerText.includes("atlas") || !!document.querySelector(".tabbar")) {
   const target = await (await fetch(`${devtools}/json/new?about:blank`, { method: "PUT" })).json();
   const ws = new WebSocket(target.webSocketDebuggerUrl), waiting = new Map(), errors = [];
   await new Promise((r) => (ws.onopen = r));
@@ -61,10 +62,10 @@ async function open(query, width, height) {
   };
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-  await send("Page.navigate", { url: site + query });
-  await until(`the page at ${query}`, () => run(() => !!document.querySelector(".app")?.innerText.includes("atlas") || !!document.querySelector(".tabbar")));
+  await send("Page.navigate", { url: at + query });
+  await until(`the page at ${query}`, () => run(there));
   return {
-    errors, run,
+    errors, run, send,
     text: (sel) => run((sel) => document.querySelector(sel)?.innerText ?? "", sel),
     /** Clicks the first match whose text starts so, once it is there. */
     click: (sel, text = "") => until(`${sel} “${text}”`, () => run((sel, text) => {
@@ -107,7 +108,6 @@ test("a phone has its five tabs", async () => {
   await p.close();
 });
 
-test("changes to the crew are kept, undone and saved", async () => {
 test("a phone shows what each agent has spent on the goal", async () => {
   const p = await open("?room=demo-ballot", 393, 760);
   const spent = await until("what was spent", () => p.run(() => {
@@ -119,6 +119,7 @@ test("a phone shows what each agent has spent on the goal", async () => {
   await p.close();
 });
 
+test("changes to the crew are kept, undone and saved", async () => {
   const p = await open("?room=demo-inkwell&view=settings/Crew/rowan", 1440, 900);
   const name = ".cells input";
   await until("Rowan's settings", () => p.run((s) => document.querySelector(s)?.value === "Rowan", name));
@@ -256,6 +257,73 @@ test("a goal's pull request can be approved in advance, and that taken back", as
   await on("true");
   await p.click(".ahead .switch");
   await on("false");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+// The demo as the person's phone gets it, through `tailscale serve`: that is what
+// says who a request is from. Tailscale has never heard of this one.
+async function fromAPhone() {
+  const port = await freePort(), to = new URL(site), from = { "tailscale-user-login": "pat@example.com", "x-forwarded-for": "192.0.2.1" };
+  const serve = createSite((q, a) => q.pipe(request({ host: to.hostname, port: to.port, method: q.method, path: q.url, headers: { ...q.headers, ...from } }, (r) => { a.writeHead(r.statusCode, r.headers); r.pipe(a); }).on("error", () => a.destroy())));
+  serve.on("upgrade", (q, c, head) => {
+    const up = connect(to.port, to.hostname, () => { up.write([`GET ${q.url} HTTP/1.1`, ...Object.entries({ ...q.headers, ...from }).map(([k, v]) => `${k}: ${v}`), "", ""].join("\r\n")); up.write(head); up.pipe(c).pipe(up); });
+    for (const x of [up, c]) x.on("error", () => { up.destroy(); c.destroy(); });
+  });
+  await new Promise((r) => serve.listen(port, "127.0.0.1", r));
+  const mac = (path, body = {}) => fetch(`${site}api/phone/${path}`, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+  await mac("on", { host: `localhost:${port}`, login: from["tailscale-user-login"] });
+  return { at: `http://localhost:${port}/`, mac, close: () => { serve.closeAllConnections(); serve.close(); } };
+}
+
+test("a phone takes Face ID to open, and then approves with a tap", async (t) => {
+  const phone = await fromAPhone();
+  t.after(phone.close);
+  const p = await open("?room=demo-atlas", 393, 760, phone.at, () => !!document.querySelector(".lock form"));
+  await p.send("WebAuthn.enable");
+  const { authenticatorId } = await p.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+  const face = (isUserVerified) => p.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
+  assert.equal(await p.run(() => document.getElementById("root").innerText), "", "it drew something before it was open");
+
+  // Set up with the Mac's code, it opens at once.
+  await p.type(".lock input", (await phone.mac("code")).code);
+  await p.click(".lock .approve", "Set up");
+  await until("orchy", () => p.run(() => !document.querySelector(".lock") && !!document.querySelector(".tabbar")));
+  await p.click(".tabbar button", "Chat");
+  await until("the message field", () => p.run(() => !!document.querySelector("textarea")));
+  await p.type("textarea", "half a thought");
+
+  // It locks: orchyd no longer knows it, and Face ID doesn't see the person.
+  await face(false);
+  await p.send("Network.clearBrowserCookies");
+  await p.run(() => document.dispatchEvent(new Event("visibilitychange")));
+  await until("the lock", () => p.run(() => document.querySelector(".lock .approve")?.innerText.startsWith("Unlock")));
+  assert.deepEqual(await p.run(async () => [document.getElementById("root").inert, getComputedStyle(document.querySelector(".tabbar")).visibility, (await fetch("/api/rooms")).status]), [true, "hidden", 401]);
+
+  // Opened again, it is as it was left, and live.
+  await face(true);
+  await p.click(".lock .approve", "Unlock");
+  await until("orchy as it was", () => p.run(() => !document.querySelector(".lock") && document.querySelector("textarea")?.value === "half a thought" && !document.getElementById("root").inert && !document.querySelector(".banner")));
+
+  // An approval asks for nothing more: Face ID would say no now.
+  await face(false);
+  await p.click(".tabbar button", "Now");
+  await p.click(".mbody .answers .approve");
+  await until("the card gone", () => p.run(() => !document.querySelector(".mbody .answers .approve")));
+
+  // Back after 16 minutes, it asks for Face ID by itself, once.
+  await face(true);
+  await p.send("Network.clearBrowserCookies");
+  await p.run(() => {
+    const now = Date.now, get = navigator.credentials.get.bind(navigator.credentials);
+    Date.now = () => now() + 16 * 60_000;
+    window.asked = 0;
+    navigator.credentials.get = (o) => { window.asked++; return get(o); };
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await until("orchy again", () => p.run(() => window.asked > 0 && !document.querySelector(".lock")));
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(await p.run(() => window.asked), 1, "how often it asked for Face ID");
   assert.deepEqual(p.errors, []);
   await p.close();
 });

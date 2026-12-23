@@ -4,15 +4,41 @@ import { createResource, createSignal } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { command } from "./conn";
 
-export type Phone = { here: boolean; host: string; passkeys: number; notified: number; macs: number; touchid: number; copies: Record<string, string>; push: string };
-export const [phone, { refetch: refetchPhone }] = createResource<Phone>(() => fetch("/api/phone").then((r) => r.json()));
+export type Phone = { here: boolean; lock: "" | "locked" | "open"; host: string; passkeys: number; notified: number; macs: number; touchid: number; copies: Record<string, string>; push: string };
+export const [phone, { refetch: refetchPhone }] = createResource<Phone | undefined>((_, was) => fetch("/api/phone").then((r) => r.json()).catch(() => was.value));
 
 async function post<T>(path: string, body: unknown = {}): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.text()).trim());
   return r.json();
 }
+// One at a time: a new one ends the one before, which iOS may never have shown.
+let asking: AbortController | undefined;
+const only = () => { asking?.abort(); asking = new AbortController(); return asking.signal; };
+
+// Has the passkey sign what orchyd asks for, and sends that back.
+async function withPasskey(path: string, body: unknown = {}) {
+  const signal = only();
+  const { id, options } = await post<{ id: string; options: PublicKeyCredentialRequestOptionsJSON }>(path, body);
+  const signed = (await navigator.credentials.get({ signal, publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })) as PublicKeyCredential;
+  await post(`${path}/done?id=${id}`, JSON.stringify(signed.toJSON()));
+}
+/** Opens this phone with Face ID. Returns what went wrong, or "". */
+export async function unlockPhone(): Promise<string> {
+  try { await withPasskey("/api/phone/unlock"); await refetchPhone(); return ""; } catch (e) { return plain(e); }
+}
 export const phoneDo = (what: "code" | "forget" | "off" | "push/try") => post<{ code: string; minutes: number }>(`/api/phone/${what}`);
+
+/**
+ * How tall the screen is for the app on an iPhone's Home Screen. Once a keyboard
+ * or Face ID's sheet has been up there, iOS goes on giving a shorter height until
+ * the app is closed, so it is the tallest that was given.
+ */
+export function fullHeight() {
+  const v = visualViewport!, key = `orchy-full-${v.width}`, full = Math.max(v.height, Number(sessionStorage.getItem(key)));
+  sessionStorage.setItem(key, String(full));
+  return full;
+}
 
 /** An iPhone or iPad; an iPad says it is a Mac, but has a touch screen. */
 export const isIPhone = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -43,7 +69,7 @@ export const unlock = isIPhone ? "Face ID" : onMac ? "Touch ID" : "a passkey";
 
 // What went wrong, as a person would want it. Cancelling Face ID isn't an error
 // worth its browser's words.
-const plain = (e: unknown) => (e instanceof DOMException && e.name === "NotAllowedError" ? `${unlock[0].toUpperCase()}${unlock.slice(1)} didn't go through, so nothing was sent.` : e instanceof Error ? e.message : String(e));
+const plain = (e: unknown) => (e instanceof DOMException && e.name === "NotAllowedError" ? `${unlock[0].toUpperCase()}${unlock.slice(1)} didn't go through, so nothing was done.` : e instanceof Error ? e.message : String(e));
 
 // "Later" is a week, not until the app is next opened.
 const [later, setLater] = createSignal(Date.now() - Number(localStorage.getItem("orchy-setup-later") ?? 0) < 7 * 86_400_000);
@@ -59,17 +85,17 @@ export async function addPasskey(code: string): Promise<string> {
       return bad;
     }
     const { id, options } = await post<{ id: string; options: PublicKeyCredentialCreationOptionsJSON }>("/api/phone/passkey", { code });
-    const made = (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })) as PublicKeyCredential;
+    const made = (await navigator.credentials.create({ signal: only(), publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })) as PublicKeyCredential;
     await post(`/api/phone/passkey/done?id=${id}`, JSON.stringify(made.toJSON()));
     await refetchPhone();
     return "";
   } catch (e) { return plain(e); }
 }
 
-/** Answers a card: from the phone, approving it takes Face ID. Returns what went wrong, or "". */
+/** Answers a card: from another computer, approving it takes Touch ID, or its passkey. A phone is open already. Returns what went wrong, or "". */
 export async function answerCard(room: string, approval: string, answer: ApprovalAnswer, option: number): Promise<string> {
   const approving = answer === ApprovalAnswer.APPROVE || answer === ApprovalAnswer.CHOOSE_OPTION;
-  if (!phone()?.here || !approving) {
+  if (!phone()?.here || !approving || phone()?.lock === "open") {
     const r = await command({ case: "answerApproval", value: { approvalId: approval, answer, chosenOption: option } }, room);
     return r.ok ? "" : r.message;
   }
@@ -79,9 +105,7 @@ export async function answerCard(room: string, approval: string, answer: Approva
       if (!linked()) { putOff(false); return "This Mac can't approve yet. Set up Touch ID in the box on this page."; }
       return bad;
     }
-    const { id, options } = await post<{ id: string; options: PublicKeyCredentialRequestOptionsJSON }>("/api/phone/answer", { room, approval, option, choose: answer === ApprovalAnswer.CHOOSE_OPTION });
-    const signed = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })) as PublicKeyCredential;
-    await post(`/api/phone/answer/done?id=${id}`, JSON.stringify(signed.toJSON()));
+    await withPasskey("/api/phone/answer", { room, approval, option, choose: answer === ApprovalAnswer.CHOOSE_OPTION });
     return "";
   } catch (e) { return plain(e); }
 }

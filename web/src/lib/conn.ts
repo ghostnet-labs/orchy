@@ -10,6 +10,7 @@ import type { Event } from "../gen/orchy/v1/events_pb";
 import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
 import { lookForNew } from "./fresh";
+import { stay } from "./lock";
 import { step } from "./steps";
 import { applyEvents, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
 
@@ -62,7 +63,7 @@ export async function connect() {
   const wanted = new URLSearchParams(location.search).get("room");
   roomId = list.find((r) => r.id === wanted)?.id ?? list[0]?.id ?? "";
   resetRoom(roomId);
-  open(0);
+  open();
 }
 
 /** Shows another room: drops this one's subscription and replays that one. */
@@ -106,13 +107,17 @@ function arrived() {
 
 let dropped = false; // orchyd may have been updated meanwhile
 
-function open(attempt: number) {
+let retry: number | undefined, tries = 0;
+/** Tries again now, not when it would have. */
+export function reconnect() { tries = 0; if (ws?.readyState === WebSocket.CLOSED) { clearTimeout(retry); open(); } refreshRooms(); }
+
+function open() {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     setOnline(true);
     if (dropped) lookForNew();
-    attempt = 0;
+    tries = 0;
     subscribe();
   };
   ws.onmessage = (m) => {
@@ -140,7 +145,8 @@ function open(attempt: number) {
   ws.onclose = () => {
     dropped = true;
     setOnline(false);
-    setTimeout(() => open(attempt + 1), Math.min(500 * 2 ** attempt, 8000));
+    stay(); // a phone that has locked is let in nowhere
+    retry = window.setTimeout(open, Math.min(500 * 2 ** tries++, 8000));
   };
 }
 

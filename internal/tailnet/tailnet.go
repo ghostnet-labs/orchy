@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
+	"time"
 )
 
 // ErrMissing is for a Mac without Tailscale.
@@ -44,6 +46,44 @@ func Look(ctx context.Context) (*Me, error) {
 		return nil, errors.New("Tailscale doesn't answer. Open it, sign in, then try again")
 	}
 	return Parse(status)
+}
+
+// OS is what the device at an address on the network runs: "iOS", "macOS".
+func OS(ctx context.Context, ip string) (string, error) {
+	ts, err := Command()
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	status, err := exec.CommandContext(ctx, ts, "status", "--json").Output()
+	if err != nil {
+		return "", errors.New("Tailscale doesn't answer")
+	}
+	return osOf(status, ip)
+}
+
+func osOf(status []byte, ip string) (string, error) {
+	type node struct {
+		OS           string
+		TailscaleIPs []string
+	}
+	var x struct {
+		Self node
+		Peer map[string]node
+	}
+	if err := json.Unmarshal(status, &x); err != nil {
+		return "", fmt.Errorf("Tailscale's status can't be read: %w", err)
+	}
+	for _, n := range x.Peer {
+		if slices.Contains(n.TailscaleIPs, ip) && n.OS != "" {
+			return n.OS, nil
+		}
+	}
+	if slices.Contains(x.Self.TailscaleIPs, ip) && x.Self.OS != "" {
+		return x.Self.OS, nil
+	}
+	return "", errors.New("Tailscale doesn't know the device")
 }
 
 // Parse reads Tailscale's own status.

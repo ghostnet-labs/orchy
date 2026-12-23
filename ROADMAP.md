@@ -191,7 +191,7 @@ Done when: you post a goal in the web UI, close the browser, and later come back
 - [x] Saved layouts per room and per device; reset to default
 - [x] Tailscale serves the web UI over HTTPS to your own devices only (`orchy phone on`)
 - [x] Web UI installable to the iPhone Home Screen; Web Push for needs-you cards, opening their room
-- [x] Approvals from the phone need Face ID through a passkey
+- [x] The phone opens with Face ID through a passkey, approves with a tap, and locks again after 15 minutes away
 - [x] Approving in orchy-tui on another Mac, with Touch ID over the terminal
 - [x] A new Mac set up by `bootstrap.sh` and a wizard in the browser: key, VMs and their images, GitHub, other devices
 - [x] Copies of the rooms on every Mac that follows; rooms brought to a new Mac from the old one or from a copy, and the old one stops

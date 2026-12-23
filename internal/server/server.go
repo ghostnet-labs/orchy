@@ -31,6 +31,7 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/setup"
+	"github.com/ghostnet-labs/orchy/internal/tailnet"
 )
 
 type Server struct {
@@ -90,6 +91,12 @@ type Server struct {
 	codeUntil  time.Time
 	codeLeft   int
 	pushClient webpush.HTTPClient // nil for the network
+
+	unlockedPhones map[string]*openPhone // by what their cookie says; phoneMu guards it
+	relock         time.Duration
+	osMu           sync.Mutex
+	osOf           map[string]deviceOS // by address on the person's network
+	lookOS         func(ctx context.Context, ip string) (string, error)
 }
 
 // New serves the rooms under dataDir/rooms and the web UI's built files in ui
@@ -98,7 +105,7 @@ func New(dataDir string, ui fs.FS) (*Server, error) {
 	if err := os.MkdirAll(filepath.Join(dataDir, "rooms"), 0o700); err != nil {
 		return nil, err
 	}
-	return &Server{dataDir: dataDir, ui: ui, rooms: map[string]*room.Room{}, accountAPI: anthropicAPI}, nil
+	return &Server{dataDir: dataDir, ui: ui, rooms: map[string]*room.Room{}, accountAPI: anthropicAPI, relock: relockAfter, lookOS: tailnet.OS}, nil
 }
 
 var colour = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
