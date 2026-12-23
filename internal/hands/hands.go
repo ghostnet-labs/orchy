@@ -405,6 +405,7 @@ func (h *Hands) gateway() http.Handler {
 	})
 	mux.HandleFunc("GET /runner", h.serveRunner)
 	mux.HandleFunc("GET /registries", h.serveRegistries)
+	mux.HandleFunc("GET /go/{module...}", h.serveGo)
 	mux.Handle("/v1/", &proxy{
 		upstream: h.cfg.Upstream, key: h.cfg.Key, client: h.cfg.Network,
 		model: func() string {

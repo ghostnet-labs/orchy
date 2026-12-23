@@ -289,6 +289,53 @@ func TestLookupsAreAnsweredNoSuchName(t *testing.T) {
 	}
 }
 
+func TestGoModulesComeThroughOrchyd(t *testing.T) {
+	allowed := []string{"proxy.golang.org"}
+	var asked []string
+	h := New(Config{Dir: t.TempDir(), Registries: func() []string { return allowed },
+		Network: fetch(func(r *http.Request) *http.Response {
+			asked = append(asked, r.URL.String())
+			res := &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("the module")), Request: r}
+			switch r.URL.Path {
+			case "/big/@v/v1.zip":
+				res.StatusCode = 302
+				res.Header.Set("Location", "https://storage.googleapis.com/proxy-golang-org-prod/big.zip?Signature=x")
+			case "/elsewhere/@v/v1.zip":
+				res.StatusCode = 302
+				res.Header.Set("Location", "https://storage.googleapis.com/someone-else/big.zip")
+			}
+			return res
+		})}, &office{})
+	srv := httptest.NewServer(h.gateway())
+	defer srv.Close()
+	get := func(path string) (int, string) {
+		res, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	if code, body := get("/go/github.com/!burnt!sushi/toml/@v/v1.zip"); code != 200 || body != "the module" || asked[0] != "https://proxy.golang.org/github.com/!burnt!sushi/toml/@v/v1.zip" {
+		t.Errorf("%d %q, asked %v", code, body, asked)
+	}
+	if code, body := get("/go/big/@v/v1.zip"); code != 200 || body != "the module" {
+		t.Errorf("a large module: %d %q", code, body)
+	}
+	if code, _ := get("/go/elsewhere/@v/v1.zip"); code != 502 {
+		t.Errorf("followed to someone else's files: %d", code)
+	}
+	allowed = nil
+	if code, _ := get("/go/big/@v/v1.zip"); code != 403 {
+		t.Errorf("without Go downloads allowed: %d", code)
+	}
+}
+
+type fetch func(*http.Request) *http.Response
+
+func (f fetch) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
+
 func TestAVMReachesOnlyTheRegistriesItWasGiven(t *testing.T) {
 	registry, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

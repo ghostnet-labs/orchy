@@ -55,6 +55,38 @@ func (h *Hands) connect(w http.ResponseWriter, r *http.Request) {
 	<-done
 }
 
+const goModules = "proxy.golang.org"
+
+// serveGo hands the VM Go modules. Go's proxy sends the large ones on to a
+// storage host that anyone can rent space on, so orchyd follows that itself, and
+// only to the proxy's own files, rather than let the VM reach the host.
+func (h *Hands) serveGo(w http.ResponseWriter, r *http.Request) {
+	if !slices.Contains(h.registries(), goModules) {
+		http.Error(w, "orchy: this room's VM may not download Go modules", http.StatusForbidden)
+		return
+	}
+	ask, err := http.NewRequestWithContext(r.Context(), http.MethodGet, "https://"+goModules+strings.TrimPrefix(r.URL.EscapedPath(), "/go"), nil)
+	if err != nil {
+		http.Error(w, "orchy: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	client := http.Client{Transport: h.cfg.Network, CheckRedirect: func(to *http.Request, via []*http.Request) error {
+		if len(via) > 3 || to.URL.Scheme != "https" || to.URL.Host != "storage.googleapis.com" || !strings.HasPrefix(to.URL.Path, "/proxy-golang-org-prod/") {
+			return errors.New("Go's proxy sent this on to " + to.URL.Host)
+		}
+		return nil
+	}}
+	got, err := client.Do(ask)
+	if err != nil {
+		http.Error(w, "orchy: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer got.Body.Close()
+	w.Header().Set("Content-Type", got.Header.Get("Content-Type"))
+	w.WriteHeader(got.StatusCode)
+	io.Copy(w, got.Body)
+}
+
 // mayReach reports whether the person allowed a host for the room.
 func (h *Hands) mayReach(host string) bool {
 	if !h.cfg.browser {
