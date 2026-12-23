@@ -34,5 +34,5 @@ func checkRepeat(x *pb.RepeatSet, dailyCap float64) (*pb.RepeatSet, error) {
 	if id == "" {
 		id = "R-" + ulid.Make().String()[20:]
 	}
-	return &pb.RepeatSet{RepeatId: id, Text: text, Days: days, Minute: x.Minute, Budget: x.Budget, Off: x.Off}, nil
+	return &pb.RepeatSet{RepeatId: id, Text: text, Days: days, Minute: x.Minute, Budget: x.Budget, Off: x.Off, OpenPr: x.OpenPr}, nil
 }

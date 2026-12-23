@@ -55,10 +55,16 @@ func (s *state) applyRepeat(ev *pb.Event) {
 	case *pb.Event_RepeatSet:
 		if r := of(func(r *repeat) bool { return r.RepeatId == b.RepeatSet.RepeatId }); r != nil {
 			r.RepeatSet, r.since = b.RepeatSet, at
+			if !r.OpenPr {
+				delete(s.ahead, r.goal) // also for the one under way
+			}
 		} else {
 			s.repeats = append(s.repeats, &repeat{RepeatSet: b.RepeatSet, since: at})
 		}
 	case *pb.Event_RepeatRemoved:
+		if r := of(func(r *repeat) bool { return r.RepeatId == b.RepeatRemoved.RepeatId }); r != nil && r.OpenPr {
+			delete(s.ahead, r.goal)
+		}
 		s.repeats = slices.DeleteFunc(s.repeats, func(r *repeat) bool { return r.RepeatId == b.RepeatRemoved.RepeatId })
 	case *pb.Event_QueueItemAdded:
 		if r := of(func(r *repeat) bool { return r.RepeatId == b.QueueItemAdded.RepeatId }); r != nil {
@@ -71,6 +77,9 @@ func (s *state) applyRepeat(ev *pb.Event) {
 	case *pb.Event_GoalStarted:
 		if r := of(func(r *repeat) bool { return r.item != "" && strings.EqualFold(r.item, b.GoalStarted.QueueItemId) }); r != nil {
 			r.item, r.goal = "", b.GoalStarted.GoalId
+			if r.OpenPr {
+				s.ahead[r.goal] = true
+			}
 		}
 	case *pb.Event_GoalStateChanged:
 		if st := b.GoalStateChanged.State; st != pb.GoalState_GOAL_STATE_FINISHED && st != pb.GoalState_GOAL_STATE_DROPPED {

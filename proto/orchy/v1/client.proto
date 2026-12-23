@@ -84,7 +84,14 @@ message Command {
     SetRepo set_repo = 47;
     SetRepeat set_repeat = 48;
     RemoveRepeat remove_repeat = 49;
+    ApproveAhead approve_ahead = 50;
   }
+}
+
+// Lets a goal's pull request open without a card, or takes that back.
+message ApproveAhead {
+  string goal_id = 1;
+  bool off = 2;
 }
 
 // Makes a repeat, or changes the one with this id.

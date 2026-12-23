@@ -186,3 +186,15 @@ test("a goal that is over leaves the header", async () => {
   await until("the header without it", async () => !(await p.text(".goal")) && !!(await p.text(".views")));
   await p.close();
 });
+
+test("a goal's pull request can be approved in advance, and that taken back", async () => {
+  const p = await open("?room=demo-atlas&view=work", 1440, 900);
+  const on = (want) => until(`the switch ${want}`, () => p.run((want) => document.querySelector(".ahead .switch")?.getAttribute("aria-checked") === want, want));
+  await on("false");
+  await p.click(".ahead .switch");
+  await on("true");
+  await p.click(".ahead .switch");
+  await on("false");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

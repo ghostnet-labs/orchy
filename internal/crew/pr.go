@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,8 +89,49 @@ func requestPR(c *call) (string, error) {
 			facts = append(facts, "replaces "+was.Commit[:min(7, len(was.Commit))]+" there; auto-merge stays as it is")
 		}
 	}
-	return "The person has the card, which shows the title, description and checks; don't repeat any of it in chat. You'll wake with the answer. If you have nothing to add, call no_reply.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
-		ApprovalId: ulid.Make().String(), Gate: gate, Summary: ask, Evidence: facts, Options: options, PullRequest: pr}}})
+	card := &pb.ApprovalRequested{ApprovalId: ulid.Make().String(), Gate: gate, Summary: ask, Evidence: facts, Options: options, PullRequest: pr}
+	now, err := c.c.state(c.ctx) // they may have changed their mind while this ran
+	if err != nil {
+		return "", err
+	}
+	if t := now.task(t.id); t != nil && c.c.ahead(now, t) {
+		card.InAdvance = true
+		if err := c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_ApprovalRequested{ApprovalRequested: card}}); err != nil {
+			return "", err
+		}
+		// Opened without auto-merge: merging is still theirs to do.
+		yes := &pb.ApprovalAnswered{ApprovalId: card.ApprovalId, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION, ChosenOption: int32(len(options) - 1), InAdvance: true}
+		_, err := c.c.room.Append(c.ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: yes}})
+		return "The person approved this in advance, so orchyd does it now, without a card. It doesn't merge by itself; that is left to them. If you have nothing to add, call no_reply.", err
+	}
+	return "The person has the card, which shows the title, description and checks; don't repeat any of it in chat. You'll wake with the answer. If you have nothing to add, call no_reply.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_ApprovalRequested{ApprovalRequested: card}})
+}
+
+// ahead reports whether the person's yes in advance covers a task's pull
+// request: they gave it for the goal, a Reviewer passed the work, and every
+// check the Reviewer ran on it ended well. The same goes for each task it
+// builds on that isn't merged, since its branch holds that work too. Checks
+// from before orchyd last started aren't known, so then the person is asked.
+func (c *Crew) ahead(s *state, t *task) bool {
+	c.liveMu.Lock()
+	tried := slices.Collect(maps.Values(c.tried[t.id]))
+	c.liveMu.Unlock()
+	if !s.ahead[t.goal] || !t.passed || len(tried) == 0 || slices.Contains(tried, false) {
+		return false
+	}
+	return !slices.ContainsFunc(t.deps, func(id string) bool {
+		d := s.task(id)
+		return d == nil || (!d.pr.merged && d.state != pb.TaskState_TASK_STATE_DROPPED && !c.ahead(s, d))
+	})
+}
+
+func (c *Crew) noteCheck(task, command string, passed bool) {
+	c.liveMu.Lock()
+	defer c.liveMu.Unlock()
+	if c.tried[task] == nil {
+		c.tried[task] = map[string]bool{}
+	}
+	c.tried[task][command] = passed
 }
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

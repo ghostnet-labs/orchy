@@ -3,6 +3,7 @@ package crew
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -71,6 +72,58 @@ func TestAnApprovedPullRequestOpensAsItWasShown(t *testing.T) {
 	s.stop()
 	if len(b.opened) != 1 {
 		t.Errorf("opened %q", b.opened)
+	}
+}
+
+// Saying yes in advance takes the place of the card only for work a Reviewer
+// passed with checks that all ran clean, and only while it stands.
+func TestAPullRequestApprovedInAdvanceOpensByItselfOnlyIfReviewAndChecksPass(t *testing.T) {
+	yes := &pb.Event{Body: &pb.Event_PullRequestsApproved{PullRequestsApproved: &pb.PullRequestsApproved{GoalId: "g1"}}}
+	no := &pb.Event{Body: &pb.Event_PullRequestsApproved{PullRequestsApproved: &pb.PullRequestsApproved{GoalId: "g1", Off: true}}}
+	for _, c := range []struct {
+		name, who string
+		said      []*pb.Event
+		checks    []string // the bench passes what has "feat: " in it
+		opens     bool
+	}{
+		{"approved", person, []*pb.Event{yes}, []string{"test feat: "}, true},
+		{"not approved", person, nil, []string{"test feat: "}, false},
+		{"taken back", person, []*pb.Event{yes, no}, []string{"test feat: "}, false},
+		{"by an agent", "morgan", []*pb.Event{yes}, []string{"test feat: "}, false},
+		{"a check failed", person, []*pb.Event{yes}, []string{"test", "lint feat: "}, false},
+		{"nothing was checked", person, []*pb.Event{yes}, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := &bench{github: "o/r", runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn},
+				open: func() (string, string, error) { return "https://x/pull/7", "", nil }}
+			var steps []model.Step
+			for i, x := range c.checks {
+				steps = append(steps, model.Calls(fmt.Sprint("c", i), "run_check", map[string]any{"task": "T-1", "command": x}))
+			}
+			steps = append(steps, model.Calls("v", "verdict", map[string]any{"task": "T-1", "result": "pass", "summary": "It works.", "check": "ok"}), model.Calls("n", noReply, map[string]any{"why": "-"}))
+			s := workshop(t, b, model.NewFake(propose("1", "feat: parse"), model.Says("Asked."), model.Says("More."), model.Says("More.")), model.NewFake(steps...), 5)
+			for _, ev := range c.said {
+				s.add(c.who, ev)
+			}
+			s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", Title: "parse", OwnerId: "kai",
+				Contract: &pb.Contract{Criteria: []string{"tests pass"}, Estimate: &pb.Estimate{Minutes: 20}}}}})
+			ev := s.until("the proposal", 1, card)
+			if got := ev.GetApprovalRequested().InAdvance; got != c.opens {
+				t.Fatalf("in advance: %v", got)
+			}
+			if !c.opens {
+				s.until("Morgan", 1, said("morgan", "Asked."))
+				s.stop()
+				if len(b.opened) != 0 {
+					t.Errorf("opened %q", b.opened)
+				}
+				return
+			}
+			s.until("the result", 1, executed)
+			if want := []string{"orchy/t-1-parse abc feat: parse merge=false"}; !reflect.DeepEqual(b.opened, want) {
+				t.Errorf("opened %q", b.opened)
+			}
+		})
 	}
 }
 

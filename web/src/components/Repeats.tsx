@@ -12,7 +12,7 @@ const when = (r: Repeat) => {
   return `${days} at ${time(r.minute)}`;
 };
 
-const save = (r: Repeat) => command({ case: "setRepeat", value: { repeat: { repeatId: r.id, text: r.text, days: r.days, minute: r.minute, budget: { micros: BigInt(Math.round(r.usd * 1e6)) }, off: r.off } } });
+const save = (r: Repeat) => command({ case: "setRepeat", value: { repeat: { repeatId: r.id, text: r.text, days: r.days, minute: r.minute, budget: { micros: BigInt(Math.round(r.usd * 1e6)) }, off: r.off, openPr: r.openPr } } });
 
 /** Work that goes on the Queue by itself, on the days you choose. */
 export default function Repeats() {
@@ -25,11 +25,11 @@ export default function Repeats() {
       <Show when={room.repeats.length}><h4>Repeats</h4></Show>
       <For each={room.repeats}>{(r) => (
         <div class="repeat" classList={{ off: r.off }}>
-          <button class="what" title="Change it" onClick={() => edit(open()?.id === r.id ? null : r)}>{r.text}<span class="m where">{when(r)}, up to {money(r.usd)}</span></button>
+          <button class="what" title="Change it" onClick={() => edit(open()?.id === r.id ? null : r)}>{r.text}<span class="m where">{when(r)}, up to {money(r.usd)}{r.openPr ? ", opens its pull request" : ""}</span></button>
           <button class="switch" role="switch" aria-checked={!r.off} aria-label={`“${r.text}” repeats`} onClick={() => run(save({ ...r, off: !r.off }))}><span /></button>
         </div>
       )}</For>
-      <Show when={open()} fallback={<button class="linkish addrep" onClick={() => edit({ id: "", text: "", days: [1], minute: 540, usd: 5, off: false })}>+ Repeat something</button>}>{(r) => (
+      <Show when={open()} fallback={<button class="linkish addrep" onClick={() => edit({ id: "", text: "", days: [1], minute: 540, usd: 5, off: false, openPr: false })}>+ Repeat something</button>}>{(r) => (
         <form class="repform" onSubmit={async (e) => { e.preventDefault(); if (await run(save(r()))) setOpen(null); }}>
           <textarea rows="2" aria-label="What to do each time" placeholder="Update the dependencies and open a pull request" value={r().text} ref={(el) => queueMicrotask(() => el.focus())} onInput={(e) => setOpen({ ...r(), text: e.currentTarget.value })} />
           <div class="weekdays" role="group" aria-label="Days"><Index each={week}>{(d) => (
@@ -39,7 +39,8 @@ export default function Repeats() {
             <label>At<input type="time" required value={time(r().minute)} onInput={(e) => { const [h, m] = e.currentTarget.value.split(":").map(Number); if (m >= 0) setOpen({ ...r(), minute: h * 60 + m }); }} /></label>
             <label>Up to, in dollars<input type="number" inputmode="decimal" min="0.5" step="0.5" required value={r().usd || ""} onInput={(e) => setOpen({ ...r(), usd: Number(e.currentTarget.value) })} /></label>
           </div>
-          <p class="hintline">It goes on the Queue by itself and spends up to this each time, also while you're away. You still approve what goes out.</p>
+          <Show when={room.repo}><label class="tick"><input type="checkbox" checked={r().openPr} onChange={(e) => setOpen({ ...r(), openPr: e.currentTarget.checked })} /><span>Open its pull request without asking, if a Reviewer passes the work and every check they ran is clean</span></label></Show>
+          <p class="hintline">It goes on the Queue by itself and spends up to this each time, also while you're away. {r().openPr ? "Merging is still yours to do." : "You still approve what goes out."}</p>
           <div class="acts"><button class="chip go">{r().id ? "Save" : "Repeat it"}</button><button type="button" class="chip" onClick={() => edit(null)}>Cancel</button>
             <Show when={r().id}><button type="button" class="chip danger" onClick={async () => { if (await run(command({ case: "removeRepeat", value: { repeatId: r().id } }))) setOpen(null); }}>Remove</button></Show></div>
         </form>

@@ -140,6 +140,9 @@ func (s *Server) onlyMine(next http.Handler) http.Handler {
 // fromAway reports why a command can't be given from another device, or "". The
 // person's devices may all do the same, but approving there takes a passkey.
 func fromAway(c *pb.Command) string {
+	if x := c.GetSetRepeat().GetRepeat(); (x.GetOpenPr() && !x.GetOff()) || (c.GetApproveAhead() != nil && !c.GetApproveAhead().Off) {
+		return "pull requests can be approved in advance only on the Mac orchy runs on"
+	}
 	if a, ok := c.Action.(*pb.Command_AnswerApproval); ok {
 		if x := a.AnswerApproval.GetAnswer(); x != pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD && x != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
 			return "approving from another device takes Face ID or Touch ID"

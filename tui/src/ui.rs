@@ -608,7 +608,7 @@ fn crew(f: &mut Frame, app: &App) {
 }
 
 fn help(f: &mut Frame) {
-    const KEYS: [(&str, &str); 27] = [
+    const KEYS: [(&str, &str); 28] = [
         ("a  h  w", "approve, hold, or ask why about the decision shown"),
         ("]  [", "step through a decision's other options; a then takes the one shown"),
         ("v", "read the pull request a decision would open"),
@@ -633,6 +633,7 @@ fn help(f: &mut Frame) {
         ("", ""),
         ("↑ ↓", "in the composer: what you sent before, and back to what you were writing"),
         ("/pause /resume", "in the composer: pause or resume the room"),
+        ("/ahead", "in the composer: open the goal's pull request without a card, if review and checks pass; /ahead off takes it back"),
         ("/queue /steer", "in the composer: say yourself that it is new work, or a change to the active task"),
         ("", ""),
         ("q", "quit; the crew keeps working"),

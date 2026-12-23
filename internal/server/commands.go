@@ -227,6 +227,16 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			return done(err)
 		}
 		ev.Body = &pb.Event_RepeatSet{RepeatSet: x}
+	case *pb.Command_ApproveAhead:
+		x := a.ApproveAhead
+		all, _, err := r.Goals(ctx)
+		if err != nil {
+			return done(err)
+		}
+		if all[x.GoalId].ID == "" {
+			return &pb.CommandResult{Message: "there is no such goal"}
+		}
+		ev.Body = &pb.Event_PullRequestsApproved{PullRequestsApproved: &pb.PullRequestsApproved{GoalId: x.GoalId, Off: x.Off}}
 	case *pb.Command_RemoveRepeat:
 		ev.Body = &pb.Event_RepeatRemoved{RepeatRemoved: &pb.RepeatRemoved{RepeatId: a.RemoveRepeat.RepeatId}}
 	case *pb.Command_QueueReorder:

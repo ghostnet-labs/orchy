@@ -87,6 +87,7 @@ message Event {
     GateExecuted gate_executed = 94;
     PullRequestChanged pull_request_changed = 95;
     PullRequestCommented pull_request_commented = 96;
+    PullRequestsApproved pull_requests_approved = 97;
 
     // Runs
     RunStarted run_started = 100;
@@ -261,6 +262,7 @@ message RepeatSet {
   int32 minute = 4; // of the day
   Money budget = 5; // what each time may cost
   bool off = 6;
+  bool open_pr = 7; // each time's goal has its pull request approved in advance
 }
 
 message RepeatRemoved {
@@ -508,6 +510,7 @@ message ApprovalRequested {
   Money cost = 7;
   PullRequest pull_request = 8; // with GATE_OPEN_PR
   Press press = 9; // with GATE_PURCHASE or GATE_OUTWARD_FACING
+  bool in_advance = 10; // the person had said yes to it already: orchyd answers it
 }
 
 // The button orchyd presses in the room's browser if the person says so, and
@@ -549,6 +552,14 @@ message ApprovalAnswered {
   ApprovalAnswer answer = 2;
   int32 chosen_option = 3;
   string note = 4;
+  bool in_advance = 5; // by orchyd, for the person's PullRequestsApproved
+}
+
+// The person lets a goal's pull request open without a card, if a Reviewer
+// passed its work and their checks ran clean; or takes that back.
+message PullRequestsApproved {
+  string goal_id = 1;
+  bool off = 2;
 }
 
 // orchyd carried out what the person approved, or couldn't.

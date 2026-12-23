@@ -1,7 +1,9 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { TaskState } from "../gen/orchy/v1/common_pb";
+import { GoalState } from "../gen/orchy/v1/events_pb";
 import { hueOf, money } from "../lib/look";
-import { nameOf, room, type Task } from "../lib/state";
+import { nameOf, room, type Goal, type Task } from "../lib/state";
+import { command } from "../lib/conn";
 import { setOpen } from "./Detail";
 import { small } from "../lib/view";
 
@@ -85,6 +87,20 @@ function Chain(p: { goal: string }) {
   );
 }
 
+/** Saying yes to a goal's pull request before there is one. */
+function Ahead(p: { goal: Goal }) {
+  const [wrong, setWrong] = createSignal("");
+  const flip = async () => { const got = await command({ case: "approveAhead", value: { goalId: p.goal.id, off: p.goal.ahead } }); setWrong(got.ok ? "" : got.message); };
+  return (
+    <section class="pnl ahead" aria-label="Pull request">
+      <button class="switch" role="switch" aria-checked={p.goal.ahead} aria-label="Open this goal's pull request without asking" onClick={flip}><span /></button>
+      <div><b>Open this goal's pull request without asking</b>
+        <span class="note">{p.goal.ahead ? "It opens once a Reviewer passes the work, if every check they ran is clean. If not, you get a card. Merging is still yours to do." : "You get a card before anything goes to GitHub."}</span>
+        <Show when={wrong()}><span class="fielderr" role="alert">{wrong()}</span></Show></div>
+    </section>
+  );
+}
+
 // Work: every goal as a graph, and each task's branch, pull request and cost.
 export default function Work() {
   const goals = () => Object.values(room.goals).reverse();
@@ -98,6 +114,7 @@ export default function Work() {
         </Show>
       </header>
       <Show when={goal()} fallback={<p class="dim">No goal yet. Ask Morgan for something.</p>}>
+        <Show when={room.repo && goal()!.state !== GoalState.DROPPED}><Ahead goal={goal()!} /></Show>
         <Show when={!small()} fallback={<Chain goal={goal()!.id} />}>
         <Show when={tied(goal()!.id)}><section class="pnl" style={{ padding: "16px" }} aria-label="Task graph"><Graph goal={goal()!.id} /></section></Show>
         <section class="pnl worktable" aria-label="Tasks">

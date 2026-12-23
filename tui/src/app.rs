@@ -763,10 +763,17 @@ impl App {
             None => message(pb::MessageKind::Chat, &text),
             Some(("pause", why)) => Action::PauseRoom(pb::PauseRoom { reason: why.trim().into() }),
             Some(("resume", _)) => Action::ResumeRoom(pb::ResumeRoom {}),
+            Some(("ahead", x)) => {
+                let Some(goal) = &self.rooms[i].goal else {
+                    self.say("there is no goal to approve a pull request for".into(), false);
+                    return;
+                };
+                Action::ApproveAhead(pb::ApproveAhead { goal_id: goal.id.clone(), off: x.trim() == "off" })
+            }
             Some(("queue", t)) => message(pb::MessageKind::Queue, t),
             Some(("steer", t)) => message(pb::MessageKind::Steer, t),
             Some((other, _)) => {
-                self.say(format!("/{other} isn't a command: try /pause, /resume, /queue or /steer"), false);
+                self.say(format!("/{other} isn't a command: try /pause, /resume, /queue, /steer, /ahead or /ahead off"), false);
                 return;
             }
         };

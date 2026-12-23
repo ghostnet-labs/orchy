@@ -55,6 +55,7 @@ type state struct {
 	warned             map[string]bool   // limits they were told are close
 	vmGoal             string            // the goal the room's VM was last made clean for
 	held               bool              // the person has the room's browser
+	ahead              map[string]bool   // goals whose pull request the person approved in advance
 }
 
 type ran struct {
@@ -80,6 +81,7 @@ type task struct {
 	id, goal, title, owner string
 	reason, detail         string // of its last move
 	state                  pb.TaskState
+	passed                 bool // it is done because a Reviewer said so
 	contract               *pb.Contract
 	deps                   []string
 	files                  []string // ones allowed since it was planned
@@ -232,6 +234,7 @@ type approval struct {
 	pr              *pb.PullRequest // what it asks to open, if it does
 	press           *pb.Press       // what it asks to press in the browser, if it does
 	done            bool            // orchyd carried out the answer, or tried to
+	ahead           bool            // the person had approved it already
 }
 
 // asking reports whether something a member asked still waits on the person.
@@ -268,7 +271,7 @@ type spent struct {
 }
 
 func fold(evs []*pb.Event) *state {
-	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, ran: map[string]ran{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, lifted: map[string]lift{}, warned: map[string]bool{}, settings: &pb.RoomSettings{}}
+	s := &state{members: map[string]*member{}, consults: map[string]*consult{}, notes: map[string][]string{}, running: map[string]*spent{}, ran: map[string]ran{}, asked: map[string]int{}, goals: map[string]*goal{}, heard: map[string]bool{}, lifted: map[string]lift{}, warned: map[string]bool{}, ahead: map[string]bool{}, settings: &pb.RoomSettings{}}
 	for _, ev := range evs {
 		s.apply(ev)
 	}
@@ -551,6 +554,8 @@ func (s *state) apply(ev *pb.Event) {
 			if (t.state == pb.TaskState_TASK_STATE_REVIEW || (t.state == pb.TaskState_TASK_STATE_DONE && t.pr.settled)) && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_TODO {
 				t.sent++
 			}
+			m := s.members[ev.ActorId]
+			t.passed = t.state == pb.TaskState_TASK_STATE_REVIEW && b.TaskStateChanged.State == pb.TaskState_TASK_STATE_DONE && m != nil && m.cfg.GetRole() == pb.Role_ROLE_REVIEWER
 			clear(s.asked)
 			t.state, t.reason, t.detail = b.TaskStateChanged.State, b.TaskStateChanged.Reason, b.TaskStateChanged.Detail
 			say(false, " moved %s to %s: %s", t.id, short(t.state.String()), withDetail(b.TaskStateChanged))
@@ -616,7 +621,7 @@ func (s *state) apply(ev *pb.Event) {
 	case *pb.Event_ApprovalRequested:
 		x := b.ApprovalRequested
 		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
-			open: true, at: at, task: ev.TaskId, pr: x.PullRequest, press: x.Press})
+			open: true, at: at, task: ev.TaskId, pr: x.PullRequest, press: x.Press, ahead: x.InAdvance})
 		say(false, " asked the person to decide: %s", x.Summary)
 	case *pb.Event_ApprovalAnswered:
 		x := b.ApprovalAnswered
@@ -626,7 +631,20 @@ func (s *state) apply(ev *pb.Event) {
 				if !a.open && strings.HasPrefix(a.id, handOver) {
 					s.held = false
 				}
-				say(false, " %s: %s", answerText(a, x), a.summary)
+				if x.InAdvance {
+					say(false, " takes this as approved, as the person had said yes in advance: %s", a.summary)
+				} else {
+					say(false, " %s: %s", answerText(a, x), a.summary)
+				}
+			}
+		}
+	case *pb.Event_PullRequestsApproved:
+		if x := b.PullRequestsApproved; ev.ActorId == person {
+			s.ahead[x.GoalId] = !x.Off
+			if g := s.goals[x.GoalId]; g != nil && !x.Off {
+				say(false, " approved the pull request for “%s” in advance, if review and its checks pass", g.title)
+			} else if g != nil {
+				say(false, " wants to approve the pull request for “%s” themself", g.title)
 			}
 		}
 	case *pb.Event_ApprovalReminded:

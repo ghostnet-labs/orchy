@@ -510,8 +510,22 @@ impl Room {
                     pr: b.pull_request,
                 });
             }
+            Body::PullRequestsApproved(b) => {
+                let title = self.goals.get(&b.goal_id).map_or(b.goal_id.clone(), |g| g.title.clone());
+                self.row(
+                    at,
+                    Kind::Event,
+                    actor,
+                    if b.off {
+                        format!("will be asked before the pull request for “{title}” opens.")
+                    } else {
+                        format!("approved the pull request for “{title}” in advance, if review and its checks pass.")
+                    },
+                );
+            }
             Body::ApprovalAnswered(b) => {
                 let verb = match b.answer() {
+                    _ if b.in_advance => "needs no card, as you approved it in advance",
                     _ if actor == "orchyd" => "closed a card that isn't needed any more",
                     pb::ApprovalAnswer::Approve => "approved",
                     pb::ApprovalAnswer::Hold => "held",
@@ -524,6 +538,7 @@ impl Room {
                     // Asking why gets a reply; the decision still waits on you.
                     a.answered |= b.answer() != pb::ApprovalAnswer::AskWhy;
                     let pick = match b.answer() {
+                        _ if b.in_advance => None,
                         pb::ApprovalAnswer::Approve => a.options.get(a.recommended as usize),
                         pb::ApprovalAnswer::ChooseOption => a.options.get(b.chosen_option as usize),
                         _ => None,

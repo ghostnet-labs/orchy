@@ -86,12 +86,18 @@ func TestOnlyApprovingFromAwayTakesMore(t *testing.T) {
 	approve := &pb.Command{Action: &pb.Command_AnswerApproval{AnswerApproval: &pb.AnswerApproval{Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE}}}
 	choose := &pb.Command{Action: &pb.Command_AnswerApproval{AnswerApproval: &pb.AnswerApproval{Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION}}}
 	hold := &pb.Command{Action: &pb.Command_AnswerApproval{AnswerApproval: &pb.AnswerApproval{Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD}}}
-	for _, no := range []*pb.Command{approve, choose, {Action: &pb.Command_AnswerApproval{}}} {
+	repeat := func(x *pb.RepeatSet) *pb.Command {
+		return &pb.Command{Action: &pb.Command_SetRepeat{SetRepeat: &pb.SetRepeat{Repeat: x}}}
+	}
+	ahead := func(off bool) *pb.Command {
+		return &pb.Command{Action: &pb.Command_ApproveAhead{ApproveAhead: &pb.ApproveAhead{Off: off}}}
+	}
+	for _, no := range []*pb.Command{approve, choose, ahead(false), repeat(&pb.RepeatSet{OpenPr: true}), {Action: &pb.Command_AnswerApproval{}}} {
 		if fromAway(no) == "" {
 			t.Errorf("%v was allowed without a passkey", no)
 		}
 	}
-	for _, yes := range []*pb.Command{hold, say("hi").GetCommand(), {Action: &pb.Command_PauseAll{}}, {Action: &pb.Command_UpdateRoomSettings{}}, {Action: &pb.Command_SetDailyCap{}}} {
+	for _, yes := range []*pb.Command{hold, ahead(true), repeat(&pb.RepeatSet{}), repeat(&pb.RepeatSet{OpenPr: true, Off: true}), say("hi").GetCommand(), {Action: &pb.Command_PauseAll{}}, {Action: &pb.Command_UpdateRoomSettings{}}, {Action: &pb.Command_SetDailyCap{}}} {
 		if why := fromAway(yes); why != "" {
 			t.Errorf("%T: %s", yes.Action, why)
 		}

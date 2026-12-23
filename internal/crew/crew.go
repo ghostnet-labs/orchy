@@ -92,27 +92,28 @@ type Crew struct {
 	now         *state              // the room as of the last event seen
 	pending     map[string][]string // why each agent should wake
 	busy        map[string]context.CancelFunc
-	runs        map[string]string      // run id → its agent, for the person's Stop
-	warmed      string                 // the task a machine was last started early for
-	hops        map[string]int         // agent-to-agent turns per thread since the last progress
-	told        map[string]bool        // things orchyd has already said
-	nothingNew  bool                   // the person asked to be caught up, and there is nothing to tell
-	unanswered  bool                   // the person wrote and there was no Director
-	forks       []*pb.Event            // turns to ask again another way
-	refuse      []string               // things to tell the person
-	again       []again                // tasks to start again
-	answered    []*pb.ApprovalAnswered // cards to act on, if orchyd raised them
-	on          map[string]string      // who is coding → the task
-	done        chan string            // agents whose wake has ended
-	errands     sync.WaitGroup         // pull requests being opened or looked at
-	following   atomic.Bool            // one look at them at a time
-	cut         map[string][]string    // what an agent was dealing with when a spending limit ended its turn; liveMu
-	passed      map[string]time.Time   // when each commit's checks were first seen to have all passed
-	every       time.Duration          // between looks
-	toCheck     bool                   // work was just handed in, so checks are about to run
-	caughtUp    bool                   // past the record, so what is noted is happening now
-	sumAgain    time.Time              // no summary is tried before then
-	digestAsked time.Time              // when the Director was last asked for a digest
+	runs        map[string]string          // run id → its agent, for the person's Stop
+	warmed      string                     // the task a machine was last started early for
+	hops        map[string]int             // agent-to-agent turns per thread since the last progress
+	told        map[string]bool            // things orchyd has already said
+	nothingNew  bool                       // the person asked to be caught up, and there is nothing to tell
+	unanswered  bool                       // the person wrote and there was no Director
+	forks       []*pb.Event                // turns to ask again another way
+	refuse      []string                   // things to tell the person
+	again       []again                    // tasks to start again
+	answered    []*pb.ApprovalAnswered     // cards to act on, if orchyd raised them
+	on          map[string]string          // who is coding → the task
+	done        chan string                // agents whose wake has ended
+	errands     sync.WaitGroup             // pull requests being opened or looked at
+	following   atomic.Bool                // one look at them at a time
+	tried       map[string]map[string]bool // the Reviewer's checks of each task's latest work, and whether each last passed; liveMu
+	cut         map[string][]string        // what an agent was dealing with when a spending limit ended its turn; liveMu
+	passed      map[string]time.Time       // when each commit's checks were first seen to have all passed
+	every       time.Duration              // between looks
+	toCheck     bool                       // work was just handed in, so checks are about to run
+	caughtUp    bool                       // past the record, so what is noted is happening now
+	sumAgain    time.Time                  // no summary is tried before then
+	digestAsked time.Time                  // when the Director was last asked for a digest
 }
 
 // live is a run under way.
@@ -139,7 +140,7 @@ type live struct {
 // or an error that tells the person what is missing.
 func New(r *room.Room, providers func(pb.Provider) (model.Provider, error)) *Crew {
 	return &Crew{room: r, providers: providers, Governor: NewGovernor(nil, func() int64 { return 0 }), now: fold(nil), pending: map[string][]string{}, busy: map[string]context.CancelFunc{},
-		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, cut: map[string][]string{}, every: time.Minute}
+		runs: map[string]string{}, hops: map[string]int{}, told: map[string]bool{}, live: map[string]*live{}, late: map[string]bool{}, ready: make(chan struct{}), workers: map[string]Hands{}, on: map[string]string{}, done: make(chan string), passed: map[string]time.Time{}, cut: map[string][]string{}, tried: map[string]map[string]bool{}, every: time.Minute}
 }
 
 // oops logs what went wrong with the record itself; orchyd stopping isn't that.
@@ -461,7 +462,9 @@ func (c *Crew) note(ev *pb.Event) {
 		if strings.HasPrefix(b.ApprovalRequested.ApprovalId, capCard+everyRoom+":") {
 			c.Governor.first(b.ApprovalRequested.ApprovalId)
 		}
-		c.tellPerson(b.ApprovalRequested.ApprovalId, " needs you")
+		if !b.ApprovalRequested.InAdvance {
+			c.tellPerson(b.ApprovalRequested.ApprovalId, " needs you")
+		}
 	case *pb.Event_DailyCapLifted:
 		c.liftAll(ev)
 	case *pb.Event_CapNear:
@@ -500,6 +503,9 @@ func (c *Crew) note(ev *pb.Event) {
 	case *pb.Event_GateExecuted:
 		x := b.GateExecuted
 		for _, a := range s.approvals {
+			if a.id == x.ApprovalId && a.ahead && !x.Failed && c.caughtUp && c.Notify != nil {
+				go c.Notify("near:"+a.id, s.name+" went ahead, as you approved in advance", "orchyd "+x.Result+".")
+			}
 			if a.id == x.ApprovalId && x.Failed {
 				wake(a.by, "The person approved it, but orchyd %s\n  Put it right and propose it again, or tell the person what they need to do.", x.Result)
 			} else if a.id == x.ApprovalId && (a.pr == nil || s.goalNow() != "") { // once the goal is over, nothing follows from an open pull request
@@ -550,6 +556,9 @@ func (c *Crew) note(ev *pb.Event) {
 		switch x.State {
 		case pb.TaskState_TASK_STATE_REVIEW:
 			c.toCheck = c.caughtUp
+			c.liveMu.Lock()
+			delete(c.tried, x.TaskId) // those were of other commits
+			c.liveMu.Unlock()
 			if rs := s.withRole(pb.Role_ROLE_REVIEWER); len(rs) > 0 {
 				wake(rs[0].id, "%s handed in %s for review: %s\n  They ran only the checks that cover the change. Running all of the repository's is yours, once.", from, x.TaskId, withDetail(x))
 			} else if d != nil {
