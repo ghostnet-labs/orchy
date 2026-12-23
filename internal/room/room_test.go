@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
@@ -204,6 +205,106 @@ func TestSubscribeHasNoGapBetweenPastAndLive(t *testing.T) {
 	case f := <-sub.C:
 		t.Fatalf("got output without asking for it: %v", f)
 	default:
+	}
+}
+
+func TestSubscribingDuringAppendsMissesAndRepeatsNothing(t *testing.T) {
+	r, _ := open(t)
+	const before, during = 2000, subBuffer // as many as a Sub holds unread
+	for range before {
+		mustAppend(t, r, posted("you", "x"))
+	}
+	done := make(chan error, 1)
+	go func() {
+		for range during {
+			if _, err := r.Append(ctx, posted("you", "x")); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	type start struct {
+		past []*pb.Event
+		sub  *Sub
+	}
+	var all []start
+	for r.LastSeq() < before+during {
+		past, sub, err := r.Subscribe(ctx, 0, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, start{past, sub})
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	for i, j := range all {
+		r.Unsubscribe(j.sub)
+		var seq int64
+		next := func(from string, got int64) {
+			if seq++; got != seq {
+				t.Fatalf("subscriber %d of %d, %s: got event %d, want %d", i+1, len(all), from, got, seq)
+			}
+		}
+		for _, ev := range j.past {
+			next("past", ev.Seq)
+		}
+		for f := range j.sub.C {
+			next("live", f.GetEvent().GetSeq())
+		}
+		if seq != before+during {
+			t.Fatalf("subscriber %d of %d ended at event %d", i+1, len(all), seq)
+		}
+	}
+	t.Logf("%d subscribed while events were added", len(all))
+}
+
+func TestAnAppendDoesNotWaitForAHistoryRead(t *testing.T) {
+	r, _ := open(t)
+	mustAppend(t, r, posted("you", "one"))
+	// A read that lasts: it waits for a connection to the database, and the only
+	// one it may have is held here.
+	r.db.SetMaxOpenConns(1)
+	held, err := r.db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type start struct {
+		past []*pb.Event
+		sub  *Sub
+		err  error
+	}
+	subscribed := make(chan start, 1)
+	go func() {
+		past, sub, err := r.Subscribe(ctx, 0, false)
+		subscribed <- start{past, sub, err}
+	}()
+	for r.db.Stats().WaitCount == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	r.db.SetMaxOpenConns(2) // for the append; who waits already goes on waiting
+	appended := make(chan error, 1)
+	go func() {
+		_, err := r.Append(ctx, posted("you", "two"))
+		appended <- err
+	}()
+	select {
+	case err := <-appended:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the append waited for the history to be read")
+	}
+	held.Close()
+	j := <-subscribed
+	if j.err != nil {
+		t.Fatal(j.err)
+	}
+	defer r.Unsubscribe(j.sub)
+	if !t.Failed() && (len(j.past) != 2 || j.past[1].Seq != 2) {
+		t.Fatalf("past: %v", j.past)
 	}
 }
 

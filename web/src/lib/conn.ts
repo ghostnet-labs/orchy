@@ -11,7 +11,7 @@ import type { Isolation } from "../gen/orchy/v1/common_pb";
 import { setPicked } from "./derive";
 import { lookForNew } from "./fresh";
 import { step } from "./steps";
-import { applyEvents, applyOutput, markLoaded, newest, resetRoom, room } from "./state";
+import { applyEvents, applyOutput, forget, held, markLoaded, resetRoom, room } from "./state";
 
 type Frame = MessageInitShape<typeof ClientFrameSchema>["frame"];
 export type Action = MessageInitShape<typeof CommandSchema>["action"];
@@ -35,12 +35,20 @@ export const [online, setOnline] = createSignal(false);
 const [every, setEvery] = createSignal<RoomSummary[]>([]);
 /** The rooms in use, the ones you put in order first, and the ones put away. */
 export const rooms = createMemo(() => every().filter((r) => !r.archived).sort((a, b) => (a.priority || Infinity) - (b.priority || Infinity) || a.name.localeCompare(b.name)));
-/** Puts a room at a place in the order, which shows at once. */
+let placing: string[] | null = null; // the order asked for, until orchyd has all of it
+let placed = Promise.resolve(); // one order is sent after another
+const inOrder = (list: RoomSummary[], ids: string[] | null) => (ids ? list.map((r) => (ids.includes(r.id) ? { ...r, priority: ids.indexOf(r.id) + 1 } : r)) : list);
+/** Puts a room at a place in the order, which shows at once and stays while orchyd is told. */
 export async function place(id: string, to: number) {
   const was = rooms(), ids = was.map((r) => r.id);
   ids.splice(to, 0, ...ids.splice(ids.indexOf(id), 1));
-  setEvery(every().map((r) => (ids.includes(r.id) ? { ...r, priority: ids.indexOf(r.id) + 1 } : r)));
-  for (const [i, x] of ids.entries()) if (was.find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
+  placing = ids;
+  setEvery(inOrder(every(), ids));
+  await (placed = placed.then(async () => {
+    for (const [i, x] of ids.entries()) if (was.find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
+  }));
+  if (placing === ids) placing = null;
+  await refreshRooms();
 }
 export const archived = createMemo(() => every().filter((r) => r.archived));
 let ws: WebSocket | undefined;
@@ -49,8 +57,14 @@ let nextId = 1;
 let quiet: number | undefined;
 const pending = new Map<string, (r: CommandResult) => void>();
 
-async function refreshRooms() {
-  setEvery(await fetch("/api/rooms").then((r) => r.json()).catch(() => every()));
+let asked = 0, shown = 0;
+/** Gets the room list anew. command() doesn't wait for this: who needs the list as a command left it does. */
+export async function refreshRooms() {
+  const n = ++asked, order = placing;
+  const list: RoomSummary[] = await fetch("/api/rooms").then((r) => r.json()).catch(() => every());
+  if (n < shown) return rooms(); // a later one was faster
+  shown = n;
+  setEvery(inOrder(list, placing ?? order)); // it may have been read halfway through an order
   // The room on screen may have just been archived, here or elsewhere.
   if (roomId && rooms().length && !rooms().some((r) => r.id === roomId)) switchRoom(rooms()[0].id);
   return rooms();
@@ -65,7 +79,7 @@ export async function connect() {
   open(0);
 }
 
-/** Shows another room: drops this one's subscription and replays that one. */
+/** Shows another room: drops this one's subscription and gets what is new in that one. */
 export function switchRoom(id: string) {
   if (id === roomId) return;
   const was = roomId;
@@ -84,21 +98,29 @@ export function switchRoom(id: string) {
 
 let slow: number | undefined;
 let arriving: Event[] | null = null; // a room's past, until all of it is here
+let before: Event[] = []; // the part of it that was here already
+let unanswered = ""; // the subscription just asked for, until orchyd says that it starts
 const show = () => { setPicked(""); resetRoom(roomId); };
 
 function subscribe() {
   if (!roomId) return;
   clearTimeout(quiet);
   arriving = [];
-  send({ case: "subscribe", value: { roomId, afterSeq: room.id === roomId ? newest() : 0n, includeLiveOutput: true } });
+  before = held(roomId);
+  unanswered = String(nextId++);
+  // The newest event here is asked for again, to tell whether it is still the
+  // same room: one made again under its id, or an older copy, has another or none.
+  send({ case: "subscribe", value: { roomId, afterSeq: (before.at(-1)?.seq ?? 1n) - 1n, includeLiveOutput: true } }, unanswered);
 }
 
 function arrived() {
   clearTimeout(quiet);
-  const evs = arriving ?? [];
+  const evs = arriving ?? [], last = before.at(-1);
   arriving = null;
+  if (last && evs[0]?.id !== last.id) { forget(roomId); subscribe(); return; }
   batch(() => {
     if (room.id !== roomId) show();
+    applyEvents(before);
     applyEvents(evs);
     if (!room.loaded) markLoaded();
   });
@@ -117,6 +139,8 @@ function open(attempt: number) {
   };
   ws.onmessage = (m) => {
     const f = fromBinary(ServerFrameSchema, new Uint8Array(m.data as ArrayBuffer));
+    // Until then, what comes of a room is left from an earlier subscription, maybe to this same room.
+    if (unanswered && (["event", "caughtUp", "output"].includes(f.frame.case!) || (f.frame.case === "error" && f.frame.value.code === "behind"))) return;
     switch (f.frame.case) {
       case "event":
         if (f.frame.value.roomId !== roomId) return; // still in flight from the room just left
@@ -128,7 +152,10 @@ function open(attempt: number) {
         break;
       case "caughtUp": if (f.frame.value.roomId === roomId && arriving) arrived(); break;
       case "output": if (f.frame.value.roomId === roomId) applyOutput(f.frame.value); break;
-      case "result": pending.get(f.frame.value.requestId)?.(f.frame.value); pending.delete(f.frame.value.requestId); break;
+      case "result":
+        if (f.frame.value.requestId === unanswered) { unanswered = ""; break; }
+        pending.get(f.frame.value.requestId)?.(f.frame.value); pending.delete(f.frame.value.requestId);
+        break;
       case "error":
         if (f.frame.value.code === "behind") ws?.close(); // resubscribe from lastSeq
         else if (f.frame.value.message.startsWith("no room")) { // gone, or a stale link
@@ -139,6 +166,7 @@ function open(attempt: number) {
   };
   ws.onclose = () => {
     dropped = true;
+    placing = null; placed = Promise.resolve(); // what was under way gets no answer now
     setOnline(false);
     setTimeout(() => open(attempt + 1), Math.min(500 * 2 ** attempt, 8000));
   };
@@ -154,7 +182,7 @@ function send(frame: Frame, requestId = "") {
 export function command(action: Action, to = room.id): Promise<CommandResult> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
-    pending.set(requestId, async (r) => { await refreshRooms(); resolve(r); });
+    pending.set(requestId, (r) => { refreshRooms(); resolve(r); });
     const sent = send({ case: "command", value: { roomId: to, action } }, requestId);
     if (!sent) { pending.delete(requestId); resolve({ ok: false, message: "orchyd is offline" } as CommandResult); }
   });

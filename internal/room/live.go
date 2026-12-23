@@ -21,11 +21,23 @@ type Sub struct {
 // Subscribe returns the events after seq and a Sub that receives everything
 // appended from then on, with no gap or overlap between the two.
 func (r *Room) Subscribe(ctx context.Context, after int64, withOutput bool) ([]*pb.Event, *Sub, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	// A long history is read while appends go on; only what they added meanwhile
+	// is read with them held.
 	past, err := r.Since(ctx, after, -1)
 	if err != nil {
 		return nil, nil, err
+	}
+	if len(past) > 0 {
+		after = past[len(past)-1].Seq
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if after < r.lastSeq {
+		rest, err := r.Since(ctx, after, -1)
+		if err != nil {
+			return nil, nil, err
+		}
+		past = append(past, rest...)
 	}
 	c := make(chan *pb.ServerFrame, subBuffer)
 	s := &Sub{C: c, c: c, output: withOutput}

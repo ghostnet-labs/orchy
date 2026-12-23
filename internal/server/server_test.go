@@ -2,10 +2,13 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -108,6 +111,200 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 	a.send(say("second"))
 	if ev := b.next().GetEvent(); ev.GetSeq() != 2 || ev.GetMessagePosted().GetText() != "second" {
 		t.Fatalf("live: %v", ev)
+	}
+}
+
+// A page that comes back to a room, or reconnects, asks only for what is new.
+func TestARunStartedBeforeWhatIsAskedForSendsItsOutput(t *testing.T) {
+	s, url := start(t)
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	started := func() *pb.Event {
+		return &pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{MemberId: "kai"}}}
+	}
+	finished := func() *pb.Event { return &pb.Event{Body: &pb.Event_RunFinished{RunFinished: &pb.RunFinished{}}} }
+	add := func(run string, ev *pb.Event) int64 {
+		t.Helper()
+		ev.ActorId, ev.RunId = "kai", run
+		if ev, err = r.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+		return ev.Seq
+	}
+	printed := func(run, text string) {
+		t.Helper()
+		if err := r.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, run := range []string{"over", "stopped", "going", "ends"} {
+		add(run, started())
+		printed(run, run+" before\n")
+	}
+	add("over", finished())
+	seen := add("stopped", &pb.Event{Body: &pb.Event_RunInterrupted{RunInterrupted: &pb.RunInterrupted{}}})
+	printed("going", "going meanwhile\n")
+	add("ends", finished())
+	add("new", started())
+	printed("new", "new\n")
+
+	for after, want := range map[int64]string{
+		seen:     "caught up, going before, going meanwhile, new",
+		seen + 2: "caught up, going before, going meanwhile, new", // nothing is new
+		0:        "caught up, going before, going meanwhile, new",
+	} {
+		c := dial(t, url)
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "demo", AfterSeq: after, IncludeLiveOutput: true}}})
+		var got []string
+		for len(got) < 4 {
+			switch f := c.next().Frame.(type) {
+			case *pb.ServerFrame_Event:
+				if f.Event.Seq <= after {
+					t.Errorf("after %d: event %d came again", after, f.Event.Seq)
+				}
+			case *pb.ServerFrame_CaughtUp:
+				got = append(got, "caught up")
+			case *pb.ServerFrame_Output:
+				got = append(got, strings.TrimSpace(string(f.Output.Data)))
+			}
+		}
+		if got := strings.Join(got, ", "); got != want {
+			t.Errorf("after %d: got %s, want %s", after, got, want)
+		}
+	}
+}
+
+// A page that leaves a room while it loads and comes back has to know which
+// frames answer the second visit.
+func TestASubscriptionWithARequestIDSaysWhereItStarts(t *testing.T) {
+	s, url := start(t)
+	if _, err := s.CreateRoom("other"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const events = 2000 // of 8 KB: more than the connection holds, so the first replay is cut off halfway
+	for range events {
+		if _, err := r.Append(context.Background(), &pb.Event{ActorId: "kai", Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Text: strings.Repeat("long ", 1600)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	subscribe := func(c *client, id, room string) {
+		c.send(&pb.ClientFrame{RequestId: id, Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: room, IncludeLiveOutput: true}}})
+	}
+	leave := func(c *client, room string) {
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Unsubscribe{Unsubscribe: &pb.Unsubscribe{RoomId: room}}})
+	}
+
+	c := dial(t, url)
+	subscribe(c, "first", "demo")
+	if f := c.next(); f.GetResult().GetRequestId() != "first" || !f.GetResult().GetOk() {
+		t.Fatalf("before its events came %v", f)
+	}
+	for seq := int64(1); seq <= 3; seq++ {
+		if ev := c.next().GetEvent(); ev.GetSeq() != seq {
+			t.Fatalf("got %v, want event %d", ev, seq)
+		}
+	}
+	leave(c, "demo")
+	subscribe(c, "between", "other")
+	leave(c, "other")
+	subscribe(c, "second", "demo")
+	left := 0
+	for c.next().GetResult().GetRequestId() != "second" {
+		left++
+	}
+	if left >= events {
+		t.Fatalf("%d frames came before it: the first replay wasn't cut off", left)
+	}
+	for seq := int64(1); seq <= events; seq++ {
+		if f := c.next(); f.GetEvent().GetSeq() != seq {
+			t.Fatalf("after the answer came %.200s, want event %d", f, seq)
+		}
+	}
+	if f := c.next(); f.GetCaughtUp() == nil {
+		t.Fatalf("after the past came %.200s", f)
+	}
+
+	without := dial(t, url)
+	subscribe(without, "", "demo")
+	if f := without.next(); f.GetEvent().GetSeq() != 1 {
+		t.Fatalf("without a request id came %.200s", f)
+	}
+}
+
+// counted counts what a client reads from its connection.
+type counted struct {
+	net.Conn
+	n *atomic.Int64
+}
+
+func (c counted) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.n.Add(int64(n))
+	return n, err
+}
+
+func TestAReplayIsCompressedForAClientThatOffersIt(t *testing.T) {
+	s, url := start(t)
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const events = 500
+	text := func(i int) string {
+		return fmt.Sprintf("Step %d is done and its tests pass. Next I read the code that calls it, and then I write down what is left for whoever looks at this after me.", i)
+	}
+	for i := range events {
+		if _, err := r.Append(context.Background(), &pb.Event{ActorId: "kai", ThreadId: "t1", Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
+			MessageId: fmt.Sprint("m", i), Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: text(i)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// replay reads the whole room, and says what was agreed on and what it took.
+	replay := func(mode websocket.CompressionMode) (agreed string, size int64) {
+		var n atomic.Int64
+		web := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			c, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+			return counted{c, &n}, err
+		}}}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		ws, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(url, "http")+"/ws", &websocket.DialOptions{HTTPClient: web, CompressionMode: mode})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ws.CloseNow()
+		c := &client{t, ws}
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "demo"}}})
+		for i := range events {
+			ev := c.next().GetEvent()
+			if ev.GetSeq() != int64(i+1) || ev.GetMessagePosted().GetText() != text(i) {
+				t.Fatalf("event %d: %v", i+1, ev)
+			}
+		}
+		if f := c.next(); f.GetCaughtUp() == nil {
+			t.Fatalf("after the past: %v", f)
+		}
+		return resp.Header.Get("Sec-WebSocket-Extensions"), n.Load()
+	}
+	// The terminal app and the orchy command offer nothing.
+	agreed, plain := replay(websocket.CompressionDisabled)
+	if agreed != "" {
+		t.Fatalf("a client that offered nothing was answered %q", agreed)
+	}
+	agreed, small := replay(websocket.CompressionContextTakeover)
+	if agreed != "permessage-deflate" {
+		t.Fatalf("agreed on %q", agreed)
+	}
+	t.Logf("%d events: %d bytes plain, %d compressed", events, plain, small)
+	if small > plain/2 {
+		t.Fatalf("compressed took %d bytes, plain %d", small, plain)
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 type conn struct {
 	s    *Server
 	ws   *websocket.Conn
+	ctx  context.Context // until the connection ends
 	json bool
 	away bool // it is on another of the person's devices
 
@@ -33,13 +34,18 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	if p, err := s.phone(); err == nil && isPhone(r.Context()) {
 		from = []string{p.Host} // whatever Host it was passed on with
 	}
-	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: from})
+	// Events are much alike, so each is compressed knowing the ones before it.
+	// Those under 128 bytes go plain, the library's default: Go's compressor
+	// forgets what came before when given less, and all would take more. A client
+	// that doesn't offer compression gets everything plain.
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: from, CompressionMode: websocket.CompressionContextTakeover})
 	if err != nil {
 		return
 	}
 	ws.SetReadLimit(1 << 20)
 	c := &conn{s: s, ws: ws, json: r.URL.Query().Get("json") == "1", away: isPhone(r.Context()), subs: map[string]context.CancelFunc{}}
 	ctx, cancel := context.WithCancel(r.Context())
+	c.ctx = ctx
 	defer func() {
 		cancel()
 		ws.CloseNow()
@@ -63,6 +69,8 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// send writes a frame, unless ctx is over by the time it is its turn: nothing of
+// a subscription follows once that is cancelled.
 func (c *conn) send(ctx context.Context, f *pb.ServerFrame) error {
 	var (
 		data []byte
@@ -80,7 +88,11 @@ func (c *conn) send(ctx context.Context, f *pb.ServerFrame) error {
 	}
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-	return c.ws.Write(ctx, typ, data)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Not with ctx: one that ends halfway through a write closes the connection.
+	return c.ws.Write(c.ctx, typ, data)
 }
 
 func errFrame(reqID, code, msg string) *pb.ServerFrame {
@@ -90,7 +102,7 @@ func errFrame(reqID, code, msg string) *pb.ServerFrame {
 func (c *conn) handle(ctx context.Context, f *pb.ClientFrame) {
 	switch x := f.Frame.(type) {
 	case *pb.ClientFrame_Subscribe:
-		if err := c.subscribe(ctx, x.Subscribe); err != nil {
+		if err := c.subscribe(ctx, f.RequestId, x.Subscribe); err != nil {
 			c.send(ctx, errFrame(f.RequestId, "subscribe", err.Error()))
 		}
 	case *pb.ClientFrame_Unsubscribe:
@@ -116,11 +128,20 @@ func (c *conn) handle(ctx context.Context, f *pb.ClientFrame) {
 
 // subscribe replays the room after the client's last seq, then forwards it live.
 // A subscriber that falls behind is dropped by the room; the client then gets an
-// error frame and subscribes again from the last seq it saw.
-func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
+// error frame and subscribes again from the last seq it saw. A subscription with
+// a request id is answered first: what follows of the room is this one's, and
+// what came before may be left from an earlier one.
+func (c *conn) subscribe(ctx context.Context, reqID string, sub *pb.Subscribe) error {
 	r, err := c.s.Room(sub.RoomId)
 	if err != nil {
 		return err
+	}
+	// Asked before the past is read, which has whatever starts or ends meanwhile.
+	var going []string
+	if sub.IncludeLiveOutput {
+		if going, err = r.Going(ctx); err != nil {
+			return err
+		}
 	}
 	past, live, err := r.Subscribe(ctx, sub.AfterSeq, sub.IncludeLiveOutput)
 	if err != nil {
@@ -133,6 +154,9 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 	}
 	c.subs[sub.RoomId] = stop
 	c.mu.Unlock()
+	if reqID != "" {
+		c.send(ctx, &pb.ServerFrame{Frame: &pb.ServerFrame_Result{Result: &pb.CommandResult{RequestId: reqID, Ok: true}}})
+	}
 
 	go func() {
 		defer r.Unsubscribe(live)
@@ -145,7 +169,7 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 			return
 		}
 		if sub.IncludeLiveOutput {
-			c.sendRecentOutput(sctx, r, past)
+			c.sendRecentOutput(sctx, r, going, past)
 		}
 		for {
 			select {
@@ -166,10 +190,13 @@ func (c *conn) subscribe(ctx context.Context, sub *pb.Subscribe) error {
 }
 
 // sendRecentOutput sends the tail of each run still going, so a client that
-// joins mid-run sees its recent output.
-func (c *conn) sendRecentOutput(ctx context.Context, r *room.Room, past []*pb.Event) {
-	running := map[string]bool{}
-	var order []string
+// joins mid-run sees its recent output. Those are the runs that were going, some
+// perhaps from before the past it asked for, as that past leaves them.
+func (c *conn) sendRecentOutput(ctx context.Context, r *room.Room, going []string, past []*pb.Event) {
+	running, order := map[string]bool{}, going
+	for _, id := range going {
+		running[id] = true
+	}
 	for _, ev := range past {
 		switch ev.Body.(type) {
 		case *pb.Event_RunStarted:

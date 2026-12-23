@@ -3,6 +3,7 @@ package crew
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +23,7 @@ const (
 
 // state is the room as an agent needs to see it, folded from its events.
 type state struct {
+	seq                int64  // the last event in it
 	files              []sent // what the person attached, oldest first
 	name, repo, branch string
 	isolation          pb.Isolation
@@ -279,6 +281,42 @@ func fold(evs []*pb.Event) *state {
 	return s
 }
 
+// clone is a copy to apply more events to, which leaves s as it is. What apply
+// changes in place is copied. What it only adds to the end of is shared, since
+// s never looks past its own end; so only the latest state may be cloned, once.
+func (s *state) clone() *state {
+	n := *s
+	n.members, n.goals, n.running = cloneEach(s.members), cloneEach(s.goals), cloneEach(s.running)
+	if s.goal != nil {
+		n.goal = n.goals[s.goal.id]
+	}
+	n.tasks, n.repeats, n.approvals = cloneAll(s.tasks), cloneAll(s.repeats), cloneAll(s.approvals)
+	n.queue, n.notices = cloneAll(s.queue), slices.Clone(s.notices)
+	n.consults, n.notes, n.heard, n.ran = maps.Clone(s.consults), maps.Clone(s.notes), maps.Clone(s.heard), maps.Clone(s.ran)
+	n.asked, n.lifted, n.warned, n.ahead = maps.Clone(s.asked), maps.Clone(s.lifted), maps.Clone(s.warned), maps.Clone(s.ahead)
+	return &n
+}
+
+// cloneAll copies a list and what is in it.
+func cloneAll[S ~[]*T, T any](all S) S {
+	all = slices.Clone(all)
+	for i, x := range all {
+		one := *x
+		all[i] = &one
+	}
+	return all
+}
+
+// cloneEach is the same for a map.
+func cloneEach[T any](all map[string]*T) map[string]*T {
+	all = maps.Clone(all)
+	for k, x := range all {
+		one := *x
+		all[k] = &one
+	}
+	return all
+}
+
 func (s *state) nameOf(id string) string {
 	switch m := s.members[id]; {
 	case id == person:
@@ -415,6 +453,7 @@ func (s *state) spentSince(t time.Time, who string) (micros int64) {
 }
 
 func (s *state) apply(ev *pb.Event) {
+	s.seq = max(s.seq, ev.Seq) // the loop applies some before they come back
 	at := ev.At.AsTime().Local()
 	say := func(said bool, format string, args ...any) {
 		s.talk = append(s.talk, line{ev.Seq, at, ev.ActorId, s.nameOf(ev.ActorId) + fmt.Sprintf(named(format), args...), said})
