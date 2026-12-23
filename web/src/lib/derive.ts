@@ -2,7 +2,7 @@
 import { createMemo, createSignal } from "solid-js";
 import { ApprovalAnswer, GoalState } from "../gen/orchy/v1/events_pb";
 import { MemberState, Role, RunKind, TaskState } from "../gen/orchy/v1/common_pb";
-import { looking, room, type Run } from "./state";
+import { looking, room, type Goal, type Run, type Step } from "./state";
 
 // One clock for the whole page, so every timer ticks together.
 const [clockNow, setNow] = createSignal(Date.now());
@@ -78,6 +78,30 @@ export function usually(run: Run) {
   // A Reviewer's check is kept by its task, not its command.
   if (run.kind === RunKind.MODEL_CALL) return median(before.filter((s) => s.tool === "run_check").map((s) => s.ms));
   return Math.max(0, ...its.map((x) => median(before.filter((s) => parts(s.summary).includes(x)).map((s) => s.ms))));
+}
+
+const test = (s: Step) => s.tool === "run_check" || (s.tool === "Bash" && /\b(tests?|check|spec|pytest|jest|vitest)\b/i.test(s.summary));
+/** Where a goal's time went, in ms. Where two things overlap, the first of these counts. */
+export function timeOf(g: Goal): [string, string, number][] {
+  type Span = [number, number];
+  const tests: Span[] = [], coding: Span[] = [], review: Span[] = [], planning: Span[] = [], you: Span[] = [];
+  const t = g.end || now();
+  for (const id of room.runOrder) {
+    const r = room.runs[id];
+    if (r.goal !== g.id) continue;
+    for (const s of r.steps) if (test(s)) tests.push([s.at, s.at + s.ms]);
+    (r.kind === RunKind.CODING ? coding : room.members[r.member]?.role === Role.REVIEWER ? review : planning).push([r.start, r.end || t]);
+  }
+  for (const a of room.approvals) if (room.tasks[a.task]?.goal === g.id || (!a.task && a.at >= g.start && a.at <= t)) you.push([a.at, a.answeredAt || now()]);
+  const kinds: [string, string, Span[]][] = [["Tests", "var(--amber)", tests], ["Coding", "var(--green)", coding], ["Review", "var(--pink)", review], ["Planning", "var(--violet)", planning], ["Waiting on you", "var(--lime)", you]];
+  const all = kinds.flatMap(([, , s]) => s), edges = [...new Set([g.start, t, ...all.flat()])].filter((x) => x >= g.start).sort((a, b) => a - b);
+  const took = kinds.map(() => 0);
+  let rest = 0;
+  for (let i = 1; i < edges.length; i++) {
+    const [a, b] = [edges[i - 1], edges[i]], k = kinds.findIndex(([, , s]) => s.some(([x, y]) => x <= a && y >= b));
+    if (k < 0) rest += b - a; else took[k] += b - a;
+  }
+  return [...kinds.map(([name, colour], i): [string, string, number] => [name, colour, took[i]]), ["Nothing under way", "var(--line-strong)", rest] as [string, string, number]].filter(([, , ms]) => ms >= 1000);
 }
 
 /** How far along a member is on its current task, 0–1, and whether it is over. */

@@ -54,7 +54,7 @@ export type Approval = {
 };
 export type Status = { at: number; done: string; doing: string; next: string; onTrack: boolean; eta: number; why: string; task: string };
 
-export type Goal = { id: string; title: string; budget: number; state: GoalState };
+export type Goal = { id: string; title: string; budget: number; state: GoalState; start: number; end: number };
 
 export type Repeat = { id: string; text: string; days: number[]; minute: number; usd: number; off: boolean };
 export type Room = {
@@ -256,7 +256,7 @@ function fold(r: Room, ev: Event) {
         break;
       }
       case "goalStarted":
-        r.goals[b.value.goalId] = { id: b.value.goalId, title: b.value.title, budget: usd(b.value.budget), state: GoalState.ACTIVE };
+        r.goals[b.value.goalId] = { id: b.value.goalId, title: b.value.title, budget: usd(b.value.budget), state: GoalState.ACTIVE, start: at, end: 0 };
         r.goal = r.goals[b.value.goalId];
         r.queue = r.queue.filter((q) => q.id !== b.value.queueItemId);
         row(r, ev, "EVENT", `started the goal “${b.value.title}”.`);
@@ -269,6 +269,7 @@ function fold(r: Room, ev: Event) {
         const g = r.goals[b.value.goalId];
         if (!g) break;
         g.state = b.value.state;
+        g.end = [GoalState.FINISHED, GoalState.DROPPED].includes(g.state) ? at : 0;
         if (g.state === GoalState.PAUSED) row(r, ev, "EVENT", `set the goal “${g.title}” aside${b.value.reason ? `: ${b.value.reason.replace(/^set aside for /, "")}` : ""}.`);
         if (g.state === GoalState.ACTIVE && r.goal !== g) { r.goal = g; row(r, ev, "EVENT", `took the goal “${g.title}” up again.`); }
         break;
@@ -458,8 +459,8 @@ function showOutput(c: OutputChunk) {
     run.lastOut = c.seq;
     const said = new TextDecoder().decode(c.data);
     if (c.stream === OutputStream.NARRATION && !run.end) run.writing += said;
-    const lines = said.replace(/\n$/, "").split("\n"), last = run.out[run.out.length - 1];
     run.doing = c.stream === OutputStream.STDOUT && said.startsWith("$ ") ? said.slice(2).trim() : "";
+    const lines = said.replace(/\n$/, "").split("\n"), last = run.out[run.out.length - 1];
     // An agent's words come a few at a time, and go on where the last ones stopped.
     if (run.partial && last?.stream === c.stream) last.text += lines.shift();
     run.partial = !said.endsWith("\n");

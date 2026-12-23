@@ -462,7 +462,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 /* Spend and models */
 /* Two columns that end together: the goals take what is left beside the others, and scroll. */
 .costgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .stack > :last-child { flex: 1 0 auto; } .stack > .goalcosts { flex: 1 1 0; min-height: 130px; overflow-y: auto; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .stack > :last-child { flex: 1 0 auto; } .stack > .goalcosts { flex: 1 1 0; min-height: 190px; overflow-y: auto; }
 .days { position: relative; display: flex; gap: 6px; align-items: flex-end; height: 150px; }
 .day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .day i { width: 100%; background: var(--fg-3); border-radius: 3px 3px 0 0; min-height: 1px; }
@@ -474,6 +474,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .goalcosts { align-content: start; } .goalcost { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .goalcost > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
 .goalcost b { font-weight: 500; }
+.where { display: flex; gap: 2px; height: 8px; margin-top: 4px; } .where i { min-width: 2px; border-radius: 2px; }
+.wherekey { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--fg-3); } .wherekey i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 .goalcost .m { font-size: 12px; white-space: nowrap; }
 
 .here { background: none; border: 0; color: var(--blue); font: inherit; cursor: pointer; padding: 0 8px; opacity: 0; }

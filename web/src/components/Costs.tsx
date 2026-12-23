@@ -1,7 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { GoalState } from "../gen/orchy/v1/events_pb";
-import { agents, capToday, median, now, spentToday } from "../lib/derive";
+import { agents, capToday, median, now, spentToday, timeOf } from "../lib/derive";
 import { dur, hueOf, money, plural, modelName, tokens } from "../lib/look";
 import { nameOf, room, type Run } from "../lib/state";
 import { Spend } from "./Crew";
@@ -54,7 +54,7 @@ export default function Costs() {
     const spent = runs().reduce((n, r) => (r.goal === g.id ? n + r.cost : n), 0);
     const done = tasks.filter((t) => t.state === TaskState.DONE || t.state === TaskState.REVIEW);
     const each = done.length ? done.reduce((n, t) => n + runs().reduce((m, r) => (r.task === t.id ? m + r.cost : m), 0), 0) / done.length : 0;
-    return { g, spent, tasks: tasks.length, done: done.length, likely: g.state === GoalState.ACTIVE && each ? spent + each * (tasks.length - done.length) : 0 };
+    return { g, spent, time: timeOf(g), tasks: tasks.length, done: done.length, likely: g.state === GoalState.ACTIVE && each ? spent + each * (tasks.length - done.length) : 0 };
   }));
   const byModel = createMemo(() => agents().filter((m) => !m.parent).map((m) => {
     const mine = runs().filter((r) => r.member === m.id || room.members[r.member]?.parent === m.id);
@@ -74,12 +74,16 @@ export default function Costs() {
           </div>
         </section>
         <section class="pnl card goalcosts" aria-label="Goals">
-          <span class="lbl">Goals against their budgets</span>
+          <span class="lbl">Goals: their budgets, and where the time went</span>
           <For each={goals()} fallback={<p class="dim">No goal yet.</p>}>{(x) => (
             <div class="goalcost">
               <div><b>{x.g.title}</b><span class="m">{money(x.spent)}{x.g.budget ? ` of ${money(x.g.budget)}` : ""}</span></div>
               <span class="bar"><span style={{ width: `${x.g.budget ? Math.min(100, (100 * x.spent) / x.g.budget) : 0}%`, background: x.g.budget && x.spent > x.g.budget * 0.85 ? "var(--amber)" : "var(--lime)" }} /></span>
               <span class="m hintline">{x.done} of {plural(x.tasks, "task")} done{x.likely ? `, likely to come to ${money(x.likely)}` : ""}{x.likely && x.g.budget && x.likely > x.g.budget ? ", past its budget" : ""}</span>
+              <Show when={x.time.length}>
+                <span class="where" role="img" aria-label={x.time.map(([what, , ms]) => `${what} ${dur(ms)}`).join(", ")}><For each={x.time}>{([what, colour, ms]) => <i style={{ flex: ms, background: colour }} title={`${what} ${dur(ms)}`} />}</For></span>
+                <span class="wherekey m"><For each={x.time}>{([what, colour, ms]) => <span><i style={{ background: colour }} />{what} {dur(ms)}</span>}</For></span>
+              </Show>
             </div>
           )}</For>
         </section></div>
