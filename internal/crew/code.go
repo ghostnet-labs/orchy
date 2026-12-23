@@ -73,9 +73,10 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 	}
 	me, t := s.members[id], s.task(taskID)
 	if t.model != "" {
-		cfg := proto.CloneOf(me.cfg)
-		cfg.Model = t.model
-		me.cfg = cfg
+		other := *me // the state is shared
+		other.cfg = proto.CloneOf(me.cfg)
+		other.cfg.Model = t.model
+		me = &other
 	}
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: t.goal,
 		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort, ContextLimit: int64(compactAt(me))}}})
