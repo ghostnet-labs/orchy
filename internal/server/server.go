@@ -4,6 +4,8 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,9 +15,12 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -298,20 +303,54 @@ func writeJSON(w http.ResponseWriter, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-// spa serves the UI's files, falling back to index.html for client routes.
+// spa serves the UI's files, falling back to index.html for client routes. The
+// built files have their content's hash in their names, so a browser keeps them;
+// everything else it asks about each time.
 func spa(ui fs.FS) http.Handler {
 	mime.AddExtensionType(".webmanifest", "application/manifest+json")
-	files := http.FileServerFS(ui)
+	files, small := http.FileServerFS(ui), squeezed(ui)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		if name != "" {
-			if _, err := fs.Stat(ui, name); err != nil {
-				r = r.Clone(r.Context())
-				r.URL.Path = "/"
+		if _, err := fs.Stat(ui, name); name == "" || err != nil {
+			r = r.Clone(r.Context())
+			r.URL.Path, name = "/", "index.html"
+		}
+		h := w.Header()
+		h.Set("Cache-Control", "no-cache")
+		if strings.HasPrefix(name, "assets/") {
+			h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		if b := small[name]; b != nil {
+			h.Set("Vary", "Accept-Encoding")
+			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+				h.Set("Content-Encoding", "gzip")
+				h.Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+				h.Set("Content-Length", strconv.Itoa(len(b)))
+				w.Write(b)
+				return
 			}
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+// squeezed is each of the UI's text files, compressed.
+func squeezed(ui fs.FS) map[string][]byte {
+	out := map[string][]byte{}
+	fs.WalkDir(ui, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !slices.Contains([]string{".html", ".js", ".css"}, path.Ext(name)) {
+			return err
+		}
+		if b, err := fs.ReadFile(ui, name); err == nil {
+			var z bytes.Buffer
+			g := gzip.NewWriter(&z)
+			g.Write(b)
+			g.Close()
+			out[name] = z.Bytes()
+		}
+		return nil
+	})
+	return out
 }
 
 // Serve answers on ln until ctx ends.

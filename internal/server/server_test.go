@@ -175,7 +175,8 @@ func TestUIRoutesFallBackToIndex(t *testing.T) {
 	}
 	ts := httptest.NewServer(s.Handler())
 	defer ts.Close()
-	for path, want := range map[string]string{"/": "app", "/rooms/demo": "app", "/assets/app.js": "js"} {
+	// A file an update took away is the page, which no browser may keep.
+	for path, want := range map[string]string{"/": "app", "/rooms/demo": "app", "/assets/app.js": "js", "/assets/old.js": "app"} {
 		resp, err := http.Get(ts.URL + path)
 		if err != nil {
 			t.Fatal(err)
@@ -184,6 +185,9 @@ func TestUIRoutesFallBackToIndex(t *testing.T) {
 		resp.Body.Close()
 		if !strings.Contains(string(body), want) {
 			t.Errorf("%s: %q", path, body)
+		}
+		if keep, kept := path == "/assets/app.js", strings.Contains(resp.Header.Get("Cache-Control"), "immutable"); kept != keep || !resp.Uncompressed {
+			t.Errorf("%s: kept %v, compressed %v", path, kept, resp.Uncompressed)
 		}
 	}
 }
