@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os/exec"
@@ -28,6 +29,27 @@ func TestOnlyNewModelsWithoutAPriceAreUnknown(t *testing.T) {
 	if got, err := a.Unknown(t.Context()); err != nil || len(got) != 1 || got[0] != "Claude Opus 6" {
 		t.Errorf("%v %v", got, err)
 	}
+}
+
+// Agents wake every ten minutes or so, by when a five-minute cache is gone.
+func TestWhoIsAskedAgainIsCachedForAnHour(t *testing.T) {
+	for _, keep := range []bool{false, true} {
+		var sent []byte
+		a := NewAnthropic("k", asks(func(b []byte) { sent = b }))
+		a.Complete(t.Context(), &Request{Model: Default, System: "s", Keep: keep, MaxTokens: 1, Messages: []Message{{Role: User, Text: "hi"}}})
+		if got := strings.Count(string(sent), `"ttl":"1h"`); (got == 1) != keep || !strings.Contains(string(sent), `"cache_control":{"type":"ephemeral"}`) {
+			t.Errorf("keep %v: %s", keep, sent)
+		}
+	}
+}
+
+// asks answers nothing, and shows what it was sent.
+type asks func([]byte)
+
+func (f asks) RoundTrip(r *http.Request) (*http.Response, error) {
+	b, _ := io.ReadAll(r.Body)
+	f(b)
+	return nil, errors.New("no answer")
 }
 
 // A wake's shape against the real API: the model calls a tool, gets its result

@@ -1021,7 +1021,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 		effort = "medium"
 	}
 	first := brief(s, me, why, time.Now())
-	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput,
+	req := &model.Request{Model: cfg.Model, Effort: effort, System: sys, Tools: toolsFor(me, false), MaxTokens: maxOutput, Keep: true,
 		Messages: []model.Message{{Role: model.User, Text: first, Files: c.pictures(ctx, s)}}}
 
 	if cfg.Provider == pb.Provider_PROVIDER_OPENAI {

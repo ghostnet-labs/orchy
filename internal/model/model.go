@@ -34,6 +34,9 @@ type Request struct {
 	Messages  []Message
 	Tools     []Tool
 	MaxTokens int
+	// Keep has the system prompt and tools cached for an hour rather than five
+	// minutes, for who is likely to be asked again within it.
+	Keep bool
 	// OnText, if set, gets the reply's text as it is written.
 	OnText func(string)
 }

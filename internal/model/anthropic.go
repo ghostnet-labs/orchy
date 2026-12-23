@@ -58,6 +58,9 @@ func (a *Anthropic) Complete(ctx context.Context, req *Request) (*Response, erro
 		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffort(req.Effort)},
 	}
+	if req.Keep {
+		p.System[0].CacheControl.TTL = anthropic.BetaCacheControlEphemeralTTLTTL1h
+	}
 	if to := fallbackFor(req.Model); to != "" {
 		p.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
 		p.Fallbacks = anthropic.BetaFallbacksParamUnion{OfBetaFallbackArray: []anthropic.BetaFallbackParam{{Model: anthropic.Model(to)}}}
