@@ -72,14 +72,15 @@ function MissionTab() {
 export default function RoomBar() {
   const done = createMemo(() => goalTasks().filter((t) => t.state === TaskState.DONE).length);
   const pct = () => (goalTasks().length ? Math.round((100 * done()) / goalTasks().length) : 0);
+  const live = () => online() && !room.paused && !looking();
   const cap = () => capToday() / 1e6;
   const capPct = () => (cap() ? Math.min(100, (100 * spentToday()) / cap()) : 0);
 
   return (
     <nav class="top" aria-label={room.name}>
-      <div class={`live m ${online() ? "" : "off"}`} role="status">
-        <span class={`dot ${online() && !room.paused ? "pulse" : ""}`} />
-        {looking() ? "THEN" : !online() ? "OFFLINE" : room.paused ? "PAUSED" : "LIVE"} {clock(now(), true)}
+      <div class={`live m ${online() ? "" : "off"}`} role="status" title={live() ? "Live" : undefined}>
+        <span class={`dot ${live() ? "pulse" : ""}`} />
+        <Show when={!live()} fallback={<span class="sr">Live</span>}>{looking() ? `THEN ${clock(now(), true)}` : online() ? "PAUSED" : "OFFLINE"}</Show>
       </div>
       <div class="views" role="tablist" aria-label="Views">
         <MissionTab />

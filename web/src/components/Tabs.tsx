@@ -52,7 +52,6 @@ export default function Tabs() {
     const from = rooms().findIndex((r) => r.id === h.id);
     return i > from && i <= h.to ? `translateX(${-h.width}px)` : i < from && i >= h.to ? `translateX(${h.width}px)` : "translateX(0)";
   };
-  const elsewhere = () => rooms().filter((r) => r.id !== room.id).reduce((n, r) => n + r.needs, 0);
   return (
     <header class="tabs">
       <div class="brand">
@@ -77,9 +76,6 @@ export default function Tabs() {
         )}</For>
         <button class="roomtab" aria-pressed={view() === "new"} onClick={() => setView(view() === "new" ? home() : "new")} title="Make a new room">+ New room</button>
       </div>
-      <Show when={elsewhere()}>
-        <span class="m elsewhere">{elsewhere()} waiting in other rooms</span>
-      </Show>
       <button class="roomtab allset" aria-pressed={view() === "app" || view() === "devices"} onClick={() => setView("app")} title="For every room, and for this Mac"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" /></svg>orchy settings</button>
     </header>
   );
