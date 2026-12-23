@@ -47,13 +47,13 @@ func TestTheDigestComesOnceADayAndOnlyWithNews(t *testing.T) {
 	s.add(person, &pb.Event{Body: &pb.Event_RoomSettingsChanged{RoomSettingsChanged: &pb.RoomSettingsChanged{Settings: &pb.RoomSettings{DailyCap: micros(20), DigestHour: 18}}}})
 	c := New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil })
 	today := today0(time.Now())
-	tomorrow := today.AddDate(0, 0, 1)
 	ask := func(now time.Time) int {
 		c.now = fold(s.events())
 		c.digest(now)
 		return len(c.pending["morgan"])
 	}
-	if ask(tomorrow.Add(19*time.Hour)) != 0 {
+	s.add(daemon, &pb.Event{Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{Kind: pb.MessageKind_MESSAGE_KIND_DIGEST, Text: "Nothing new since you last looked."}}})
+	if ask(today.Add(23*time.Hour+59*time.Minute)) != 0 {
 		t.Error("a digest of nothing")
 	}
 	c.digestAsked = time.Time{}
@@ -136,4 +136,9 @@ func TestThePersonIsCaughtUpOnWhatTheyMissed(t *testing.T) {
 	}
 	s.add(person, &pb.Event{Body: &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: last}}})
 	s.until("the same again", 2, free)
+	s.stop()
+	c := New(s.r, nil)
+	if err := c.recover(context.Background(), s.events()); err != nil || c.nothingNew {
+		t.Errorf("what was answered before a restart is answered again after it (%v)", err)
+	}
 }

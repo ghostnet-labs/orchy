@@ -568,6 +568,9 @@ func (s *state) apply(ev *pb.Event) {
 			if s.briefing {
 				s.briefed, s.briefing = ev.Seq, false
 			}
+			if ev.ActorId == daemon {
+				break // that nothing is new isn't news
+			}
 		}
 		kind := ""
 		if k := b.MessagePosted.Kind; ev.ActorId == person && k != pb.MessageKind_MESSAGE_KIND_CHAT {

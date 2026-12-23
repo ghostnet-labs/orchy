@@ -432,7 +432,11 @@ func (c *Crew) note(ev *pb.Event) {
 	}
 	switch b := ev.Body.(type) {
 	case *pb.Event_MessagePosted:
+		if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_DIGEST {
+			c.nothingNew = false // caught up, perhaps before a restart
+		}
 		if ev.ActorId == daemon {
+			c.unanswered = false // told that nobody can answer, likewise
 			return
 		}
 		text, woken := withFiles(b.MessagePosted), map[string]bool{}
