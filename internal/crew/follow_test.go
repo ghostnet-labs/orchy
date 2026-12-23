@@ -83,6 +83,30 @@ func TestACheckThatReallyFailsIsFixedReviewedAndPushed(t *testing.T) {
 	}
 }
 
+func TestAConflictAfterEveryCheckPassedIsFixed(t *testing.T) {
+	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
+	b := &bench{}
+	s := openPull(t, b, model.NewFake(passes("1"), quiet, passes("2"), quiet),
+		propose("3", "feat: parse"), model.Says("A fix is ready."))
+	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Checks: 1})
+	s.until("the pass", 1, saw(pb.PullRequestState_PULL_REQUEST_STATE_PASSED))
+	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Checks: 1, Conflict: true})
+	s.until("the push card", 2, card)
+	time.Sleep(50 * time.Millisecond) // GitHub shows the conflict until the fix is pushed
+	n := 0
+	for _, ev := range s.events() {
+		if saw(pb.PullRequestState_PULL_REQUEST_STATE_FAILED)(ev) {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("the conflict was reported %d times", n)
+	}
+	if b.count(s.ctx, 2); !strings.Contains(b.jobs[1].Prompt, "resolve the conflict") {
+		t.Errorf("Kai wasn't told of the conflict:\n%s", b.jobs[1].Prompt)
+	}
+}
+
 func TestACheckGitHubCouldNotRunIsStartedAgain(t *testing.T) {
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
 	b := &bench{why: map[string]hands.Failure{"tests": {Log: "Failed to connect", Broke: true}, "lint": {Log: "Failed to connect", Broke: true}}}

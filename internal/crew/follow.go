@@ -79,7 +79,8 @@ func (c *Crew) pullStands(ctx context.Context, s *state, t *task, p hands.Pull) 
 	case "CLOSED":
 		return changed(pb.PullRequestState_PULL_REQUEST_STATE_CLOSED, "saw the pull request for "+t.id+" closed without merging", "")
 	}
-	if t.pr.settled || p.Commit != t.pr.Commit || t.state != pb.TaskState_TASK_STATE_DONE {
+	// One that was ready to merge can still come to conflict, as others merge first.
+	if (t.pr.settled && !(t.pr.ready && p.Conflict)) || p.Commit != t.pr.Commit || t.state != pb.TaskState_TASK_STATE_DONE {
 		return nil // dealt with, or someone else pushed to it and it is theirs now
 	}
 

@@ -101,6 +101,7 @@ type pull struct {
 	retries         int  // times its checks were started again at this commit
 	retried         time.Time
 	settled         bool   // this commit's checks have been dealt with
+	ready           bool   // they all passed, and nothing has gone wrong since
 	log             string // why they failed
 }
 
@@ -691,6 +692,7 @@ func (s *state) apply(ev *pb.Event) {
 				t.pr.retries, t.pr.retried = t.pr.retries+1, at
 			case pb.PullRequestState_PULL_REQUEST_STATE_FAILED, pb.PullRequestState_PULL_REQUEST_STATE_PASSED:
 				t.pr.settled, t.pr.log = true, x.Log
+				t.pr.ready = x.State == pb.PullRequestState_PULL_REQUEST_STATE_PASSED
 			case pb.PullRequestState_PULL_REQUEST_STATE_MERGED, pb.PullRequestState_PULL_REQUEST_STATE_CLOSED:
 				t.pr.open, t.pr.merged = false, x.State == pb.PullRequestState_PULL_REQUEST_STATE_MERGED
 			}
