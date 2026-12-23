@@ -36,7 +36,7 @@ Object.assign(globalThis, {
     static OPEN = 1;
     readyState = 1;
     constructor() { socket = this; }
-    send(bytes) { const f = fromBinary(ClientFrameSchema, bytes); if (f.frame.case === "subscribe") subscribed.push([f.frame.value.roomId, Number(f.frame.value.afterSeq)]); if (f.frame.case === "command") sent.push({ id: f.requestId, room: f.frame.value.roomId, ...f.frame.value.action }); }
+    send(bytes) { const f = fromBinary(ClientFrameSchema, bytes); if (f.frame.case === "subscribe") subscribed.push([f.frame.value.roomId, Number(f.frame.value.afterSeq), f.requestId]); if (f.frame.case === "command") sent.push({ id: f.requestId, room: f.frame.value.roomId, ...f.frame.value.action }); }
     close() {}
   },
 });
@@ -167,11 +167,15 @@ const frame = (name, value) => socket.onmessage({ data: toBinary(ServerFrameSche
 const add = (roomId, ...bodies) => { for (const [name, value, runId = ""] of bodies) { const all = (record[roomId] ??= []); all.push({ seq: BigInt(all.length + 1), id: `${roomId}-${made++}`, roomId, at: { seconds: BigInt(all.length + 1), nanos: 0 }, actorId: "kai", runId, body: { case: name, value } }); } };
 let made = 0;
 const said = (text) => ["messagePosted", { text }];
+/** What orchyd sends for the page's last subscription, frame by frame. */
+const frames = () => {
+  const [roomId, after, id] = subscribed.at(-1);
+  return [() => answer(id), ...(record[roomId] ?? []).slice(after).map((ev) => () => frame("event", ev)), () => frame("caughtUp", { roomId })];
+};
 /** Answers the page's last subscription, and says what it asked for and how much it got. */
 const replay = () => {
   const [roomId, after] = subscribed.at(-1), evs = (record[roomId] ?? []).slice(after);
-  for (const ev of evs) frame("event", ev);
-  frame("caughtUp", { roomId });
+  for (const f of frames()) f();
   return [roomId, after, evs.length];
 };
 const visit = (id) => { conn.switchRoom(id); return replay(); };
@@ -208,13 +212,51 @@ test("a room that takes long to answer still has its past", async () => {
   assert.equal(texts(), "one,two,three,four,five");
 });
 
-test("what was in flight from an earlier visit isn't taken for the answer", () => {
+/** Goes to a room, to another and back while the first answer is on its way: some of it comes in each time. */
+const hurry = (id, here, away) => {
+  conn.switchRoom(id);
+  const first = frames();
+  for (const f of first.splice(0, here)) f();
+  conn.switchRoom("f");
+  for (const f of first.splice(0, away)) f();
+  conn.switchRoom(id);
+  for (const f of first) f();
+};
+const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1).join();
+
+test("a room left and come back to while it loads is whole, with none of it here before", () => {
   visit("f");
-  conn.switchRoom("e");
-  add("e", said("six"), said("seven"));
-  frame("event", record.e.at(-1));
+  add("g", ...Array.from({ length: 10 }, (_, i) => said(`${i + 1}`)));
+  hurry("g", 4, 3); // orchyd's answer and 1-3, then 4-6, and 7-10 once back
+  assert.equal(texts(), "other", "the rest of the first answer was taken for the room");
   replay();
-  assert.equal(texts(), "one,two,three,four,five,six,seven");
+  assert.deepEqual([texts(), state.room.loadedSeq], [upTo(10), 10]);
+  visit("f");
+  assert.deepEqual(visit("g"), ["g", 9, 1]);
+  assert.equal(texts(), upTo(10));
+});
+
+test("a room left and come back to while it loads is whole, with some of it here before", () => {
+  visit("f");
+  add("g", ...Array.from({ length: 6 }, (_, i) => said(`${i + 11}`)));
+  hurry("g", 3, 2);
+  assert.deepEqual(replay(), ["g", 9, 7], "what it had was dropped");
+  assert.equal(texts(), upTo(16));
+  visit("f");
+  assert.deepEqual(visit("g"), ["g", 15, 1]);
+  assert.equal(texts(), upTo(16));
+});
+
+test("only the end of an earlier answer doesn't drop what is here, and its output is left out", () => {
+  visit("f");
+  conn.switchRoom("g");
+  const rest = frames();
+  conn.switchRoom("f"); conn.switchRoom("g");
+  rest.at(-1)();
+  frame("output", { roomId: "g", runId: "r", seq: 1n, stream: 1, data: new Uint8Array() });
+  frame("error", { code: "behind" }); // the earlier one's
+  assert.deepEqual(replay(), ["g", 15, 1]);
+  assert.equal(texts(), upTo(16));
 });
 
 test("a room made again under its id shows nothing of the old one", () => {
