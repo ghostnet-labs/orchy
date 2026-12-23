@@ -197,6 +197,38 @@ test("Mission control has each run under its agent, and helpers under their lead
   await p.close();
 });
 
+test("an opened run stays on its newest output, also once its oldest goes", async () => {
+  const p = await open("?room=demo-atlas", 1440, 900);
+  await p.run(() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function (x) { window.live = this; return send.call(this, x); }; });
+  await p.click("[role=tab], .tab", "ballot"); // subscribing to a room uses the connection
+  await until("the connection", () => p.run(() => !!window.live));
+  await p.click("[role=tab], .tab", "atlas");
+  await p.click(".agent.on .peek");
+  await until("the run", () => p.run(() => !!document.querySelector(".agent-run .term")));
+  const gap = () => p.run(() => { const t = document.querySelector(".agent-run .term"); return t.scrollHeight - t.scrollTop - t.clientHeight; });
+  // As orchyd sends it: { output (12): { room_id, run_id, seq, stream, data } }.
+  const print = (from, to) => p.run(async (from, to) => {
+    const varint = (n) => { const out = []; for (; n > 127; n = Math.floor(n / 128)) out.push((n % 128) | 128); return [...out, n]; };
+    const bytes = (field, b) => [...varint(field * 8 + 2), ...varint(b.length), ...b], text = (t) => [...new TextEncoder().encode(t)];
+    for (let i = from; i < to; i += 10) {
+      const lines = Array.from({ length: 10 }, (_, k) => `line ${i + k}\n`).join("");
+      const chunk = [...bytes(1, text("demo-atlas")), ...bytes(2, text("run-n3")), 24, ...varint(1e9 + i), 32, 1, ...bytes(5, text(lines))];
+      live.onmessage(new MessageEvent("message", { data: new Uint8Array(bytes(12, chunk)).buffer }));
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 10)));
+    }
+    return document.querySelector(".agent-run .term").innerText.includes(`line ${to - 1}`);
+  }, from, to);
+  assert.ok(await print(0, 600));
+  assert.ok((await gap()) < 30, `it is ${await gap()} px from the newest`);
+  // Someone who scrolls up to read stays there.
+  await p.run(() => { document.querySelector(".agent-run .term").scrollTop -= 300; });
+  await sleep(100);
+  await print(600, 620);
+  assert.ok((await gap()) > 250);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
 test("a goal that is over leaves the header", async () => {
   const p = await open("?room=demo-ballot", 1440, 900);
   await until("the goal", async () => (await p.text(".goal")).includes("Ranked-choice"));

@@ -1,4 +1,4 @@
-import { createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 
 /**
  * Keeps a scrolling box on its newest content (the bottom) until the person
@@ -17,6 +17,9 @@ export function pinBottom() {
   };
   const ro = new ResizeObserver(toEnd);
   onCleanup(() => ro.disconnect());
+  // Once the oldest lines go, the browser scrolls up to hold the rest in place,
+  // which looks like the person's doing. It may only while they read.
+  createEffect(() => { const hold = away() ? "" : "none"; if (box) box.style.overflowAnchor = hold; });
   return {
     /** Whether the person has scrolled up, so new content is out of sight. */
     away,
