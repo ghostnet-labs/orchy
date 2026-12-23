@@ -33,7 +33,11 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	if p, err := s.phone(); err == nil && isPhone(r.Context()) {
 		from = []string{p.Host} // whatever Host it was passed on with
 	}
-	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: from})
+	// Events are much alike, so each is compressed knowing the ones before it.
+	// Those under 128 bytes go plain, the library's default: Go's compressor
+	// forgets what came before when given less, and all would take more. A client
+	// that doesn't offer compression gets everything plain.
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: from, CompressionMode: websocket.CompressionContextTakeover})
 	if err != nil {
 		return
 	}

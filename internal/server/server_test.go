@@ -2,10 +2,13 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -108,6 +111,76 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 	a.send(say("second"))
 	if ev := b.next().GetEvent(); ev.GetSeq() != 2 || ev.GetMessagePosted().GetText() != "second" {
 		t.Fatalf("live: %v", ev)
+	}
+}
+
+// counted counts what a client reads from its connection.
+type counted struct {
+	net.Conn
+	n *atomic.Int64
+}
+
+func (c counted) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.n.Add(int64(n))
+	return n, err
+}
+
+func TestAReplayIsCompressedForAClientThatOffersIt(t *testing.T) {
+	s, url := start(t)
+	r, err := s.Room("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const events = 500
+	text := func(i int) string {
+		return fmt.Sprintf("Step %d is done and its tests pass. Next I read the code that calls it, and then I write down what is left for whoever looks at this after me.", i)
+	}
+	for i := range events {
+		if _, err := r.Append(context.Background(), &pb.Event{ActorId: "kai", ThreadId: "t1", Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
+			MessageId: fmt.Sprint("m", i), Kind: pb.MessageKind_MESSAGE_KIND_CHAT, Text: text(i)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// replay reads the whole room, and says what was agreed on and what it took.
+	replay := func(mode websocket.CompressionMode) (agreed string, size int64) {
+		var n atomic.Int64
+		web := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			c, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+			return counted{c, &n}, err
+		}}}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		ws, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(url, "http")+"/ws", &websocket.DialOptions{HTTPClient: web, CompressionMode: mode})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ws.CloseNow()
+		c := &client{t, ws}
+		c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "demo"}}})
+		for i := range events {
+			ev := c.next().GetEvent()
+			if ev.GetSeq() != int64(i+1) || ev.GetMessagePosted().GetText() != text(i) {
+				t.Fatalf("event %d: %v", i+1, ev)
+			}
+		}
+		if f := c.next(); f.GetCaughtUp() == nil {
+			t.Fatalf("after the past: %v", f)
+		}
+		return resp.Header.Get("Sec-WebSocket-Extensions"), n.Load()
+	}
+	// The terminal app and the orchy command offer nothing.
+	agreed, plain := replay(websocket.CompressionDisabled)
+	if agreed != "" {
+		t.Fatalf("a client that offered nothing was answered %q", agreed)
+	}
+	agreed, small := replay(websocket.CompressionContextTakeover)
+	if agreed != "permessage-deflate" {
+		t.Fatalf("agreed on %q", agreed)
+	}
+	t.Logf("%d events: %d bytes plain, %d compressed", events, plain, small)
+	if small > plain/2 {
+		t.Fatalf("compressed took %d bytes, plain %d", small, plain)
 	}
 }
 
