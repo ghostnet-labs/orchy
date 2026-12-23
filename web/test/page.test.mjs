@@ -108,6 +108,17 @@ test("a phone has its five tabs", async () => {
 });
 
 test("changes to the crew are kept, undone and saved", async () => {
+test("a phone shows what each agent has spent on the goal", async () => {
+  const p = await open("?room=demo-ballot", 393, 760);
+  const spent = await until("what was spent", () => p.run(() => {
+    const usd = (e) => Number(e?.innerText.match(/\$([\d.]+)/)?.[1]);
+    const each = [...document.querySelectorAll(".rows .ends2 .m")].map(usd), all = usd([...document.querySelectorAll(".goalcard .note")].at(-1));
+    return each.length && all && { each, all };
+  }));
+  assert.ok(Math.abs(spent.each.reduce((a, b) => a + b, 0) - spent.all) <= 0.03, JSON.stringify(spent));
+  await p.close();
+});
+
   const p = await open("?room=demo-inkwell&view=settings/Crew/rowan", 1440, 900);
   const name = ".cells input";
   await until("Rowan's settings", () => p.run((s) => document.querySelector(s)?.value === "Rowan", name));

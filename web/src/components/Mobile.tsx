@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { MemberState, Role, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, online, rooms, switchRoom } from "../lib/conn";
-import { agents, capToday, followed, goalEta, goalOver, goalTasks, nextOf, now, progressOf, runOf, setPicked, spentToday } from "../lib/derive";
+import { agents, capToday, crewWork, followed, goalEta, goalOver, goalSpent, goalTasks, nextOf, now, progressOf, runOf, setPicked, spentToday } from "../lib/derive";
 import { clock, hueOf, money, plural, roleName, stateName } from "../lib/look";
 import { looking, room, travel, type Member } from "../lib/state";
 import { back, home, onPocket, openCrew, over, openTab, part, setView, setWatching, tab, tabs, view, watching, type Tab, type View } from "../lib/view";
@@ -129,13 +129,15 @@ function Team() {
         const task = () => room.tasks[runOf(m.id)?.task ?? ""], prog = () => progressOf(m.id);
         const state = () => (m.state === MemberState.WAITING_ON_YOU ? { t: "Needs you", c: "var(--lime)" } : task()?.behindMin ? { t: `+${task()!.behindMin} min`, c: "var(--amber)" } : { t: stateName[m.state], c: runOf(m.id) ? "var(--green)" : "var(--fg-3)" });
         const doing = () => (m.state === MemberState.WAITING_ON_YOU ? "Waiting for your answer" : task() ? `${task()!.id} ${task()!.title}` : nextOf(m.id) ? `Next: ${nextOf(m.id)}` : roleName[m.role]);
+        // With what helpers who have left spent for them, so that it adds up to the goal's.
+        const spent = () => [m, ...Object.values(room.members).filter((h) => h.left && h.parent === m.id)].reduce((n, x) => n + (crewWork()[x.id]?.usd ?? 0), 0);
         const eta = () => (runOf(m.id) && room.status[m.id]?.eta ? `${room.status[m.id]!.eta > now() ? "Ready" : "Was due"} ${clock(room.status[m.id]!.eta)}` : "");
         return (
           <button class="mrow" onClick={() => watch(m)}>
             <span class="tile" classList={{ breathe: m.state === MemberState.WORKING }} style={{ background: hueOf(m) }}>{m.name[0]}</span>
             <span class="grow2"><b>{m.name}</b><span class="note one">{doing()}</span>
               <Show when={runOf(m.id) && prog().p}><span class="bar"><span class="run" style={{ width: `${Math.round(prog().p * 100)}%`, "background-color": prog().over ? "var(--amber)" : hueOf(m) }} /></span></Show><ContextBar id={m.id} /></span>
-            <span class="note ends2"><span style={{ color: state().c }}>{state().t}</span><Show when={eta()}><span>{eta()}</span></Show></span>
+            <span class="note ends2"><span style={{ color: state().c }}>{state().t}</span><Show when={eta()}><span>{eta()}</span></Show><Show when={spent()}><span class="m" title="Spent on this goal">{money(spent())}</span></Show></span>
           </button>
         );
       }}</For>
@@ -157,6 +159,7 @@ function GoalCard() {
         <h2>{room.goal!.title}</h2>
         <div class="segs" aria-hidden="true"><For each={goalTasks()}>{(t) => <span class="seg"><span classList={{ run: t.state === TaskState.DOING }} style={{ width: t.state === TaskState.TODO ? "0%" : "100%", "background-color": colour[t.state] }} /></span>}</For></div>
         <span class="note">{goalTasks().length ? `${done()} of ${plural(goalTasks().length, "task")} done` : "Being planned"}{goalEta() ? `, ${goalEta() > now() ? "ready about" : "was due about"} ${clock(goalEta())}` : ""}</span>
+        <Show when={goalSpent()}><span class="note">{money(goalSpent())}{room.goal!.budget ? ` of ${money(room.goal!.budget)}` : ""} spent</span></Show>
       </section>
     </Show>
   );
