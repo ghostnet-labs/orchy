@@ -88,8 +88,14 @@ func TestTheDigestComesOnceADayAndOnlyWithNews(t *testing.T) {
 func TestAReviewCommentReachesTheDirectorOnce(t *testing.T) {
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
 	b := &bench{}
-	s := openPull(t, b, model.NewFake(passes("1"), quiet), model.Says("Open."), model.Says("They want another name."))
-	s.until("Morgan", 1, said("morgan", "Open."))
+	s := openPull(t, b, model.NewFake(passes("1"), quiet), model.Says("They want another name."))
+	// The goal is over, so the opening is news for nobody: Morgan isn't woken, only no longer waiting.
+	s.until("Morgan free", 1, func(ev *pb.Event) bool {
+		return ev.ActorId == daemon && ev.GetMemberStateChanged().GetMemberId() == "morgan" && ev.GetMemberStateChanged().State == pb.MemberState_MEMBER_STATE_IDLE && !fold(s.events()).asking("morgan")
+	})
+	if n := len(s.fake.Calls()); n != 3 {
+		t.Errorf("Morgan was called %d times", n)
+	}
 	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Checks: 1, Pending: 1, Comments: []hands.Comment{{ID: "c1", Author: "sam", Text: "rename this", Path: "a.go"}}})
 	s.until("Morgan", 1, said("morgan", "They want another name."))
 	time.Sleep(50 * time.Millisecond)

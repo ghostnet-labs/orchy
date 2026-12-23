@@ -475,6 +475,9 @@ func (c *Crew) note(ev *pb.Event) {
 			go c.Settled(b.ApprovalAnswered.ApprovalId)
 		}
 		for _, a := range s.approvals {
+			if b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD && b.ApprovalAnswered.Note == "" && s.goalNow() == "" {
+				continue // nothing waits for the answer; the record has it
+			}
 			if a.id == b.ApprovalAnswered.ApprovalId && !((a.pr != nil || a.press != nil) && opens(a, b.ApprovalAnswered)) { // orchyd does it first
 				wake(a.by, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)
 			}
@@ -494,7 +497,7 @@ func (c *Crew) note(ev *pb.Event) {
 		for _, a := range s.approvals {
 			if a.id == x.ApprovalId && x.Failed {
 				wake(a.by, "The person approved it, but orchyd %s\n  Put it right and propose it again, or tell the person what they need to do.", x.Result)
-			} else if a.id == x.ApprovalId {
+			} else if a.id == x.ApprovalId && (a.pr == nil || s.goalNow() != "") { // once the goal is over, nothing follows from an open pull request
 				wake(a.by, "The person approved it, and orchyd %s: %s They can see this; say something only if something follows from it.", x.Result, x.Url)
 			}
 		}
@@ -757,6 +760,14 @@ func (c *Crew) dispatch(ctx context.Context) error {
 	if err := c.warn(ctx, s); err != nil {
 		return err
 	}
+	for id, m := range s.members { // not every answer wakes who asked
+		if m.stat == pb.MemberState_MEMBER_STATE_WAITING_ON_YOU && c.busy[id] == nil && len(c.pending[id]) == 0 && !s.asking(id) {
+			m.stat = pb.MemberState_MEMBER_STATE_IDLE // before the event comes back
+			if err := c.setState(ctx, id, m.stat); err != nil {
+				return err
+			}
+		}
+	}
 	if s.paused {
 		return nil // kept until the person resumes
 	}
@@ -955,10 +966,8 @@ func cutOff(why []string, limit string) []string {
 // something; one paused meanwhile stays paused.
 func (c *Crew) rest(ctx context.Context, s *state, id string) {
 	st := pb.MemberState_MEMBER_STATE_IDLE
-	for _, a := range s.approvals {
-		if a.open && a.by == id {
-			st = pb.MemberState_MEMBER_STATE_WAITING_ON_YOU
-		}
+	if s.asking(id) {
+		st = pb.MemberState_MEMBER_STATE_WAITING_ON_YOU
 	}
 	if m := s.members[id]; m != nil && m.stat != pb.MemberState_MEMBER_STATE_PAUSED {
 		if err := c.setState(ctx, id, st); err != nil {

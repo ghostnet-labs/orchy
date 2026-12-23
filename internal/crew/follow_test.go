@@ -38,8 +38,7 @@ func TestACheckThatReallyFailsIsFixedReviewedAndPushed(t *testing.T) {
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
 	b := &bench{why: map[string]hands.Failure{"tests": {Log: "not ok 2 - parses an empty file"}}}
 	s := openPull(t, b, model.NewFake(passes("1"), quiet, passes("2"), quiet),
-		model.Says("Open."), propose("3", "feat: parse, fixed"), model.Says("A fix is ready."), model.Says("Pushed."))
-	s.until("Morgan", 1, said("morgan", "Open."))
+		propose("3", "feat: parse, fixed"), model.Says("A fix is ready."))
 	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Auto: true, Checks: 2, Pending: 1, Failed: []hands.Failure{{Name: "tests", Run: 9}}})
 	time.Sleep(50 * time.Millisecond)
 	for _, ev := range s.events() {
@@ -68,7 +67,6 @@ func TestACheckThatReallyFailsIsFixedReviewedAndPushed(t *testing.T) {
 	}
 	b.stands(hands.Pull{State: "MERGED", Commit: "def"})
 	s.until("the merge", 1, saw(pb.PullRequestState_PULL_REQUEST_STATE_MERGED))
-	s.until("Morgan", 1, said("morgan", "Pushed."))
 	st := fold(s.events())
 	st.tasks = append(st.tasks, &task{id: "T-2", deps: []string{"T-1"}})
 	if got := st.start(st.tasks[1]); got != "main" {
@@ -88,7 +86,7 @@ func TestACheckThatReallyFailsIsFixedReviewedAndPushed(t *testing.T) {
 func TestACheckGitHubCouldNotRunIsStartedAgain(t *testing.T) {
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
 	b := &bench{why: map[string]hands.Failure{"tests": {Log: "Failed to connect", Broke: true}, "lint": {Log: "Failed to connect", Broke: true}}}
-	s := openPull(t, b, model.NewFake(passes("1"), quiet), model.Says("Open."))
+	s := openPull(t, b, model.NewFake(passes("1"), quiet))
 	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Auto: true, Checks: 2, Pending: 1, Failed: []hands.Failure{{Name: "tests", Run: 9}, {Name: "lint", Run: 9}}})
 	s.until("the retry", 1, saw(pb.PullRequestState_PULL_REQUEST_STATE_RETRYING))
 	time.Sleep(50 * time.Millisecond) // it stays failed on GitHub for a moment
@@ -134,9 +132,8 @@ func TestWhatOrchydCannotJudgeGoesToMorgan(t *testing.T) {
 func TestOnlyTheTextOfAPullRequestCanBeChanged(t *testing.T) {
 	quiet := model.Calls("q", noReply, map[string]any{"why": "-"})
 	b := &bench{same: true, why: map[string]hands.Failure{"format": {}}}
-	s := openPull(t, b, model.NewFake(passes("1"), quiet), model.Says("Open."),
-		propose("3", "feat: parse"), propose("4", "feat: parse files"), model.Says("New text."), model.Says("Changed."))
-	s.until("Morgan", 1, said("morgan", "Open."))
+	s := openPull(t, b, model.NewFake(passes("1"), quiet),
+		propose("3", "feat: parse"), propose("4", "feat: parse files"), model.Says("New text."))
 	b.stands(hands.Pull{State: "OPEN", Commit: "abc", Auto: true, Checks: 1, Failed: []hands.Failure{{Name: "format"}}})
 	ev := s.until("the card", 2, card)
 	if x := ev.GetApprovalRequested(); !strings.HasPrefix(x.Summary, "Change the title and description") || x.PullRequest.Title != "feat: parse files" {
@@ -146,7 +143,6 @@ func TestOnlyTheTextOfAPullRequestCanBeChanged(t *testing.T) {
 	s.answer(ev, pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE, 0)
 	s.until("the change", 2, executed)
 	s.until("T-1 being done again", 2, became("T-1", pb.TaskState_TASK_STATE_DONE))
-	s.until("Morgan", 1, said("morgan", "Changed."))
 	if len(b.jobs) != 1 {
 		t.Errorf("Kai ran %d times", len(b.jobs))
 	}

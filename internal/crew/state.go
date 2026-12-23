@@ -232,6 +232,11 @@ type approval struct {
 	done            bool            // orchyd carried out the answer, or tried to
 }
 
+// asking reports whether something a member asked still waits on the person.
+func (s *state) asking(id string) bool {
+	return slices.ContainsFunc(s.approvals, func(a *approval) bool { return a.open && a.by == id })
+}
+
 type consult struct{ id, from, to, question string }
 
 // sent is a file the person sent, and the message it came with.
