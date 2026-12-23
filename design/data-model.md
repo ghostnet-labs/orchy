@@ -57,4 +57,4 @@ Nothing is ever updated or deleted in this table. Everything else in the databas
 
 ## Clients and resume
 
-A client subscribes to a room with the last `seq` it saw. `orchyd` sends every event after it, then live events and live output as they happen. The client folds them into what it shows, so it can also show the room as it was at any earlier time.
+A client subscribes to a room with the last `seq` it saw. `orchyd` sends every event after it, then live events and live output as they happen. A subscribe with a request id is answered before anything of that subscription is sent, so a client that leaves a room and comes back can tell which frames are the new one's. The client folds them into what it shows, so it can also show the room as it was at any earlier time.
