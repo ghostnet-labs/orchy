@@ -35,12 +35,20 @@ export const [online, setOnline] = createSignal(false);
 const [every, setEvery] = createSignal<RoomSummary[]>([]);
 /** The rooms in use, the ones you put in order first, and the ones put away. */
 export const rooms = createMemo(() => every().filter((r) => !r.archived).sort((a, b) => (a.priority || Infinity) - (b.priority || Infinity) || a.name.localeCompare(b.name)));
-/** Puts a room at a place in the order, which shows at once. */
+let placing: string[] | null = null; // the order asked for, until orchyd has all of it
+let placed = Promise.resolve(); // one order is sent after another
+const inOrder = (list: RoomSummary[], ids: string[] | null) => (ids ? list.map((r) => (ids.includes(r.id) ? { ...r, priority: ids.indexOf(r.id) + 1 } : r)) : list);
+/** Puts a room at a place in the order, which shows at once and stays while orchyd is told. */
 export async function place(id: string, to: number) {
   const was = rooms(), ids = was.map((r) => r.id);
   ids.splice(to, 0, ...ids.splice(ids.indexOf(id), 1));
-  setEvery(every().map((r) => (ids.includes(r.id) ? { ...r, priority: ids.indexOf(r.id) + 1 } : r)));
-  for (const [i, x] of ids.entries()) if (was.find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
+  placing = ids;
+  setEvery(inOrder(every(), ids));
+  await (placed = placed.then(async () => {
+    for (const [i, x] of ids.entries()) if (was.find((r) => r.id === x)!.priority !== i + 1) await command({ case: "setRoomPriority", value: { priority: i + 1 } }, x);
+  }));
+  if (placing === ids) placing = null;
+  await refreshRooms();
 }
 export const archived = createMemo(() => every().filter((r) => r.archived));
 let ws: WebSocket | undefined;
@@ -49,8 +57,14 @@ let nextId = 1;
 let quiet: number | undefined;
 const pending = new Map<string, (r: CommandResult) => void>();
 
-async function refreshRooms() {
-  setEvery(await fetch("/api/rooms").then((r) => r.json()).catch(() => every()));
+let asked = 0, shown = 0;
+/** Gets the room list anew. command() doesn't wait for this: who needs the list as a command left it does. */
+export async function refreshRooms() {
+  const n = ++asked, order = placing;
+  const list: RoomSummary[] = await fetch("/api/rooms").then((r) => r.json()).catch(() => every());
+  if (n < shown) return rooms(); // a later one was faster
+  shown = n;
+  setEvery(inOrder(list, placing ?? order)); // it may have been read halfway through an order
   // The room on screen may have just been archived, here or elsewhere.
   if (roomId && rooms().length && !rooms().some((r) => r.id === roomId)) switchRoom(rooms()[0].id);
   return rooms();
@@ -139,6 +153,7 @@ function open(attempt: number) {
   };
   ws.onclose = () => {
     dropped = true;
+    placing = null; placed = Promise.resolve(); // what was under way gets no answer now
     setOnline(false);
     setTimeout(() => open(attempt + 1), Math.min(500 * 2 ** attempt, 8000));
   };
@@ -154,7 +169,7 @@ function send(frame: Frame, requestId = "") {
 export function command(action: Action, to = room.id): Promise<CommandResult> {
   const requestId = String(nextId++);
   return new Promise((resolve) => {
-    pending.set(requestId, async (r) => { await refreshRooms(); resolve(r); });
+    pending.set(requestId, (r) => { refreshRooms(); resolve(r); });
     const sent = send({ case: "command", value: { roomId: to, action } }, requestId);
     if (!sent) { pending.delete(requestId); resolve({ ok: false, message: "orchyd is offline" } as CommandResult); }
   });
