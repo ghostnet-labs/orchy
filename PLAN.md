@@ -160,7 +160,7 @@ Every agent reports on its own, often and plainly, without being asked.
 - **When:** at each milestone (started, step done, blocked, consulting a peer, finished) and on a heartbeat while it has active work (every 15 minutes by default, set per room).
 - **One fixed shape:** done since last update, doing now, next, on track or behind, ETA. Short enough to read at a glance.
 - **Nothing new is still an update:** "No change since 14:05, still running the test suite, on track." orchyd writes these from the task's events, with no model call, so they cost nothing.
-- **Behind is measured, not self-reported.** Whoever plans a task gives it an estimate (time and tokens); orchyd compares it with the actuals and marks the task behind. The agent's update must then say so and why, and what it's doing about it.
+- **Behind is measured, not self-reported.** Whoever plans a task gives it an estimate (time and tokens); orchyd compares it with the actuals and marks the task behind. The agent's update must then say so and why, and what it's doing about it. Planners are shown what the room's last tasks were planned to take and took (2026-12-22).
 - **Where they go:** in full to the task's thread and the status view; the room stream gets one compact row per update, and heartbeat rows are muted and hidden by the Status filter, so the room stays readable. The Director rolls them into a short digest for you on a schedule you set.
 
 ## Agents as leads of their own work

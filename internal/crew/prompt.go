@@ -148,6 +148,11 @@ func brief(s *state, me *member, why []string, now time.Time) string {
 	}
 	section("The room", crew...)
 	section("Decisions so far", bullets(s.decisions)...)
+	if r := me.cfg.GetRole(); r == pb.Role_ROLE_DIRECTOR || r == pb.Role_ROLE_TECH_LEAD {
+		if took := s.took(); len(took) > 0 {
+			section("How long tasks here really took, of the Engineer's time. Estimate minutes from these; leave tokens some room, as a task stops when it goes well past its estimate", took...)
+		}
+	}
 	if s.summary != "" {
 		section("The room's earlier talk, summed up", s.summary)
 	}

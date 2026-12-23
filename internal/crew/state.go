@@ -254,6 +254,8 @@ type spent struct {
 	goal   string
 	tokens int64 // without what was read from the cache
 	at     time.Time
+	began  time.Time
+	long   time.Duration // as far as is known
 	micros int64
 }
 
@@ -680,7 +682,7 @@ func (s *state) apply(ev *pb.Event) {
 		if t := s.task(ev.TaskId); t != nil && b.RunStarted.Kind == pb.RunKind_RUN_KIND_CODING {
 			t.back = hands.Point{} // gone back to
 		}
-		r := &spent{who: b.RunStarted.MemberId, task: ev.TaskId, goal: b.RunStarted.GoalId}
+		r := &spent{began: at, who: b.RunStarted.MemberId, task: ev.TaskId, goal: b.RunStarted.GoalId}
 		if t := s.task(ev.TaskId); t != nil {
 			r.goal = t.goal
 		} else if r.goal == "" {
@@ -691,7 +693,7 @@ func (s *state) apply(ev *pb.Event) {
 		s.ended(ev.RunId, ev.ActorId, ev.TaskId, at, b.RunFinished.Cost, b.RunFinished.Tokens)
 	case *pb.Event_RunCostRecorded:
 		if r := s.running[ev.RunId]; r != nil {
-			r.micros, r.tokens = b.RunCostRecorded.GetCost().GetMicros(), uncached(b.RunCostRecorded.Tokens)
+			r.micros, r.tokens, r.long = b.RunCostRecorded.GetCost().GetMicros(), uncached(b.RunCostRecorded.Tokens), at.Sub(r.began)
 		}
 	case *pb.Event_RunInterrupted:
 		// Cut off by orchyd stopping: what is known of its cost is all there
@@ -708,7 +710,7 @@ func (s *state) apply(ev *pb.Event) {
 func (s *state) ended(run, who, taskID string, at time.Time, cost *pb.Money, tokens *pb.TokenUsage) {
 	x := spent{who: who, task: taskID}
 	if r := s.running[run]; r != nil {
-		x.goal = r.goal
+		x.goal, x.long = r.goal, at.Sub(r.began)
 	}
 	if t := s.task(taskID); t != nil {
 		x.goal = t.goal
@@ -738,6 +740,24 @@ func (s *state) taskBudget(t *task) (limit, used int64) {
 		limit += startUp
 	}
 	return limit, used
+}
+
+// took is what the latest finished tasks were planned to take, and took.
+func (s *state) took() (out []string) {
+	for _, t := range s.tasks {
+		var tokens int64
+		var long time.Duration
+		for _, x := range s.spend {
+			if x.task == t.id {
+				tokens += x.tokens
+				long += x.long
+			}
+		}
+		if e := t.contract.GetEstimate(); t.state == pb.TaskState_TASK_STATE_DONE && long > 0 && e.GetMinutes() > 0 {
+			out = append(out, fmt.Sprintf("- %s, %s: planned %d min and %d tokens, took %d min and %d tokens", t.id, t.title, e.Minutes, e.Tokens, max(1, int(long.Round(time.Minute).Minutes())), tokens))
+		}
+	}
+	return out[max(0, len(out)-8):]
 }
 
 // withDetail is why a task moved, as the crew needs it.
