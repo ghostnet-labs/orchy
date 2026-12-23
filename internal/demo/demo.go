@@ -190,8 +190,11 @@ func (p *player) answer(ctx context.Context, sub *room.Sub) {
 			}
 		case *pb.Event_ApprovalAnswered:
 			id := b.ApprovalAnswered.ApprovalId
+			other := fmt.Sprintf("%s/%d", id, b.ApprovalAnswered.ChosenOption) // an option scripted for itself
 			if b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
 				reply = append(reply, chat(p.sc.Lead, p.sc.Why[id]))
+			} else if f := p.sc.Approvals[other]; f != nil && b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION {
+				reply = f(true)
 			} else if f, ok := p.sc.Approvals[id]; ok {
 				reply = f(b.ApprovalAnswered.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE)
 			}

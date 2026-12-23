@@ -414,7 +414,7 @@ function fold(r: Room, ev: Event) {
         row(r, ev, "EVENT", `passed on what ${b.value.author} wrote on the pull request for ${ev.taskId}: ${b.value.text}`, b.value.url.startsWith("https://") ? { link: b.value.url } : {});
         break;
       case "gateExecuted":
-        if (r.tasks[ev.taskId] && b.value.gate !== Gate.PURCHASE && b.value.gate !== Gate.OUTWARD_FACING && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: "open" };
+        if (r.tasks[ev.taskId] && b.value.gate !== Gate.PURCHASE && b.value.gate !== Gate.OUTWARD_FACING && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: b.value.gate === Gate.MERGE ? "merged" : "open" };
         row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
       case "capNear": row(r, ev, "EVENT", b.value.text); break;
       case "dailyCapLifted": // the gate says it in words

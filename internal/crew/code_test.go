@@ -41,6 +41,8 @@ type bench struct {
 	why    map[string]hands.Failure
 	reruns []int64
 	same   bool // proposing again finds no new commit
+	merged []string
+	merge  error
 }
 
 // stands sets how the pull request looks on GitHub.
@@ -84,6 +86,13 @@ func (b *bench) Open(_ context.Context, pr *pb.PullRequest, merge bool) (string,
 	b.opened = append(b.opened, fmt.Sprintf("%s %s %s merge=%v", pr.Head, pr.Commit, pr.Title, merge))
 	b.mu.Unlock()
 	return b.open()
+}
+
+func (b *bench) Merge(_ context.Context, pr *pb.PullRequest) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.merged = append(b.merged, pr.Url+" "+pr.Commit)
+	return b.merge
 }
 
 func (b *bench) Code(ctx context.Context, j hands.Job, on func(hands.Event)) (hands.Event, error) {

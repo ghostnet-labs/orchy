@@ -129,6 +129,34 @@ func (h *Hands) Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link,
 	return open.URL, note, nil
 }
 
+// Merge puts the pull request's commits on its base, if it still stands as the
+// person was shown: open, at that commit, with every check passed. Doing it
+// twice merges it once.
+func (h *Hands) Merge(ctx context.Context, pr *pb.PullRequest) error {
+	at, err := pullPath(pr.Url)
+	if err != nil {
+		return err
+	}
+	p, err := h.Follow(ctx, pr.Url)
+	switch {
+	case err != nil:
+		return err
+	case p.State == "MERGED":
+		return nil
+	case p.State != "OPEN":
+		return errors.New("it was closed on GitHub")
+	case p.Commit != pr.Commit:
+		return errors.New("its commits have changed since you were asked")
+	case p.Conflict:
+		return fmt.Errorf("it conflicts with %s now", pr.Base)
+	case len(p.Failed) > 0:
+		return fmt.Errorf("“%s” failed since you were asked", p.Failed[0].Name)
+	case p.Pending > 0:
+		return errors.New("a check is still running")
+	}
+	return h.gh(ctx, "PUT", at+"/merge", map[string]any{"merge_method": "rebase", "sha": pr.Commit}, nil)
+}
+
 type opened struct {
 	ID  string `json:"node_id"`
 	URL string `json:"html_url"`

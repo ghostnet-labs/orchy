@@ -67,6 +67,9 @@ func (c *Crew) pullStands(ctx context.Context, s *state, t *task, p hands.Pull) 
 			return err
 		}
 	}
+	if err := c.dropMerge(ctx, s, t, p); err != nil {
+		return err
+	}
 	switch p.State {
 	case "MERGED":
 		if err := changed(pb.PullRequestState_PULL_REQUEST_STATE_MERGED, "saw the pull request for "+t.id+" merge", ""); err != nil {
@@ -79,9 +82,15 @@ func (c *Crew) pullStands(ctx context.Context, s *state, t *task, p hands.Pull) 
 	case "CLOSED":
 		return changed(pb.PullRequestState_PULL_REQUEST_STATE_CLOSED, "saw the pull request for "+t.id+" closed without merging", "")
 	}
+	if p.Commit != t.pr.Commit || t.state != pb.TaskState_TASK_STATE_DONE {
+		return nil // someone else pushed to it and it is theirs now, or it is being worked on
+	}
 	// One that was ready to merge can still come to conflict, as others merge first.
-	if (t.pr.settled && !(t.pr.ready && p.Conflict)) || p.Commit != t.pr.Commit || t.state != pb.TaskState_TASK_STATE_DONE {
-		return nil // dealt with, or someone else pushed to it and it is theirs now
+	if t.pr.settled && !(t.pr.ready && p.Conflict) {
+		if t.pr.ready {
+			return c.offerMerge(ctx, s, t, p)
+		}
+		return nil
 	}
 
 	if t.pr.Commit == t.pr.Replaces && time.Since(t.pr.since) < retryAfter {
@@ -143,6 +152,11 @@ func (c *Crew) pullStands(ctx context.Context, s *state, t *task, p hands.Pull) 
 			return move(pb.TaskState_TASK_STATE_TODO, what)
 		}
 		return move(pb.TaskState_TASK_STATE_BLOCKED, what)
+	case p.Checks == 0 && !p.Auto && time.Since(t.pr.since) > mergeGrace: // the repository has none, or they'd have started
+		if err := changed(pb.PullRequestState_PULL_REQUEST_STATE_PASSED, "found no checks to wait for on the pull request for "+t.id+". It doesn't merge by itself, so merging it is up to you", ""); err != nil {
+			return err
+		}
+		return c.offerMerge(ctx, s, t, p)
 	case p.Checks > 0:
 		seen, ok := c.passed[p.Commit]
 		if !ok {
@@ -151,7 +165,10 @@ func (c *Crew) pullStands(ctx context.Context, s *state, t *task, p hands.Pull) 
 		}
 		switch {
 		case !p.Auto:
-			return changed(pb.PullRequestState_PULL_REQUEST_STATE_PASSED, "saw every check pass on the pull request for "+t.id+". It doesn't merge by itself, so it's ready for you to merge", "")
+			if err := changed(pb.PullRequestState_PULL_REQUEST_STATE_PASSED, "saw every check pass on the pull request for "+t.id+". It doesn't merge by itself, so merging it is up to you", ""); err != nil {
+				return err
+			}
+			return c.offerMerge(ctx, s, t, p)
 		case time.Since(seen) > mergeGrace:
 			return changed(pb.PullRequestState_PULL_REQUEST_STATE_PASSED, "saw every check pass on the pull request for "+t.id+", but GitHub still hasn't merged it. Something there waits for you, such as a review", "")
 		}

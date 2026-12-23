@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
 
 // onGitHub is a person's clone, its repository on a GitHub kept in a folder, a
@@ -24,8 +26,9 @@ func onGitHub(t *testing.T) (h *Hands, clone, remote, api string) {
 	os.WriteFile(filepath.Join(bin, "gh"), []byte(`#!/bin/bash
 		echo "$2" >> "`+api+`/log"
 		case "$*" in
+		*PUT*) cat > "`+api+`/put"; cat "`+api+`/put-reply" 2>/dev/null || echo '{}'; [ ! -e "`+api+`/put-reply" ];;
 		*PATCH*) cat > "`+api+`/patched"; echo '{}';;
-		*graphql*) cat > "`+api+`/merge"; cat "`+api+`/merge-reply" 2>/dev/null || echo '{}'; [ ! -e "`+api+`/merge-reply" ];;
+		*graphql*) if [ -e "`+api+`/pr" ]; then cat "`+api+`/pr"; exit; fi; cat > "`+api+`/merge"; cat "`+api+`/merge-reply" 2>/dev/null || echo '{}'; [ ! -e "`+api+`/merge-reply" ];;
 		*POST*) cat > "`+api+`/created"; echo '[{"node_id":"N1","html_url":"https://x/pull/7"}]' > "`+api+`/open"; echo '{"node_id":"N1","html_url":"https://x/pull/7"}';;
 		*) cat "`+api+`/open";;
 		esac`), 0o700)
@@ -120,6 +123,47 @@ func TestAutoMergeThatCannotBeSetIsSaid(t *testing.T) {
 	link, note, err := h.Open(context.Background(), pr, true)
 	if err != nil || link == "" || !strings.Contains(note, "not allowed for this repository") {
 		t.Errorf("%q %q %v", link, note, err)
+	}
+}
+
+func TestOnlyWhatTheCardShowedIsMerged(t *testing.T) {
+	h, _, _, api := onGitHub(t)
+	pr := &pb.PullRequest{Repo: "o/r", Commit: "abc", Url: "https://github.com/o/r/pull/7"}
+	stands := func(state, commit, mergeable, check string) {
+		os.WriteFile(filepath.Join(api, "pr"), []byte(`{"data":{"repository":{"pullRequest":{"state":"`+state+`","headRefOid":"`+commit+`","mergeable":"`+mergeable+`",
+			"commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[{"name":"tests",`+check+`,"checkSuite":{"status":"COMPLETED"}}]}}}}]}}}}}`), 0o600)
+	}
+	put := func() string { b, _ := os.ReadFile(filepath.Join(api, "put")); return string(b) }
+	const green = `"status":"COMPLETED","conclusion":"SUCCESS"`
+	for want, x := range map[string][4]string{
+		"closed":         {"CLOSED", "abc", "MERGEABLE", green},
+		"changed since":  {"OPEN", "def", "MERGEABLE", green},
+		"conflicts":      {"OPEN", "abc", "CONFLICTING", green},
+		"“tests” failed": {"OPEN", "abc", "MERGEABLE", `"status":"COMPLETED","conclusion":"FAILURE"`},
+		"still running":  {"OPEN", "abc", "MERGEABLE", `"status":"IN_PROGRESS","conclusion":""`},
+	} {
+		stands(x[0], x[1], x[2], x[3])
+		if err := h.Merge(t.Context(), pr); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	if put() != "" {
+		t.Fatalf("merged with %s", put())
+	}
+	stands("MERGED", "abc", "UNKNOWN", green) // answered, then cut off: it is merged once
+	if err := h.Merge(t.Context(), pr); err != nil || put() != "" {
+		t.Errorf("%v, merged again with %s", err, put())
+	}
+	stands("OPEN", "abc", "MERGEABLE", green)
+	if err := h.Merge(t.Context(), pr); err != nil || !strings.Contains(put(), `"sha":"abc"`) || !strings.Contains(put(), `"merge_method":"rebase"`) {
+		t.Errorf("%v, with %s", err, put())
+	}
+	if b, _ := os.ReadFile(filepath.Join(api, "log")); !strings.Contains(string(b), "repos/o/r/pulls/7/merge\n") {
+		t.Errorf("asked %s", b)
+	}
+	os.WriteFile(filepath.Join(api, "put-reply"), []byte(`{"message":"Rebase merges are not allowed on this repository."}`), 0o600)
+	if err := h.Merge(t.Context(), pr); err == nil || !strings.Contains(err.Error(), "not allowed on this repository") {
+		t.Errorf("GitHub's no: %v", err)
 	}
 }
 

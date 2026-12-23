@@ -493,7 +493,11 @@ func (c *Crew) note(ev *pb.Event) {
 				continue // nothing waits for the answer; the record has it
 			}
 			if a.id == b.ApprovalAnswered.ApprovalId && !((a.pr != nil || a.press != nil) && opens(a, b.ApprovalAnswered)) { // orchyd does it first
-				wake(a.by, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)
+				who := a.by
+				if d := s.director(); a.gate == pb.Gate_GATE_MERGE && fromPerson && d != nil {
+					who = d.id // orchyd raised it, but can't explain the work
+				}
+				wake(who, "The person %s: %s", answerText(a, b.ApprovalAnswered), a.summary)
 			}
 		}
 		c.answered = append(c.answered, b.ApprovalAnswered)

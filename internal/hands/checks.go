@@ -17,6 +17,7 @@ type Pull struct {
 	Commit   string
 	Conflict bool // it can't be merged into its base as it is
 	Auto     bool // it merges by itself once it can
+	Blocked  bool // the repository's rules hold the merge back
 	Checks   int  // how many count
 	Pending  int
 	Failed   []Failure
@@ -72,7 +73,7 @@ func pullPath(link string) (string, error) {
 }
 
 const followQuery = `query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){
-	state mergeable headRefOid autoMergeRequest{mergeMethod}
+	state mergeable mergeStateStatus headRefOid autoMergeRequest{mergeMethod}
 	comments(last:50){nodes{id body authorAssociation author{login __typename}}}
 	reviews(last:50){nodes{id body state authorAssociation author{login __typename}}}
 	reviewThreads(last:50){nodes{isResolved comments(last:20){nodes{id body path authorAssociation author{login __typename}}}}}
@@ -103,10 +104,10 @@ func (h *Hands) Follow(ctx context.Context, link string) (Pull, error) {
 		Data struct {
 			Repository struct {
 				PullRequest *struct {
-					State, Mergeable, HeadRefOid string
-					AutoMergeRequest             *struct{}
-					Comments, Reviews            struct{ Nodes []said }
-					ReviewThreads                struct {
+					State, Mergeable, MergeStateStatus, HeadRefOid string
+					AutoMergeRequest                               *struct{}
+					Comments, Reviews                              struct{ Nodes []said }
+					ReviewThreads                                  struct {
 						Nodes []struct {
 							IsResolved bool
 							Comments   struct{ Nodes []said }
@@ -130,7 +131,7 @@ func (h *Hands) Follow(ctx context.Context, link string) (Pull, error) {
 	if pr == nil {
 		return p, errors.New("GitHub didn't return the pull request")
 	}
-	p = Pull{State: pr.State, Commit: pr.HeadRefOid, Conflict: pr.Mergeable == "CONFLICTING", Auto: pr.AutoMergeRequest != nil}
+	p = Pull{State: pr.State, Commit: pr.HeadRefOid, Conflict: pr.Mergeable == "CONFLICTING", Auto: pr.AutoMergeRequest != nil, Blocked: pr.MergeStateStatus == "BLOCKED"}
 	for _, x := range append(pr.Comments.Nodes, pr.Reviews.Nodes...) {
 		p.heard(x)
 	}

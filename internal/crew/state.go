@@ -226,16 +226,18 @@ type notice struct {
 
 type approval struct {
 	id, by, summary string
+	gate            pb.Gate
 	options         []string
 	recommended     int32
 	open            bool
 	at              time.Time
 	reminded        bool
 	task            string
-	pr              *pb.PullRequest // what it asks to open, if it does
+	pr              *pb.PullRequest // what it asks to open or merge, if it does
 	press           *pb.Press       // what it asks to press in the browser, if it does
 	setup           []string        // what it asks to add to the room's setup, if anything
 	done            bool            // orchyd carried out the answer, or tried to
+	failed          string          // why it couldn't
 	ahead           bool            // the person had approved it already
 }
 
@@ -633,7 +635,7 @@ func (s *state) apply(ev *pb.Event) {
 		say(false, " decided: %s", d)
 	case *pb.Event_ApprovalRequested:
 		x := b.ApprovalRequested
-		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
+		s.approvals = append(s.approvals, &approval{id: x.ApprovalId, by: ev.ActorId, gate: x.Gate, summary: x.Summary, options: x.Options, recommended: x.RecommendedOption,
 			open: true, at: at, task: ev.TaskId, pr: x.PullRequest, press: x.Press, setup: x.Setup, ahead: x.InAdvance})
 		say(false, " asked the person to decide: %s", x.Summary)
 	case *pb.Event_ApprovalAnswered:
@@ -676,7 +678,10 @@ func (s *state) apply(ev *pb.Event) {
 		for _, a := range s.approvals {
 			if a.id == x.ApprovalId {
 				a.done = true
-				if t := s.task(a.task); t != nil && a.pr != nil && !x.Failed {
+				if x.Failed {
+					a.failed = x.Result
+				}
+				if t := s.task(a.task); t != nil && a.pr != nil && a.gate != pb.Gate_GATE_MERGE && !x.Failed {
 					pr := proto.CloneOf(a.pr)
 					pr.Url = x.Url
 					t.pr = pull{PullRequest: pr, open: true, since: at}

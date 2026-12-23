@@ -12,6 +12,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/hands"
 )
 
 // What a pull request's card offers. Either one opens it; Hold does nothing.
@@ -42,7 +43,7 @@ func requestPR(c *call) (string, error) {
 		return "", errors.New("the description is over 20,000 characters; shorten it")
 	}
 	for _, a := range c.s.approvals {
-		if a.open && a.pr != nil && a.task == t.id {
+		if a.open && a.pr != nil && a.gate != pb.Gate_GATE_MERGE && a.task == t.id {
 			return "", fmt.Errorf("the person already has a card for %s", t.id)
 		}
 	}
@@ -102,7 +103,7 @@ func requestPR(c *call) (string, error) {
 		// Opened without auto-merge: merging is still theirs to do.
 		yes := &pb.ApprovalAnswered{ApprovalId: card.ApprovalId, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_CHOOSE_OPTION, ChosenOption: int32(len(options) - 1), InAdvance: true}
 		_, err := c.c.room.Append(c.ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: yes}})
-		return "The person approved this in advance, so orchyd does it now, without a card. It doesn't merge by itself; that is left to them. If you have nothing to add, call no_reply.", err
+		return "The person approved this in advance, so orchyd does it now, without a card. It doesn't merge by itself; they get a card to merge it once its checks pass. If you have nothing to add, call no_reply.", err
 	}
 	return "The person has the card, which shows the title, description and checks; don't repeat any of it in chat. You'll wake with the answer. If you have nothing to add, call no_reply.", c.add(&pb.Event{TaskId: t.id, Body: &pb.Event_ApprovalRequested{ApprovalRequested: card}})
 }
@@ -136,7 +137,7 @@ func (c *Crew) noteCheck(task, command string, passed bool) {
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// openApproved opens the pull requests the person said yes to. One cut off by
+// openApproved opens or merges the pull requests the person said yes to. One cut off by
 // orchyd stopping has no result in the record, so it is taken up again.
 func (c *Crew) openApproved(ctx context.Context, answers []*pb.ApprovalAnswered) {
 	for _, x := range answers {
@@ -144,10 +145,78 @@ func (c *Crew) openApproved(ctx context.Context, answers []*pb.ApprovalAnswered)
 			if a.id != x.ApprovalId || a.pr == nil || a.done || !opens(a, x) || c.hands == nil {
 				continue
 			}
+			if a.gate == pb.Gate_GATE_MERGE {
+				a.done = true
+				c.errands.Go(func() { c.merge(ctx, a.id, a.task, a.pr) })
+				continue
+			}
 			merge := x.Answer == pb.ApprovalAnswer_APPROVAL_ANSWER_APPROVE || x.ChosenOption == 0
 			a.done = true // answered twice, it still opens once
 			c.errands.Go(func() { c.open(ctx, a.id, a.task, a.pr, merge) })
 		}
+	}
+}
+
+// offerMerge asks the person to merge a pull request that has passed and doesn't
+// merge by itself: once, and again if merging it failed.
+func (c *Crew) offerMerge(ctx context.Context, s *state, t *task, p hands.Pull) error {
+	if p.Auto || p.Conflict || p.Pending > 0 || len(p.Failed) > 0 {
+		return nil
+	}
+	facts := []string{"every check passed"}
+	if p.Checks == 0 {
+		facts[0] = "GitHub ran no checks on it"
+	}
+	for _, a := range s.approvals {
+		if a.gate != pb.Gate_GATE_MERGE || a.task != t.id || !shows(a, t) {
+			continue
+		}
+		if a.failed == "" {
+			return nil
+		}
+		facts = append(facts[:1], "last time orchyd "+a.failed)
+	}
+	if p.Blocked {
+		facts = append(facts, "GitHub says the repository's rules hold it back; merging it here is done as you, which may go past them")
+	}
+	if ch, err := c.hands.Change(ctx, t.pr.Base, t.pr.Head); err == nil {
+		facts = append(facts, plural(ch.Commits, "commit"), plural(len(ch.Files), "file"), fmt.Sprintf("+%d −%d", ch.Added, ch.Removed))
+	}
+	_, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
+		ApprovalId: ulid.Make().String(), Gate: pb.Gate_GATE_MERGE, Summary: fmt.Sprintf("Merge the pull request “%s” into %s on %s?", t.pr.Title, t.pr.Base, t.pr.Repo),
+		Evidence: facts, Options: []string{"Merge it"}, PullRequest: t.pr.PullRequest}}})
+	return err
+}
+
+// shows reports whether a card is about the pull request as it is now.
+func shows(a *approval, t *task) bool {
+	return a.pr.GetCommit() == t.pr.GetCommit() && a.pr.GetTitle() == t.pr.GetTitle()
+}
+
+// dropMerge closes the card to merge a pull request that can't be, or needn't.
+func (c *Crew) dropMerge(ctx context.Context, s *state, t *task, p hands.Pull) error {
+	still := p.State == "OPEN" && p.Commit == t.pr.Commit && !p.Conflict && !p.Auto && t.state == pb.TaskState_TASK_STATE_DONE
+	for _, a := range s.approvals {
+		if !a.open || a.gate != pb.Gate_GATE_MERGE || a.task != t.id || (still && shows(a, t)) {
+			continue
+		}
+		if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, TaskId: t.id, Body: &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{
+			ApprovalId: a.id, Answer: pb.ApprovalAnswer_APPROVAL_ANSWER_HOLD, Note: "It isn't needed any more."}}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *Crew) merge(ctx context.Context, id, task string, pr *pb.PullRequest) {
+	done := &pb.GateExecuted{ApprovalId: id, Gate: pb.Gate_GATE_MERGE, Result: "merged the pull request for " + task, Url: pr.Url}
+	if err := c.hands.Merge(ctx, pr); ctx.Err() != nil {
+		return // orchyd is stopping
+	} else if err != nil {
+		done.Failed, done.Result = true, fmt.Sprintf("couldn't merge the pull request for %s: %v", task, err)
+	}
+	if _, err := c.room.Append(ctx, &pb.Event{ActorId: daemon, TaskId: task, Body: &pb.Event_GateExecuted{GateExecuted: done}}); err != nil {
+		c.oops(err)
 	}
 }
 

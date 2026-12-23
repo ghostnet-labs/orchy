@@ -3,6 +3,8 @@ package demo
 import (
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 )
 
@@ -149,7 +151,10 @@ var inkwell = Scenario{
 		"~Re-running the full suite before handing back",
 		"$ make test",
 	},
-	Why: map[string]string{"a1": "Review passed, all tests are green and the diff stays inside T-14's contract. It's waiting only because opening a PR is yours to allow."},
+	Why: map[string]string{
+		"a1": "Review passed, all tests are green and the diff stays inside T-14's contract. It's waiting only because opening a PR is yours to allow.",
+		"a2": "You opened it without auto-merge, so merging it is yours to do. Its checks passed, and T-15 starts from main once it's in.",
+	},
 	Approvals: map[string]func(bool) []*pb.Event{
 		"a1": func(ok bool) []*pb.Event {
 			if !ok {
@@ -161,6 +166,29 @@ var inkwell = Scenario{
 				state(morgan, pb.MemberState_MEMBER_STATE_IDLE),
 				chat(morgan, "PR #212 is open with rebase auto-merge. Kai stays on T-15."),
 				demoPull(pb.PullRequestState_PULL_REQUEST_STATE_RETRYING, "started “Test on macOS” again on the pull request for T-14 (1 of 3): GitHub couldn't run it, so it says nothing about the code"),
+			}
+		},
+		"a1/1": func(bool) []*pb.Event {
+			open := proto.CloneOf(demoPR)
+			open.Url = "https://github.com/example/inkwell/pull/212"
+			return []*pb.Event{
+				{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "a1", Gate: pb.Gate_GATE_OPEN_PR,
+					Result: "opened the pull request for T-14", Url: open.Url}}},
+				state(morgan, pb.MemberState_MEMBER_STATE_IDLE),
+				demoPull(pb.PullRequestState_PULL_REQUEST_STATE_PASSED, "saw every check pass on the pull request for T-14. It doesn't merge by itself, so merging it is up to you"),
+				{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{
+					ApprovalId: "a2", Gate: pb.Gate_GATE_MERGE, Summary: "Merge the pull request “feat(install): run inkd as a login agent” into main on example/inkwell?",
+					Evidence: []string{"every check passed", "2 commits", "3 files", "+142 −18"}, Options: []string{"Merge it"}, PullRequest: open}}},
+			}
+		},
+		"a2": func(ok bool) []*pb.Event {
+			if !ok {
+				return nil
+			}
+			return []*pb.Event{
+				{ActorId: "orchyd", TaskId: "T-14", Body: &pb.Event_GateExecuted{GateExecuted: &pb.GateExecuted{ApprovalId: "a2", Gate: pb.Gate_GATE_MERGE,
+					Result: "merged the pull request for T-14", Url: "https://github.com/example/inkwell/pull/212"}}},
+				demoPull(pb.PullRequestState_PULL_REQUEST_STATE_MERGED, "saw the pull request for T-14 merge"),
 			}
 		},
 	},

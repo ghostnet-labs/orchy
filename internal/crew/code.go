@@ -45,6 +45,7 @@ type Hands interface {
 	GitHub(ctx context.Context) string
 	Propose(ctx context.Context, branch string, was *pb.PullRequest) (*pb.PullRequest, error)
 	Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link, note string, err error)
+	Merge(ctx context.Context, pr *pb.PullRequest) error
 	Follow(ctx context.Context, link string) (hands.Pull, error)
 	Explain(ctx context.Context, link string, f *hands.Failure) error
 	Rerun(ctx context.Context, link string, run int64) error
