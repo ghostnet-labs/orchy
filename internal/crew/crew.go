@@ -96,6 +96,7 @@ type Crew struct {
 	warmed      string                 // the task a machine was last started early for
 	hops        map[string]int         // agent-to-agent turns per thread since the last progress
 	told        map[string]bool        // things orchyd has already said
+	nothingNew  bool                   // the person asked to be caught up, and there is nothing to tell
 	unanswered  bool                   // the person wrote and there was no Director
 	forks       []*pb.Event            // turns to ask again another way
 	refuse      []string               // things to tell the person
@@ -632,7 +633,9 @@ func (c *Crew) note(ev *pb.Event) {
 			}
 		}
 	case *pb.Event_BriefRequested:
-		if d := s.director(); d != nil {
+		if len(news(s, b.BriefRequested.SinceSeq)) == 0 {
+			c.nothingNew = true
+		} else if d := s.director(); d != nil {
 			c.pending[d.id] = append(c.pending[d.id], caughtUp(s, b.BriefRequested.SinceSeq))
 		} else {
 			c.unanswered = true
@@ -725,6 +728,12 @@ func (c *Crew) dispatch(ctx context.Context) error {
 		c.unanswered = false
 		if s.director() == nil {
 			return c.say(ctx, daemon, "", "Nobody can answer that: this room has no Director. Add one in Room settings, under Crew.")
+		}
+	}
+	if c.nothingNew {
+		c.nothingNew = false
+		if err := c.post(ctx, daemon, "", pb.MessageKind_MESSAGE_KIND_DIGEST, s.standing()); err != nil {
+			return err
 		}
 	}
 	for len(c.refuse) > 0 {

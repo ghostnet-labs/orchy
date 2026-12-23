@@ -158,12 +158,31 @@ func happened(s *state, fits func(line) bool) (out []string) {
 // briefDue starts the reason for a catch-up the person asked for.
 const briefDue = "- The person is back and wants to be caught up."
 
+// news is what others did since the person last looked, or were last caught up.
+func news(s *state, since int64) []string {
+	return happened(s, func(l line) bool { return l.seq > max(since, s.briefed) && l.who != person })
+}
+
+// standing says how things are when there is no news, which needs no model.
+func (s *state) standing() string {
+	var b strings.Builder
+	b.WriteString("Nothing new since you last looked.")
+	for _, a := range s.approvals {
+		if a.open {
+			fmt.Fprintf(&b, "\n- Waiting on you: %s", a.summary)
+		}
+	}
+	for _, t := range s.tasks {
+		if t.state == pb.TaskState_TASK_STATE_DOING || t.state == pb.TaskState_TASK_STATE_REVIEW {
+			fmt.Fprintf(&b, "\n- Under way: %s, %s", t.id, t.title)
+		}
+	}
+	return b.String()
+}
+
 // caughtUp is that reason, with what happened since they last looked.
 func caughtUp(s *state, since int64) string {
 	list := happened(s, func(l line) bool { return l.seq > since })
-	if len(list) == 0 {
-		return briefDue + " Nothing has happened since they last looked: say so in a line, and what you are waiting on, if anything."
-	}
 	return fmt.Sprintf(`%s Write it as your message: what they now have, what went wrong and how it was settled, what is under way, and last what waits on them. Say which decisions were made without them. It is a catch-up, so here it is fine to tell them what the room already knows. Leave out any part with nothing in it.%s
   What happened since they last looked:
 %s`, briefDue, onCards, strings.Join(list, "\n"))

@@ -335,7 +335,7 @@ A Customize panel (and the same settings in the TUI's palette) changes the UI li
 - **Task graph:** each goal as a graph of tasks with dependencies, state and overruns; tasks whose file lists overlap are linked, so you can see what can run in parallel.
 - **Burn and forecast:** live burn rate, cost per goal against its budget, and when today's cap will be hit at the current rate.
 - **Models panel:** per agent the model, p50 latency, tokens, cost, cache hit rate and refusals or fallbacks; compare a model with what the agent did on others before it. A model is changed in Room settings, one click from its name here.
-- **Brief me:** a button on the chat. The Director writes a catch-up of everything since you last looked, with links into the recorder.
+- **Brief me:** a button on the chat. The Director writes a catch-up of everything since you last looked, with links into the recorder. With nothing new, orchyd says so itself, with what is waiting and under way, and no model is asked (2026-12-22).
 - **Command palette (⌘K; built, and removed 2026-12-21 as unused):** every action and every object (agents, tasks, runs, files, decisions) is searchable and reachable by keyboard; full-text search over the room history.
 - **One-key decisions:** a needs-you card carries its evidence (review, tests, diff, cost) and answers with one key: approve, hold, or ask why.
 

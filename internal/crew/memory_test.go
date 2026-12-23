@@ -123,4 +123,17 @@ func TestThePersonIsCaughtUpOnWhatTheyMissed(t *testing.T) {
 	if !strings.Contains(got, "a typo") || strings.Contains(got, "seen before") || ev.GetMessagePosted().Kind != pb.MessageKind_MESSAGE_KIND_DIGEST {
 		t.Errorf("posted as %v, from:\n%s", ev.GetMessagePosted().Kind, got)
 	}
+	// Asked again with nothing new, orchyd answers itself, for free.
+	s.add("morgan", &pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{ApprovalId: "a", Summary: "Ship it?", Options: []string{"Yes"}}}})
+	last := s.events()[len(s.events())-1].Seq
+	s.add(person, &pb.Event{Body: &pb.Event_RepeatSet{RepeatSet: &pb.RepeatSet{RepeatId: "R-1", Text: "tidy up", Off: true, Budget: micros(1)}}}) // their own doing isn't news
+	s.add(person, &pb.Event{Body: &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: last}}})
+	free := func(ev *pb.Event) bool {
+		return ev.ActorId == daemon && ev.GetMessagePosted().GetKind() == pb.MessageKind_MESSAGE_KIND_DIGEST
+	}
+	if got := s.until("orchyd's answer", 1, free).GetMessagePosted().Text; got != "Nothing new since you last looked.\n- Waiting on you: Ship it?" {
+		t.Errorf("orchyd said %q", got)
+	}
+	s.add(person, &pb.Event{Body: &pb.Event_BriefRequested{BriefRequested: &pb.BriefRequested{SinceSeq: last}}})
+	s.until("the same again", 2, free)
 }

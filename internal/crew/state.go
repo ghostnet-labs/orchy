@@ -44,6 +44,8 @@ type state struct {
 	summary            string // of the talk up to summed
 	summed             int64
 	digested           time.Time       // when the last digest was posted
+	briefing           bool            // the person asked to be caught up
+	briefed            int64           // when they last were, by its place in the record
 	heard              map[string]bool // comments on pull requests already in the record
 	spend              []spent
 	running            map[string]*spent // runs that haven't ended, with what they are known to have cost
@@ -249,6 +251,7 @@ type sent struct {
 type line struct {
 	seq  int64
 	at   time.Time
+	who  string
 	text string
 	said bool // a message, rather than something that happened
 }
@@ -410,7 +413,7 @@ func (s *state) spentSince(t time.Time, who string) (micros int64) {
 func (s *state) apply(ev *pb.Event) {
 	at := ev.At.AsTime().Local()
 	say := func(said bool, format string, args ...any) {
-		s.talk = append(s.talk, line{ev.Seq, at, s.nameOf(ev.ActorId) + fmt.Sprintf(format, args...), said})
+		s.talk = append(s.talk, line{ev.Seq, at, ev.ActorId, s.nameOf(ev.ActorId) + fmt.Sprintf(format, args...), said})
 	}
 	s.applyRepeat(ev)
 	switch b := ev.Body.(type) {
@@ -554,7 +557,12 @@ func (s *state) apply(ev *pb.Event) {
 		}
 	case *pb.Event_MessagePosted:
 		if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_DIGEST {
-			s.digested = at
+			if ev.ActorId != daemon {
+				s.digested = at
+			}
+			if s.briefing {
+				s.briefed, s.briefing = ev.Seq, false
+			}
 		}
 		kind := ""
 		if k := b.MessagePosted.Kind; ev.ActorId == person && k != pb.MessageKind_MESSAGE_KIND_CHAT {
@@ -564,6 +572,8 @@ func (s *state) apply(ev *pb.Event) {
 		for _, f := range b.MessagePosted.Attachments {
 			s.files = append(s.files, sent{f, ev.Seq, b.MessagePosted.Text})
 		}
+	case *pb.Event_BriefRequested:
+		s.briefing = true
 	case *pb.Event_StatusPosted:
 		x := b.StatusPosted
 		track := "on track"
