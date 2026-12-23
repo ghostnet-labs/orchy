@@ -75,6 +75,8 @@ type Room struct {
 	mu      sync.Mutex // serialises appends; guards lastSeq and subs
 	lastSeq int64
 	subs    map[*Sub]struct{}
+
+	folded folded
 }
 
 // Open opens or creates the room database at path.

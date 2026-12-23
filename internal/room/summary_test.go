@@ -3,6 +3,7 @@ package room
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -10,7 +11,8 @@ import (
 )
 
 func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
-	r, err := Open(filepath.Join(t.TempDir(), "shed.sqlite"), "shed")
+	path := filepath.Join(t.TempDir(), "shed.sqlite")
+	r, err := Open(path, "shed")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,6 +22,9 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 		t.Helper()
 		ev.ActorId, ev.RunId = who, run
 		if _, err := r.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Summarize(ctx); err != nil { // the page asks all the time
 			t.Fatal(err)
 		}
 	}
@@ -41,6 +46,7 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 	add("kai", "r1", &pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{MemberId: "kai"}}})
 	add("kai", "r1", &pb.Event{Body: &pb.Event_RunStep{RunStep: &pb.RunStep{}}})
 	add("kai", "r1", &pb.Event{Body: &pb.Event_RunFinished{RunFinished: &pb.RunFinished{Cost: &pb.Money{Micros: 250_000}}}})
+	add("you", "", &pb.Event{Body: &pb.Event_QueueItemAdded{QueueItemAdded: &pb.QueueItemAdded{ItemId: "Q-1", Text: "paint it"}}})
 	add("morgan", "", &pb.Event{Body: &pb.Event_ApprovalRequested{ApprovalRequested: &pb.ApprovalRequested{ApprovalId: "a", Summary: "Ship it?", Options: []string{"Yes"}}}})
 
 	s, err := r.Summarize(ctx)
@@ -52,7 +58,16 @@ func TestTheSummaryIsWhatTheFleetShows(t *testing.T) {
 	if s, err := r.Summarize(ctx); err != nil || s.Goal != "" || s.Total != 0 {
 		t.Errorf("a goal that is over: %+v %v", s, err)
 	}
-	if old := r.summary(nil, time.Now()); old.Cap != 0 {
-		t.Errorf("%+v", old)
+	kept, _ := r.Summarize(ctx)
+	again, err := Open(path, "shed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if whole, err := again.Summarize(ctx); err != nil || !reflect.DeepEqual(whole, kept) {
+		t.Errorf("kept up as it went:\n%+v\nread whole:\n%+v %v", kept, whole, err)
+	}
+	if old := r.folded.summary(time.Now().AddDate(0, 0, 1)); old.Spent != 0 || old.Cap != 5 {
+		t.Errorf("the next day: %+v", old)
 	}
 }

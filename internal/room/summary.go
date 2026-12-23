@@ -3,6 +3,7 @@ package room
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
@@ -54,151 +55,199 @@ type Card struct {
 	At          time.Time `json:"at"`
 }
 
-// Spent adds up what runs ending since a time have cost, by provider.
-func (r *Room) Spent(ctx context.Context, since time.Time) (map[pb.Provider]int64, error) {
-	evs, err := r.Since(ctx, 0, -1)
-	if err != nil {
-		return nil, err
-	}
-	return spent(evs, since), nil
+// folded is what a room's log adds up to, kept so that only what is new has to
+// be read: the page asks for every room's Summary every few seconds.
+type folded struct {
+	mu       sync.Mutex
+	seq      int64 // the last event in it
+	s        Summary
+	goal     string
+	titles   map[string]string
+	tasks    map[string]*tally
+	order    []string
+	crew     map[string]*Agent
+	lifted   float64 // the cap, raised for the day of liftedAt
+	liftedAt time.Time
+
+	costs []cost
+	by    map[string]pb.Provider // runs, and what those still going have cost
+	sofar map[string]int64
 }
 
-func spent(evs []*pb.Event, since time.Time) map[pb.Provider]int64 {
-	out, by, sofar := map[pb.Provider]int64{}, map[string]pb.Provider{}, map[string]int64{}
+type tally struct {
+	goal         string
+	done, behind bool
+}
+
+// cost is what a run had cost when it ended.
+type cost struct {
+	at     time.Time
+	by     pb.Provider
+	micros int64
+}
+
+func (r *Room) fold(ctx context.Context) error {
+	f := &r.folded
+	if f.tasks == nil {
+		f.s = Summary{ID: r.ID, Name: r.ID, Colour: "#9BA1AB"}
+		f.titles, f.tasks, f.crew = map[string]string{}, map[string]*tally{}, map[string]*Agent{}
+		f.by, f.sofar = map[string]pb.Provider{}, map[string]int64{}
+	}
+	evs, err := r.Since(ctx, f.seq, -1)
 	for _, ev := range evs {
-		switch b := ev.Body.(type) {
-		case *pb.Event_RunStarted:
-			by[ev.RunId] = b.RunStarted.Provider
-		case *pb.Event_RunCostRecorded:
-			sofar[ev.RunId] = b.RunCostRecorded.GetCost().GetMicros()
-		case *pb.Event_RunFinished:
-			if !ev.At.AsTime().Before(since) {
-				out[by[ev.RunId]] += b.RunFinished.GetCost().GetMicros()
-			}
-			delete(sofar, ev.RunId)
-		case *pb.Event_RunInterrupted:
-			// Cut off by orchyd stopping, so it never finishes.
-			if micros, ok := sofar[ev.RunId]; ok && ev.ActorId == "orchyd" && !ev.At.AsTime().Before(since) {
-				out[by[ev.RunId]] += micros
-				delete(sofar, ev.RunId)
-			}
+		f.apply(ev)
+		f.seq = ev.Seq
+	}
+	return err
+}
+
+// Spent adds up what runs ending since a time have cost, by provider.
+func (r *Room) Spent(ctx context.Context, since time.Time) (map[pb.Provider]int64, error) {
+	r.folded.mu.Lock()
+	defer r.folded.mu.Unlock()
+	if err := r.fold(ctx); err != nil {
+		return nil, err
+	}
+	return r.folded.spent(since), nil
+}
+
+func (f *folded) spent(since time.Time) map[pb.Provider]int64 {
+	out := map[pb.Provider]int64{}
+	for _, c := range f.costs {
+		if !c.at.Before(since) {
+			out[c.by] += c.micros
 		}
 	}
 	return out
 }
 
-// Summarize folds the room's log into its Summary.
+// Summarize is the room's Summary as of now.
 func (r *Room) Summarize(ctx context.Context) (Summary, error) {
-	evs, err := r.Since(ctx, 0, -1)
-	if err != nil {
+	r.folded.mu.Lock()
+	defer r.folded.mu.Unlock()
+	if err := r.fold(ctx); err != nil {
 		return Summary{ID: r.ID}, err
 	}
-	return r.summary(evs, time.Now()), nil
+	return r.folded.summary(time.Now()), nil
 }
 
-func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
-	s := Summary{ID: r.ID, Name: r.ID, Colour: "#9BA1AB", Queue: Queue{}, Crew: []Agent{}, Waiting: []Card{}}
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	type task struct {
-		goal         string
-		done, behind bool
-	}
-	var goal string
-	var lifted float64 // the cap, raised for today
-	titles, tasks := map[string]string{}, map[string]*task{}
-	var order []string
-	crew := map[string]*Agent{}
-	for _, ev := range evs {
-		at := ev.At.AsTime()
-		s.Queue.Apply(ev)
-		did := func() { s.Active = at }
-		switch b := ev.Body.(type) {
-		case *pb.Event_RoomCreated:
-			s.Name, s.Colour = b.RoomCreated.Name, b.RoomCreated.Colour
-			s.Cap = float64(b.RoomCreated.GetSettings().GetDailyCap().GetMicros()) / 1e6
-		case *pb.Event_RoomSettingsChanged:
-			s.Cap = float64(b.RoomSettingsChanged.GetSettings().GetDailyCap().GetMicros()) / 1e6
-		case *pb.Event_DailyCapLifted:
-			if b.DailyCapLifted.Scope == "room" && !at.Before(midnight) {
-				lifted = float64(b.DailyCapLifted.Limit.GetMicros()) / 1e6
-			}
-		case *pb.Event_RoomPaused:
-			s.Paused, s.PausedWhy = true, b.RoomPaused.Reason
-		case *pb.Event_RoomResumed:
-			s.Paused = false
-		case *pb.Event_RoomArchived:
-			s.Archived = true
-		case *pb.Event_RoomRestored:
-			s.Archived = false
-		case *pb.Event_RoomPrioritySet:
-			s.Priority = b.RoomPrioritySet.Priority
-		case *pb.Event_GoalStarted:
-			goal = b.GoalStarted.GoalId
-			s.Open = true
-			titles[goal] = b.GoalStarted.Title
-		case *pb.Event_GoalStateChanged:
-			if b.GoalStateChanged.State == pb.GoalState_GOAL_STATE_ACTIVE {
-				goal = b.GoalStateChanged.GoalId // taken up again
-			}
-			if b.GoalStateChanged.GoalId == goal {
-				s.Open = b.GoalStateChanged.State == pb.GoalState_GOAL_STATE_ACTIVE
-			}
-		case *pb.Event_TaskCreated:
-			tasks[b.TaskCreated.TaskId] = &task{goal: b.TaskCreated.GoalId}
-		case *pb.Event_TaskBehind:
-			if t := tasks[b.TaskBehind.TaskId]; t != nil {
-				t.behind = true
-			}
-		case *pb.Event_TaskStateChanged:
-			did()
-			if t := tasks[b.TaskStateChanged.TaskId]; t != nil {
-				t.done = b.TaskStateChanged.State == pb.TaskState_TASK_STATE_DONE
-				if t.done {
-					t.behind = false
-				}
-				if b.TaskStateChanged.State == pb.TaskState_TASK_STATE_DROPPED {
-					delete(tasks, b.TaskStateChanged.TaskId)
-				}
-			}
-		case *pb.Event_ApprovalRequested:
-			x := b.ApprovalRequested
-			by := ev.ActorId
-			if a := crew[by]; a != nil {
-				by = a.Name
-			}
-			s.Waiting = append(s.Waiting, Card{ID: x.ApprovalId, By: by, Summary: x.Summary, Options: x.Options, Recommended: x.RecommendedOption, PR: x.PullRequest != nil, At: at})
-		case *pb.Event_ApprovalAnswered:
-			// Asking why gets a reply; the decision still waits.
-			if b.ApprovalAnswered.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
-				s.Waiting = slices.DeleteFunc(s.Waiting, func(c Card) bool { return c.ID == b.ApprovalAnswered.ApprovalId })
-			}
-		case *pb.Event_MemberJoined:
-			if c := b.MemberJoined.Config; c.GetRole() != pb.Role_ROLE_PERSON {
-				if !slices.Contains(order, b.MemberJoined.MemberId) {
-					order = append(order, b.MemberJoined.MemberId)
-				}
-				crew[b.MemberJoined.MemberId] = &Agent{Name: c.GetName(), Role: c.GetRole(), State: pb.MemberState_MEMBER_STATE_IDLE}
-			}
-		case *pb.Event_MemberUpdated:
-			if a := crew[b.MemberUpdated.MemberId]; a != nil {
-				a.Name, a.Role = b.MemberUpdated.GetConfig().GetName(), b.MemberUpdated.GetConfig().GetRole()
-			}
-		case *pb.Event_MemberStateChanged:
-			if a := crew[b.MemberStateChanged.MemberId]; a != nil {
-				a.State = b.MemberStateChanged.State
-			}
-		case *pb.Event_MemberLeft:
-			delete(crew, b.MemberLeft.MemberId)
-		case *pb.Event_MessagePosted, *pb.Event_RunStep:
-			did()
+func (f *folded) apply(ev *pb.Event) {
+	s, at := &f.s, ev.At.AsTime()
+	s.Queue.Apply(ev)
+	did := func() { s.Active = at }
+	switch b := ev.Body.(type) {
+	case *pb.Event_RunStarted:
+		f.by[ev.RunId] = b.RunStarted.Provider
+	case *pb.Event_RunCostRecorded:
+		f.sofar[ev.RunId] = b.RunCostRecorded.GetCost().GetMicros()
+	case *pb.Event_RunFinished:
+		f.costs = append(f.costs, cost{at, f.by[ev.RunId], b.RunFinished.GetCost().GetMicros()})
+		delete(f.sofar, ev.RunId)
+	case *pb.Event_RunInterrupted:
+		// Cut off by orchyd stopping, so it never finishes.
+		if micros, ok := f.sofar[ev.RunId]; ok && ev.ActorId == "orchyd" {
+			f.costs = append(f.costs, cost{at, f.by[ev.RunId], micros})
+			delete(f.sofar, ev.RunId)
 		}
+	case *pb.Event_RoomCreated:
+		s.Name, s.Colour = b.RoomCreated.Name, b.RoomCreated.Colour
+		s.Cap = float64(b.RoomCreated.GetSettings().GetDailyCap().GetMicros()) / 1e6
+	case *pb.Event_RoomSettingsChanged:
+		s.Cap = float64(b.RoomSettingsChanged.GetSettings().GetDailyCap().GetMicros()) / 1e6
+	case *pb.Event_DailyCapLifted:
+		if b.DailyCapLifted.Scope == "room" {
+			f.lifted, f.liftedAt = float64(b.DailyCapLifted.Limit.GetMicros())/1e6, at
+		}
+	case *pb.Event_RoomPaused:
+		s.Paused, s.PausedWhy = true, b.RoomPaused.Reason
+	case *pb.Event_RoomResumed:
+		s.Paused = false
+	case *pb.Event_RoomArchived:
+		s.Archived = true
+	case *pb.Event_RoomRestored:
+		s.Archived = false
+	case *pb.Event_RoomPrioritySet:
+		s.Priority = b.RoomPrioritySet.Priority
+	case *pb.Event_GoalStarted:
+		f.goal = b.GoalStarted.GoalId
+		s.Open = true
+		f.titles[f.goal] = b.GoalStarted.Title
+	case *pb.Event_GoalStateChanged:
+		if b.GoalStateChanged.State == pb.GoalState_GOAL_STATE_ACTIVE {
+			f.goal = b.GoalStateChanged.GoalId // taken up again
+		}
+		if b.GoalStateChanged.GoalId == f.goal {
+			s.Open = b.GoalStateChanged.State == pb.GoalState_GOAL_STATE_ACTIVE
+		}
+	case *pb.Event_TaskCreated:
+		f.tasks[b.TaskCreated.TaskId] = &tally{goal: b.TaskCreated.GoalId}
+	case *pb.Event_TaskBehind:
+		if t := f.tasks[b.TaskBehind.TaskId]; t != nil {
+			t.behind = true
+		}
+	case *pb.Event_TaskStateChanged:
+		did()
+		if t := f.tasks[b.TaskStateChanged.TaskId]; t != nil {
+			t.done = b.TaskStateChanged.State == pb.TaskState_TASK_STATE_DONE
+			if t.done {
+				t.behind = false
+			}
+			if b.TaskStateChanged.State == pb.TaskState_TASK_STATE_DROPPED {
+				delete(f.tasks, b.TaskStateChanged.TaskId)
+			}
+		}
+	case *pb.Event_ApprovalRequested:
+		x := b.ApprovalRequested
+		by := ev.ActorId
+		if a := f.crew[by]; a != nil {
+			by = a.Name
+		}
+		s.Waiting = append(s.Waiting, Card{ID: x.ApprovalId, By: by, Summary: x.Summary, Options: x.Options, Recommended: x.RecommendedOption, PR: x.PullRequest != nil, At: at})
+	case *pb.Event_ApprovalAnswered:
+		// Asking why gets a reply; the decision still waits.
+		if b.ApprovalAnswered.Answer != pb.ApprovalAnswer_APPROVAL_ANSWER_ASK_WHY {
+			s.Waiting = slices.DeleteFunc(s.Waiting, func(c Card) bool { return c.ID == b.ApprovalAnswered.ApprovalId })
+		}
+	case *pb.Event_MemberJoined:
+		if c := b.MemberJoined.Config; c.GetRole() != pb.Role_ROLE_PERSON {
+			if !slices.Contains(f.order, b.MemberJoined.MemberId) {
+				f.order = append(f.order, b.MemberJoined.MemberId)
+			}
+			f.crew[b.MemberJoined.MemberId] = &Agent{Name: c.GetName(), Role: c.GetRole(), State: pb.MemberState_MEMBER_STATE_IDLE}
+		}
+	case *pb.Event_MemberUpdated:
+		if a := f.crew[b.MemberUpdated.MemberId]; a != nil {
+			a.Name, a.Role = b.MemberUpdated.GetConfig().GetName(), b.MemberUpdated.GetConfig().GetRole()
+		}
+	case *pb.Event_MemberStateChanged:
+		if a := f.crew[b.MemberStateChanged.MemberId]; a != nil {
+			a.State = b.MemberStateChanged.State
+		}
+	case *pb.Event_MemberLeft:
+		delete(f.crew, b.MemberLeft.MemberId)
+	case *pb.Event_MessagePosted, *pb.Event_RunStep:
+		did()
 	}
-	s.Cap = max(s.Cap, lifted)
+}
+
+// summary finishes one: what depends on the time, and on everything before it.
+func (f *folded) summary(now time.Time) Summary {
+	s, goal := f.s, f.goal // its slices are copied: f goes on changing them
+	s.Queue = make(Queue, len(f.s.Queue))
+	for i, x := range f.s.Queue {
+		one := *x
+		s.Queue[i] = &one
+	}
+	s.Waiting, s.Crew = append([]Card{}, f.s.Waiting...), []Agent{}
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	if !f.liftedAt.Before(midnight) {
+		s.Cap = max(s.Cap, f.lifted)
+	}
 	if !s.Open {
 		goal = "" // it is over: what is under way is what counts
 	}
-	s.Goal = titles[goal]
-	for _, t := range tasks {
+	s.Goal = f.titles[goal]
+	for _, t := range f.tasks {
 		s.Behind = s.Behind || t.behind
 		if goal != "" && t.goal == goal {
 			s.Total++
@@ -207,8 +256,8 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 			}
 		}
 	}
-	for _, id := range order {
-		a := crew[id]
+	for _, id := range f.order {
+		a := f.crew[id]
 		if a == nil {
 			continue
 		}
@@ -222,10 +271,10 @@ func (r *Room) summary(evs []*pb.Event, now time.Time) Summary {
 		}
 	}
 	s.Needs = len(s.Waiting)
-	for _, micros := range spent(evs, midnight) {
+	for _, micros := range f.spent(midnight) {
 		s.Spent += float64(micros) / 1e6
 	}
-	for _, micros := range spent(evs, now.Add(-time.Hour)) {
+	for _, micros := range f.spent(now.Add(-time.Hour)) {
 		s.Hour += float64(micros) / 1e6
 	}
 	return s
