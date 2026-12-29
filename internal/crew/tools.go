@@ -418,10 +418,8 @@ var tools = []tool{
 			case !able && !planned:
 				return "", errors.New("a task needs acceptance criteria and an estimate in minutes and tokens")
 			}
-			if c.in.Notice != "" {
-				if !slices.ContainsFunc(c.s.notices, func(n *notice) bool { return strings.EqualFold(n.id, c.in.Notice) }) {
-					return "", fmt.Errorf("no Noticed item %q", c.in.Notice)
-				}
+			if c.in.Notice != "" && c.s.noticed(c.in.Notice) == nil {
+				return "", fmt.Errorf("no Noticed item %q", c.in.Notice)
 			}
 			for _, d := range c.in.DependsOn {
 				if c.s.task(d) == nil {

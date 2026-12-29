@@ -181,6 +181,22 @@ func TestNoticedThingsAreListedOnceAndSettled(t *testing.T) {
 	}
 }
 
+func TestAPromotedNoticeIsHandedOverInFull(t *testing.T) {
+	s := play(t, 20,
+		model.Calls("1", "create_task", map[string]any{"title": "fix the typo", "owner": "Morgan", "notice": "N-1", "criteria": []string{"it is spelled right"}, "minutes": 1, "tokens": 1000}),
+		model.Says("On it."))
+	s.add("morgan", &pb.Event{Body: &pb.Event_GoalStarted{GoalStarted: &pb.GoalStarted{GoalId: "g1", Title: "tidy up", Budget: micros(5)}}})
+	s.add("kai", &pb.Event{Body: &pb.Event_NoticeAdded{NoticeAdded: &pb.NoticeAdded{NoticeId: "N-1", What: "a typo", Where: "a.go"}}})
+	s.add(person, &pb.Event{Body: &pb.Event_NoticePromoted{NoticePromoted: &pb.NoticePromoted{NoticeId: "N-1"}}})
+	s.until("Morgan", 1, said("morgan", "On it."))
+	if got := s.fake.Calls()[0].Messages[0].Text; !strings.Contains(got, "[N-1] a typo (a.go)") {
+		t.Errorf("Morgan woke to:\n%s", got)
+	}
+	if st := fold(s.events()); len(st.notices) != 0 || len(st.tasks) != 1 {
+		t.Errorf("%d still on the list, and %d tasks", len(st.notices), len(st.tasks))
+	}
+}
+
 func TestASteerGoesToWhoeverPlansTheTask(t *testing.T) {
 	quinn := model.NewFake(model.Says("Changed."))
 	s := workshop(t, &bench{}, model.NewFake(model.Says("Green it is.")), quinn, 5)

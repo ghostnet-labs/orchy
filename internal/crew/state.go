@@ -39,6 +39,7 @@ type state struct {
 	repeats            []*repeat
 	decisions          []string
 	notices            []*notice
+	promoted           []*notice // off the list, for the Director to act on
 	approvals          []*approval
 	consults           map[string]*consult
 	notes              map[string][]string
@@ -294,7 +295,7 @@ func (s *state) clone() *state {
 		n.goal = n.goals[s.goal.id]
 	}
 	n.tasks, n.repeats, n.approvals = cloneAll(s.tasks), cloneAll(s.repeats), cloneAll(s.approvals)
-	n.queue, n.notices = cloneAll(s.queue), slices.Clone(s.notices)
+	n.queue, n.notices, n.promoted = cloneAll(s.queue), slices.Clone(s.notices), slices.Clone(s.promoted)
 	n.consults, n.notes, n.heard, n.ran = maps.Clone(s.consults), maps.Clone(s.notes), maps.Clone(s.heard), maps.Clone(s.ran)
 	n.asked, n.lifted, n.warned, n.ahead = maps.Clone(s.asked), maps.Clone(s.lifted), maps.Clone(s.warned), maps.Clone(s.ahead)
 	return &n
@@ -392,6 +393,16 @@ func (s *state) planner() *member {
 		return l
 	}
 	return s.director()
+}
+
+// noticed finds what was noticed, on the list or promoted from it.
+func (s *state) noticed(id string) *notice {
+	for _, n := range slices.Concat(s.notices, s.promoted) {
+		if strings.EqualFold(n.id, id) {
+			return n
+		}
+	}
+	return nil
 }
 
 // settle takes an item off the Noticed list.
@@ -656,6 +667,9 @@ func (s *state) apply(ev *pb.Event) {
 		s.notices = append(s.notices, &notice{x.NoticeId, x.What, x.Where, ev.TaskId})
 		say(false, " noticed: %s (%s)", x.What, x.Where)
 	case *pb.Event_NoticePromoted:
+		if n := s.noticed(b.NoticePromoted.NoticeId); n != nil && !slices.Contains(s.promoted, n) {
+			s.promoted = append(s.promoted, n)
+		}
 		s.settle(b.NoticePromoted.NoticeId)
 	case *pb.Event_NoticeDismissed:
 		s.settle(b.NoticeDismissed.NoticeId)

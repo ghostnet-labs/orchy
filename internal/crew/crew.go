@@ -655,8 +655,8 @@ func (c *Crew) note(ev *pb.Event) {
 			wake(d.id, "The person marked this urgent: [%s] %s\n  Start it now with start_goal. The active goal is set aside, its work kept, and taken up again by itself afterwards.", q.ID, q.Text)
 		}
 	case *pb.Event_NoticePromoted:
-		if d := s.director(); d != nil && fromPerson {
-			wake(d.id, "The person wants %s from the Noticed list done. Make it a task of the active goal if it fits there, or put it on the Queue.", b.NoticePromoted.NoticeId)
+		if d, n := s.director(), s.noticed(b.NoticePromoted.NoticeId); d != nil && n != nil && fromPerson {
+			wake(d.id, "The person wants this from the Noticed list done: [%s] %s (%s)\n  Make it a task of the active goal if it fits there, or put it on the Queue.", n.id, n.what, n.where)
 		}
 	case *pb.Event_GoalStateChanged:
 		switch b.GoalStateChanged.State {
