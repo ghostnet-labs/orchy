@@ -194,8 +194,10 @@ test("the chat draws its latest messages, and older ones as you scroll up", asyn
   // What you say goes to the newest. An answer to it leaves you where you read.
   say(151);
   await until("what was just said", async () => (await p.text(".stream")).includes("line 151"));
+  // Nobody scrolls in what isn't drawn yet: until it is, the page takes that for its own shrinking list, and stays at the newest.
+  await p.run(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
   await p.run(() => (document.querySelector(".stream").scrollTop -= 500));
-  await sleep(100);
+  await until("the way back to the newest", () => p.run(() => !!document.querySelector(".newest")));
   const at = () => p.run(() => document.querySelector(".stream").scrollTop), reading = await at(); // the answers all read the same, so not by place
   await until("its answer", () => answers >= 151);
   await sleep(200);
