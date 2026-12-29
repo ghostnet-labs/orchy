@@ -240,6 +240,7 @@ test("an opened run stays on its newest output, also once its oldest goes", asyn
   await p.click("[role=tab], .tab", "ballot"); // subscribing to a room uses the connection
   await until("the connection", () => p.run(() => !!window.live));
   await p.click("[role=tab], .tab", "atlas");
+  await until("atlas again", async () => (await p.text(".goal")).includes("Settings store")); // ballot stays on screen until atlas can be drawn
   await p.click(".agent.on .peek");
   await until("the run", () => p.run(() => !!document.querySelector(".agent-run .term")));
   const gap = () => p.run(() => { const t = document.querySelector(".agent-run .term"); return t.scrollHeight - t.scrollTop - t.clientHeight; });
