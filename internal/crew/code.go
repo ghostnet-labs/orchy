@@ -79,8 +79,12 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 		other.cfg.Model = t.model
 		me = &other
 	}
+	onPlan := c.usesPlan(s, id)
+	c.liveMu.Lock()
+	c.live[run].onPlan = onPlan
+	c.liveMu.Unlock()
 	add(&pb.Event{ActorId: id, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: t.goal,
-		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort, ContextLimit: int64(compactAt(me))}}})
+		Kind: pb.RunKind_RUN_KIND_CODING, MemberId: id, Provider: me.cfg.Provider, Model: me.cfg.Model, Effort: me.cfg.Effort, ContextLimit: int64(compactAt(me)), OnPlan: onPlan}}})
 	if t.state != pb.TaskState_TASK_STATE_DOING {
 		add(&pb.Event{ActorId: id, Body: &pb.Event_TaskStateChanged{TaskStateChanged: &pb.TaskStateChanged{TaskId: t.id, State: pb.TaskState_TASK_STATE_DOING, Reason: "started"}}})
 	}
@@ -92,6 +96,9 @@ func (c *Crew) code(ctx, life context.Context, id, taskID string, why []string) 
 		return
 	}
 	c.liveMu.Lock()
+	if over := (*model.PlanOver)(nil); errors.As(err, &over) { // it is taken up again once there is some
+		c.live[run].capped = "the Claude plan's limit"
+	}
 	l := *c.live[run]
 	c.liveMu.Unlock()
 
@@ -181,6 +188,12 @@ func (c *Crew) harness(ctx, life context.Context, run string, s *state, me *memb
 	files, attached := c.forVM(ctx, s)
 	job := hands.Job{Files: files, Run: run, Task: t.id, Branch: t.branch(), Start: s.start(t), Model: me.cfg.Model, Effort: me.cfg.Effort,
 		Role: named(role+"\n\n"+inTheVM(s.settings.GetRegistries(), c.alone())) + callThem() + personal(me.cfg), Prompt: assignment(s, me, t, why) + attached, Author: me.cfg.Name, Back: t.back, CompactAt: compactAt(me)}
+
+	if l, _ := c.liveRun(run); l.onPlan {
+		if job.Plan, err = c.providers(pb.Provider_PROVIDER_ANTHROPIC); err != nil {
+			return hands.Event{}, err
+		}
+	}
 
 	out := func(stream pb.OutputStream, text string) {
 		c.room.AppendOutput(life, run, stream, []byte(strings.TrimRight(text, "\n")+"\n"))

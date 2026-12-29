@@ -161,3 +161,62 @@ func TestThePlanSaysWhenItIsUsedUp(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A conversation that is kept is taken up where it was, gone back into, and
+// summed up by Claude Code when it grows long.
+func TestLivePlanKeepsAConversation(t *testing.T) {
+	if os.Getenv("ORCHY_PLAN") == "" {
+		t.Skip("set ORCHY_PLAN=1 to try this Mac's Claude plan")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	p := NewPlan()
+	var sums [][2]int64
+	talk := &Talk{Dir: t.TempDir(), CompactAt: 100_000, Compacted: func(b, a int64) { sums = append(sums, [2]int64{b, a}) }}
+	ask := func(k *Talk, text string, answers ...string) (string, []string) {
+		t.Helper()
+		req := &Request{Model: "claude-haiku-5-5", Effort: "low", System: "Do just what you are asked, in as few words as you can.", MaxTokens: 2000, Talk: k,
+			Tools: []Tool{{Name: "next_word", Description: "Gives the next word.", Schema: json.RawMessage(`{"type":"object"}`)}}, Messages: []Message{{Role: User, Text: text}}}
+		var at []string
+		for {
+			r, err := p.Complete(ctx, req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(req.Messages) > 1 {
+				at = append(at, k.At)
+			}
+			if r.Stop != ToolUse {
+				t.Logf("%s: %s (%+v)", k.ID, r.Text, r.Usage)
+				return r.Text, at
+			}
+			if len(answers) == 0 {
+				t.Fatal("it asked for more words than there are")
+			}
+			req.Messages = []Message{{Role: Assistant, ToolCalls: r.ToolCalls, Raw: r.Raw}, {Role: User, ToolResults: []ToolResult{{CallID: r.ToolCalls[0].ID, Content: answers[0]}}}}
+			answers = answers[1:]
+		}
+	}
+	_, at := ask(talk, "Call next_word once, then once more after its answer, then say ok.", "heron", "teal")
+	if len(at) != 2 || at[0] == "" || at[0] == at[1] {
+		t.Fatalf("the places in it: %q", at)
+	}
+	first := talk.ID
+	talk.At = ""
+	if s, _ := ask(talk, "Which words did you get? Don't call anything."); talk.ID != first || !strings.Contains(s, "heron") || !strings.Contains(s, "teal") {
+		t.Errorf("taken up as %s: %q", talk.ID, s)
+	}
+	back := &Talk{Dir: talk.Dir, ID: first, At: at[0], CompactAt: talk.CompactAt, Compacted: talk.Compacted}
+	if s, _ := ask(back, "Which words did you get so far? Don't call anything."); back.ID == first || !strings.Contains(s, "heron") || strings.Contains(s, "teal") {
+		t.Errorf("gone back to as %s: %q", back.ID, s)
+	}
+	var long []string
+	for i := range 6 {
+		long = append(long, fmt.Sprintf("word %d is plum%d. The rest is filler:%s", i, i, strings.Repeat(" kiln", 20_000)))
+	}
+	ask(back, "Call next_word six times, one after another, then say ok.", long...)
+	if len(sums) == 0 {
+		t.Error("it was never summed up")
+	}
+	t.Logf("summed up: %v", sums)
+}

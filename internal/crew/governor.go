@@ -70,7 +70,7 @@ func (g *Governor) limit() int64 {
 // Today is the cap as it is today, for showing.
 func (g *Governor) Today() int64 { return g.limit() }
 
-// OnPlan reports whether agents that don't code run on the Claude plan now.
+// OnPlan reports whether Claude agents run on the Claude plan now.
 func (g *Governor) OnPlan() bool {
 	if g.Plan == nil {
 		return false

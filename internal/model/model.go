@@ -39,6 +39,20 @@ type Request struct {
 	Keep bool
 	// OnText, if set, gets the reply's text as it is written.
 	OnText func(string)
+	// Talk, if set, has Plan keep the conversation, for a later request to take
+	// up. The other providers don't have it.
+	Talk *Talk
+}
+
+// Talk is a conversation that Claude Code keeps, and sums up by itself.
+type Talk struct {
+	Dir string // the folder it belongs to: the same each time
+	ID  string // the one to take up, if any; from then on, the one under way
+	// At is the place in it to go back to, if any, which leaves the original as
+	// it was; from then on, the place just after the latest tools' answers.
+	At        string
+	CompactAt int                       // tokens of context at which it is summed up
+	Compacted func(before, after int64) // told when it was
 }
 
 type Message struct {

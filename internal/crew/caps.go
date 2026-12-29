@@ -125,7 +125,7 @@ func (c *Crew) capOf(s *state, scope string) *spendCap {
 func (c *Crew) reached(s *state, id, taskID string) *spendCap {
 	scopes := []string{everyRoom, thisRoom, ofAgent + s.root(id)}
 	t := s.task(taskID)
-	if c.usesPlan(s, id, t) {
+	if c.usesPlan(s, id) {
 		if _, full := c.Governor.planFull(); full {
 			return &spendCap{scope: ofPlan, name: "the crews' share of your Claude plan"}
 		}
@@ -182,10 +182,10 @@ func (c *Crew) overCap(ctx context.Context, s *state, id, taskID string) (bool, 
 }
 
 // usesPlan reports whether what an agent does next is on the person's Claude
-// plan. Code is written through the API for now.
-func (c *Crew) usesPlan(s *state, id string, t *task) bool {
+// plan.
+func (c *Crew) usesPlan(s *state, id string) bool {
 	m := s.members[s.root(id)]
-	if m != nil && (m.cfg.GetProvider() != pb.Provider_PROVIDER_ANTHROPIC || (t != nil && m.cfg.GetRole() == pb.Role_ROLE_ENGINEER)) {
+	if m != nil && m.cfg.GetProvider() != pb.Provider_PROVIDER_ANTHROPIC {
 		return false
 	}
 	return c.Governor.OnPlan()

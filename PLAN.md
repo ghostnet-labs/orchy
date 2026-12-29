@@ -81,7 +81,7 @@ The crew decides how to do the work; you decide what they work on, what it may c
 - **Loop guards.** A hop limit per thread (for example eight agent-to-agent turns with no task progress escalates to the Director, then you), token budgets per task and per day, and "no reply needed" as a valid action.
 - **Context per agent (decided 2026-12-17):** every wake builds the agent's context fresh from the room's record instead of carrying one growing conversation. In order, most stable first so prompt caching covers it: (1) the team charter, the role prompt and the tool list; (2) the repository: what is at the top of it, how its README starts, and its `AGENTS.md`; the room's decisions; (3) the board; (4) the agent's own notes, capped and kept tidy by the agent; (5) a running summary of each thread it is in, plus the most recent messages in full; (6) the reason it woke. Each role has a context cap per wake, smaller for the Director so it stays quick. A turn, or a coding run, that outgrows its limit is summed up and goes on (2026-12-21); the numbers are in `compactAt`, `internal/crew/prompt.go`. Anything older comes from `search_history`.
 - **Running summaries** are written by Claude Opus 5.6 at medium effort when a thread passes a size threshold, and stored in the room's record so they can be rebuilt. Summaries can drop detail; `search_history` is the backstop.
-- **The Engineer's coding run is the exception:** one Agent SDK session per task that compacts its own context and resumes by session id.
+- **The Engineer's coding run is the exception:** one Agent SDK session per task that compacts its own context and resumes by session id. On your Claude plan it is a Claude Code conversation on the Mac instead, kept the same way.
 - **Per-agent notes** for what one agent wants to remember.
 
 ## Rooms: many from one interface (decided 2026-12-17)
@@ -253,14 +253,16 @@ Every command an agent runs happens inside a VM, never on your Mac's own account
   - The costs: the first task after a change waits a minute or two; each image takes a few GB; a room's VMs are replaced when its setup changes, so the Engineer forgets that goal's earlier tasks; and a package's own install script runs in the image, as it would have in the task's VM. If something can't be installed, the room is told, the VMs start without it, and it is tried again after an hour.
 - **Hard nevers, even inside:** no host paths beyond the worktree, no keys, and nothing that repairs or reconfigures your Mac (`./setup.sh --fix` runs only inside the VM against the VM).
 
-### On your Claude plan (built 2026-12-28, not yet for writing code)
+### On your Claude plan (built 2026-12-28, for writing code too since 2026-12-29)
 
 In orchy settings, under Money, you can have Claude run on your plan instead of the API key. It then runs through the Claude Code you installed and signed in to yourself, unmodified, on the Mac orchy runs on. orchy never sees or passes on the login, and none enters a VM.
 
 - **It gets only the room's tools.** Claude Code's own (its shell, files and web) are off, as they would work on your Mac and not in the VM, and so are your settings, projects and plugins. Each turn is one process with the agent's prompt; what it asks for, `orchyd` carries out as always, so approvals, limits and the record are the same.
 - **Your share stays yours.** Crews stop when 70% of the plan's 5-hour or weekly limit is used, by them or by you; you set the percent. Then work waits until the limit starts again, or goes on with the API key, as you chose. Each room says so, and you are told once.
 - **What it costs:** a run on the plan counts as $0, so dollar caps and goal budgets don't hold it back; the share, step limits and token budgets do. How much is used is known from Claude Code's last answer, so your own use since then isn't counted yet. Such a run has no fallback model when one declines. Anthropic can change what a plan covers.
-- **Coding stays on the API** until the Engineer's file tools work from outside the VM.
+- **Writing code works the same way (2026-12-29).** Claude Code thinks on the Mac, and `orchyd` carries out each command, read and edit in the task's VM, in a few hundredths of a second. The conversation is one per task, as on the API: it is picked up again, summed up when long, and gone back into. If you switch the plan off in the middle, or its share runs out and the API key takes over, the run starts again there from what is on the branch.
+  - Tried on three past changes to orchy itself, against the harness the VM uses: both passed the tests written for those changes, with much the same code.
+  - The costs: moving between plan and API starts a fresh conversation; a repository's own Claude Code settings and skills aren't loaded; the conversations are also kept in Claude Code's folder on the Mac, `~/.claude/projects`; and code uses up the 5-hour limit much faster than talk.
 
 **Where logins live:**
 

@@ -354,6 +354,10 @@ func TestLiveChecks(t *testing.T) {
 	began := time.Now()
 	s.liveFor(6*time.Minute, func(ctx context.Context) error {
 		c := New(s.r, provider)
+		c.Governor.Plan = func() (int64, bool) { return 100, false }
+		if os.Getenv("ORCHY_PLAN") == "" {
+			c.Governor.Plan = nil
+		}
 		c.Hands = func(o Office, repo *pb.RepoBinding, _ pb.Isolation, worker string) Hands {
 			return hands.New(hands.InVM(hands.Config{Dir: dir, Worker: worker, From: src, Base: "main", Key: func() (string, error) { return keys.Get("anthropic") }}, id, pb.Isolation_ISOLATION_LINUX_VM, nil), o)
 		}

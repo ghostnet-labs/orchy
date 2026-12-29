@@ -16,6 +16,7 @@ import (
 	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/vm"
 )
 
@@ -174,6 +175,33 @@ func TestARealVMReachesOnlyOrchyd(t *testing.T) {
 	t.Logf("steps.txt: %q, then %q; %d answers in the conversation", whole, half, strings.Count(last, `"tool_result"`))
 	if strings.Fields(whole + " x")[1] != "step2" || strings.TrimSpace(half) != "step1" || !strings.Contains(last, "echo step1") || strings.Contains(last, "echo step2") || !strings.Contains(last, "Go on differently.") {
 		t.Error("it didn't go back to just after the first step")
+	}
+
+	// On the plan the model is asked from here, and its tools work in there.
+	pic := `python3 -c "import base64;open('p.png','wb').write(base64.b64decode('iVBORw0KGgo='))" 2>/dev/null || printf '\\211PNG\\r\\n\\032\\n' > p.png`
+	p := &planned{id: "s1", Fake: model.NewFake(
+		model.Calls("1", "Write", map[string]any{"file_path": "sub/new.txt", "content": strings.Repeat("a long line\n", 30_000)}),
+		model.Calls("2", "Edit", map[string]any{"file_path": "a.txt", "old_string": "one", "new_string": "two"}),
+		model.Calls("3", "Read", map[string]any{"file_path": "a.txt"}),
+		model.Calls("4", "Bash", map[string]any{"command": pic + "; wc -l <sub/new.txt; cat a.txt; exit 3"}),
+		model.Calls("5", "Read", map[string]any{"file_path": "p.png"}),
+		model.Says("done"))}
+	var did []string
+	began = time.Now()
+	planJob := Job{Run: "r7", Task: "T-4", Branch: "orchy/t-4", Start: "main", Model: "claude-opus-5-6", Author: "Kai", Prompt: "Go.", Plan: p}
+	end, err = h.Code(ctx, planJob, func(ev Event) {
+		if ev.Type == "tool_done" {
+			did = append(did, fmt.Sprintf("%s %v in %d ms: %s", ev.Name, ev.Failed, ev.MS, strings.TrimSpace(ev.Output)))
+		}
+	})
+	t.Logf("on the plan, in %s: %+v, %v\n%s", time.Since(began).Round(100*time.Millisecond), end, err, strings.Join(did, "\n"))
+	if err != nil || !end.OK || len(did) != 5 || !strings.Contains(did[2], "1\ttwo") || !strings.Contains(did[3], "30000\ntwo\nExit code 3") || !strings.Contains(did[4], "Here it is.") {
+		t.Error("the plan's tools didn't work in the VM")
+	}
+	p.Fake, p.id = model.NewFake(model.Calls("1", "Bash", map[string]any{"command": "cat a.txt; ls"}), model.Says("done")), "s2"
+	planJob.Run, planJob.Back, did = "r8", Point{"r7", 1}, nil
+	if _, err := h.Code(ctx, planJob, func(ev Event) { did = append(did, ev.Output+ev.Text) }); err != nil || !strings.Contains(strings.Join(did, "|"), "one\na.txt\nsub") {
+		t.Errorf("going back on the plan: %v %q", err, did)
 	}
 
 	// The Engineer's machine is there for the whole goal. A helper's goes with its

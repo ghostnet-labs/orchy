@@ -200,13 +200,67 @@ func TestCrewsLeaveThePersonsShareOfTheirPlan(t *testing.T) {
 		t.Error("the Reviewer isn't held")
 	}
 	st.tasks = []*task{{id: "T-1"}}
-	if x := c.reached(st, "kai", "T-1"); x != nil {
-		t.Errorf("code isn't written on the plan, but it is held by %s", x.name)
+	if x := c.reached(st, "kai", "T-1"); x == nil || x.scope != ofPlan {
+		t.Errorf("the Engineer is held by %v", x)
 	}
 	mu.Lock()
 	api = true
 	mu.Unlock()
 	if x := c.reached(st, "rowan", ""); x != nil || g.OnPlan() {
 		t.Error("the API key doesn't take over")
+	}
+}
+
+func TestCodeIsWrittenOnThePlan(t *testing.T) {
+	var mu sync.Mutex
+	share := int64(70)
+	g := NewGovernor(nil, func() int64 { return 0 })
+	g.Plan = func() (int64, bool) { mu.Lock(); defer mu.Unlock(); return share, false }
+	g.PlanUsed = func() map[string]model.Window { return nil }
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){
+		func(context.Context, *bench, hands.Job) (hands.Event, error) { // the plan itself is used up for a moment
+			return hands.Event{}, &model.PlanOver{Until: time.Now()}
+		},
+		func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error) { // switched off while it works
+			if err := b.office.Allow(ctx, j.Run); err != nil {
+				return hands.Event{}, err
+			}
+			mu.Lock()
+			share = 0
+			mu.Unlock()
+			err := b.office.Allow(ctx, j.Run)
+			return hands.Event{Text: err.Error()}, nil
+		},
+		handsIn,
+	}}
+	s := workshop(t, b, model.NewFake(model.Says("ok")), nil, 5)
+	s.stop()
+	s.begin = func(ctx context.Context) error {
+		c := New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil })
+		c.Hands = func(o Office, _ *pb.RepoBinding, _ pb.Isolation, _ string) Hands { b.office = o; return b }
+		c.Governor, c.every = g, 5*time.Millisecond
+		return c.Run(ctx)
+	}
+	s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", Title: "parse", OwnerId: "kai", Contract: &pb.Contract{Criteria: []string{"tests pass"}}}}})
+	s.start()
+	s.until("the task handed in", 1, func(ev *pb.Event) bool { x := ev.GetRunFinished(); return x != nil && x.Check != "" })
+	var on []bool
+	var ends []pb.RunResult
+	for _, ev := range s.events() {
+		if x := ev.GetRunStarted(); x != nil && x.Kind == pb.RunKind_RUN_KIND_CODING {
+			on = append(on, x.OnPlan)
+		}
+		if x := ev.GetRunFinished(); x != nil && ev.TaskId == "T-1" {
+			ends = append(ends, x.Result)
+		}
+		if became("T-1", pb.TaskState_TASK_STATE_BLOCKED)(ev) {
+			t.Errorf("it was blocked: %v", ev)
+		}
+	}
+	if !slices.Equal(on, []bool{true, true, false}) || !slices.Equal(ends, []pb.RunResult{pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED, pb.RunResult_RUN_RESULT_INTERRUPTED, pb.RunResult_RUN_RESULT_OK}) {
+		t.Errorf("on the plan: %v, ending %v", on, ends)
+	}
+	if len(b.jobs) != 3 || b.jobs[1].Plan == nil || b.jobs[2].Plan != nil || !strings.Contains(b.jobs[2].Prompt, "What was done is on the branch") {
+		t.Errorf("jobs %+v", b.jobs)
 	}
 }

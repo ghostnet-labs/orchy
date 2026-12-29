@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 // What the harness keeps free of its window: it sums up this far before the end
-// (measured on 2026-12-21: at 67,000 of 100,000).
+// (measured on 2026-12-21: at 67,000 of 100,000). internal/model/plan.go has it too.
 const KEPT = 33_000;
 
 const ORCHYD = process.env.ORCHYD ?? "http://10.77.0.1";
@@ -112,6 +112,7 @@ const remember = (worktree, id) => { try { writeFileSync(SESSIONS, JSON.stringif
 // Just after each step, the files as they are then and the place in the
 // conversation, so that a run can be gone back to (StartHarness.back_to_step).
 // The files are a commit outside every branch, made with an index of its own.
+// plan.go keeps them the same way.
 const STEPS = join(homedir(), ".orchy-steps");
 const stepsOf = (run) => { try { return JSON.parse(readFileSync(join(STEPS, `${run}.json`), "utf8")); } catch { return { points: {} }; } };
 const SNAP = `export GIT_INDEX_FILE="$(mktemp -u)"; git read-tree HEAD && git add -A && git update-ref "$1" "$(git commit-tree "$(git write-tree)" -p HEAD -m "$1" </dev/null)"; rm -f "$GIT_INDEX_FILE"; sync`;
@@ -125,8 +126,8 @@ async function harness(job, fresh = false) {
   if (job.backToStep && !fresh) {
     const was = stepsOf(job.backToRun), point = was.points[job.backToStep];
     try {
-      git(worktree, BACK, `refs/orchy/${job.backToRun}/${job.backToStep}`);
       if (!point) throw new Error("no such step");
+      git(worktree, BACK, `refs/orchy/${job.backToRun}/${job.backToStep}`);
       before = was.session; at = point;
     } catch { emit("text", { text: `Step ${job.backToStep} isn't kept any more, so this carries on from where the task is.` }); }
   }

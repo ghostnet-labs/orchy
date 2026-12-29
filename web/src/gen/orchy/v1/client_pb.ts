@@ -1236,8 +1236,8 @@ export const SetDailyCapSchema: GenMessage<SetDailyCap> = /*@__PURE__*/
   messageDesc(file_orchy_v1_client, 43);
 
 /**
- * Has the agents that don't code run on the person's own Claude plan, through
- * the Claude Code they are signed in to on this Mac, rather than on the API key.
+ * Has Claude agents run on the person's own Claude plan, through the Claude
+ * Code they are signed in to on this Mac, rather than on the API key.
  *
  * @generated from message orchy.v1.SetClaudePlan
  */

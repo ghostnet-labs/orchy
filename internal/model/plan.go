@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -88,7 +89,7 @@ func (p *Plan) Ready(ctx context.Context) error {
 // planEnv leaves out everything else orchyd was started with, an API key above
 // all, which Claude Code would use instead of the plan.
 func planEnv(more ...string) []string {
-	env := []string{"DISABLE_AUTOUPDATER=1", "DISABLE_AUTO_COMPACT=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+	env := []string{"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 		"ENABLE_TOOL_SEARCH=false", "MCP_TOOL_TIMEOUT=86400000", "MAX_MCP_OUTPUT_TOKENS=1000000"}
 	for _, k := range []string{"HOME", "USER", "LOGNAME", "PATH", "TMPDIR"} {
 		if v := os.Getenv(k); v != "" {
@@ -97,6 +98,10 @@ func planEnv(more ...string) []string {
 	}
 	return append(env, more...)
 }
+
+// Kept is what Claude Code keeps free of its window: it sums up this far before
+// the end (measured on 2026-12-21: at 67,000 of 100,000). runner.mjs has it too.
+const Kept = 33_000
 
 const planServer = "orchy" // Claude Code calls its tools mcp__orchy__<name>
 
@@ -156,10 +161,31 @@ func (p *Plan) Complete(ctx context.Context, req *Request) (*Response, error) {
 		}
 	}
 	r, err := p.listen(ctx, t, req)
+	if err == nil && r.Stop != ToolUse && req.Talk != nil {
+		t.settle(ctx)
+	}
 	if err != nil || r.Stop != ToolUse {
 		t.stop()
 	}
 	return r, err
+}
+
+// settle waits until Claude Code has written the last answer down.
+func (t *talk) settle(ctx context.Context) {
+	t.in.Close()
+	late := time.After(10 * time.Second)
+	for {
+		select {
+		case _, ok := <-t.events:
+			if !ok {
+				return
+			}
+		case <-late:
+			return
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // say writes the first message.
@@ -236,17 +262,27 @@ func (p *Plan) open(ctx context.Context, req *Request) (*talk, error) {
 	}
 	mcp, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{planServer: map[string]any{"type": "http", "url": "http://" + addr + "/", "headers": map[string]string{"Authorization": "Bearer " + token}}}})
 	// It works in an empty folder, so that it finds no project of the person's.
-	work := filepath.Join(dir, "work")
-	if err := errors.Join(os.Mkdir(work, 0o700), os.WriteFile(filepath.Join(dir, "system"), []byte(req.System), 0o600), os.WriteFile(filepath.Join(dir, "mcp.json"), mcp, 0o600)); err != nil {
+	work, env, keep := filepath.Join(dir, "work"), []string{"DISABLE_AUTO_COMPACT=1"}, []string{"--no-session-persistence"}
+	if k := req.Talk; k != nil {
+		work, env, keep = k.Dir, nil, []string{"--settings", fmt.Sprintf(`{"autoCompactEnabled":true,"autoCompactWindow":%d}`, k.CompactAt+Kept)}
+		if k.ID != "" {
+			keep = append(keep, "--resume", k.ID)
+		}
+		if k.ID != "" && k.At != "" {
+			keep = append(keep, "--resume-session-at", k.At, "--fork-session")
+		}
+	}
+	if err := errors.Join(os.MkdirAll(work, 0o700), os.WriteFile(filepath.Join(dir, "system"), []byte(req.System), 0o600), os.WriteFile(filepath.Join(dir, "mcp.json"), mcp, 0o600)); err != nil {
 		clean()
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, p.bin, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+	cmd := exec.CommandContext(ctx, p.bin, append([]string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
 		"--model", req.Model, "--effort", req.Effort, "--system-prompt-file", filepath.Join(dir, "system"),
-		"--tools", "", "--mcp-config", filepath.Join(dir, "mcp.json"), "--strict-mcp-config", "--allowedTools", "mcp__"+planServer,
-		"--setting-sources", "", "--no-session-persistence")
+		"--tools", "", "--mcp-config", filepath.Join(dir, "mcp.json"), "--strict-mcp-config", "--allowedTools", "mcp__" + planServer,
+		"--setting-sources", ""}, keep...)...)
 	cmd.Dir, cmd.Stderr, cmd.WaitDelay = work, t.stderr, 5*time.Second
-	cmd.Env = planEnv("CLAUDE_CODE_MAX_OUTPUT_TOKENS=" + strconv.Itoa(req.MaxTokens))
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) } // so that a conversation is kept up to here
+	cmd.Env = planEnv(append(env, "CLAUDE_CODE_MAX_OUTPUT_TOKENS="+strconv.Itoa(req.MaxTokens))...)
 	in, err1 := cmd.StdinPipe()
 	out, err2 := cmd.StdoutPipe()
 	if err := errors.Join(err1, err2); err != nil {
@@ -307,6 +343,13 @@ func (p *Plan) listen(ctx context.Context, t *talk, req *Request) (*Response, er
 		}
 		var ev struct {
 			Type    string
+			Subtype string
+			UUID    string
+			Session string `json:"session_id"`
+			Compact struct {
+				Before int64 `json:"pre_tokens"`
+				After  int64 `json:"post_tokens"`
+			} `json:"compact_metadata"`
 			IsError bool `json:"is_error"`
 			Result  string
 			Errors  []string
@@ -336,6 +379,19 @@ func (p *Plan) listen(ctx context.Context, t *talk, req *Request) (*Response, er
 		}
 		if err := json.Unmarshal(line, &ev); err != nil {
 			continue // not one of the kinds below
+		}
+		if k := req.Talk; k != nil {
+			switch {
+			case ev.Type == "system" && ev.Subtype == "init":
+				if k.ID != ev.Session {
+					k.At = "" // a place in the one it was taken from
+				}
+				k.ID = ev.Session
+			case ev.Type == "system" && ev.Subtype == "compact_boundary":
+				k.Compacted(ev.Compact.Before, ev.Compact.After)
+			case ev.Type == "user" && ev.UUID != "":
+				k.At = ev.UUID
+			}
 		}
 		switch ev.Type {
 		case "rate_limit_event":

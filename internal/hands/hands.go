@@ -268,6 +268,8 @@ type Hands struct {
 	model   string        // and its model
 	events  chan Event
 	ended   chan Event // the run's end, apart so that it always fits
+	here    bool       // the run's model is asked from this Mac
+	steers  []string   // what was said to that run since its last step
 	execs   map[string]*command
 	used    time.Time
 	task    string // whose machine it is, where each has its own
@@ -482,6 +484,12 @@ func (h *Hands) gateway() http.Handler {
 			if run == "" {
 				return errors.New("no task is running")
 			}
+			h.mu.Lock()
+			here := h.here
+			h.mu.Unlock()
+			if here {
+				return errors.New("this run is on the Claude plan, so nothing in the VM may use the API key")
+			}
 			return h.office.Allow(r.Context(), run)
 		},
 		saw:   func(body []byte) { h.office.Saw(h.current(), body) },
@@ -633,12 +641,14 @@ func (h *Hands) send(ctx context.Context, f *pb.OrchydFrame) error {
 	ws := h.conn
 	h.mu.Unlock()
 	if ws == nil {
-		return errors.New("the VM isn't connected")
+		return errGone
 	}
 	return ws.Write(ctx, websocket.MessageText, data)
 }
 
 // ---- Commands ----
+
+var errGone = errors.New("the VM went away")
 
 // keep is how much of a command's output is kept: its start and its end.
 const keep = 64 << 10
@@ -686,7 +696,7 @@ func (h *Hands) exec(ctx context.Context, dir, script string, timeout time.Durat
 			defer h.mu.Unlock()
 			h.used = time.Now()
 			if c.code == -1 {
-				return c.text(), c.code, errors.New("the VM went away")
+				return c.text(), c.code, errGone
 			}
 			return c.text(), c.code, nil
 		case <-ctx.Done():
@@ -758,6 +768,8 @@ type Job struct {
 	Back          Point  // where to go back to first, if anywhere
 	Files         []File // put in ~/attachments
 	CompactAt     int    // the tokens of context at which it is summed up
+	// Plan, if set, is asked from this Mac, and the VM only does what it says.
+	Plan model.Provider
 }
 
 // File is one the person attached, by a name that is safe in a shell.
@@ -843,13 +855,16 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 		h.mu.Unlock()
 		return end, errors.New("another run is using the VM")
 	}
-	h.run, h.model, h.events, h.ended = job.Run, job.Model, events, ended
+	h.run, h.model, h.events, h.ended, h.here, h.steers = job.Run, job.Model, events, ended, job.Plan != nil, nil
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
-		h.run, h.events, h.used = "", nil, time.Now()
+		h.run, h.events, h.here, h.used = "", nil, false, time.Now()
 		h.mu.Unlock()
 	}()
+	if job.Plan != nil {
+		return h.codeOnPlan(ctx, job, strings.TrimSpace(home), on)
+	}
 	if err := h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_StartHarness{StartHarness: &pb.StartHarness{
 		RunId: job.Run, Worktree: strings.TrimSpace(home), Model: job.Model, Effort: job.Effort, SystemPrompt: job.Role, TaskPrompt: job.Prompt, BackToRun: job.Back.Run, BackToStep: job.Back.Step,
 		CompactAt: int64(job.CompactAt)}}}); err != nil {
@@ -882,6 +897,15 @@ func (h *Hands) Code(ctx context.Context, job Job, on func(Event)) (Event, error
 
 // Steer passes the harness a message, which it reads at its next step.
 func (h *Hands) Steer(ctx context.Context, run, text string) error {
+	h.mu.Lock()
+	here := h.here && h.run == run
+	if here {
+		h.steers = append(h.steers, text)
+	}
+	h.mu.Unlock()
+	if here {
+		return nil
+	}
 	return h.send(ctx, &pb.OrchydFrame{Frame: &pb.OrchydFrame_SteerHarness{SteerHarness: &pb.SteerHarness{RunId: run, Text: text}}})
 }
 

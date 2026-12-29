@@ -2935,8 +2935,8 @@ func (x *SetDailyCap) GetLimit() *Money {
 	return nil
 }
 
-// Has the agents that don't code run on the person's own Claude plan, through
-// the Claude Code they are signed in to on this Mac, rather than on the API key.
+// Has Claude agents run on the person's own Claude plan, through the Claude
+// Code they are signed in to on this Mac, rather than on the API key.
 type SetClaudePlan struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	On            bool                   `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`

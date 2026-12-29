@@ -50,7 +50,7 @@ export default function OrchySettings() {
 
   const parts: Part[] = [
     { name: "Money", about: "What all rooms may spend between them.", says: () => [claude.latest?.on ? "Claude plan" : "API key", all()?.limit ? `$${all()!.limit} a day` : "no shared cap"].join(", "), body: () => <>
-      <Cell field label="Claude runs on" help={<>Your plan is used through the Claude Code you are signed in to on the Mac orchy runs on. Engineers' coding stays on the API key for now.<Show when={claude.latest?.problem}>{(why) => <> <span class="fielderr">Not possible yet: {why()}.</span></>}</Show><Show when={planMsg()}> <span class={planMsg() === "Saved." ? "okmsg" : "fielderr"}>{planMsg()}</span></Show></>}>
+      <Cell field label="Claude runs on" help={<>Your plan is used through the Claude Code you are signed in to on the Mac orchy runs on.<Show when={claude.latest?.problem}>{(why) => <> <span class="fielderr">Not possible yet: {why()}.</span></>}</Show><Show when={planMsg()}> <span class={planMsg() === "Saved." ? "okmsg" : "fielderr"}>{planMsg()}</span></Show></>}>
         <select disabled={!claude.latest || (!claude.latest.on && !!claude.latest.problem)} value={claude.latest?.on ? "plan" : "api"} onChange={(e) => savePlan({ on: e.currentTarget.value === "plan" })}>
           <option value="api">The API key</option><option value="plan">Your Claude plan</option>
         </select>

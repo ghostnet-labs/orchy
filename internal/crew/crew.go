@@ -136,6 +136,7 @@ type live struct {
 	fresh     bool         // it was just summed up, so the next call is smaller
 	capped    string       // the cap that ended it
 	finished  bool         // its task was handed in
+	onPlan    bool         // it codes on the person's Claude plan
 	change    hands.Change
 	check     string
 }
@@ -1045,7 +1046,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 	c.liveMu.Unlock()
 	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: goal,
-		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, ContextLimit: int64(compactAt(me)), OnPlan: c.usesPlan(s, id, nil)}}}); err != nil {
+		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, ContextLimit: int64(compactAt(me)), OnPlan: c.usesPlan(s, id)}}}); err != nil {
 		return err
 	}
 	if err := c.setState(ctx, id, pb.MemberState_MEMBER_STATE_THINKING); err != nil {
@@ -1384,6 +1385,12 @@ func (c *Crew) Allow(ctx context.Context, run string) error {
 				l.capped = x.name
 				c.liveMu.Unlock()
 				return fmt.Errorf("%s is reached", x.name)
+			}
+			if l.onPlan && !c.Governor.OnPlan() { // switched off, or full and the person has it go on
+				c.liveMu.Lock()
+				l.forked = "Claude runs on the API key again. What was done is on the branch; look there first, and carry on."
+				c.liveMu.Unlock()
+				return errors.New("this run isn't on the Claude plan any more")
 			}
 			return nil
 		}
