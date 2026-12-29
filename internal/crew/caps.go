@@ -194,7 +194,10 @@ func (c *Crew) usesPlan(s *state, id string, t *task) bool {
 // waitForPlan says once in each room, and tells the person once for them all,
 // that work waits for the plan.
 func (c *Crew) waitForPlan(ctx context.Context) error {
-	until, _ := c.Governor.planFull()
+	until, full := c.Governor.planFull()
+	if !full {
+		return nil // there is room again since it was found full
+	}
 	key := ofPlan + ":" + until.Format(time.RFC3339)
 	if c.told[key] {
 		return nil
