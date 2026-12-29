@@ -5,6 +5,7 @@
 package crew
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1162,6 +1163,9 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 			if _, err := c.room.Append(ctx, ev); err != nil {
 				return err
 			}
+			if tc.Name == "run_check" { // the rest was shown as it came
+				out, _, _ = strings.Cut(out, "\n")
+			}
 			c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte(fmt.Sprintf("%s: %s\n", tc.Name, clip(out, 2000))))
 		}
 		if quiet {
@@ -1239,6 +1243,57 @@ func (w *writing) end() {
 		w.text.WriteString("\n")
 	}
 	w.flush()
+}
+
+// printing shows what a command prints twice a second, so that one that hangs
+// shows where. Of a lot at once only the end is shown; the agent gets it all.
+func (c *Crew) printing(ctx context.Context, run string) (on func([]byte), end func()) {
+	const most = 4000
+	var mu sync.Mutex
+	var fresh []byte
+	cut, open := false, false
+	show := func() {
+		mu.Lock()
+		b, was := fresh, cut
+		fresh, cut = nil, false
+		mu.Unlock()
+		if len(b) == 0 {
+			return
+		}
+		if was {
+			b = append([]byte("…\n"), b[bytes.IndexByte(b, '\n')+1:]...)
+		}
+		open = b[len(b)-1] != '\n'
+		c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_STDOUT, b)
+	}
+	over, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		tick := time.NewTicker(500 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-tick.C:
+				show()
+			case <-over:
+				show()
+				if open {
+					c.room.AppendOutput(ctx, run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte("\n"))
+				}
+				return
+			}
+		}
+	}()
+	return func(b []byte) {
+			mu.Lock()
+			defer mu.Unlock()
+			if fresh = append(fresh, b...); len(fresh) > most {
+				fresh, cut = bytes.Clone(fresh[len(fresh)-most:]), true
+			}
+		}, func() {
+			close(over)
+			<-ended
+		}
 }
 
 // begin, Spent, bill and end follow what a run costs while it is under way.

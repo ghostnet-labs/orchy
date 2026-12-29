@@ -269,8 +269,11 @@ var tools = []tool{
 				return "", err
 			}
 			limit := time.Duration(min(max(c.in.Minutes, 5), 20)) * time.Minute
-			c.c.room.AppendOutput(c.ctx, c.run, pb.OutputStream_OUTPUT_STREAM_STDOUT, []byte("$ "+c.in.Command+"\n")) // it can take minutes
-			out, code, err := c.c.checksAt().Check(c.ctx, t.id, t.branch(), c.in.Command, limit)
+			// The page reads the limit from this too.
+			c.c.room.AppendOutput(c.ctx, c.run, pb.OutputStream_OUTPUT_STREAM_STDOUT, fmt.Appendf(nil, "$ %s\n(for at most %g min)\n", c.in.Command, limit.Minutes()))
+			on, end := c.c.printing(c.ctx, c.run)
+			out, code, err := c.c.checksAt().Check(c.ctx, t.id, t.branch(), c.in.Command, limit, on)
+			end()
 			if c.me.cfg.GetRole() == pb.Role_ROLE_REVIEWER {
 				c.c.noteCheck(t.id, c.in.Command, err == nil && code == 0)
 			}

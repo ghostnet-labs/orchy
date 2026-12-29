@@ -27,7 +27,7 @@ type Hands interface {
 	Code(ctx context.Context, job hands.Job, on func(hands.Event)) (hands.Event, error)
 	Steer(ctx context.Context, run, text string) error
 	Collect(ctx context.Context, task, base, branch string, rescue bool) (hands.Change, error)
-	Check(ctx context.Context, task, branch, command string, timeout time.Duration) (string, int, error)
+	Check(ctx context.Context, task, branch, command string, timeout time.Duration, on func([]byte)) (string, int, error)
 	Diff(ctx context.Context, base, branch string, limit int) (string, error)
 	File(ctx context.Context, branch, path string) (string, error)
 	Tree(ctx context.Context, branch string) (string, error)

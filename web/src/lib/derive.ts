@@ -80,6 +80,9 @@ export const runOf = (member: string) => {
 
 export const median = (n: number[]) => { const s = n.filter(Boolean).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 
+/** How long since a run's last step ended, in ms: a test suite can print nothing for minutes. */
+export const onStep = (r: Run) => { const last = r.steps.at(-1); return now() - Math.max(r.start, last ? last.at + last.ms : 0); };
+
 /** The parts of a command line that could be the slow one. */
 const parts = (line: string) => line.split(/&&|\|\||[;|\n]/).map((x) => x.replace(/\s*\d?>.*$/, "").trim()).filter((x) => x.length > 5 && !/^(cd|echo|cat|tail|head|grep|sed|git|exit)\b/.test(x));
 /** How long what a run is waiting for took before in this room, in ms, or 0. */

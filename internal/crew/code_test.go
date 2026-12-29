@@ -35,6 +35,7 @@ type bench struct {
 	runs   []func(ctx context.Context, b *bench, j hands.Job) (hands.Event, error)
 	github string
 	checks []string
+	check  func(on func([]byte)) (string, int, error)
 	opened []string
 	open   func() (string, string, error)
 	pull   hands.Pull // how every pull request stands
@@ -120,8 +121,11 @@ func (b *bench) Collect(_ context.Context, _, _, _ string, rescue bool) (hands.C
 	}
 	return hands.Change{Commits: 2, Added: 10, Removed: 1, Files: []string{"a.go"}, Each: []*pb.FileChange{{Path: "a.go", Added: 10, Removed: 1}}}, nil
 }
-func (b *bench) Check(_ context.Context, _, _, command string, _ time.Duration) (string, int, error) {
+func (b *bench) Check(_ context.Context, _, _, command string, _ time.Duration, on func([]byte)) (string, int, error) {
 	b.checks = append(b.checks, command)
+	if b.check != nil {
+		return b.check(on)
+	}
 	if strings.Contains(command, "feat: ") {
 		return "fine", 0, nil
 	}
@@ -475,5 +479,40 @@ func TestWhatThePersonAddsToTheSetupIsInTheNextVMs(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if got := fold(s.events()).settings.GetSetup(); len(got) != 0 {
 		t.Errorf("after a restart the setup has %q again", got)
+	}
+}
+
+func TestACheckIsShownWhileItRuns(t *testing.T) {
+	var s *scene
+	shown := func() (text string) {
+		run := s.until("the review", 1, func(ev *pb.Event) bool { return ev.ActorId == "rowan" && ev.GetRunStarted() != nil }).RunId
+		out, err := s.r.Output(s.ctx, run, 100)
+		if err != nil {
+			t.Error(err)
+		}
+		for _, x := range out {
+			text += string(x.Data)
+		}
+		return text
+	}
+	b := &bench{runs: []func(context.Context, *bench, hands.Job) (hands.Event, error){handsIn}}
+	b.check = func(on func([]byte)) (string, int, error) {
+		on([]byte("one\nPassword:"))
+		for !strings.Contains(shown(), "one\nPassword:") && s.ctx.Err() == nil {
+			time.Sleep(20 * time.Millisecond)
+		}
+		on([]byte(strings.Repeat("a long line\n", 1000)))
+		return "one\nPassword: and the rest", 0, nil
+	}
+	s = workshop(t, b, model.NewFake(model.Says("Fine.")), model.NewFake(
+		model.Calls("1", "run_check", map[string]any{"task": "T-1", "command": "make test"}),
+		model.Calls("2", "verdict", map[string]any{"task": "T-1", "result": "pass", "summary": "It works.", "check": "ok"}),
+		model.Calls("3", noReply, map[string]any{"why": "-"})), 5)
+	s.add("morgan", &pb.Event{Body: &pb.Event_TaskCreated{TaskCreated: &pb.TaskCreated{TaskId: "T-1", GoalId: "g1", Title: "parse", OwnerId: "kai",
+		Contract: &pb.Contract{Criteria: []string{"tests pass"}, Estimate: &pb.Estimate{Minutes: 20}}}}})
+	s.until("Morgan", 1, said("morgan", "Fine."))
+	got := shown()
+	if !strings.HasPrefix(got, "$ make test\n(for at most 5 min)\none\nPassword:…\n") || !strings.Contains(got, "a long line\nrun_check: exit code 0\n") || len(got) > 5000 {
+		t.Errorf("it showed %d characters:\n%s", len(got), clip(got, 400))
 	}
 }

@@ -4,7 +4,7 @@ import { Gate, OutputStream, RunResult } from "../gen/orchy/v1/common_pb";
 import { command, output } from "../lib/conn";
 import { answerCard } from "../lib/phone";
 import { pinBottom } from "../lib/pin";
-import { followed, leadOf, now, running, usually, waiting } from "../lib/derive";
+import { followed, leadOf, now, onStep, running, usually, waiting } from "../lib/derive";
 import { dur, effortName, hueOf, money, modelName, tokens, took } from "../lib/look";
 import { applyOutput, looking, nameOf, room, type Run } from "../lib/state";
 import { OpenBrowser } from "./Browser";
@@ -99,8 +99,6 @@ export function RunBody(p: { r: Run }) {
   const pin = pinBottom();
   createEffect(on(() => p.r.id, pin.reset));
   const elapsed = () => (p.r.end || now()) - p.r.start;
-  // How long since the last step ended: a test suite can print nothing for minutes.
-  const onStep = () => { const last = p.r.steps.at(-1); return now() - Math.max(p.r.start, last ? last.at + last.ms : 0); };
   const est = () => (room.tasks[p.r.task]?.estMin ?? 0) * 60_000;
   // From its start on the left to now, or its end, on the right, for every run.
   const span = () => elapsed() || 60_000;
@@ -141,7 +139,7 @@ export function RunBody(p: { r: Run }) {
           )}</For>
           <Show when={!running(p.r) && !p.r.out.length}><div style={{ color: "var(--fg-3)" }}>It printed nothing.</div></Show>
           <Show when={running(p.r)}><div><span class="caret" style={{ display: "inline-block", width: "7px", height: "13px", background: "var(--green)", "vertical-align": "-2px" }} />
-            <Show when={onStep() > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep())} on this step{usually(p.r) ? `, usually ${dur(usually(p.r))}` : ""}</span></Show>
+            <Show when={onStep(p.r) > 5000}><span style={{ color: "var(--fg-3)" }}> still working · {dur(onStep(p.r))} on this step{usually(p.r) ? `, usually ${dur(usually(p.r))}` : ""}{p.r.most ? `, at most ${p.r.most / 60_000} min` : ""}</span></Show>
           </div></Show>
         </div>
       </div>

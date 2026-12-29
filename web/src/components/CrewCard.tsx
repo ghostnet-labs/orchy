@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { MemberState, OutputStream, Role } from "../gen/orchy/v1/common_pb";
-import { contextOf, crewWork, goalClosed, goalSpent, leads, now, picked, progressOf, runOf, setPicked } from "../lib/derive";
+import { contextOf, crewWork, goalClosed, goalSpent, leads, now, onStep, picked, progressOf, runOf, setPicked } from "../lib/derive";
 import { ago, clock, dur, effortName, hueOf, kilo, modelName, money, plural, roleName, stateName, tokens, took } from "../lib/look";
 import { nameOf, room, type Member, type Row } from "../lib/state";
 import { openCrew } from "../lib/view";
@@ -97,7 +97,9 @@ function Peek(p: { m: Member; onOpen: () => void }) {
   const lines = () => (p.m.role === Role.SUBAGENT ? 2 : 3);
   return (
     <button class="peek m" style={{ "--lines": lines() + 1 }} aria-label={`Show all of ${p.m.name}'s run`} onClick={p.onOpen}>
-      <span class="last"><span style={{ color: sign()[1] }}>{sign()[0]}</span><span>{step() ? `${step()!.tool} ${step()!.summary}` : run().out.length ? "first step" : "starting"}</span><Show when={step()?.ms}>{(ms) => <span class="dim">{took(ms())}</span>}</Show></span>
+      <Show when={run().most} fallback={<span class="last"><span style={{ color: sign()[1] }}>{sign()[0]}</span><span>{step() ? `${step()!.tool} ${step()!.summary}` : run().out.length ? "first step" : "starting"}</span><Show when={step()?.ms}>{(ms) => <span class="dim">{took(ms())}</span>}</Show></span>}>
+        <span class="last"><span>$</span><span>{run().doing.split("\n")[0]}</span><span class="dim">{dur(onStep(run()))} of {run().most / 60_000}m</span></span>
+      </Show>
       <For each={run().out.slice(-lines())}>{(l) => <span style={{ color: lineColour[l.stream] }}>{l.stream === OutputStream.NARRATION ? `→ ${l.text}` : l.text || " "}</span>}</For>
     </button>
   );

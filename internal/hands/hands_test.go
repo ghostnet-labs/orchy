@@ -165,9 +165,21 @@ RUN echo loose > b.txt`), on)
 		t.Errorf("diff %q %v", d, err)
 	}
 	// A check sees only what was committed, and can't disturb the task's checkout.
-	out, code, err := h.Check(ctx, "T-1", "orchy/t-1", "cat a.txt; git log --format=%s origin/main; echo mess > a.txt; exit 3", time.Minute)
+	out, code, err := h.Check(ctx, "T-1", "orchy/t-1", "cat a.txt; git log --format=%s origin/main; echo mess > a.txt; exit 3", time.Minute, func([]byte) {})
 	if err != nil || code != 3 || out != "one\ntwo\nfeat: start\n" {
 		t.Errorf("check: %q %d %v", out, code, err)
+	}
+	// What it prints is there before it ends, and so is why it ended early.
+	first := make(chan string, 9)
+	began := time.Now()
+	out, code, err = h.Check(ctx, "T-1", "orchy/t-1", "echo here; sleep 30", 2*time.Second, func(b []byte) {
+		first <- fmt.Sprint(string(b), time.Since(began) < 2*time.Second)
+	})
+	if got := <-first; got != "here\ntrue" {
+		t.Errorf("the first thing it printed: %q", got)
+	}
+	if err != nil || code != 137 || !strings.Contains(out, "still running after") || !strings.Contains(<-first, "still running after") {
+		t.Errorf("a check over its time: %q %d %v", out, code, err)
 	}
 
 	// After a reset the branch comes back from orchyd's copy.

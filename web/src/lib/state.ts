@@ -39,6 +39,7 @@ export type Run = {
   context: number; limit: number; // tokens in its context at its latest step, and where that is summed up
   writing: string; // what the agent has written since its last step
   doing: string; // the command it is waiting for, if that is known
+  most: number; // and how long that may take, in ms, or 0
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
 export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
@@ -445,14 +446,14 @@ function fold(r: Room, ev: Event) {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, goal: r.tasks[ev.taskId]?.goal || b.value.goalId || activeGoal(r), kind: b.value.kind, model: b.value.model, effort: b.value.effort,
           start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, plan: b.value.onPlan, latency: 0, forkedFrom: b.value.forkedFromRunId,
-          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "", doing: "", context: 0, limit: num(b.value.contextLimit),
+          summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "", doing: "", most: 0, context: 0, limit: num(b.value.contextLimit),
         };
         r.runOrder.push(ev.runId);
         break;
       }
       case "runStep": {
         const run = r.runs[ev.runId];
-        if (run) run.writing = run.doing = "";
+        if (run) { run.writing = run.doing = ""; run.most = 0; }
         if (run && (b.value.contextTokens || b.value.tool === "Sum up")) run.context = num(b.value.contextTokens);
         if (run) run.steps.push({
           index: b.value.index, tool: b.value.tool, summary: b.value.summary,
@@ -497,7 +498,13 @@ function showOutput(c: OutputChunk) {
     run.lastOut = c.seq;
     const said = new TextDecoder().decode(c.data);
     if (c.stream === OutputStream.NARRATION && !run.end) run.writing += said;
-    run.doing = c.stream === OutputStream.STDOUT && said.startsWith("$ ") ? said.slice(2).trim() : "";
+    // A check says how long it may take, and what follows is its output until its result.
+    const [, check, most] = /^\$ ([^]*)\n\(for at most (\d+) min\)\n$/.exec(said) ?? [];
+    if (check) { run.doing = check.trim(); run.most = Number(most) * 60_000; }
+    else if (!run.most || c.stream !== OutputStream.STDOUT || said.startsWith("run_check: ")) {
+      run.most = 0;
+      run.doing = c.stream === OutputStream.STDOUT && said.startsWith("$ ") ? said.slice(2).trim() : "";
+    }
     const lines = said.replace(/\n$/, "").split("\n"), last = run.out[run.out.length - 1];
     // An agent's words come a few at a time, and go on where the last ones stopped.
     if (run.partial && last?.stream === c.stream) last.text += lines.shift();

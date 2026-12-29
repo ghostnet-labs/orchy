@@ -117,7 +117,7 @@ var inkwell = Scenario{
 			{ev: handedIn(kai, "T-14", "The daemon starts when you log in, and again if it stops.", file("inkwell/launchd.py", 88, 12), file("tests/test_install.py", 47, 0), file("inkwell/cli.py", 7, 6))},
 			{ev: state(rowan, pb.MemberState_MEMBER_STATE_WORKING)},
 			{ev: started("run-t14-review", "T-14", rowan, pb.RunKind_RUN_KIND_CHECK, pb.Provider_PROVIDER_OPENAI, "gpt-6.3-astra")},
-			{after: s, run: "run-t14-review", out: "$ make test"},
+			{after: s, run: "run-t14-review", out: "$ make test\n(for at most 5 min)"},
 			{after: 2 * s, run: "run-t14-review", out: "lint ✓  41/41 tests ✓"},
 			{ev: stepEv("run-t14-review", rowan, 1, "Bash", "make test: 41/41", 5200, false)},
 			{after: 2 * s, ev: stepEv("run-t14-review", rowan, 2, "Read", "diff against T-14's criteria and files", 2100, false)},

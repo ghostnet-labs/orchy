@@ -300,3 +300,20 @@ test("a run still going shows what it printed meanwhile, and a task its files on
     assert.deepEqual([...state.room.tasks["T-1"].files], ["a.go", "b.go"]);
   }
 });
+
+test("a check keeps its command and limit while its output comes", () => {
+  add("e", ["runStarted", { memberId: "rowan" }, "r2"]);
+  visit("e");
+  let seq = 0n;
+  const printed = (text) => {
+    frame("output", { roomId: "e", runId: "r2", seq: ++seq, stream: 1, data: new TextEncoder().encode(text) });
+    return [state.room.runs.r2.doing, state.room.runs.r2.most / 60_000];
+  };
+  for (const command of ["make test", "make\nlint"]) { // the page may get both after their steps
+    assert.deepEqual(printed(`$ ${command}\n(for at most 15 min)\n`), [command, 15]);
+    assert.deepEqual(printed("$ go test\nok\n"), [command, 15]);
+    assert.deepEqual(printed("run_check: exit code 0\n"), ["", 0]);
+  }
+  assert.deepEqual(printed("$ ls\n"), ["ls", 0]);
+  assert.deepEqual(printed("a.txt\n"), ["", 0]);
+});

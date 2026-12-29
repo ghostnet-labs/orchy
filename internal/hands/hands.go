@@ -605,6 +605,9 @@ func (h *Hands) handle(f *pb.RunnerFrame) {
 	case *pb.RunnerFrame_ExecOutput:
 		if c := h.execs[f.ExecOutput.ExecId]; c != nil {
 			c.write(f.ExecOutput.Data)
+			if c.on != nil {
+				c.on(f.ExecOutput.Data)
+			}
 		}
 	case *pb.RunnerFrame_ExecExited:
 		if c := h.execs[f.ExecExited.ExecId]; c != nil {
@@ -658,6 +661,7 @@ type command struct {
 	cut        bool
 	code       int
 	done       chan struct{}
+	on         func([]byte) // given its output as it comes; it mustn't wait for anything
 }
 
 func (c *command) write(b []byte) {
@@ -681,8 +685,13 @@ func (c *command) text() string {
 
 // exec runs a shell command in the VM and returns its output and exit code.
 func (h *Hands) exec(ctx context.Context, dir, script string, timeout time.Duration, args ...string) (string, int, error) {
+	return h.watched(ctx, dir, script, timeout, nil, args...)
+}
+
+// watched is exec for a command whose output is followed while it runs.
+func (h *Hands) watched(ctx context.Context, dir, script string, timeout time.Duration, on func([]byte), args ...string) (string, int, error) {
 	id := ulid.Make().String()
-	c := &command{done: make(chan struct{})}
+	c := &command{done: make(chan struct{}), on: on}
 	h.mu.Lock()
 	h.execs[id] = c
 	h.mu.Unlock()
@@ -947,8 +956,8 @@ func (h *Hands) Collect(ctx context.Context, task, base, branch string, rescue b
 
 // Check runs a command on a fresh checkout of a task's collected commits, so
 // its result can't come from files that were never committed. The base branch
-// is there too, as origin's.
-func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout time.Duration) (string, int, error) {
+// is there too, as origin's. on gets the output as it comes.
+func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout time.Duration, on func([]byte)) (string, int, error) {
 	h.checking.Lock() // until its code is inside; the commands themselves can run together
 	unlock := sync.OnceFunc(h.checking.Unlock)
 	defer unlock()
@@ -965,7 +974,14 @@ func (h *Hands) Check(ctx context.Context, task, branch, command string, timeout
 		return "", -1, err
 	}
 	unlock()
-	return h.exec(ctx, strings.TrimSpace(out), command, timeout)
+	began := time.Now()
+	out, code, err := h.watched(ctx, strings.TrimSpace(out), command, timeout, on)
+	if err == nil && code == 137 && time.Since(began) >= timeout {
+		late := fmt.Sprintf("\nStopped, as it was still running after %g min.\n", timeout.Minutes())
+		out += late
+		on([]byte(late))
+	}
+	return out, code, err
 }
 
 // Diff is what a branch changes from base, up to limit bytes.
