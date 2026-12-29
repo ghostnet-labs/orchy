@@ -129,7 +129,8 @@ export function Stream(p: { quiet?: boolean }) {
     setFrom(first() - Math.min(PAGE, first()));
     box.scrollTop = box.scrollHeight - below;
   };
-  createEffect(on([() => room.id, filter, () => room.rows.filter((r) => r.actor === "you").length], pin.reset));
+  const said = createMemo(() => room.rows.filter((r) => r.actor === "you").length); // a memo, or anyone's new row would count
+  createEffect(on([() => room.id, filter, said], pin.reset));
 
   return (
     <section class="pnl roomp" aria-label="Room">

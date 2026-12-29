@@ -180,7 +180,6 @@ test("the chat draws its latest messages, and older ones as you scroll up", asyn
   await until("all of them sent and answered", () => sent >= 149 && answers >= 149);
   say(150);
   await until("the last one sent", () => sent >= 150);
-  ws.close();
   const p = await open("?room=demo-inkwell", 1440, 900);
   const rows = () => p.run(() => document.querySelectorAll(".stream .srow").length);
   await until("the newest", async () => (await p.text(".stream")).includes("line 150"));
@@ -192,6 +191,16 @@ test("the chat draws its latest messages, and older ones as you scroll up", asyn
   const before = await place();
   await until("older ones", async () => (await rows()) > 140);
   assert.equal(await place(), before);
+  // What you say goes to the newest. An answer to it leaves you where you read.
+  say(151);
+  await until("what was just said", async () => (await p.text(".stream")).includes("line 151"));
+  await p.run(() => (document.querySelector(".stream").scrollTop -= 500));
+  await sleep(100);
+  const at = () => p.run(() => document.querySelector(".stream").scrollTop), reading = await at(); // the answers all read the same, so not by place
+  await until("its answer", () => answers >= 151);
+  await sleep(200);
+  assert.equal(await at(), reading);
+  ws.close();
   assert.deepEqual(p.errors, []);
   await p.close();
 });
