@@ -44,6 +44,7 @@ export type Run = {
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
 export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; id?: string; thread?: string; replies?: Row[];
   re?: { actor: string; text: string }; answers?: number; // what it answers, and how many are in the thread it started
+  main?: boolean; // worth seeing among what people say, though it is an event: your answer to a card, and what came of it
   repeats?: number; since?: number; link?: string;
   lead?: string; about?: string; // "passed T-2", and its title
   task?: string; detail?: string; // the task it happened on, and the evidence behind it
@@ -52,7 +53,7 @@ export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: str
   status?: Status };
 export type Approval = {
   id: string; gate: Gate; summary: string; evidence: string[]; options: string[]; recommended: number;
-  at: number; actor: string; task: string; answer: ApprovalAnswer; answeredAt: number;
+  at: number; actor: string; event: string; task: string; answer: ApprovalAnswer; answeredAt: number;
   pr?: { repo: string; base: string; head: string; commit: string; title: string; body: string };
 };
 export type Status = { at: number; done: string; doing: string; next: string; onTrack: boolean; eta: number; why: string; task: string };
@@ -408,7 +409,7 @@ function fold(r: Room, ev: Event) {
         const a = b.value;
         r.approvals.push({
           id: a.approvalId, gate: a.gate, summary: a.summary, evidence: a.evidence, options: a.options,
-          recommended: a.recommendedOption, at, actor: ev.actorId, task: ev.taskId, answer: ApprovalAnswer.UNSPECIFIED, answeredAt: 0,
+          recommended: a.recommendedOption, at, actor: ev.actorId, event: ev.id, task: ev.taskId, answer: ApprovalAnswer.UNSPECIFIED, answeredAt: 0,
           pr: a.pullRequest && { repo: a.pullRequest.repo, base: a.pullRequest.base, head: a.pullRequest.head, commit: a.pullRequest.commit, title: a.pullRequest.title, body: a.pullRequest.body },
         });
         if (!a.inAdvance) row(r, ev, "NEEDS YOU", a.summary);
@@ -420,10 +421,15 @@ function fold(r: Room, ev: Event) {
         if (a && b.value.answer !== ApprovalAnswer.ASK_WHY) { a.answer = b.value.answer; a.answeredAt = at; if (a.id.startsWith("browser:")) r.held = { on: false, reason: 0, site: "" }; }
         if (b.value.inAdvance) { row(r, ev, "EVENT", `needs no card, as you approved it in advance: ${a?.summary ?? ""}`); break; }
         if (ev.actorId === "orchyd") { row(r, ev, "EVENT", `closed a card that isn't needed any more: ${a?.summary ?? ""}`); break; }
-        const verb = { [ApprovalAnswer.APPROVE]: "approved", [ApprovalAnswer.HOLD]: "held", [ApprovalAnswer.ASK_WHY]: "asked why about", [ApprovalAnswer.CHOOSE_OPTION]: "chose", [ApprovalAnswer.UNSPECIFIED]: "answered" }[b.value.answer];
         const pick = b.value.answer === ApprovalAnswer.APPROVE ? a?.recommended : b.value.answer === ApprovalAnswer.CHOOSE_OPTION ? b.value.chosenOption : undefined;
-        const option = pick !== undefined && a?.options[pick] ? ` “${a.options[pick]}” for` : "";
-        row(r, ev, "EVENT", `${verb}${option}: ${a?.summary ?? b.value.approvalId}`);
+        const option = pick !== undefined ? a?.options[pick] : "";
+        const said = { [ApprovalAnswer.APPROVE]: option ? `chose “${option}”` : "approved it", [ApprovalAnswer.HOLD]: "put it on hold", [ApprovalAnswer.ASK_WHY]: "asked why", [ApprovalAnswer.CHOOSE_OPTION]: option ? `chose “${option}”` : "answered it", [ApprovalAnswer.UNSPECIFIED]: "answered it" }[b.value.answer];
+        const who = a && r.members[a.actor]?.name;
+        const next = b.value.answer === ApprovalAnswer.HOLD ? "On hold: nothing happens until you say so."
+          : b.value.answer === ApprovalAnswer.ASK_WHY ? `${who ?? "The crew"} answers here, and the card stays open.`
+          : a?.pr || a?.gate === Gate.MERGE ? "orchy is on it, and says here how it went."
+          : `${who ?? "The crew"} has your answer.`;
+        row(r, ev, "EVENT", `${said}\n${next}`, { main: true, thread: a?.event || undefined, re: { actor: a?.actor ?? "orchyd", text: a?.summary ?? b.value.approvalId } });
         break;
       }
       case "runCostRecorded": {
@@ -446,7 +452,7 @@ function fold(r: Room, ev: Event) {
         break;
       case "gateExecuted":
         if (r.tasks[ev.taskId] && b.value.gate !== Gate.PURCHASE && b.value.gate !== Gate.OUTWARD_FACING && !b.value.failed && b.value.url.startsWith("https://")) r.tasks[ev.taskId].pr = { url: b.value.url, state: b.value.gate === Gate.MERGE ? "merged" : "open" };
-        row(r, ev, "EVENT", b.value.result, b.value.url.startsWith("https://") ? { link: b.value.url } : {}); break;
+        row(r, ev, "EVENT", b.value.result, { main: true, thread: r.approvals.find((x) => x.id === b.value.approvalId)?.event || undefined, link: b.value.url.startsWith("https://") ? b.value.url : undefined }); break;
       case "capNear": row(r, ev, "EVENT", b.value.text); break;
       case "dailyCapLifted": // the gate says it in words
         if (b.value.scope === "room") r.lifted = { day: new Date(at).setHours(0, 0, 0, 0), micros: num(b.value.limit?.micros) };

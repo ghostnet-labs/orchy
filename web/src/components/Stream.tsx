@@ -23,12 +23,12 @@ const kindColour: Record<Kind, string> = {
 // The room opens on what people say, what was decided and asked, and tasks
 // moving; status lines, fixes and the like are under All.
 const filters: [string, (r: Row) => boolean][] = [
-  ["Main", (r) => ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT", "DECIDED", "NEEDS YOU"].includes(r.kind) || !!r.lead],
+  ["Main", (r) => ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT", "DECIDED", "NEEDS YOU"].includes(r.kind) || !!r.lead || !!r.main],
   ["All", () => true],
   ["Status", (r) => ["STATUS", "BEHIND"].includes(r.kind)], // heartbeats stay out of Status
   ["Consults", (r) => r.kind === "CONSULT"],
   ["Fixes", (r) => r.kind === "FIXED"],
-  ["Decisions", (r) => r.kind === "DECIDED" || r.kind === "NEEDS YOU"],
+  ["Decisions", (r) => r.kind === "DECIDED" || r.kind === "NEEDS YOU" || !!r.main],
 ];
 
 const [filter, setFilter] = createSignal(0);
@@ -74,7 +74,7 @@ const talk: Kind[] = ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT"];
 export function Entry(p: { r: Row; alone?: boolean }) {
   const said = () => talk.includes(p.r.kind);
   const oneline = () => !said() && !p.r.lead && !p.r.status;
-  const Reply = () => <Show when={!p.alone && p.r.id && p.r.kind !== "HEARTBEAT"}><button class="answer" aria-label={`Reply to ${nameOf(room, p.r.actor)}`} title="Reply" onClick={() => { replyTo(p.r); focusComposer(); }}><Arrow /></button></Show>;
+  const Reply = () => <Show when={!p.alone && p.r.id && p.r.kind !== "HEARTBEAT" && !(p.r.main && p.r.re)}><button class="answer" aria-label={`Reply to ${nameOf(room, p.r.actor)}`} title="Reply" onClick={() => { replyTo(p.r); focusComposer(); }}><Arrow /></button></Show>;
   return (
     <div class="x" classList={{ saying: said(), oneline: oneline() }}>
       <Show when={!p.alone && p.r.re}>{(re) => (

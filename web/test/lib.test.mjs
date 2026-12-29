@@ -181,13 +181,15 @@ const replay = () => {
 const visit = (id) => { conn.switchRoom(id); return replay(); };
 const texts = () => state.room.rows.map((r) => r.text).join();
 
-test("a message shows what it answers", () => {
-  add("h", said("Which one?"));
+test("the chat says what you answered, and to whom", () => {
+  add("h", ["approvalRequested", { approvalId: "x", summary: "Open it?", options: ["Open it", "Wait"] }], ["approvalAnswered", { approvalId: "x", answer: 4, chosenOption: 1 }], said("Which one?"));
   const to = record.h.at(-1).id;
   add("h", ["messagePosted", { text: "The second", replyTo: to }]);
   record.h.at(-1).threadId = to;
   visit("h");
-  const [asked, reply] = state.room.rows;
+  const [card, answer, asked, reply] = state.room.rows;
+  assert.match(answer.text, /^chose “Wait”\n.*has your answer/);
+  assert.deepEqual([answer.re.text, answer.main, answer.thread], ["Open it?", true, card.id]);
   assert.deepEqual([reply.re.text, asked.answers], ["Which one?", 1]);
 });
 
