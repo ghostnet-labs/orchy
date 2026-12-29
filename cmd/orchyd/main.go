@@ -116,6 +116,10 @@ Options:
 	menu.Set(s.MenuBar())
 	defer crews.Wait() // runs before s.Close, so wakes end while rooms are open
 	if *demoRooms {
+		s.PlanReady = func(context.Context) error { return nil }
+		s.PlanUsed = func() map[string]model.Window {
+			return map[string]model.Window{model.FiveHours: {Used: 0.12, Resets: time.Now().Add(3 * time.Hour)}, model.Week: {Used: 0.21, Resets: time.Now().Add(40 * time.Hour)}}
+		}
 		s.Diff = func(_ context.Context, _, task string) (string, error) { return demo.Diff(task), nil }
 		for _, sc := range demo.Scenarios {
 			r, err := s.CreateRoom(sc.ID)
@@ -161,6 +165,21 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 	}
 	shared := crew.NewGovernor(spent, s.DailyCap)
 	shared.SetCap, s.CapToday = s.SetDailyCap, shared.Today
+	plan := model.NewPlan()
+	s.PlanReady, s.PlanUsed, shared.PlanUsed = plan.Ready, plan.Used, plan.Used
+	shared.Plan = func() (int64, bool) {
+		on, share, thenAPI := s.ClaudePlan()
+		if !on {
+			return 0, false
+		}
+		return share, thenAPI
+	}
+	providers := func(p pb.Provider) (model.Provider, error) {
+		if p == pb.Provider_PROVIDER_ANTHROPIC && shared.OnPlan() {
+			return plan, nil
+		}
+		return provider(p)
+	}
 	s.HasAdmin = func() bool { return keys.Present(keys.Admin) }
 	s.AdminKey = func() (string, error) { return keys.Get(keys.Admin) }
 	// A room's crew runs until orchyd stops or the room is archived.
@@ -175,7 +194,7 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 	start := func(r *room.Room) {
 		ctx, stop := context.WithCancel(orchyd)
 		over := make(chan struct{})
-		c := crew.New(r, provider)
+		c := crew.New(r, providers)
 		mu.Lock()
 		crews[r.ID] = running{c, stop, over}
 		mu.Unlock()

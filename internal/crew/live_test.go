@@ -20,11 +20,16 @@ import (
 
 // How real models do at what only they can get right, on demand and for money:
 // ORCHY_LIVE=0.50 lets each test spend up to 50 cents on orchy's own key. Read
-// what they log; only the plain failures are caught here.
+// what they log; only the plain failures are caught here. With ORCHY_PLAN=1 too,
+// they run on this Mac's Claude plan and cost nothing.
 func liveProvider(t *testing.T) (func(pb.Provider) (model.Provider, error), *pb.Money) {
 	usd, err := strconv.ParseFloat(os.Getenv("ORCHY_LIVE"), 64)
 	if err != nil {
 		t.Skip("set ORCHY_LIVE to the dollars each test may spend")
+	}
+	if os.Getenv("ORCHY_PLAN") != "" {
+		p := model.NewPlan()
+		return func(pb.Provider) (model.Provider, error) { return p, nil }, micros(usd)
 	}
 	key, err := keys.Get("anthropic")
 	if err != nil {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -102,5 +103,33 @@ func TestAMonthStartsOverOnItsDay(t *testing.T) {
 		if from, to := month(x.now, x.day); from != x.from || to != x.to {
 			t.Errorf("on %v from day %d: %v to %v", x.now, x.day, from, to)
 		}
+	}
+}
+
+func TestTheClaudePlanIsUsedOnlyWhereItCanBe(t *testing.T) {
+	s, err := New(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	set := func(on bool, share int32, api bool) error {
+		return s.setClaudePlan(t.Context(), &pb.SetClaudePlan{On: on, Share: share, ThenApi: api})
+	}
+	if on, share, api := s.ClaudePlan(); on || share != 70 || api {
+		t.Errorf("before it is set: %v %d %v", on, share, api)
+	}
+	s.PlanReady = func(context.Context) error { return errors.New("not signed in") }
+	if set(true, 0, false) == nil {
+		t.Error("turned on without a plan")
+	}
+	s.PlanReady = func(context.Context) error { return nil }
+	if set(true, 101, false) == nil {
+		t.Error("a share of 101% was taken")
+	}
+	if err := set(true, 50, true); err != nil {
+		t.Error(err)
+	}
+	if on, share, api := s.ClaudePlan(); !on || share != 50 || !api {
+		t.Errorf("after: %v %d %v", on, share, api)
 	}
 }

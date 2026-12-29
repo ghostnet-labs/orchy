@@ -187,7 +187,7 @@ func (c *Crew) askAgain(ctx, life context.Context, ev *pb.Event, who string) {
 		return
 	}
 	me := s.members[who]
-	add(&pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: who, Provider: p, Model: x.Model, Effort: me.cfg.Effort, ForkedFromRunId: ev.RunId}}})
+	add(&pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: who, Provider: p, Model: x.Model, Effort: me.cfg.Effort, ForkedFromRunId: ev.RunId, OnPlan: p == pb.Provider_PROVIDER_ANTHROPIC && c.Governor.OnPlan()}}})
 	text, err := c.wouldDo(ctx, run, me, p, x, ev.RunId)
 	if err != nil {
 		fin.Result, text = pb.RunResult_RUN_RESULT_FAILED, err.Error()
@@ -198,6 +198,8 @@ func (c *Crew) askAgain(ctx, life context.Context, ev *pb.Event, who string) {
 }
 
 func (c *Crew) wouldDo(ctx context.Context, run string, me *member, p pb.Provider, x *pb.RunForked, from string) (string, error) {
+	ctx, done := context.WithCancel(ctx) // it is asked once, so nothing waits for its tools
+	defer done()
 	parts, err := c.room.Context(ctx, from)
 	if err != nil {
 		return "", err

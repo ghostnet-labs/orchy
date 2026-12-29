@@ -268,6 +268,47 @@ func (s *Server) DailyCap() int64 {
 // SetDailyCap changes it.
 func (s *Server) SetDailyCap(micros int64) error { return s.saveLimit(dailyCap, micros) }
 
+// The keys in the same file of what the person set for their Claude plan.
+const (
+	planOn    = "plan"
+	planShare = "planshare" // percent
+	planAPI   = "planapi"
+)
+
+const usualShare = 70
+
+// ClaudePlan is what they set: whether crews use the plan, the percent of each
+// of its limits they may use, and whether the API key takes over after that.
+func (s *Server) ClaudePlan() (on bool, share int64, thenAPI bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.limits()
+	if share = all[planShare]; share == 0 {
+		share = usualShare
+	}
+	return err == nil && all[planOn] == 1, share, all[planAPI] == 1
+}
+
+func (s *Server) setClaudePlan(ctx context.Context, x *pb.SetClaudePlan) error {
+	if x.Share < 0 || x.Share > 100 {
+		return errors.New("the share must be from 1 to 100 percent")
+	}
+	if was, _, _ := s.ClaudePlan(); x.On && !was {
+		if s.PlanReady == nil {
+			return errors.New("there is no Claude plan to use here")
+		}
+		if err := s.PlanReady(ctx); err != nil {
+			return err
+		}
+	}
+	yes := map[bool]int64{true: 1}
+	set := map[string]int64{planOn: yes[x.On], planAPI: yes[x.ThenApi]}
+	if x.Share > 0 {
+		set[planShare] = int64(x.Share)
+	}
+	return s.saveLimits(set)
+}
+
 // SpentBy adds up what every real room has spent since a day began, by
 // room, with rooms deleted since then together as "".
 func (s *Server) SpentBy(ctx context.Context, since time.Time) (map[string]int64, error) {

@@ -58,6 +58,10 @@ type Server struct {
 
 	// CapToday is the daily cap across rooms as it is today; nil for as it is set.
 	CapToday func() int64
+	// PlanReady says what keeps crews from using the person's Claude plan, and
+	// PlanUsed how much of its limits is gone; nil where there is none.
+	PlanReady func(context.Context) error
+	PlanUsed  func() map[string]model.Window
 	// Diff, if set, is what a room's task has changed.
 	Diff func(ctx context.Context, room, task string) (string, error)
 	// Browser, if set, finds a room's browser, and whether the person has it.
@@ -283,6 +287,19 @@ func (s *Server) Handler() http.Handler {
 			today = s.CapToday()
 		}
 		writeJSON(w, map[string]any{"limit": float64(s.DailyCap()) / 1e6, "today": float64(today) / 1e6, "spent": spent, "rooms": rooms})
+	})
+	mux.HandleFunc("GET /api/plan", func(w http.ResponseWriter, r *http.Request) {
+		on, share, thenAPI := s.ClaudePlan()
+		out := map[string]any{"on": on, "share": share, "thenApi": thenAPI, "problem": "", "used": map[string]model.Window{}}
+		if s.PlanReady == nil {
+			out["problem"] = "there is no Claude plan to use here"
+		} else if err := s.PlanReady(r.Context()); err != nil {
+			out["problem"] = err.Error()
+		}
+		if s.PlanUsed != nil {
+			out["used"] = s.PlanUsed()
+		}
+		writeJSON(w, out)
 	})
 	mux.HandleFunc("GET /api/repos", func(w http.ResponseWriter, r *http.Request) {
 		out, err := reposHere(r.Context())

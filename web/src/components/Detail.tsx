@@ -78,7 +78,7 @@ export function Detail() {
           <section><span class="lbl">Runs</span>
             <For each={runs()}>{(r) => (
               <button class="runline" onClick={() => setOpen({ run: r.id })}>
-                <span class="m">{clock(r.start)}</span><span>{nameOf(room, r.member)}</span><span class="m">{dur((r.end || Date.now()) - r.start)}</span><span class="m">{money(r.cost)}</span>
+                <span class="m">{clock(r.start)}</span><span>{nameOf(room, r.member)}</span><span class="m">{dur((r.end || Date.now()) - r.start)}</span><span class="m">{costOfRun(r)}</span>
               </button>
             )}</For>
           </section>
@@ -93,12 +93,14 @@ export function Detail() {
   }
 }
 
+const costOfRun = (r: Run) => (r.plan ? "on your plan" : money(r.cost));
+
 // What one run cost and did. Its output is in the live run panel.
 function RunDetail(p: { r: Run }) {
   const t = () => room.tasks[p.r.task];
   const result = () => (p.r.end ? (p.r.result === RunResult.OK ? "finished" : RunResult[p.r.result].toLowerCase().replaceAll("_", " ")) : "running");
   const facts = () => [
-    ["Took", dur((p.r.end || Date.now()) - p.r.start)], ["Cost", money(p.r.cost)], ["Read", tokens(p.r.tokensIn + p.r.cacheRead)], ["From cache", `${hit(p.r)}%`],
+    ["Took", dur((p.r.end || Date.now()) - p.r.start)], ["Cost", costOfRun(p.r)], ["Read", tokens(p.r.tokensIn + p.r.cacheRead)], ["From cache", `${hit(p.r)}%`],
     ["Wrote", tokens(p.r.tokensOut)], ["Steps", String(p.r.steps.length)],
   ];
   return (
@@ -185,7 +187,7 @@ function Fork(p: { r: Run }) {
           <p class="hintline">{msg() || (coding() ? (fromStep() ? "The files and the conversation go back to just after that step. What came later on this task is undone." : "From where it is now, with everything it remembers. Or pick a step above to go back to.") : "From exactly what it was shown. It only says what it would do, and nothing in the room changes.")}</p>
         </Show>
         <For each={tries()}>{(r) => (
-          <div class="tried"><p class="m">{modelName(r.model)} · {r.end ? `${money(r.cost)} · ${dur(r.end - r.start)}` : "thinking…"}</p><Said text={r.summary || r.writing} /></div>
+          <div class="tried"><p class="m">{modelName(r.model)} · {r.end ? `${costOfRun(r)} · ${dur(r.end - r.start)}` : "thinking…"}</p><Said text={r.summary || r.writing} /></div>
         )}</For>
       </section>
     </Show>

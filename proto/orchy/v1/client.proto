@@ -85,6 +85,7 @@ message Command {
     SetRepeat set_repeat = 48;
     RemoveRepeat remove_repeat = 49;
     ApproveAhead approve_ahead = 50;
+    SetClaudePlan set_claude_plan = 51; // for every room; room_id is empty
   }
 }
 
@@ -270,6 +271,14 @@ message ResumeAll {}
 // What all rooms together may spend in a day. Zero means no cap beyond theirs.
 message SetDailyCap {
   Money limit = 1;
+}
+
+// Has the agents that don't code run on the person's own Claude plan, through
+// the Claude Code they are signed in to on this Mac, rather than on the API key.
+message SetClaudePlan {
+  bool on = 1;
+  int32 share = 2; // percent of each of the plan's limits that crews may use; 0 leaves it
+  bool then_api = 3; // go on with the API key once that is used, rather than wait
 }
 
 // The monthly spend limit the person set with a provider, so that orchy can

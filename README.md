@@ -13,7 +13,7 @@ For a visual tour, with one goal you can step through, open [design/how-orchy-wo
 ## What you need
 
 - A Mac with Apple silicon. Rooms that work on code need macOS 26 or later; the rest works from macOS 14.
-- An [Anthropic API key](https://platform.claude.com/settings/keys). Agents are paid for by use, on your account: a small bug fix has cost between $0.60 and $2. Every room, goal and agent has a spending limit that stops it, $20 a day for a new room.
+- An [Anthropic API key](https://platform.claude.com/settings/keys). Agents are paid for by use, on your account: a small bug fix has cost between $0.60 and $2. Every room, goal and agent has a spending limit that stops it, $20 a day for a new room. Agents that don't write code can run on your own Claude plan instead, through the Claude Code you are signed in to.
 - About 5 GB of disk for the Linux virtual machine. Projects that only build on a Mac need a macOS one, a 35 GB download.
 
 Optional: a GitHub account, for pull requests; [Tailscale](https://tailscale.com), for your phone and other Macs; an OpenAI key, for a Reviewer from another company than the Engineer.

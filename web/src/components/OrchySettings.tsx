@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createResource, createSignal } from "solid-js";
 import { Provider } from "../gen/orchy/v1/common_pb";
-import { cap, command, keys, menuBar } from "../lib/conn";
+import { cap, command, keys, menuBar, plan, type Plan } from "../lib/conn";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { devicesPart } from "./Phone";
 import { Cell, Sect, SetPage, type Part } from "./Sect";
@@ -27,6 +27,19 @@ export default function OrchySettings() {
     refetch();
   }
 
+  const [claude, { refetch: lookAtPlan }] = createResource(plan);
+  const [planMsg, setPlanMsg] = createSignal("");
+  async function savePlan(to: Partial<Plan>) {
+    const { on, share, thenApi } = { ...claude.latest!, ...to };
+    const res = await command({ case: "setClaudePlan", value: { on, share: Math.round(share) || 0, thenApi } });
+    setPlanMsg(res.ok ? "Saved." : res.message);
+    lookAtPlan();
+  }
+  const planUsed = () => [["five_hour", "of these 5 hours"], ["seven_day", "of this week"]].flatMap(([k, what]) => {
+    const w = claude.latest?.used[k];
+    return w ? [`${Math.round(w.used * 100)}% ${what}`] : [];
+  }).join(", ");
+
   const [limitMsg, setLimitMsg] = createSignal("");
   async function saveLimit(provider: string, dollars: number, day: number) {
     const res = await command({ case: "setMonthlyLimit", value: {
@@ -36,7 +49,22 @@ export default function OrchySettings() {
   }
 
   const parts: Part[] = [
-    { name: "Money", about: "What all rooms may spend between them.", says: () => (all()?.limit ? `$${all()!.limit} a day` : "No shared cap"), body: () => <>
+    { name: "Money", about: "What all rooms may spend between them.", says: () => [claude.latest?.on ? "Claude plan" : "API key", all()?.limit ? `$${all()!.limit} a day` : "no shared cap"].join(", "), body: () => <>
+      <Cell field label="Claude runs on" help={<>Your plan is used through the Claude Code you are signed in to on the Mac orchy runs on. Engineers' coding stays on the API key for now.<Show when={claude.latest?.problem}>{(why) => <> <span class="fielderr">Not possible yet: {why()}.</span></>}</Show><Show when={planMsg()}> <span class={planMsg() === "Saved." ? "okmsg" : "fielderr"}>{planMsg()}</span></Show></>}>
+        <select disabled={!claude.latest || (!claude.latest.on && !!claude.latest.problem)} value={claude.latest?.on ? "plan" : "api"} onChange={(e) => savePlan({ on: e.currentTarget.value === "plan" })}>
+          <option value="api">The API key</option><option value="plan">Your Claude plan</option>
+        </select>
+      </Cell>
+      <Show when={claude.latest?.on}>
+        <Cell field label="Crews' share of your plan" help={<>Crews stop once this much of either limit is used, by you or by them, so the rest is yours.{planUsed() ? ` Used at their last answer: ${planUsed()}.` : ""}</>}>
+          <input type="number" inputmode="numeric" min="1" max="100" step="5" value={claude.latest!.share} onChange={(e) => savePlan({ share: Number(e.currentTarget.value) })} /><span class="unit">percent</span>
+        </Cell>
+        <Cell field label="After that" help="Waiting costs nothing. The API key costs money, within the caps below and each room's own.">
+          <select value={claude.latest!.thenApi ? "api" : "wait"} onChange={(e) => savePlan({ thenApi: e.currentTarget.value === "api" })}>
+            <option value="wait">Wait until it resets</option><option value="api">Go on with the API key</option>
+          </select>
+        </Cell>
+      </Show>
       <Cell field label="Daily cap, all rooms" help={<>At this, every room stops. 0 leaves it to each room's own cap. Spent today: ${(all()?.spent ?? 0).toFixed(2)}.<Show when={capMsg()}> <span class={capMsg() === "Saved." ? "okmsg" : "fielderr"}>{capMsg()}</span></Show></>}>
         <input type="number" inputmode="decimal" min="0" step="5" value={all()?.limit ?? 0} onChange={(e) => saveCap(Number(e.currentTarget.value))} /><span class="unit">dollars</span>
       </Cell>

@@ -33,7 +33,7 @@ export type Line = { seq: bigint; stream: OutputStream; text: string };
 export type Run = {
   id: string; member: string; task: string; goal: string; kind: RunKind; model: string; effort: Effort;
   start: number; end: number; result: RunResult; steps: Step[];
-  tokensIn: number; tokensOut: number; cacheRead: number; cost: number; latency: number; summary: string; check: string; forkedFrom: string;
+  tokensIn: number; tokensOut: number; cacheRead: number; cost: number; plan: boolean; latency: number; summary: string; check: string; forkedFrom: string;
   added: number; removed: number; out: Line[]; lastOut: bigint; steered: string[];
   partial: boolean; // the last line isn't finished
   context: number; limit: number; // tokens in its context at its latest step, and where that is summed up
@@ -444,7 +444,7 @@ function fold(r: Room, ev: Event) {
       case "runStarted": {
         r.runs[ev.runId] = {
           id: ev.runId, member: b.value.memberId || ev.actorId, task: ev.taskId, goal: r.tasks[ev.taskId]?.goal || b.value.goalId || activeGoal(r), kind: b.value.kind, model: b.value.model, effort: b.value.effort,
-          start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, latency: 0, forkedFrom: b.value.forkedFromRunId,
+          start: at, end: 0, result: RunResult.UNSPECIFIED, steps: [], tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0, plan: b.value.onPlan, latency: 0, forkedFrom: b.value.forkedFromRunId,
           summary: "", check: "", added: 0, removed: 0, out: [], lastOut: 0n, steered: [], partial: false, writing: "", doing: "", context: 0, limit: num(b.value.contextLimit),
         };
         r.runOrder.push(ev.runId);

@@ -14,7 +14,7 @@ A standing team of AI agents. Each has a role and its own model, and you are a m
 - Agents run as a background service, so closing the chat doesn't stop them.
 - Add, remove and change team members live, from the web UI or a TUI, with no restart.
 - Agents fix what breaks themselves and ask peers before they ask you; you are the last resort (see below).
-- Pay per token with API keys (Anthropic and OpenAI) rather than driving subscriptions through CLIs.
+- Pay per token with API keys (Anthropic and OpenAI), or have Claude run on your own Claude plan (changed 2026-12-28; see "On your Claude plan"). Off until you choose it.
 - **Claude Opus is the default model, and the person can choose another** for any member in the Crew tab: Fable, Sonnet or Haiku (changed 2026-12-18; smaller models used to be refused). The Director starts on Sonnet, at high effort (your choice, 2026-12-21). Opus is offered at medium effort and above, Sonnet at high and above. orchy never picks a smaller one by itself: background jobs such as summaries stay on Opus, and a VM can't use a smaller model than its agent was given. `orchyd` refuses only models it has no price for.
 
 ## This repository's workflow (decided 2026-12-17, changed 2026-12-20)
@@ -253,11 +253,21 @@ Every command an agent runs happens inside a VM, never on your Mac's own account
   - The costs: the first task after a change waits a minute or two; each image takes a few GB; a room's VMs are replaced when its setup changes, so the Engineer forgets that goal's earlier tasks; and a package's own install script runs in the image, as it would have in the task's VM. If something can't be installed, the room is told, the VMs start without it, and it is tried again after an hour.
 - **Hard nevers, even inside:** no host paths beyond the worktree, no keys, and nothing that repairs or reconfigures your Mac (`./setup.sh --fix` runs only inside the VM against the VM).
 
+### On your Claude plan (built 2026-12-28, not yet for writing code)
+
+In orchy settings, under Money, you can have Claude run on your plan instead of the API key. It then runs through the Claude Code you installed and signed in to yourself, unmodified, on the Mac orchy runs on. orchy never sees or passes on the login, and none enters a VM.
+
+- **It gets only the room's tools.** Claude Code's own (its shell, files and web) are off, as they would work on your Mac and not in the VM, and so are your settings, projects and plugins. Each turn is one process with the agent's prompt; what it asks for, `orchyd` carries out as always, so approvals, limits and the record are the same.
+- **Your share stays yours.** Crews stop when 70% of the plan's 5-hour or weekly limit is used, by them or by you; you set the percent. Then work waits until the limit starts again, or goes on with the API key, as you chose. Each room says so, and you are told once.
+- **What it costs:** a run on the plan counts as $0, so dollar caps and goal budgets don't hold it back; the share, step limits and token budgets do. How much is used is known from Claude Code's last answer, so your own use since then isn't counted yet. Such a run has no fallback model when one declines. Anthropic can change what a plan covers.
+- **Coding stays on the API** until the Engineer's file tools work from outside the VM.
+
 **Where logins live:**
 
 | Login | Lives | How a VM uses it |
 |---|---|---|
 | Model providers (Anthropic, OpenAI) | API keys in the Mac's Keychain, held by `orchyd` | Never sees them; calls go through the model proxy |
+| Your Claude plan, if you use it | In Claude Code, where you signed in | Never sees it; those agents run on the Mac with none of its tools |
 | GitHub | Your own sign-in on the Mac, used through the `gh` command | Never sees it; `orchyd` pushes and opens PRs after your approval |
 | Websites a room needs (shops and so on) | Inside that room's VM browser | Directly; you sign in yourself through the live browser view |
 

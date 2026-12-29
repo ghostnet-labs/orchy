@@ -338,3 +338,18 @@ test("a phone takes Face ID to open, and then approves with a tap", async (t) =>
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test("Claude can run on the person's plan, with a share left for them", async () => {
+  const p = await open("?room=demo-atlas&view=app", 1440, 860);
+  const cells = () => [...document.querySelectorAll(".sect .cell")].map((c) => c.innerText.split("\n")[0]);
+  await until("the choice", () => p.run(() => document.querySelector(".sect select")?.disabled === false));
+  assert.ok(!(await p.run(cells)).includes("Crews' share of your plan"), "a share is asked for before the plan is used");
+  const choose = (v) => p.run((v) => { const s = document.querySelector(".sect select"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, v);
+  await choose("plan");
+  await until("the share", () => p.run(() => document.querySelector(".sect").innerText.includes("Crews' share of your plan")));
+  assert.deepEqual(await p.run(() => fetch("/api/plan").then((r) => r.json()).then((x) => [x.on, x.share, x.thenApi])), [true, 70, false]);
+  await choose("api");
+  await until("the API key again", () => p.run(() => fetch("/api/plan").then((r) => r.json()).then((x) => !x.on)));
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

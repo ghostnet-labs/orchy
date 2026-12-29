@@ -26,6 +26,7 @@ const (
 	ofGoal    = "goal/"
 	ofAgent   = "agent/"
 	capCard   = "cap:" // then the scope, the limit and the day
+	ofPlan    = "plan" // the share of the Claude plan; it has no card
 )
 
 // spendCap is one limit and how much of it is used.
@@ -124,6 +125,11 @@ func (c *Crew) capOf(s *state, scope string) *spendCap {
 func (c *Crew) reached(s *state, id, taskID string) *spendCap {
 	scopes := []string{everyRoom, thisRoom, ofAgent + s.root(id)}
 	t := s.task(taskID)
+	if c.usesPlan(s, id, t) {
+		if _, full := c.Governor.planFull(); full {
+			return &spendCap{scope: ofPlan, name: "the crews' share of your Claude plan"}
+		}
+	}
 	if t != nil && t.goal != "" && t.goal == s.goalNow() { // once it is over, a fix to its pull request is on the daily cap
 		scopes = append(scopes, ofGoal+t.goal)
 	}
@@ -155,6 +161,9 @@ func (c *Crew) overCap(ctx context.Context, s *state, id, taskID string) (bool, 
 	if x == nil {
 		return false, nil
 	}
+	if x.scope == ofPlan {
+		return true, c.waitForPlan(ctx)
+	}
 	key := ""
 	if x.scope != "" {
 		if key = c.key(x); c.told[key] {
@@ -170,6 +179,36 @@ func (c *Crew) overCap(ctx context.Context, s *state, id, taskID string) (bool, 
 	}
 	c.told[key] = true
 	return true, c.askToRaise(ctx, s, x)
+}
+
+// usesPlan reports whether what an agent does next is on the person's Claude
+// plan. Code is written through the API for now.
+func (c *Crew) usesPlan(s *state, id string, t *task) bool {
+	m := s.members[s.root(id)]
+	if m != nil && (m.cfg.GetProvider() != pb.Provider_PROVIDER_ANTHROPIC || (t != nil && m.cfg.GetRole() == pb.Role_ROLE_ENGINEER)) {
+		return false
+	}
+	return c.Governor.OnPlan()
+}
+
+// waitForPlan says once in each room, and tells the person once for them all,
+// that work waits for the plan.
+func (c *Crew) waitForPlan(ctx context.Context) error {
+	until, _ := c.Governor.planFull()
+	key := ofPlan + ":" + until.Format(time.RFC3339)
+	if c.told[key] {
+		return nil
+	}
+	c.told[key] = true
+	when := until.Local().Format("15:04")
+	if today0(until).After(today0(time.Now())) {
+		when = until.Local().Format("Monday 15:04")
+	}
+	text := "Crews have used their share of your Claude plan, so work here waits until " + when + ". To go on sooner, raise the share or switch to the API key in orchy settings, under Money."
+	if c.Notify != nil && c.Governor.first(key) {
+		go c.Notify("near:"+key, "Crews are waiting for your Claude plan", text)
+	}
+	return c.say(ctx, daemon, "", text)
 }
 
 // raises are what a limit can be raised to: half as much again, or double, to

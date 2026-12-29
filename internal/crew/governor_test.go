@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -140,5 +141,71 @@ func TestTheCardSaysWhatIsKeptForAnotherRoom(t *testing.T) {
 	card := evs[len(evs)-1].GetApprovalRequested()
 	if card.GetSummary() != "What Top leaves of the $10.00 daily cap across all rooms is used up. Raise it?" || !slices.Contains(card.GetEvidence(), "$3.00 is kept for Top, which goes first") {
 		t.Errorf("%v", card)
+	}
+}
+
+func TestCrewsLeaveThePersonsShareOfTheirPlan(t *testing.T) {
+	var mu sync.Mutex
+	used, api := 0.71, false
+	g := NewGovernor(nil, func() int64 { return 0 })
+	g.Plan = func() (int64, bool) { mu.Lock(); defer mu.Unlock(); return 70, api }
+	g.PlanUsed = func() map[string]model.Window {
+		mu.Lock()
+		defer mu.Unlock()
+		return map[string]model.Window{model.FiveHours: {Used: 0.1, Resets: time.Now().Add(time.Hour)}, model.Week: {Used: used, Resets: time.Now().Add(50 * time.Hour)}}
+	}
+	s := play(t, 5, model.Says("here"), model.Step{Err: &model.PlanOver{Until: time.Now().Add(time.Hour)}}, model.Says("again"))
+	s.stop()
+	s.begin = func(ctx context.Context) error {
+		c := New(s.r, func(pb.Provider) (model.Provider, error) { return s.fake, nil })
+		c.Governor, c.every = g, 5*time.Millisecond
+		return c.Run(ctx)
+	}
+	s.start()
+	s.write("one")
+	waits := func(ev *pb.Event) bool {
+		return strings.Contains(ev.GetMessagePosted().GetText(), "work here waits until ")
+	}
+	s.until("being told that it waits", 1, waits)
+	time.Sleep(60 * time.Millisecond)
+	if n := len(s.fake.Calls()); n != 0 {
+		t.Errorf("%d calls past the share", n)
+	}
+	mu.Lock()
+	used = 0.5
+	mu.Unlock()
+	s.until("work going on", 1, said("morgan", "here"))
+	s.write("two") // the plan itself refuses, and the turn is taken up again
+	s.until("the turn that was cut off", 1, said("morgan", "again"))
+	n := 0
+	for _, ev := range s.events() {
+		if waits(ev) {
+			n++
+		}
+		if x := ev.GetRunStarted(); x != nil && !x.OnPlan {
+			t.Error("a run on the plan isn't marked as one")
+		}
+	}
+	if n != 1 {
+		t.Errorf("told %d times", n)
+	}
+
+	c, st := New(s.r, nil), fold(s.events())
+	c.Governor = g
+	mu.Lock()
+	used = 0.71
+	mu.Unlock()
+	if !strings.Contains(c.reached(st, "rowan", "").name, "Claude plan") {
+		t.Error("the Reviewer isn't held")
+	}
+	st.tasks = []*task{{id: "T-1"}}
+	if x := c.reached(st, "kai", "T-1"); x != nil {
+		t.Errorf("code isn't written on the plan, but it is held by %s", x.name)
+	}
+	mu.Lock()
+	api = true
+	mu.Unlock()
+	if x := c.reached(st, "rowan", ""); x != nil || g.OnPlan() {
+		t.Error("the API key doesn't take over")
 	}
 }

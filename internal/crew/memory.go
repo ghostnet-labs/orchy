@@ -75,7 +75,7 @@ func (c *Crew) summarize(ctx context.Context) {
 		return err == nil
 	}
 	if !add(&pb.Event{Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{Kind: pb.RunKind_RUN_KIND_SUMMARY, MemberId: daemon,
-		Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: summaryModel, Effort: pb.Effort_EFFORT_MEDIUM}}}) {
+		Provider: pb.Provider_PROVIDER_ANTHROPIC, Model: summaryModel, Effort: pb.Effort_EFFORT_MEDIUM, OnPlan: c.Governor.OnPlan()}}}) {
 		return
 	}
 	began := time.Now()

@@ -1045,7 +1045,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 	}
 	c.liveMu.Unlock()
 	if _, err := c.room.Append(ctx, &pb.Event{ActorId: id, RunId: run, Body: &pb.Event_RunStarted{RunStarted: &pb.RunStarted{GoalId: goal,
-		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, ContextLimit: int64(compactAt(me))}}}); err != nil {
+		Kind: pb.RunKind_RUN_KIND_MODEL_CALL, MemberId: id, Provider: cfg.Provider, Model: cfg.Model, Effort: cfg.Effort, ContextLimit: int64(compactAt(me)), OnPlan: c.usesPlan(s, id, nil)}}}); err != nil {
 		return err
 	}
 	if err := c.setState(ctx, id, pb.MemberState_MEMBER_STATE_THINKING); err != nil {
@@ -1099,6 +1099,15 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 		}
 		took += time.Since(began)
 		fin.LatencyMs = took.Milliseconds() / int64(n)
+		var over *model.PlanOver
+		if errors.As(err, &over) { // it is taken up again once there is some
+			c.liveMu.Lock()
+			if l := c.live[run]; l != nil {
+				l.capped = over.Error()
+			}
+			c.liveMu.Unlock()
+			fin.Result = pb.RunResult_RUN_RESULT_BUDGET_EXCEEDED
+		}
 		if err != nil {
 			return err
 		}

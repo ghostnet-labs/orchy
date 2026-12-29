@@ -5754,6 +5754,7 @@ type RunStarted struct {
 	// older records, and when a run starts before there is a goal.
 	GoalId        string `protobuf:"bytes,8,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
 	ContextLimit  int64  `protobuf:"varint,9,opt,name=context_limit,json=contextLimit,proto3" json:"context_limit,omitempty"` // tokens its context may reach before it is summed up
+	OnPlan        bool   `protobuf:"varint,10,opt,name=on_plan,json=onPlan,proto3" json:"on_plan,omitempty"`                  // on the person's Claude plan, so its cost is 0
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5849,6 +5850,13 @@ func (x *RunStarted) GetContextLimit() int64 {
 		return x.ContextLimit
 	}
 	return 0
+}
+
+func (x *RunStarted) GetOnPlan() bool {
+	if x != nil {
+		return x.OnPlan
+	}
+	return false
 }
 
 type RunStep struct {
@@ -7317,7 +7325,7 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"\x06commit\x18\x03 \x01(\tR\x06commit\x12\x16\n" +
 	"\x06checks\x18\x04 \x03(\tR\x06checks\x12\x12\n" +
 	"\x04text\x18\x05 \x01(\tR\x04text\x12\x10\n" +
-	"\x03log\x18\x06 \x01(\tR\x03log\"\xca\x02\n" +
+	"\x03log\x18\x06 \x01(\tR\x03log\"\xe3\x02\n" +
 	"\n" +
 	"RunStarted\x12%\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x11.orchy.v1.RunKindR\x04kind\x12\x1b\n" +
@@ -7329,7 +7337,9 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"session_id\x18\x06 \x01(\tR\tsessionId\x12+\n" +
 	"\x12forked_from_run_id\x18\a \x01(\tR\x0fforkedFromRunId\x12\x17\n" +
 	"\agoal_id\x18\b \x01(\tR\x06goalId\x12#\n" +
-	"\rcontext_limit\x18\t \x01(\x03R\fcontextLimit\"\xe3\x01\n" +
+	"\rcontext_limit\x18\t \x01(\x03R\fcontextLimit\x12\x17\n" +
+	"\aon_plan\x18\n" +
+	" \x01(\bR\x06onPlan\"\xe3\x01\n" +
 	"\aRunStep\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
 	"\x04tool\x18\x02 \x01(\tR\x04tool\x12\x18\n" +

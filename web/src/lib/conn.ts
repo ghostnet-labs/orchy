@@ -231,6 +231,10 @@ export const context = (run: string): Promise<Part[]> => fetch(`/api/context?roo
 /** What every room together may spend in a day (0 for no cap), and has today. */
 export const cap = (): Promise<{ limit: number; today: number; spent: number; rooms: Record<string, number> }> => fetch("/api/cap").then((r) => r.json());
 
+/** The person's Claude plan: whether crews use it, what of it they may, and how much is gone. */
+export type Plan = { on: boolean; share: number; thenApi: boolean; problem: string; used: Record<string, { used: number; resets: string }> };
+export const plan = (): Promise<Plan> => fetch("/api/plan").then((r) => r.json());
+
 /** Whether orchy is in this Mac's menu bar. */
 export const menuBar = (): Promise<boolean> => fetch("/api/menubar").then((r) => r.json());
 
