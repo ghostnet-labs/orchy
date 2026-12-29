@@ -196,6 +196,12 @@ button.qtext { cursor: text; }
 .srow { position: relative; } .answer { position: absolute; top: 34px; left: 6px; display: inline-grid; place-items: center; width: 26px; height: 20px; padding: 0; background: none; border: 0; border-radius: 4px; color: var(--muted); cursor: pointer; opacity: 0; } .srow:hover .answer, .answer:focus-visible { opacity: 1; } .answer:hover { color: var(--fg); background: var(--chip); }
 .answers { display: block; margin-top: 5px; padding: 0; background: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--blue); cursor: pointer; } .answers:hover { text-decoration: underline; }
 .answering { margin: 0; cursor: default; color: var(--fg-3); } .answering > span:first-of-type { flex: none; } .answering button { margin-left: auto; flex: none; background: none; border: 0; font-size: 17px; line-height: 1; padding: 2px 8px; color: var(--fg-3); cursor: pointer; border-radius: 5px; } .answering button:hover { color: var(--fg); background: var(--chip); }
+.srow .x .pulls { display: block; margin-top: 3px; padding: 0; background: none; border: 0; font-size: 12px; color: var(--blue); cursor: pointer; text-align: left; } .srow .x .pulls:hover { text-decoration: underline; }
+.drawer .stands { margin-top: 9px; font-size: 14.5px; font-weight: 600; } .drawer footer a.chip { text-decoration: none; color: var(--fg-2); }
+.checkbar { display: flex; gap: 2px; height: 5px; border-radius: 3px; overflow: hidden; }
+.checks { list-style: none; margin: 8px 0 0; padding: 0; } .checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; }
+.checks .sign { width: 12px; flex: none; text-align: center; } .checks .what { flex: 1; min-width: 0; overflow-wrap: anywhere; } .checks .m { font-size: 12px; color: var(--fg-3); } .checks pre { flex-basis: 100%; margin: 4px 0; max-height: 320px; overflow: auto; } .checks a, .thread .by a { text-decoration: none; }
+.thread li.none { display: block; } .words { margin-top: 3px; white-space: pre-wrap; }
 .thread + .online { position: static; border: 0; padding: 0; background: none; font-size: 14px; }
 @media (hover: none) { .answer { position: relative; top: 0; left: 0; align-self: center; width: 22px; height: 18px; opacity: .75; } .answer::after { content: ""; position: absolute; inset: -13px -11px; } }
 .replies { margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 4px; }
@@ -240,7 +246,7 @@ button.qtext { cursor: text; }
 :is(.x, .said) .h { display: block; margin-top: 12px; font-weight: 600; color: var(--fg); }
 :is(.x, .said) .h.first { margin-top: 0; }
 .pr pre { margin: 0; padding: 9px 10px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--fg-2); }
-.prchip { font-size: 11.5px; white-space: nowrap; text-decoration: none; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; color: var(--blue); }
+.prchip { background: none; cursor: pointer; font-size: 11.5px; white-space: nowrap; text-decoration: none; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; color: var(--blue); }
 .prchip:hover { text-decoration: underline; }
 .prchip.merged { color: var(--violet); }
 .prchip.failing { color: var(--red); }

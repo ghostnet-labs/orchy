@@ -79,6 +79,7 @@ export function NeedsYou() {
         <div class="answers">
           <button class="approve" onClick={() => answer(ApprovalAnswer.APPROVE)}>{a()!.options[a()!.recommended] || "Approve"}<kbd>A</kbd></button>
           <Show when={a()!.id.startsWith("browser:") || a()!.gate === Gate.PURCHASE || a()!.gate === Gate.OUTWARD_FACING}><Show when={view() !== "web"}><OpenBrowser /></Show></Show>
+          <Show when={room.tasks[a()!.task]?.pr}><button class="chip" onClick={() => setOpen({ pull: a()!.task })}>Its checks</button></Show>
           <button class="chip" onClick={() => answer(ApprovalAnswer.HOLD)}>Hold<kbd>H</kbd></button>
           <button class="chip" onClick={() => answer(ApprovalAnswer.ASK_WHY)}>Why?<kbd>W</kbd></button>
         </div>

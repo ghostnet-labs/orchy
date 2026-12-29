@@ -101,7 +101,8 @@ export function Entry(p: { r: Row; alone?: boolean }) {
       <Show when={oneline()}><Reply /></Show>
       <Show when={p.r.files}><Sent of={p.r.files!} /></Show>
       <Show when={p.r.changed}><Files of={p.r.changed!} most={6} /></Show>
-      <Show when={p.r.link}><a class="m" href={p.r.link} target="_blank" rel="noreferrer">{p.r.link!.replace("https://", "")} ↗</a></Show>
+      <Show when={p.r.link}><Show when={room.tasks[p.r.task ?? ""]?.pr?.url === p.r.link} fallback={<a class="m" href={p.r.link} target="_blank" rel="noreferrer">{p.r.link!.replace("https://", "")} ↗</a>}>
+        <button class="m pulls" onClick={() => setOpen({ pull: p.r.task! })}>{p.r.link!.replace("https://github.com/", "").replace("/pull/", "#")}: checks and comments</button></Show></Show>
       <Show when={p.r.replies?.length}>
         <div class="replies"><For each={p.r.replies}>{(x) => <div><Who id={x.actor} /><div class="msg"><Said text={x.text} /></div></div>}</For></div>
       </Show>

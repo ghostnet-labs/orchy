@@ -28,7 +28,7 @@ export const shownTasks = createMemo(() => {
   const older = room.taskOrder.map((id) => room.tasks[id]).filter((t) => t && !now.includes(t) && (t.pr?.state === "open" || t.pr?.state === "failing"));
   return [...older, ...now];
 });
-export const PrChip = (p: { t: Task }) => <Show when={p.t.pr}>{(pr) => <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer" title={`Pull request ${pr().state}`}>#{pr().url.split("/").pop()} {pr().state}</a>}</Show>;
+export const PrChip = (p: { t: Task }) => <Show when={p.t.pr}>{(pr) => <button class={`m prchip ${pr().state}`} title="Its checks and comments" onClick={(e) => { e.stopPropagation(); setOpen({ pull: p.t.id }); }}>#{pr().url.split("/").pop()} {pr().state}</button>}</Show>;
 /** What the goal has cost, of what it may. */
 export const goalMoney = () => (room.goal ? `${goalClosed() ? "last goal · " : ""}${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal");
 

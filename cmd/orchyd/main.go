@@ -121,6 +121,8 @@ Options:
 			return map[string]model.Window{model.FiveHours: {Used: 0.12, Resets: time.Now().Add(3 * time.Hour)}, model.Week: {Used: 0.21, Resets: time.Now().Add(40 * time.Hour)}}
 		}
 		s.Diff = func(_ context.Context, _, task string) (string, error) { return demo.Diff(task), nil }
+		s.Pull = func(context.Context, string, string) (*hands.PullView, error) { return demo.Pull(), nil }
+		s.PullLog = func(context.Context, string, string, int64) (string, error) { return demo.PullLog, nil }
 		for _, sc := range demo.Scenarios {
 			r, err := s.CreateRoom(sc.ID)
 			if err != nil {
@@ -282,14 +284,34 @@ func startCrews(ctx context.Context, s *server.Server, dataDir, addr string) *sy
 			<-c.over
 		}
 	}
-	s.Diff = func(ctx context.Context, id, task string) (string, error) {
+	worked := func(id string) (*crew.Crew, error) {
 		mu.Lock()
-		c, ok := crews[id]
-		mu.Unlock()
-		if !ok {
-			return "", errors.New("the room isn't being worked")
+		defer mu.Unlock()
+		if c, ok := crews[id]; ok {
+			return c.crew, nil
 		}
-		return c.crew.Diff(ctx, task)
+		return nil, errors.New("the room isn't being worked")
+	}
+	s.Diff = func(ctx context.Context, id, task string) (string, error) {
+		c, err := worked(id)
+		if err != nil {
+			return "", err
+		}
+		return c.Diff(ctx, task)
+	}
+	s.Pull = func(ctx context.Context, id, task string) (*hands.PullView, error) {
+		c, err := worked(id)
+		if err != nil {
+			return nil, err
+		}
+		return c.Pull(ctx, task)
+	}
+	s.PullLog = func(ctx context.Context, id, task string, job int64) (string, error) {
+		c, err := worked(id)
+		if err != nil {
+			return "", err
+		}
+		return c.PullLog(ctx, task, job)
 	}
 	s.Browser = func(id string) (server.Browser, func() bool) {
 		mu.Lock()

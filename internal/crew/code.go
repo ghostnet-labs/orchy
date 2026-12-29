@@ -47,6 +47,7 @@ type Hands interface {
 	Open(ctx context.Context, pr *pb.PullRequest, merge bool) (link, note string, err error)
 	Merge(ctx context.Context, pr *pb.PullRequest) error
 	Follow(ctx context.Context, link string) (hands.Pull, error)
+	View(ctx context.Context, link string) (*hands.PullView, error)
 	Explain(ctx context.Context, link string, f *hands.Failure) error
 	Rerun(ctx context.Context, link string, run int64) error
 }
@@ -347,20 +348,52 @@ func assignment(s *state, me *member, t *task, why []string) string {
 
 // Diff is what a task has changed so far, as it was last collected.
 func (c *Crew) Diff(ctx context.Context, id string) (string, error) {
-	select {
-	case <-c.ready:
-	default:
-		return "", errors.New("the room is still starting")
-	}
-	s, err := c.state(ctx)
+	s, t, err := c.changed(ctx, id)
 	if err != nil {
 		return "", err
 	}
+	return c.hands.Diff(ctx, s.start(t), t.branch(), 200_000)
+}
+
+// Pull is a task's pull request as it stands on GitHub, for the person.
+func (c *Crew) Pull(ctx context.Context, id string) (*hands.PullView, error) {
+	_, t, err := c.changed(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if t.pr.Url == "" {
+		return nil, fmt.Errorf("%s has no pull request", id)
+	}
+	return c.hands.View(ctx, t.pr.Url)
+}
+
+// PullLog is why a check on it failed.
+func (c *Crew) PullLog(ctx context.Context, id string, job int64) (string, error) {
+	_, t, err := c.changed(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	f := hands.Failure{Run: job, Job: job} // it reads only the job
+	err = c.hands.Explain(ctx, t.pr.Url, &f)
+	return f.Log, err
+}
+
+// changed is a task with work to look at.
+func (c *Crew) changed(ctx context.Context, id string) (*state, *task, error) {
+	select {
+	case <-c.ready:
+	default:
+		return nil, nil, errors.New("the room is still starting")
+	}
+	s, err := c.state(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	t := s.task(id)
 	if t == nil || c.hands == nil {
-		return "", fmt.Errorf("there is no change for %s", id)
+		return nil, nil, fmt.Errorf("there is no change for %s", id)
 	}
-	return c.hands.Diff(ctx, s.start(t), t.branch(), 200_000)
+	return s, t, nil
 }
 
 // Registries are the package registries the room's VM may reach.

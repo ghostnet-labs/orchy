@@ -26,6 +26,16 @@ export type RoomSummary = { id: string; name: string; colour: string; needs: num
 /** What a task of the room on screen has changed, as a diff. */
 export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${encodeURIComponent(room.id)}&task=${encodeURIComponent(task)}`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
 
+/** A task's pull request as it stands on GitHub now. */
+export type Check = { name: string; workflow: string; state: "failed" | "stopped" | "running" | "queued" | "passed" | "skipped"; required: boolean; started: string | null; ended: string | null; url: string; job: number };
+export type PullSaid = { author: string; bot: boolean; verdict: string; text: string; path: string; line: number; resolved: boolean; at: string; url: string };
+export type Pull = { url: string; number: number; title: string; state: "OPEN" | "MERGED" | "CLOSED"; draft: boolean; author: string; head: string; base: string; commit: string; created: string; merged: string | null;
+  commits: number; files: number; added: number; removed: number; conflict: boolean; behind: boolean; blocked: boolean; auto: boolean; review: string; checks: Check[]; said: PullSaid[]; moreSaid: boolean; moreChecks: boolean };
+const pullAt = (task: string, more = "") => fetch(`/api/pull?room=${encodeURIComponent(room.id)}&task=${encodeURIComponent(task)}${more}`).then(async (r) => { if (!r.ok) throw new Error((await r.text()).trim()); return r; });
+export const pull = (task: string): Promise<Pull> => pullAt(task).then((r) => r.json());
+/** Why a check on it failed. */
+export const pullLog = (task: string, job: number) => pullAt(task, `&job=${job}`).then((r) => r.text());
+
 /** What a run printed, for one that ended before the page was open. */
 export const output = async (run: string): Promise<OutputChunk[]> => {
   const got: { seq: number; stream: number; data: string }[] = await fetch(`/api/output?room=${encodeURIComponent(room.id)}&run=${encodeURIComponent(run)}`).then((r) => (r.ok ? r.json() : [])).catch(() => []);

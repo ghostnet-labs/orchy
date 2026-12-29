@@ -27,6 +27,7 @@ import (
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
+	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/room"
@@ -64,6 +65,10 @@ type Server struct {
 	PlanUsed  func() map[string]model.Window
 	// Diff, if set, is what a room's task has changed.
 	Diff func(ctx context.Context, room, task string) (string, error)
+	// Pull, if set, is a task's pull request as it stands on GitHub, and PullLog
+	// why a check on it failed.
+	Pull    func(ctx context.Context, room, task string) (*hands.PullView, error)
+	PullLog func(ctx context.Context, room, task string, job int64) (string, error)
 	// Browser, if set, finds a room's browser, and whether the person has it.
 	Browser func(room string) (b Browser, held func() bool)
 
@@ -237,6 +242,30 @@ func (s *Server) Handler() http.Handler {
 		if out, err := s.Diff(r.Context(), r.URL.Query().Get("room"), r.URL.Query().Get("task")); err == nil {
 			io.WriteString(w, out)
 		}
+	})
+	mux.HandleFunc("GET /api/pull", func(w http.ResponseWriter, r *http.Request) {
+		if s.Pull == nil {
+			http.NotFound(w, r)
+			return
+		}
+		q := r.URL.Query()
+		if job, err := strconv.ParseInt(q.Get("job"), 10, 64); err == nil {
+			log, err := s.PullLog(r.Context(), q.Get("room"), q.Get("task"), job)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadGateway)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			io.WriteString(w, log)
+			return
+		}
+		p, err := s.Pull(r.Context(), q.Get("room"), q.Get("task"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		writeJSON(w, p)
 	})
 	mux.HandleFunc("GET /api/crew", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.crewFile(r.Context(), r.URL.Query().Get("room"))

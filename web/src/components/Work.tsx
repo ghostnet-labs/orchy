@@ -4,6 +4,7 @@ import { GoalState } from "../gen/orchy/v1/events_pb";
 import { hueOf, money } from "../lib/look";
 import { nameOf, room, type Goal, type Task } from "../lib/state";
 import { command } from "../lib/conn";
+import { PrChip } from "./Crew";
 import { setOpen } from "./Detail";
 import { small } from "../lib/view";
 
@@ -77,7 +78,7 @@ function Chain(p: { goal: string }) {
         <section class="pnl" style={{ "border-left-color": stateColour[t.state] }}>
           <button class="opens" onClick={() => setOpen({ task: t.id })}><span class="m">{t.id}</span> {t.title}</button>
           <span class="note"><span style={{ color: stateColour[t.state] === "var(--faint)" ? undefined : stateColour[t.state] }}>{word[t.state]}{t.behindMin > 0 ? `, ${t.behindMin} min behind` : ""}</span> · {nameOf(room, t.owner)} · {money(costOf(t.id))}
-            <Show when={t.pr}>{(pr) => <> · <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer">#{pr().url.split("/").pop()} {pr().state}</a></>}</Show></span>
+            <Show when={t.pr}> · <PrChip t={t} /></Show></span>
           <Show when={t.deps.length}><span class="note">Waits for {t.deps.join(", ")}</span></Show>
           <Show when={clash(t).length}><span class="note" style={{ color: "var(--amber)" }}>Changes the same files as {clash(t).map((o) => o.id).join(", ")}</span></Show>
           <Show when={t.files.length}><span class="m files">{t.files.join(", ")}</span></Show>
@@ -125,7 +126,7 @@ export default function Work() {
                 <td><button class="opens"><span class="m">{t.id}</span> {t.title}</button></td>
                 <td class="m" style={{ color: stateColour[t.state] }}>{word[t.state]}</td>
                 <td style={{ color: hueOf(room.members[t.owner]) }}>{nameOf(room, t.owner)}</td>
-                <td><Show when={t.pr} fallback={<span class="dim">none</span>}>{(pr) => <a class={`m prchip ${pr().state}`} href={pr().url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>#{pr().url.split("/").pop()} {pr().state}</a>}</Show></td>
+                <td><Show when={t.pr} fallback={<span class="dim">none</span>}><PrChip t={t} /></Show></td>
                 <td class="m files">{t.files.join(", ")}</td>
                 <td class="m r">{money(costOf(t.id))}</td>
               </tr>

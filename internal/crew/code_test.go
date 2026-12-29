@@ -52,6 +52,9 @@ func (b *bench) stands(p hands.Pull) {
 	defer b.mu.Unlock()
 	b.pull = p
 }
+func (b *bench) View(_ context.Context, link string) (*hands.PullView, error) {
+	return &hands.PullView{URL: link}, nil
+}
 func (b *bench) Follow(context.Context, string) (hands.Pull, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

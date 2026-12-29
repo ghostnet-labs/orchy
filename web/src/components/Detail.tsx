@@ -9,10 +9,11 @@ import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
 import { Files } from "./Changes";
 import { Diff } from "./Diff";
+import { PullDetail } from "./Pull";
 import { Entry, Said, focusComposer } from "./Stream";
 
-// What the side panel shows: what happened on a task, what one run did, or a thread of the room's talk.
-type Open = { task: string } | { run: string } | { thread: string } | null;
+// What the side panel shows: what happened on a task, what one run did, a thread of the room's talk, or a task's pull request.
+type Open = { task: string } | { run: string } | { thread: string } | { pull: string } | null;
 export const [open, setOpen] = createSignal<Open>(null);
 
 const stateWord: Record<number, string> = {
@@ -32,13 +33,15 @@ export function Detail() {
   const task = () => { const o = open(); return o && "task" in o ? room.tasks[o.task] : undefined; };
   const run = () => { const o = open(); return o && "run" in o ? room.runs[o.run] : undefined; };
   const thread = () => { const o = open(); return o && "thread" in o ? o.thread : ""; };
+  const pull = () => { const o = open(); return o && "pull" in o ? o.pull : ""; };
   return (
-    <Show when={task() || run() || thread()}>
+    <Show when={task() || run() || thread() || pull()}>
       <div class="scrim" onClick={() => setOpen(null)} />
-      <aside class="drawer" role="dialog" aria-modal="true" aria-label={task() ? `Task ${task()!.id}` : run() ? "Run" : "Thread"}>
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label={task() ? `Task ${task()!.id}` : run() ? "Run" : pull() ? "Pull request" : "Thread"}>
         <button class="close" aria-label="Close" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setOpen(null)}>×</button>
         <Show when={task()}><TaskThread /></Show>
         <Show when={run()}><RunDetail r={run()!} /></Show>
+        <Show when={pull()}><PullDetail task={pull()} /></Show>
         <Show when={thread()} keyed>{(id) => <Thread id={id} />}</Show>
       </aside>
     </Show>
@@ -58,7 +61,7 @@ export function Detail() {
           <span class="m id">{t().id}</span>
           <h2>{t().title}</h2>
           <p class="m facts">{stateWord[t().state]} · {nameOf(room, t().owner)} · {money(spent())}{t().estMin ? ` · ${t().estMin} min estimate` : ""}
-            <Show when={t().pr}>{(pr) => <> · <a href={pr().url} target="_blank" rel="noreferrer">#{pr().url.split("/").pop()} {pr().state} ↗</a></>}</Show></p>
+            <Show when={t().pr}>{(pr) => <> · <button class={`m prchip ${pr().state}`} onClick={() => setOpen({ pull: t().id })}>#{pr().url.split("/").pop()} {pr().state}</button></>}</Show></p>
         </header>
         <Show when={t().criteria.length}>
           <section><span class="lbl">Done when</span>
