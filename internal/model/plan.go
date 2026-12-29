@@ -90,7 +90,7 @@ func (p *Plan) Ready(ctx context.Context) error {
 // all, which Claude Code would use instead of the plan.
 func planEnv(more ...string) []string {
 	env := []string{"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-		"ENABLE_TOOL_SEARCH=false", "MCP_TOOL_TIMEOUT=86400000", "MAX_MCP_OUTPUT_TOKENS=1000000"}
+		"ENABLE_TOOL_SEARCH=false", "MCP_TOOL_TIMEOUT=86400000", "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT=86400000", "MAX_MCP_OUTPUT_TOKENS=1000000"}
 	for _, k := range []string{"HOME", "USER", "LOGNAME", "PATH", "TMPDIR"} {
 		if v := os.Getenv(k); v != "" {
 			env = append(env, k+"="+v)
