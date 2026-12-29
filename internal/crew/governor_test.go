@@ -147,12 +147,13 @@ func TestTheCardSaysWhatIsKeptForAnotherRoom(t *testing.T) {
 func TestCrewsLeaveThePersonsShareOfTheirPlan(t *testing.T) {
 	var mu sync.Mutex
 	used, api := 0.71, false
+	now := time.Now() // a limit resets at one moment, however often it is asked
 	g := NewGovernor(nil, func() int64 { return 0 })
 	g.Plan = func() (int64, bool) { mu.Lock(); defer mu.Unlock(); return 70, api }
 	g.PlanUsed = func() map[string]model.Window {
 		mu.Lock()
 		defer mu.Unlock()
-		return map[string]model.Window{model.FiveHours: {Used: 0.1, Resets: time.Now().Add(time.Hour)}, model.Week: {Used: used, Resets: time.Now().Add(50 * time.Hour)}}
+		return map[string]model.Window{model.FiveHours: {Used: 0.1, Resets: now.Add(time.Hour)}, model.Week: {Used: used, Resets: now.Add(50 * time.Hour)}}
 	}
 	s := play(t, 5, model.Says("here"), model.Step{Err: &model.PlanOver{Until: time.Now().Add(time.Hour)}}, model.Says("again"))
 	s.stop()
