@@ -42,7 +42,9 @@ export type Run = {
   most: number; // and how long that may take, in ms, or 0
 };
 export type Kind = "CHAT" | "ASK" | "QUEUE" | "STEER" | "DIGEST" | "STATUS" | "HEARTBEAT" | "EVENT" | "CONSULT" | "FIXED" | "BEHIND" | "NEEDS YOU" | "DECIDED";
-export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; thread?: string; replies?: Row[]; repeats?: number; since?: number; link?: string;
+export type Row = { seq: number; at: number; kind: Kind; actor: string; to?: string; text: string; id?: string; thread?: string; replies?: Row[];
+  re?: { actor: string; text: string }; answers?: number; // what it answers, and how many are in the thread it started
+  repeats?: number; since?: number; link?: string;
   lead?: string; about?: string; // "passed T-2", and its title
   task?: string; detail?: string; // the task it happened on, and the evidence behind it
   changed?: Changed[]; // the files of what was handed in
@@ -149,8 +151,12 @@ const kindName: Record<number, Kind> = {
 };
 
 function row(r: Room, ev: Event, kind: Kind, text: string, extra: Partial<Row> = {}) {
-  r.rows.push({ seq: num(ev.seq), at: ev.at ? timestampMs(ev.at) : Date.now(), kind, actor: ev.actorId, text, task: ev.taskId || undefined, ...extra });
+  r.rows.push({ seq: num(ev.seq), at: ev.at ? timestampMs(ev.at) : Date.now(), kind, actor: ev.actorId, text, id: ev.id || undefined, task: ev.taskId || undefined, ...extra });
 }
+
+/** The row a thread hangs from: what was answered first, or the question two agents went over. */
+export const rootOf = (rows: Row[], thread: string) => rows.find((x) => x.id === thread || (x.kind === "CONSULT" && x.thread === thread));
+const plain = (x: Row) => [x.lead, x.lead && x.about, x.text].filter(Boolean).join(" ").replace(/^#+ |[*`]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 160);
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -361,10 +367,13 @@ function fold(r: Room, ev: Event) {
         row(r, { ...ev, actorId: t?.owner ?? ev.actorId } as Event, "BEHIND", `${b.value.taskId} is ${over} min over its ${b.value.estimate?.minutes} min estimate.`);
         break;
       }
-      case "messagePosted":
+      case "messagePosted": {
         if (r.runs[ev.runId]) r.runs[ev.runId].writing = "";
-        row(r, ev, kindName[b.value.kind] ?? "CHAT", b.value.text, { thread: ev.threadId || undefined, files: b.value.attachments.length ? b.value.attachments.map((f) => ({ id: f.id, name: f.name, type: f.type, size: num(f.size) })) : undefined });
+        const to = b.value.replyTo ? r.rows.find((x) => x.id === b.value.replyTo) : undefined;
+        if (to) { const root = rootOf(r.rows, ev.threadId); if (root) root.answers = (root.answers ?? 0) + 1; }
+        row(r, ev, kindName[b.value.kind] ?? "CHAT", b.value.text, { re: to && { actor: to.actor, text: plain(to) }, thread: ev.threadId || undefined, files: b.value.attachments.length ? b.value.attachments.map((f) => ({ id: f.id, name: f.name, type: f.type, size: num(f.size) })) : undefined });
         break;
+      }
       case "statusPosted": {
         const s = b.value, eta = s.eta ? timestampMs(s.eta) : 0;
         r.status[ev.actorId] = { at, done: s.done, doing: s.doing, next: s.next, onTrack: s.onTrack, eta, why: s.behindWhy, task: ev.taskId };

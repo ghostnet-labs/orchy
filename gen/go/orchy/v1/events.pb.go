@@ -4104,7 +4104,8 @@ type MessagePosted struct {
 	Kind          MessageKind            `protobuf:"varint,2,opt,name=kind,proto3,enum=orchy.v1.MessageKind" json:"kind,omitempty"`
 	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
 	Mentions      []string               `protobuf:"bytes,4,rep,name=mentions,proto3" json:"mentions,omitempty"`
-	Attachments   []*Attachment          `protobuf:"bytes,5,rep,name=attachments,proto3" json:"attachments,omitempty"` // from the person
+	Attachments   []*Attachment          `protobuf:"bytes,5,rep,name=attachments,proto3" json:"attachments,omitempty"`        // from the person
+	ReplyTo       string                 `protobuf:"bytes,6,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"` // the id of the event it answers, in whose thread it is
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4172,6 +4173,13 @@ func (x *MessagePosted) GetAttachments() []*Attachment {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *MessagePosted) GetReplyTo() string {
+	if x != nil {
+		return x.ReplyTo
+	}
+	return ""
 }
 
 // A file the person sent with a message. The room keeps what is in it.
@@ -7187,14 +7195,15 @@ const file_orchy_v1_events_proto_rawDesc = "" +
 	"TaskBehind\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12.\n" +
 	"\bestimate\x18\x02 \x01(\v2\x12.orchy.v1.EstimateR\bestimate\x12*\n" +
-	"\x06actual\x18\x03 \x01(\v2\x12.orchy.v1.EstimateR\x06actual\"\xc1\x01\n" +
+	"\x06actual\x18\x03 \x01(\v2\x12.orchy.v1.EstimateR\x06actual\"\xdc\x01\n" +
 	"\rMessagePosted\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12)\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x15.orchy.v1.MessageKindR\x04kind\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1a\n" +
 	"\bmentions\x18\x04 \x03(\tR\bmentions\x126\n" +
-	"\vattachments\x18\x05 \x03(\v2\x14.orchy.v1.AttachmentR\vattachments\"X\n" +
+	"\vattachments\x18\x05 \x03(\v2\x14.orchy.v1.AttachmentR\vattachments\x12\x19\n" +
+	"\breply_to\x18\x06 \x01(\tR\areplyTo\"X\n" +
 	"\n" +
 	"Attachment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +

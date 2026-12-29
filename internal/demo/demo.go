@@ -170,6 +170,9 @@ func (p *player) answer(ctx context.Context, sub *room.Sub) {
 		switch b := ev.Body.(type) {
 		case *pb.Event_MessagePosted:
 			who := p.sc.Lead
+			if to, err := p.r.Event(ctx, b.MessagePosted.ReplyTo); err == nil && p.sc.Replies[to.ActorId] != "" {
+				who = to.ActorId
+			}
 			for _, m := range b.MessagePosted.Mentions {
 				if w, ok := alias[m]; ok && p.sc.Replies[w] != "" {
 					who = w
@@ -187,6 +190,10 @@ func (p *player) answer(ctx context.Context, sub *room.Sub) {
 				reply = append(reply, chat(morgan, "Steer noted; it's taken at the next safe point between steps."))
 			default:
 				reply = append(reply, chat(who, p.sc.Replies[who]))
+			}
+			if ev.ThreadId != "" {
+				last := reply[len(reply)-1]
+				last.ThreadId, last.GetMessagePosted().ReplyTo = ev.ThreadId, ev.Id
 			}
 		case *pb.Event_ApprovalAnswered:
 			id := b.ApprovalAnswered.ApprovalId

@@ -191,8 +191,17 @@ func (c *Crew) dispatchEngineer(ctx context.Context, m *member) error {
 		if run == "" {
 			continue
 		}
+		to := s.answering(why)
+		c.liveMu.Lock()
+		if l := c.live[run]; l != nil {
+			l.asked = ""
+			if to != nil {
+				l.asked = to.id
+			}
+		}
+		c.liveMu.Unlock()
 		sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err := c.coderAt(id).Steer(sctx, run, "While you work, this came in. Take it into account, and answer if it needs an answer:\n"+strings.Join(why, "\n"))
+		err := c.coderAt(id).Steer(sctx, run, "While you work, this came in. Take it into account, and if it needs an answer, give it with the answer tool:\n"+strings.Join(why, "\n"))
 		cancel()
 		if err == nil { // otherwise it hasn't started yet; the next event tries again
 			delete(c.pending, id)

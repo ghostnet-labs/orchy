@@ -168,6 +168,18 @@ test("the arrow keys put rooms in order", async () => {
   await p.close();
 });
 
+test("a reply to a message is answered in its thread", async () => {
+  const p = await open("?room=demo-inkwell", 1440, 900);
+  await until("the message", async () => (await p.text(".stream")).includes("Started. Expect"));
+  await p.run(() => [...document.querySelectorAll(".srow")].find((r) => r.innerText.includes("Started. Expect")).querySelector(".answer").click());
+  await until("whom it is to", async () => (await p.text(".answering")).includes("Replying to Morgan"));
+  await p.run(() => { const t = document.querySelector("#composer"); t.value = "in which folder?"; t.dispatchEvent(new InputEvent("input", { bubbles: true })); document.querySelector(".send").click(); });
+  await until("the count", () => p.run(() => !!document.querySelector(".answers button, button.answers")));
+  await p.run(() => document.querySelector("button.re").click());
+  await until("the thread", async () => { const t = await p.text(".drawer"); return t.includes("Started. Expect") && t.includes("in which folder?"); });
+  await p.close();
+});
+
 test("the chat draws its latest messages, and older ones as you scroll up", async () => {
   const ws = new WebSocket(`${site.replace("http", "ws")}ws?json=1`);
   await new Promise((r) => (ws.onopen = r));

@@ -140,6 +140,7 @@ type live struct {
 	onPlan    bool         // it codes on the person's Claude plan
 	change    hands.Change
 	check     string
+	asked     string // the message its next answer goes under, while it codes
 }
 
 // New makes a room's crew. providers returns the model provider for a member,
@@ -459,19 +460,25 @@ func (c *Crew) note(ev *pb.Event) {
 			return
 		}
 		text, woken := withFiles(b.MessagePosted), map[string]bool{}
-		for _, m := range mention.FindAllStringSubmatch(text, -1) {
-			if to := s.find(m[1]); to != nil && !woken[to.id] {
-				woken[to.id] = true
+		to, thread := s.line(b.MessagePosted.ReplyTo), s.inThread(ev)
+		for _, x := range mention.FindAllStringSubmatch(text, -1) {
+			if m := s.find(x[1]); m != nil && !woken[m.id] {
+				woken[m.id] = true
 				if fromPerson {
-					wake(to.id, "The person wrote to you%s: %s%s", sentAs(b.MessagePosted.Kind), text, s.sortIt(to, b.MessagePosted.Kind))
+					wake(m.id, "The person wrote to you%s: %s%s%s", sentAs(b.MessagePosted.Kind), text, s.sortIt(m, b.MessagePosted.Kind), thread)
 				} else {
 					c.hops[ev.ThreadId]++
-					wake(to.id, "%s mentioned you: %s", from, text)
+					wake(m.id, "%s mentioned you: %s%s", from, text, thread)
 				}
 			}
 		}
 		if fromPerson && len(woken) == 0 {
 			d := s.director()
+			if k := b.MessagePosted.Kind; to != nil && (k == pb.MessageKind_MESSAGE_KIND_CHAT || k == pb.MessageKind_MESSAGE_KIND_ASK) {
+				if m := s.answers(to); m != nil {
+					d = m // whoever said it
+				}
+			}
 			if b.MessagePosted.Kind == pb.MessageKind_MESSAGE_KIND_STEER && s.leadPlans() {
 				d = s.lead() // who decides what it has to deliver
 			}
@@ -479,7 +486,7 @@ func (c *Crew) note(ev *pb.Event) {
 				c.unanswered = true
 				return
 			}
-			wake(d.id, "The person wrote%s: %s%s", sentAs(b.MessagePosted.Kind), text, s.sortIt(d, b.MessagePosted.Kind))
+			wake(d.id, "The person wrote%s: %s%s%s", sentAs(b.MessagePosted.Kind), text, s.sortIt(d, b.MessagePosted.Kind), thread)
 		}
 	case *pb.Event_ApprovalRequested:
 		if strings.HasPrefix(b.ApprovalRequested.ApprovalId, capCard+everyRoom+":") {
@@ -770,7 +777,7 @@ func (c *Crew) dispatch(ctx context.Context) error {
 	}
 	if c.nothingNew {
 		c.nothingNew = false
-		if err := c.post(ctx, daemon, "", pb.MessageKind_MESSAGE_KIND_DIGEST, s.standing()); err != nil {
+		if err := c.post(ctx, daemon, "", pb.MessageKind_MESSAGE_KIND_DIGEST, s.standing(), nil); err != nil {
 			return err
 		}
 	}
@@ -944,12 +951,17 @@ func (c *Crew) Say(ctx context.Context, text string) {
 }
 
 func (c *Crew) say(ctx context.Context, who, run, text string) error {
-	return c.post(ctx, who, run, pb.MessageKind_MESSAGE_KIND_CHAT, text)
+	return c.post(ctx, who, run, pb.MessageKind_MESSAGE_KIND_CHAT, text, nil)
 }
 
-func (c *Crew) post(ctx context.Context, who, run string, kind pb.MessageKind, text string) error {
-	_, err := c.room.Append(ctx, &pb.Event{ActorId: who, RunId: run, Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
-		MessageId: ulid.Make().String(), Kind: kind, Text: text}}})
+// post puts a message in the room, in the thread of to if it answers something.
+func (c *Crew) post(ctx context.Context, who, run string, kind pb.MessageKind, text string, to *line) error {
+	m := &pb.MessagePosted{MessageId: ulid.Make().String(), Kind: kind, Text: text}
+	ev := &pb.Event{ActorId: who, RunId: run, Body: &pb.Event_MessagePosted{MessagePosted: m}}
+	if to != nil {
+		m.ReplyTo, ev.ThreadId = to.id, to.in
+	}
+	_, err := c.room.Append(ctx, ev)
 	return err
 }
 
@@ -1128,7 +1140,7 @@ func (c *Crew) turn(ctx context.Context, id, run string, why []string, fin *pb.R
 				if len(why) > 0 && (strings.HasPrefix(why[0], digestDue) || strings.HasPrefix(why[0], briefDue)) {
 					kind = pb.MessageKind_MESSAGE_KIND_DIGEST
 				}
-				return c.post(ctx, id, run, kind, text)
+				return c.post(ctx, id, run, kind, text, s.answering(why))
 			}
 			return nil
 		}

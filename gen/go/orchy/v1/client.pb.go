@@ -1416,7 +1416,8 @@ type SendMessage struct {
 	Kind          MessageKind            `protobuf:"varint,1,opt,name=kind,proto3,enum=orchy.v1.MessageKind" json:"kind,omitempty"`
 	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	ThreadId      string                 `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	Attachments   []string               `protobuf:"bytes,4,rep,name=attachments,proto3" json:"attachments,omitempty"` // ids from POST /api/files
+	Attachments   []string               `protobuf:"bytes,4,rep,name=attachments,proto3" json:"attachments,omitempty"`        // ids from POST /api/files
+	ReplyTo       string                 `protobuf:"bytes,5,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"` // the id of the event this answers; orchyd works out the thread
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1477,6 +1478,13 @@ func (x *SendMessage) GetAttachments() []string {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *SendMessage) GetReplyTo() string {
+	if x != nil {
+		return x.ReplyTo
+	}
+	return ""
 }
 
 type AnswerApproval struct {
@@ -3834,12 +3842,13 @@ const file_orchy_v1_client_proto_rawDesc = "" +
 	"\tmember_id\x18\x02 \x01(\tR\bmemberId\"A\n" +
 	"\fGiveTaskTime\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
-	"\aminutes\x18\x02 \x01(\x05R\aminutes\"\x8b\x01\n" +
+	"\aminutes\x18\x02 \x01(\x05R\aminutes\"\xa6\x01\n" +
 	"\vSendMessage\x12)\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x15.orchy.v1.MessageKindR\x04kind\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1b\n" +
 	"\tthread_id\x18\x03 \x01(\tR\bthreadId\x12 \n" +
-	"\vattachments\x18\x04 \x03(\tR\vattachments\"\x9c\x01\n" +
+	"\vattachments\x18\x04 \x03(\tR\vattachments\x12\x19\n" +
+	"\breply_to\x18\x05 \x01(\tR\areplyTo\"\x9c\x01\n" +
 	"\x0eAnswerApproval\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x120\n" +

@@ -1,8 +1,9 @@
-import { For, Show, createEffect, createResource, createSignal, onCleanup, onMount } from "solid-js";
-import { RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
+import { For, Show, createEffect, createResource, createSignal, on, onCleanup, onMount } from "solid-js";
+import { MessageKind, RunKind, RunResult, TaskState } from "../gen/orchy/v1/common_pb";
 import { command, context, diff, models, type Part } from "../lib/conn";
 import { setPicked } from "../lib/derive";
 import { clock, dur, effortName, hueOf, money, modelName, tokens, took } from "../lib/look";
+import { inThread, replies } from "../lib/reply";
 import { nameOf, room, type Run } from "../lib/state";
 import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
@@ -10,8 +11,8 @@ import { Files } from "./Changes";
 import { Diff } from "./Diff";
 import { Entry, Said, focusComposer } from "./Stream";
 
-// What the side panel shows: a task's own thread, or what one run did.
-type Open = { task: string } | { run: string } | null;
+// What the side panel shows: what happened on a task, what one run did, or a thread of the room's talk.
+type Open = { task: string } | { run: string } | { thread: string } | null;
 export const [open, setOpen] = createSignal<Open>(null);
 
 const stateWord: Record<number, string> = {
@@ -30,13 +31,15 @@ export function Detail() {
   panel("detail", open, setOpen, null);
   const task = () => { const o = open(); return o && "task" in o ? room.tasks[o.task] : undefined; };
   const run = () => { const o = open(); return o && "run" in o ? room.runs[o.run] : undefined; };
+  const thread = () => { const o = open(); return o && "thread" in o ? o.thread : ""; };
   return (
-    <Show when={task() || run()}>
+    <Show when={task() || run() || thread()}>
       <div class="scrim" onClick={() => setOpen(null)} />
-      <aside class="drawer" role="dialog" aria-modal="true" aria-label={task() ? `Task ${task()!.id}` : "Run"}>
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label={task() ? `Task ${task()!.id}` : run() ? "Run" : "Thread"}>
         <button class="close" aria-label="Close" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setOpen(null)}>×</button>
         <Show when={task()}><TaskThread /></Show>
         <Show when={run()}><RunDetail r={run()!} /></Show>
+        <Show when={thread()} keyed>{(id) => <Thread id={id} />}</Show>
       </aside>
     </Show>
   );
@@ -91,6 +94,35 @@ export function Detail() {
       </>
     );
   }
+}
+
+// A message and everything said in answer to it, with a place to say more.
+function Thread(p: { id: string }) {
+  const rows = () => inThread(p.id);
+  const last = () => rows().filter((r) => r.actor !== "you").at(-1) ?? rows()[0];
+  const [bad, setBad] = createSignal("");
+  let box!: HTMLTextAreaElement, end!: HTMLDivElement;
+  createEffect(on(() => rows().length, () => queueMicrotask(() => end.scrollIntoView({ block: "end" }))));
+  const send = async () => {
+    const text = box.value.trim();
+    if (!text || !last()) return;
+    const r = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text, replyTo: last().id } });
+    setBad(r.ok ? "" : r.message);
+    if (r.ok) box.value = "";
+  };
+  return (
+    <>
+      <header><h2>Thread</h2><p class="m facts">{replies(rows().length - 1)}</p></header>
+      <ol class="thread"><For each={rows()}>{(r) => <li><span class="m t">{clock(r.at)}</span><div><Entry r={r} alone /></div></li>}</For></ol>
+      <form class="online" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <textarea ref={box} rows="2" aria-label="Reply in the thread" placeholder={room.members[last()?.actor] ? `Reply to ${nameOf(room, last().actor)}` : "Reply"}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !small()) { e.preventDefault(); send(); } }} />
+        <button class="approve small">Send</button>
+        <Show when={bad()}><span class="fielderr" role="alert">{bad()}</span></Show>
+      </form>
+      <div ref={end} />
+    </>
+  );
 }
 
 const costOfRun = (r: Run) => (r.plan ? "on your plan" : money(r.cost));

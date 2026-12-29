@@ -756,9 +756,8 @@ impl App {
             return;
         }
         // A plain message has no kind: the Director sorts it.
-        let message = |kind: pb::MessageKind, text: &str| {
-            Action::SendMessage(pb::SendMessage { kind: kind as i32, text: text.into(), thread_id: String::new(), attachments: Vec::new() })
-        };
+        let message =
+            |kind: pb::MessageKind, text: &str| Action::SendMessage(pb::SendMessage { kind: kind as i32, text: text.into(), ..Default::default() });
         let action = match text.strip_prefix('/').map(|t| t.split_once(' ').unwrap_or((t, ""))) {
             None => message(pb::MessageKind::Chat, &text),
             Some(("pause", why)) => Action::PauseRoom(pb::PauseRoom { reason: why.trim().into() }),

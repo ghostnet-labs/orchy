@@ -181,6 +181,16 @@ const replay = () => {
 const visit = (id) => { conn.switchRoom(id); return replay(); };
 const texts = () => state.room.rows.map((r) => r.text).join();
 
+test("a message shows what it answers", () => {
+  add("h", said("Which one?"));
+  const to = record.h.at(-1).id;
+  add("h", ["messagePosted", { text: "The second", replyTo: to }]);
+  record.h.at(-1).threadId = to;
+  visit("h");
+  const [asked, reply] = state.room.rows;
+  assert.deepEqual([reply.re.text, asked.answers], ["Which one?", 1]);
+});
+
 test("going back to a room gets only what is new", async () => {
   conn.refreshRooms(); await list("a", "b", "c", "d", "e", "f", "g", "h");
   add("e", said("one"), said("two"), said("three"));

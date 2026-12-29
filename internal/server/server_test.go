@@ -114,6 +114,36 @@ func TestSubscribeReplaysThenStreamsCommands(t *testing.T) {
 	}
 }
 
+func TestAReplyGoesInTheThreadOfWhatItAnswers(t *testing.T) {
+	_, url := start(t)
+	c := dial(t, url)
+	c.send(&pb.ClientFrame{Frame: &pb.ClientFrame_Subscribe{Subscribe: &pb.Subscribe{RoomId: "demo"}}})
+	c.next() // that the past is over
+	post := func(text, to string) (ev *pb.Event, failed string) {
+		f := say(text)
+		f.GetCommand().GetSendMessage().ReplyTo = to
+		c.send(f)
+		for range 2 {
+			switch f := c.next(); {
+			case f.GetEvent() != nil:
+				ev = f.GetEvent()
+			case !f.GetResult().GetOk():
+				return nil, f.GetResult().GetMessage()
+			}
+		}
+		return ev, ""
+	}
+	first, _ := post("first", "")
+	second, _ := post("second", first.Id)
+	third, _ := post("third", second.Id)
+	if first.ThreadId != "" || second.ThreadId != first.Id || third.ThreadId != first.Id || third.GetMessagePosted().ReplyTo != second.Id {
+		t.Errorf("threads %q, %q and %q under %q", first.ThreadId, second.ThreadId, third.ThreadId, first.Id)
+	}
+	if _, failed := post("lost", "nothing"); failed == "" {
+		t.Error("answered a message that isn't there")
+	}
+}
+
 // A page that comes back to a room, or reconnects, asks only for what is new.
 func TestARunStartedBeforeWhatIsAskedForSendsItsOutput(t *testing.T) {
 	s, url := start(t)

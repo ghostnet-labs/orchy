@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -155,8 +156,15 @@ func (s *Server) command(ctx context.Context, cmd *pb.Command) *pb.CommandResult
 			mentions = append(mentions, strings.ToLower(m[1]))
 		}
 		ev.ThreadId = a.SendMessage.ThreadId
+		if id := a.SendMessage.ReplyTo; id != "" {
+			to, err := r.Event(ctx, id)
+			if err != nil {
+				return &pb.CommandResult{Message: "the message you answer isn't in this room"}
+			}
+			ev.ThreadId = cmp.Or(to.ThreadId, to.Id)
+		}
 		ev.Body = &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{
-			MessageId: ulid.Make().String(), Kind: kind, Text: text, Mentions: mentions, Attachments: files}}
+			MessageId: ulid.Make().String(), Kind: kind, Text: text, Mentions: mentions, Attachments: files, ReplyTo: a.SendMessage.ReplyTo}}
 	case *pb.Command_AnswerApproval:
 		x := a.AnswerApproval
 		ev.Body = &pb.Event_ApprovalAnswered{ApprovalAnswered: &pb.ApprovalAnswered{

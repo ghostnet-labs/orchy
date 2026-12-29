@@ -264,6 +264,9 @@ type line struct {
 	who  string
 	text string
 	said bool // a message, rather than something that happened
+	id   string
+	in   string // its thread: the id of what started it, its own if nothing answers yet
+	re   string // the part of text that says what it answers
 }
 
 type spent struct {
@@ -470,7 +473,7 @@ func (s *state) apply(ev *pb.Event) {
 	s.seq = max(s.seq, ev.Seq) // the loop applies some before they come back
 	at := ev.At.AsTime().Local()
 	say := func(said bool, format string, args ...any) {
-		s.talk = append(s.talk, line{ev.Seq, at, ev.ActorId, s.nameOf(ev.ActorId) + fmt.Sprintf(named(format), args...), said})
+		s.talk = append(s.talk, line{ev.Seq, at, ev.ActorId, s.nameOf(ev.ActorId) + fmt.Sprintf(named(format), args...), said, ev.Id, cmp.Or(ev.ThreadId, ev.Id), ""})
 	}
 	s.applyRepeat(ev)
 	switch b := ev.Body.(type) {
@@ -638,7 +641,12 @@ func (s *state) apply(ev *pb.Event) {
 		if k := b.MessagePosted.Kind; ev.ActorId == person && k != pb.MessageKind_MESSAGE_KIND_CHAT {
 			kind = " (" + short(k.String()) + ")"
 		}
-		say(true, "%s: %s", kind, withFiles(b.MessagePosted))
+		re := ""
+		if to := s.line(b.MessagePosted.ReplyTo); to != nil {
+			re = fmt.Sprintf(" (answering “%s”)", clip(to.words(), 100))
+		}
+		say(true, "%s%s: %s", kind, re, withFiles(b.MessagePosted))
+		s.talk[len(s.talk)-1].re = re
 		for _, f := range b.MessagePosted.Attachments {
 			s.files = append(s.files, sent{f, ev.Seq, b.MessagePosted.Text})
 		}

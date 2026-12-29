@@ -132,6 +132,7 @@ message SendMessage {
   string text = 2;
   string thread_id = 3;
   repeated string attachments = 4; // ids from POST /api/files
+  string reply_to = 5; // the id of the event this answers; orchyd works out the thread
 }
 
 message AnswerApproval {

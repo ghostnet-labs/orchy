@@ -5,6 +5,7 @@ import { pinBottom } from "../lib/pin";
 import { agents, runOf } from "../lib/derive";
 import { attach, clear, coming, waiting } from "../lib/attach";
 import { hold } from "../lib/fresh";
+import { replies, replying, replyTo, threadOf } from "../lib/reply";
 import { Coming, Sent } from "./Attached";
 import { missed, openBrief } from "./Brief";
 import { Files } from "./Changes";
@@ -70,10 +71,15 @@ const talk: Kind[] = ["CHAT", "ASK", "QUEUE", "STEER", "DIGEST", "CONSULT"];
 
 // One row of the room, all of it in view. The evidence behind a task's move is
 // the crew's: it stays in the record, and anyone can be asked for it.
-export function Entry(p: { r: Row }) {
+export function Entry(p: { r: Row; alone?: boolean }) {
   const said = () => talk.includes(p.r.kind);
+  const oneline = () => !said() && !p.r.lead && !p.r.status;
+  const Reply = () => <Show when={!p.alone && p.r.id && p.r.kind !== "HEARTBEAT"}><button class="answer" aria-label={`Reply to ${nameOf(room, p.r.actor)}`} title="Reply" onClick={() => { replyTo(p.r); focusComposer(); }}><Arrow /></button></Show>;
   return (
-    <div class="x" classList={{ saying: said(), oneline: !said() && !p.r.lead && !p.r.status }}>
+    <div class="x" classList={{ saying: said(), oneline: oneline() }}>
+      <Show when={!p.alone && p.r.re}>{(re) => (
+        <button class="re" title="Open the thread" onClick={() => setOpen({ thread: threadOf(p.r) })}><Arrow /><Who id={re().actor} /><span>{re().text}</span></button>
+      )}</Show>
       <div class="by">
         <Who id={p.r.actor} />
         <Show when={p.r.to}><span class="dim">→</span><Who id={p.r.to!} /></Show>
@@ -83,6 +89,7 @@ export function Entry(p: { r: Row }) {
           <Show when={s().eta}><span class="m dim">ready about {clock(s().eta)}</span></Show>
         </>}</Show>
         <Show when={p.r.repeats}><span class="m dim">×{p.r.repeats} since {clock(p.r.since!)}</span></Show>
+        <Show when={!oneline()}><Reply /></Show>
       </div>
       <Show when={p.r.status} fallback={<Show when={p.r.text}><div class="msg"><Said text={p.r.lead ? opening(p.r.text) : p.r.text} /></div></Show>}>{(s) => (
         <dl class="status">
@@ -91,17 +98,21 @@ export function Entry(p: { r: Row }) {
           )}</For>
         </dl>
       )}</Show>
+      <Show when={oneline()}><Reply /></Show>
       <Show when={p.r.files}><Sent of={p.r.files!} /></Show>
       <Show when={p.r.changed}><Files of={p.r.changed!} most={6} /></Show>
       <Show when={p.r.link}><a class="m" href={p.r.link} target="_blank" rel="noreferrer">{p.r.link!.replace("https://", "")} ↗</a></Show>
       <Show when={p.r.replies?.length}>
         <div class="replies"><For each={p.r.replies}>{(x) => <div><Who id={x.actor} /><div class="msg"><Said text={x.text} /></div></div>}</For></div>
       </Show>
+      <Show when={!p.alone && p.r.answers}><button class="answers" onClick={() => setOpen({ thread: threadOf(p.r) })}>{replies(p.r.answers!)}</button></Show>
     </div>
   );
 }
 
-function Who(p: { id: string }) {
+const Arrow = () => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 6 6v1" /></svg>;
+
+export function Who(p: { id: string }) {
   return <b style={{ color: p.id === "you" ? "var(--fg)" : hueOf(room.members[p.id]) }}>{nameOf(room, p.id)}</b>;
 }
 
@@ -189,6 +200,8 @@ const sent = () => [...new Set(room.rows.filter((r) => r.actor === "you" && ["CH
 export function Composer() {
   const [error, setError] = createSignal("");
   const [draft, setDraft] = createSignal("");
+  const director = () => agents().find((m) => m.role === Role.DIRECTOR)?.name ?? "The Director";
+  const to = () => agents().find((m) => m.id === replying()?.actor);
   const partial = () => /(?:^|\s)@(\w*)$/.exec(draft())?.[1];
   const suggestions = () => {
     const p = partial();
@@ -234,16 +247,17 @@ export function Composer() {
     const attachments = files.filter((f) => f.id).map((f) => f.id);
     if (!text && !attachments.length) return;
     setError("");
+    const answers = replying(), re = answers?.id ?? "";
     const [, slash, rest] = /^\/(\w+)\s*([^]*)$/.exec(text) ?? [];
     let res;
     if (slash === "pause") res = await command({ case: "pauseRoom", value: { reason: rest } });
     else if (slash === "resume") res = await command({ case: "resumeRoom", value: {} });
-    else if (slash === "queue") res = await command({ case: "sendMessage", value: { kind: MessageKind.QUEUE, text: rest, attachments } });
-    else if (slash === "steer") res = await command({ case: "sendMessage", value: { kind: MessageKind.STEER, text: rest, attachments } });
+    else if (slash === "queue") res = await command({ case: "sendMessage", value: { kind: MessageKind.QUEUE, text: rest, attachments, replyTo: re } });
+    else if (slash === "steer") res = await command({ case: "sendMessage", value: { kind: MessageKind.STEER, text: rest, attachments, replyTo: re } });
     else if (slash) { setError(`/${slash} isn't a command: try /pause, /resume, /queue or /steer`); return; }
-    else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text, attachments } });
+    else res = await command({ case: "sendMessage", value: { kind: MessageKind.CHAT, text, attachments, replyTo: re } });
     if (!res.ok) { setError(res.message); return; }
-    if (slash !== "pause" && slash !== "resume") clear();
+    if (slash !== "pause" && slash !== "resume") { clear(); if (replying() === answers) replyTo(); }
     if (!back) drafts[room.id] = ""; // one sent again leaves what was half written
     back = 0; input.value = drafts[room.id] ?? ""; setDraft(input.value); fit();
   }
@@ -265,6 +279,9 @@ export function Composer() {
 
   return (
     <form class="composer" ref={form} classList={{ over: over() }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <Show when={replying()}>{(r) => (
+        <div class="re answering"><Arrow /><span>Replying to <Who id={r().actor} /></span><span class="dim">{r().text || r().lead}</span><button type="button" aria-label="Don't reply to it" onClick={() => { replyTo(); input.focus(); }}>×</button></div>
+      )}</Show>
       <Coming />
       <div class="composer-row">
         <button type="button" class="chip clip" aria-label="Attach files" title="Attach pictures or files. You can paste or drop them here too." onClick={() => picker.click()}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" /></svg></button>
@@ -274,6 +291,7 @@ export function Composer() {
           onInput={(e) => { back = 0; setDraft(drafts[room.id] = e.currentTarget.value); setError(""); fit(); }}
           onPaste={(e) => { const files = [...e.clipboardData?.files ?? []]; if (files.length) { e.preventDefault(); attach(files); } }}
           onKeyDown={(e) => {
+            if (e.key === "Escape" && replying()) { e.stopPropagation(); replyTo(); }
             // On a phone Return starts a line, as in its own messages; the button sends.
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !small()) { e.preventDefault(); submit(); }
             if (e.key === "ArrowUp" || e.key === "ArrowDown") recall(e);
@@ -283,7 +301,7 @@ export function Composer() {
       </div>
       <div class="hint">
         <Show when={error()} fallback={
-          <Show when={suggestions().length} fallback={<span class="roomy">{agents().find((m) => m.role === Role.DIRECTOR)?.name ?? "The Director"} works out if it's a question, new work or a change. @mention someone else to write to them.</span>}>
+          <Show when={suggestions().length} fallback={<span class="roomy">{to() ? `${to()!.name} answers in the thread.` : `${director()} works out if it's a question, new work or a change.`} @mention someone else to write to them.</span>}>
             <span class="mentions">
               <For each={suggestions()}>{(m) => <button type="button" onClick={() => complete(m.name)} style={{ color: hueOf(m) }}>@{m.name.toLowerCase()}</button>}</For>
             </span>

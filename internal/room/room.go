@@ -185,6 +185,16 @@ func (r *Room) Since(ctx context.Context, seq int64, limit int) ([]*pb.Event, er
 	return out, rows.Err()
 }
 
+// Event returns one event by its id.
+func (r *Room) Event(ctx context.Context, id string) (*pb.Event, error) {
+	var body []byte
+	if err := r.db.QueryRowContext(ctx, `SELECT body FROM events WHERE id = ?`, id).Scan(&body); err != nil {
+		return nil, err
+	}
+	ev := &pb.Event{}
+	return ev, proto.Unmarshal(body, ev)
+}
+
 // RebuildViews drops every view and rebuilds it by replaying the whole log.
 func (r *Room) RebuildViews(ctx context.Context) error {
 	r.mu.Lock()

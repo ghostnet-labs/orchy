@@ -80,6 +80,8 @@ pub struct Row {
     pub actor: String,
     pub to: String,
     pub text: String,
+    id: String,                            // of the event it came from
+    pub answers: Option<(String, String)>, // who said what it answers, and that
     thread: String,
     pub replies: Vec<(String, String)>, // who, what
     pub repeats: usize,
@@ -152,6 +154,7 @@ pub struct Room {
     pub queue: Vec<Queued>,
     goals: HashMap<String, Goal>, // every one, so that one set aside can come back
     pub last_seq: i64,
+    event: String,      // the one being taken in
     pub seen: i64,      // the newest event when the person last left the room
     pub loaded: bool,   // the replay is over; later events are news
     pub picked: String, // the run picked to follow, if any
@@ -218,6 +221,7 @@ impl Room {
             return; // replays after a reconnect may overlap
         }
         self.last_seq = ev.seq;
+        self.event = ev.id.clone();
         let at = ev.at.as_ref().map_or_else(|| Local::now().timestamp_millis(), millis);
         let actor = ev.actor_id.clone();
         let Some(body) = ev.body else { return };
@@ -449,7 +453,9 @@ impl Room {
                     let names: Vec<_> = b.attachments.iter().map(|f| f.name.as_str()).collect();
                     text = format!("{text} [attached: {}]", names.join(", ")).trim_start().to_string();
                 }
+                let to = self.rows.iter().rfind(|r| !b.reply_to.is_empty() && r.id == b.reply_to).map(|r| (r.actor.clone(), r.text.clone()));
                 self.row(at, kind, actor, text);
+                self.rows.last_mut().unwrap().answers = to;
             }
             Body::StatusPosted(s) => {
                 let eta = s.eta.as_ref().map_or(0, millis);
@@ -651,7 +657,20 @@ impl Room {
     }
 
     fn row(&mut self, at: i64, kind: Kind, actor: String, text: String) {
-        self.rows.push(Row { at, kind, actor, text, to: String::new(), thread: String::new(), replies: vec![], repeats: 1, since: 0, files: vec![] });
+        self.rows.push(Row {
+            at,
+            kind,
+            actor,
+            text,
+            id: self.event.clone(),
+            answers: None,
+            to: String::new(),
+            thread: String::new(),
+            replies: vec![],
+            repeats: 1,
+            since: 0,
+            files: vec![],
+        });
     }
 
     /// What the person has sent here, the newest first and each once, as they

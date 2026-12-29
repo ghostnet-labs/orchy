@@ -499,6 +499,15 @@ var tools = []tool{
 			return "Asked " + to.cfg.Name + ".", c.add(&pb.Event{TaskId: l.task, Body: &pb.Event_MessagePosted{MessagePosted: &pb.MessagePosted{MessageId: ulid.Make().String(), Kind: pb.MessageKind_MESSAGE_KIND_CHAT,
 				Text: fmt.Sprintf("@%s may I also change `%s` for %s? %s", to.id, c.in.Path, l.task, c.in.Why)}}})
 		}},
+	{name: "answer", role: pb.Role_ROLE_ENGINEER, coding: true, desc: "Answer something said to you while you work, then carry on. What you write outside of this stays in your own output, where they don't see it.",
+		props: p("text", "The answer. "+forPerson), required: []string{"text"},
+		do: func(c *call) (string, error) {
+			if strings.TrimSpace(c.in.Text) == "" {
+				return "", errors.New("the answer is empty")
+			}
+			l, _ := c.c.liveRun(c.run)
+			return "Posted.", c.c.post(c.ctx, c.me.id, c.run, pb.MessageKind_MESSAGE_KIND_CHAT, c.in.Text, c.s.line(l.asked))
+		}},
 	{name: "escalate", desc: "Pass a problem you couldn't solve one step up, as a brief they can act on: from an Engineer or Reviewer to the Tech Lead, and from the Tech Lead to the Director. Only after diagnosing it, trying a fix and asking a peer.",
 		props: p("failed", "What failed") + "," + p("cause", "The root cause, as far as you found it") + "," + list("tried", "What you tried, and why each didn't work") + "," + list("options", "What could be done now") + "," +
 			p("recommendation", "Which of them you would do, and why"), required: []string{"failed", "cause", "tried", "options", "recommendation"},

@@ -407,6 +407,7 @@ message MessagePosted {
   string text = 3;
   repeated string mentions = 4;
   repeated Attachment attachments = 5; // from the person
+  string reply_to = 6; // the id of the event it answers, in whose thread it is
 }
 
 // A file the person sent with a message. The room keeps what is in it.

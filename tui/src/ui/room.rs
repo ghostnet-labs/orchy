@@ -465,6 +465,10 @@ fn room_pane(f: &mut Frame, app: &mut App, area: Rect) {
         if !row.to.is_empty() {
             who.extend([s("→", DIM), name(&row.to)]);
         }
+        if let Some((to, what)) = &row.answers {
+            let what = what.split_whitespace().collect::<Vec<_>>().join(" ");
+            who.extend([s(" answers ", DIM), name(to), s(format!(" “{}”", fit(&what, 40).trim_end()), FAINT)]);
+        }
         if row.repeats > 1 {
             who.push(s(format!(" ×{} since {}", row.repeats, hhmm(row.since)), FAINT));
         }
