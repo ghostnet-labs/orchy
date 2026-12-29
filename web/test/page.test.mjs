@@ -171,10 +171,15 @@ test("the arrow keys put rooms in order", async () => {
 test("the chat draws its latest messages, and older ones as you scroll up", async () => {
   const ws = new WebSocket(`${site.replace("http", "ws")}ws?json=1`);
   await new Promise((r) => (ws.onopen = r));
-  let answered = 0;
-  ws.onmessage = () => answered++;
-  for (let i = 1; i <= 150; i++) ws.send(JSON.stringify({ requestId: String(i), command: { roomId: "demo-inkwell", sendMessage: { kind: "MESSAGE_KIND_CHAT", text: `line ${i}` } } }));
-  await until("all of them sent", () => answered >= 150);
+  let sent = 0, answers = 0;
+  ws.onmessage = ({ data }) => { const f = JSON.parse(data); if (f.result) sent++; else if (f.event?.messagePosted?.text.startsWith("The install part is done")) answers++; };
+  const say = (i) => ws.send(JSON.stringify({ requestId: String(i), command: { roomId: "demo-inkwell", sendMessage: { kind: "MESSAGE_KIND_CHAT", text: `line ${i}` } } }));
+  ws.send(JSON.stringify({ subscribe: { roomId: "demo-inkwell" } }));
+  for (let i = 1; i < 150; i++) say(i);
+  // The demo answers each a moment later. The last is sent after those answers, or they would push it out of what is drawn.
+  await until("all of them sent and answered", () => sent >= 149 && answers >= 149);
+  say(150);
+  await until("the last one sent", () => sent >= 150);
   ws.close();
   const p = await open("?room=demo-inkwell", 1440, 900);
   const rows = () => p.run(() => document.querySelectorAll(".stream .srow").length);
