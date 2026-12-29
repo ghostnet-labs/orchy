@@ -12,8 +12,8 @@ func TestThePersonSeesTheWholePullRequest(t *testing.T) {
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	reply := filepath.Join(bin, "pr")
 	os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/bash\ncat "+reply+"\n"), 0o700)
-	os.WriteFile(reply, []byte(`{"data":{"repository":{"pullRequest":{"number":7,"title":"T","state":"OPEN","mergeStateStatus":"BLOCKED","additions":5,"deletions":2,"changedFiles":2,"author":{"login":"pat"},
-		"comments":{"totalCount":60,"nodes":[{"bodyText":"<b>hi</b>","createdAt":"2026-12-29T10:00:00Z","url":"javascript:alert(1)","author":{"login":"stranger","__typename":"User"}},{"bodyText":"gone","createdAt":"2026-12-29T12:00:00Z","author":null}]},
+	os.WriteFile(reply, []byte(`{"data":{"repository":{"pullRequest":{"number":7,"title":"T","state":"OPEN","mergeStateStatus":"BLOCKED","additions":5,"deletions":2,"changedFiles":2,"bodyText":"why","author":{"login":"pat","avatarUrl":"https://avatars.githubusercontent.com/u/1"},
+		"comments":{"totalCount":60,"nodes":[{"bodyText":"<b>hi</b>","createdAt":"2026-12-29T10:00:00Z","url":"javascript:alert(1)","author":{"login":"stranger","avatarUrl":"https://elsewhere.example/x.png","__typename":"User"}},{"bodyText":"gone","createdAt":"2026-12-29T12:00:00Z","author":null}]},
 		"reviews":{"totalCount":2,"nodes":[{"bodyText":"","state":"COMMENTED","submittedAt":"2026-12-29T11:00:00Z","author":{"login":"pat","__typename":"User"}},{"bodyText":"","state":"APPROVED","submittedAt":"2026-12-29T11:30:00Z","author":{"login":"pat","__typename":"User"}}]},
 		"reviewThreads":{"totalCount":1,"nodes":[{"isResolved":true,"path":"a.go","line":3,"comments":{"totalCount":1,"nodes":[{"bodyText":"rename","createdAt":"2026-12-29T11:00:00Z","author":{"login":"bot","__typename":"Bot"}}]}}]},
 		"commits":{"totalCount":3,"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"totalCount":7,"nodes":[
@@ -25,7 +25,7 @@ func TestThePersonSeesTheWholePullRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Commits != 3 || !v.Blocked || !v.MoreSaid || v.MoreCheck || v.Added != 5 || v.Author != "pat" {
+	if v.Commits != 3 || !v.Blocked || !v.MoreSaid || v.MoreCheck || v.Added != 5 || v.Author != "pat" || v.Avatar == "" || v.Body != "why" {
 		t.Errorf("%+v", v)
 	}
 	var checks, said string
@@ -44,7 +44,7 @@ func TestThePersonSeesTheWholePullRequest(t *testing.T) {
 	if want := "stranger:<b>hi</b> bot:rename pat:approved someone who left GitHub:gone "; said != want {
 		t.Errorf("said %q, not %q", said, want)
 	}
-	if v.Said[0].URL != "" || !v.Said[1].Bot || !v.Said[1].Resolved || v.Said[1].Line != 3 {
+	if v.Said[0].URL != "" || v.Said[0].Avatar != "" || !v.Said[1].Bot || !v.Said[1].Resolved || v.Said[1].Line != 3 {
 		t.Errorf("%+v", v.Said)
 	}
 }

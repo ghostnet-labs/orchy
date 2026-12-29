@@ -19,5 +19,6 @@ export default defineConfig({
       "/api": `http://${orchyd}`,
     },
   },
-  build: { target: "es2022", emptyOutDir: true },
+  // Browsers that know light-dark(): written out for older ones, it no longer follows the theme.
+  build: { target: "es2022", cssTarget: ["safari17.5", "chrome123", "firefox120"], emptyOutDir: true },
 });

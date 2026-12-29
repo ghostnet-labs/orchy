@@ -197,11 +197,6 @@ button.qtext { cursor: text; }
 .answers { display: block; margin-top: 5px; padding: 0; background: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--blue); cursor: pointer; } .answers:hover { text-decoration: underline; }
 .answering { margin: 0; cursor: default; color: var(--fg-3); } .answering > span:first-of-type { flex: none; } .answering button { margin-left: auto; flex: none; background: none; border: 0; font-size: 17px; line-height: 1; padding: 2px 8px; color: var(--fg-3); cursor: pointer; border-radius: 5px; } .answering button:hover { color: var(--fg); background: var(--chip); }
 .srow .x .pulls { display: block; margin-top: 3px; padding: 0; background: none; border: 0; font-size: 12px; color: var(--blue); cursor: pointer; text-align: left; } .srow .x .pulls:hover { text-decoration: underline; }
-.drawer .stands { margin-top: 9px; font-size: 14.5px; font-weight: 600; } .drawer footer a.chip { text-decoration: none; color: var(--fg-2); }
-.checkbar { display: flex; gap: 2px; height: 5px; border-radius: 3px; overflow: hidden; }
-.checks { list-style: none; margin: 8px 0 0; padding: 0; } .checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; }
-.checks .sign { width: 12px; flex: none; text-align: center; } .checks .what { flex: 1; min-width: 0; overflow-wrap: anywhere; } .checks .m { font-size: 12px; color: var(--fg-3); } .checks pre { flex-basis: 100%; margin: 4px 0; max-height: 320px; overflow: auto; } .checks a, .thread .by a { text-decoration: none; }
-.thread li.none { display: block; } .words { margin-top: 3px; white-space: pre-wrap; }
 .thread + .online { position: static; border: 0; padding: 0; background: none; font-size: 14px; }
 @media (hover: none) { .answer { position: relative; top: 0; left: 0; align-self: center; width: 22px; height: 18px; opacity: .75; } .answer::after { content: ""; position: absolute; inset: -13px -11px; } }
 .replies { margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 4px; }
@@ -246,11 +241,9 @@ button.qtext { cursor: text; }
 :is(.x, .said) .h { display: block; margin-top: 12px; font-weight: 600; color: var(--fg); }
 :is(.x, .said) .h.first { margin-top: 0; }
 .pr pre { margin: 0; padding: 9px 10px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--fg-2); }
-.prchip { background: none; cursor: pointer; font-size: 11.5px; white-space: nowrap; text-decoration: none; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; color: var(--blue); }
-.prchip:hover { text-decoration: underline; }
-.prchip.merged { color: var(--violet); }
-.prchip.failing { color: var(--red); }
-.prchip.closed { color: var(--muted); }
+.prchip { display: inline-flex; align-items: center; gap: 4px; background: none; cursor: pointer; font-size: 11.5px; line-height: 1.6; white-space: nowrap; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 2em; padding: 0 8px 0 6px; color: light-dark(#1a7f37, #3fb950); }
+.prchip:hover { background: color-mix(in srgb, currentColor 12%, transparent); } .oct { width: 1.1em; height: 1.1em; flex: none; fill: currentColor; vertical-align: text-bottom; }
+.prchip.merged { color: light-dark(#8250df, #ab7df8); } .prchip.failing, .prchip.closed { color: light-dark(#d1242f, #f85149); }
 .srow .x a { color: var(--blue); font-size: 12px; text-underline-offset: 2px; }
 .answers { display: flex; gap: 6px; }
 .others { display: grid; gap: 6px; margin-bottom: 6px; }
@@ -694,3 +687,32 @@ kbd { font-family: var(--mono); font-size: 11.5px; opacity: .65; margin-left: 4p
 .lock .approve { flex: none; width: min(320px, 100%); min-height: 52px; font-size: 16px; } .lock .linkbtn { min-height: 44px; font-size: 14px; color: var(--fg-3); }
 .lock form { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 340px; } .lock p { margin: 0; color: var(--fg-2); font-size: 14.5px; line-height: 1.5; } .lock p.fielderr { color: var(--red); max-width: 320px; }
 .lock input { width: min(320px, 100%); min-height: 56px; border: 1px solid var(--line-strong); border-radius: var(--radius, 12px); background: var(--panel); color: var(--fg); font: 600 24px var(--mono); letter-spacing: .12em; text-align: center; }
+
+/* A pull request, as GitHub shows it: its colours, light or dark, not the theme's. */
+.drawer:has(.gh) {
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; --edge: light-dark(#d1d9e0, #3d444d); --soft: light-dark(#f6f8fa, #151b23); --page: light-dark(#fff, #0d1117); --ink: light-dark(#1f2328, #f0f6fc); --dim: light-dark(#59636e, #9198a1); --link: light-dark(#0969da, #4493f8);
+  background: var(--page); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.5;
+}
+.drawer:has(.gh) .close { color: var(--dim); background: var(--page); }
+.gh .good { --tone: light-dark(#1a7f37, #3fb950); --fill: light-dark(#1f883d, #238636); } .gh .bad { --tone: light-dark(#d1242f, #f85149); --fill: light-dark(#cf222e, #da3633); } .gh .wait { --tone: light-dark(#9a6700, #d29922); --fill: light-dark(#9a6700, #9e6a03); } .gh .off { --tone: var(--dim); --fill: light-dark(#59636e, #656c76); } .gh .merged { --tone: light-dark(#8250df, #ab7df8); --fill: light-dark(#8250df, #8957e5); }
+.gh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; } .gh p, .gh h3 { margin: 0; } .gh :is(a, .link) { color: var(--link); text-decoration: none; } .gh :is(a, .link):hover { text-decoration: underline; }
+.gh h2 { margin: 0 0 8px; font-size: 22px; font-weight: 400; letter-spacing: 0; line-height: 1.3; overflow-wrap: anywhere; } .gh .n { color: var(--dim); font-weight: 300; }
+.gh .by { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--dim); } .gh .by > span:last-child { flex: 1 1 260px; min-width: 0; } .gh .by b { color: var(--ink); font-weight: 600; }
+.gh code { padding: 2px 6px; border-radius: 6px; background: light-dark(#ddf4ff, #388bfd1a); color: var(--link); font: 12px var(--mono); overflow-wrap: anywhere; }
+.gh .pill { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 4px 12px; border-radius: 2em; background: var(--fill); color: #fff; font-weight: 500; line-height: 1.45; } .gh .pill.open { --fill: light-dark(#1f883d, #238636); } .gh .pill.closed { --fill: light-dark(#cf222e, #da3633); } .gh .pill.draft { --fill: light-dark(#59636e, #656c76); }
+.gh .stat { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: 12px; color: var(--dim); } .gh .stat b { color: var(--tone); font-weight: 600; } .gh .squares { display: inline-flex; gap: 2px; margin-left: 4px; } .gh .squares i { width: 8px; height: 8px; background: var(--edge); } .gh .squares .plus { background: light-dark(#1f883d, #238636); } .gh .squares .minus { background: light-dark(#cf222e, #da3633); }
+.gh .box { border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; } .gh .part { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 14px 16px; } .gh .part + .part { border-top: 1px solid var(--edge); }
+.gh .part h3 { font-size: 15px; font-weight: 600; line-height: 1.4; } .gh .part p { font-size: 13px; color: var(--dim); } .gh .part .checks { grid-column: 1 / -1; margin: 14px -16px -14px; }
+.gh .ring { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: #fff; flex: none; } .gh .ring .oct { width: 16px; height: 16px; }
+.gh .checks { list-style: none; padding: 0; background: var(--soft); } .gh .checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 8px 16px; border-top: 1px solid var(--edge); font-size: 13px; }
+.gh .sign { color: var(--tone); width: 16px; height: 16px; flex: none; display: grid; place-items: center; } .gh .sign .oct { width: 16px; height: 16px; } .gh .sign.spin { border: 2px solid color-mix(in srgb, var(--tone) 30%, transparent); border-top-color: var(--tone); border-radius: 50%; animation: turn 1.2s linear infinite; } .sign.spin .oct { width: 7px; height: 7px; } @keyframes turn { to { transform: rotate(1turn); } }
+.gh .what { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--dim); } .gh .what b { color: var(--ink); font-weight: 600; margin-right: 4px; } .gh .link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.gh pre { flex-basis: 100%; margin: 6px 0 2px; padding: 12px; max-height: 320px; overflow: auto; border-radius: 6px; background: light-dark(#fff, #0d1117); border: 1px solid var(--edge); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gh .tag { display: inline-block; padding: 0 7px; border: 1px solid var(--edge); border-radius: 2em; font-size: 12px; line-height: 18px; color: var(--dim); font-weight: 500; }
+.gh .talk { list-style: none; margin: 0; padding: 0; position: relative; } .gh .talk::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: var(--edge); }
+.gh .talk li { position: relative; margin: 0 0 16px 44px; border: 1px solid var(--edge); border-radius: 6px; background: var(--page); } .gh .talk li > :is(.face, .ring) { position: absolute; left: -45px; top: 0; }
+.gh .face { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--soft); box-shadow: 0 0 0 1px var(--edge), 0 0 0 4px var(--page); font-size: 14px; font-weight: 600; color: var(--dim); object-fit: cover; } .gh .talk .ring { box-shadow: 0 0 0 4px var(--page); }
+.gh .said-by { padding: 7px 14px; border-radius: 5px; background: var(--soft); font-size: 13.5px; color: var(--dim); } .gh .said-by b { color: var(--ink); font-weight: 600; } .gh .said-by .tag { margin-left: 6px; } .gh .when { color: inherit; } .gh .said-by + * { border-top: 1px solid var(--edge); }
+.gh .talk .file { padding: 6px 14px; font: 12px var(--mono); overflow-wrap: anywhere; } .gh .talk .words { padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; } .gh .file + .words { border-top: 1px solid var(--edge); }
+.gh footer { flex-wrap: wrap; align-items: center; } .gh .btn { padding: 5px 14px; border: 1px solid var(--edge); border-radius: 6px; background: light-dark(#f6f8fa, #212830); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; } .gh .btn:hover { background: light-dark(#eff2f5, #262c36); text-decoration: none; } .gh .note { font-size: 12px; color: var(--dim); }
+@media (prefers-reduced-motion: reduce) { .gh .sign.spin { animation: none; } }

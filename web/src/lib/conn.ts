@@ -28,8 +28,8 @@ export const diff = (task: string): Promise<string> => fetch(`/api/diff?room=${e
 
 /** A task's pull request as it stands on GitHub now. */
 export type Check = { name: string; workflow: string; state: "failed" | "stopped" | "running" | "queued" | "passed" | "skipped"; required: boolean; started: string | null; ended: string | null; url: string; job: number };
-export type PullSaid = { author: string; bot: boolean; verdict: string; text: string; path: string; line: number; resolved: boolean; at: string; url: string };
-export type Pull = { url: string; number: number; title: string; state: "OPEN" | "MERGED" | "CLOSED"; draft: boolean; author: string; head: string; base: string; commit: string; created: string; merged: string | null;
+export type PullSaid = { author: string; avatar: string; bot: boolean; verdict: string; text: string; path: string; line: number; resolved: boolean; at: string; url: string };
+export type Pull = { url: string; number: number; title: string; state: "OPEN" | "MERGED" | "CLOSED"; draft: boolean; author: string; avatar: string; body: string; head: string; base: string; commit: string; created: string; merged: string | null; mergedBy: string;
   commits: number; files: number; added: number; removed: number; conflict: boolean; behind: boolean; blocked: boolean; auto: boolean; review: string; checks: Check[]; said: PullSaid[]; moreSaid: boolean; moreChecks: boolean };
 const pullAt = (task: string, more = "") => fetch(`/api/pull?room=${encodeURIComponent(room.id)}&task=${encodeURIComponent(task)}${more}`).then(async (r) => { if (!r.ok) throw new Error((await r.text()).trim()); return r; });
 export const pull = (task: string): Promise<Pull> => pullAt(task).then((r) => r.json());

@@ -4,6 +4,7 @@ import { agents, capToday, contextOf, goalClosed, goalSpent, goalTasks, now, spe
 import { hueOf, kilo, money, modelName, tokens } from "../lib/look";
 import { room, type Task } from "../lib/state";
 import { setOpen } from "./Detail";
+import { Octicon } from "./Octicon";
 
 /** How full an agent's context is. Past the end it is summed up, and starts low again. */
 export function ContextBar(p: { id: string }) {
@@ -28,7 +29,7 @@ export const shownTasks = createMemo(() => {
   const older = room.taskOrder.map((id) => room.tasks[id]).filter((t) => t && !now.includes(t) && (t.pr?.state === "open" || t.pr?.state === "failing"));
   return [...older, ...now];
 });
-export const PrChip = (p: { t: Task }) => <Show when={p.t.pr}>{(pr) => <button class={`m prchip ${pr().state}`} title="Its checks and comments" onClick={(e) => { e.stopPropagation(); setOpen({ pull: p.t.id }); }}>#{pr().url.split("/").pop()} {pr().state}</button>}</Show>;
+export const PrChip = (p: { t: Task }) => <Show when={p.t.pr}>{(pr) => <button class={`m prchip ${pr().state}`} title="Its checks and comments" onClick={(e) => { e.stopPropagation(); setOpen({ pull: p.t.id }); }}><Octicon of={pr().state === "merged" ? "merged" : "open"} />#{pr().url.split("/").pop()} {pr().state}</button>}</Show>;
 /** What the goal has cost, of what it may. */
 export const goalMoney = () => (room.goal ? `${goalClosed() ? "last goal · " : ""}${money(goalSpent())}${room.goal.budget ? ` of ${money(room.goal.budget)}` : ""}` : "no active goal");
 

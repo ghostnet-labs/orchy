@@ -24,8 +24,8 @@ func Pull() *hands.PullView {
 		}
 		return c
 	}
-	return &hands.PullView{URL: at, Number: 212, Title: demoPR.Title, State: "OPEN", Author: "you", Head: demoPR.Head, Base: demoPR.Base, Commit: demoPR.Commit,
-		Created: *ago(9 * time.Minute), Commits: 3, Files: 3, Added: 142, Removed: 18, Blocked: true, Auto: true, Review: "REVIEW_REQUIRED",
+	return &hands.PullView{URL: at, Number: 212, Title: demoPR.Title, Body: "inkd had to be started by hand after every restart. inkwell --install now sets it up as a per-user LaunchAgent, so it starts when you log in and restarts if it stops.", State: "OPEN", Author: "you", Head: demoPR.Head, Base: demoPR.Base, Commit: demoPR.Commit,
+		Created: *ago(9 * time.Minute), Commits: 3, Files: 3, Added: 142, Removed: 18, Blocked: true, Auto: true, Review: "CHANGES_REQUESTED",
 		Checks: []hands.CheckView{
 			check("tests (macOS 27)", "failed", 8*time.Minute, 74*time.Second, true), check("build", "running", 3*time.Minute, 0, true), check("package", "queued", 0, 0, false),
 			check("lint", "passed", 8*time.Minute, 21*time.Second, true), check("tests (Ubuntu)", "passed", 8*time.Minute, 58*time.Second, true), check("publish", "skipped", 8*time.Minute, time.Second, false),

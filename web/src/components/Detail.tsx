@@ -9,6 +9,7 @@ import { panel } from "../lib/steps";
 import { setWatching, small } from "../lib/view";
 import { Files } from "./Changes";
 import { Diff } from "./Diff";
+import { PrChip } from "./Crew";
 import { PullDetail } from "./Pull";
 import { Entry, Said, focusComposer } from "./Stream";
 
@@ -61,7 +62,7 @@ export function Detail() {
           <span class="m id">{t().id}</span>
           <h2>{t().title}</h2>
           <p class="m facts">{stateWord[t().state]} · {nameOf(room, t().owner)} · {money(spent())}{t().estMin ? ` · ${t().estMin} min estimate` : ""}
-            <Show when={t().pr}>{(pr) => <> · <button class={`m prchip ${pr().state}`} onClick={() => setOpen({ pull: t().id })}>#{pr().url.split("/").pop()} {pr().state}</button></>}</Show></p>
+            <Show when={t().pr}> · <PrChip t={t()} /></Show></p>
         </header>
         <Show when={t().criteria.length}>
           <section><span class="lbl">Done when</span>

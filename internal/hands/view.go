@@ -20,11 +20,14 @@ type PullView struct {
 	State     string      `json:"state"` // OPEN, MERGED or CLOSED
 	Draft     bool        `json:"draft"`
 	Author    string      `json:"author"`
+	Avatar    string      `json:"avatar"`
+	Body      string      `json:"body"` // its description, as plain text
 	Head      string      `json:"head"`
 	Base      string      `json:"base"`
 	Commit    string      `json:"commit"`
 	Created   time.Time   `json:"created"`
 	Merged    *time.Time  `json:"merged"`
+	MergedBy  string      `json:"mergedBy"`
 	Commits   int         `json:"commits"`
 	Files     int         `json:"files"`
 	Added     int         `json:"added"`
@@ -55,6 +58,7 @@ type CheckView struct {
 // SaidView is a comment, or a review with its verdict.
 type SaidView struct {
 	Author   string    `json:"author"`
+	Avatar   string    `json:"avatar"`
 	Bot      bool      `json:"bot"`
 	Verdict  string    `json:"verdict"` // approved, or asked for changes
 	Text     string    `json:"text"`
@@ -66,11 +70,11 @@ type SaidView struct {
 }
 
 const viewQuery = `query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){
-	url number title state isDraft createdAt mergedAt additions deletions changedFiles mergeable mergeStateStatus reviewDecision
-	headRefName baseRefName headRefOid author{login} autoMergeRequest{mergeMethod}
-	comments(last:50){totalCount nodes{bodyText createdAt url author{login __typename}}}
-	reviews(last:50){totalCount nodes{bodyText state submittedAt url author{login __typename}}}
-	reviewThreads(last:50){totalCount nodes{isResolved path line comments(first:20){totalCount nodes{bodyText createdAt url author{login __typename}}}}}
+	url number title bodyText state isDraft createdAt mergedAt additions deletions changedFiles mergeable mergeStateStatus reviewDecision
+	headRefName baseRefName headRefOid author{login avatarUrl(size:64)} autoMergeRequest{mergeMethod} mergedBy{login}
+	comments(last:50){totalCount nodes{bodyText createdAt url author{login avatarUrl(size:64) __typename}}}
+	reviews(last:50){totalCount nodes{bodyText state submittedAt url author{login avatarUrl(size:64) __typename}}}
+	reviewThreads(last:50){totalCount nodes{isResolved path line comments(first:20){totalCount nodes{bodyText createdAt url author{login avatarUrl(size:64) __typename}}}}}
 	commits(last:1){totalCount nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{
 		... on CheckRun{name status conclusion startedAt completedAt detailsUrl databaseId isRequired(pullRequestNumber:$n) checkSuite{workflowRun{databaseId workflow{name}}}}
 		... on StatusContext{context state targetUrl createdAt isRequired(pullRequestNumber:$n)}}}}}}}}}}`
@@ -87,8 +91,8 @@ func (h *Hands) View(ctx context.Context, link string) (*PullView, error) {
 		BodyText, State, URL   string
 		CreatedAt, SubmittedAt time.Time
 		Author                 *struct {
-			Login    string
-			Typename string `json:"__typename"`
+			Login, AvatarURL string
+			Typename         string `json:"__typename"`
 		}
 	}
 	type list struct {
@@ -99,16 +103,17 @@ func (h *Hands) View(ctx context.Context, link string) (*PullView, error) {
 		Data struct {
 			Repository struct {
 				PullRequest *struct {
-					URL, Title, State, Mergeable, MergeStateStatus, ReviewDecision string
-					HeadRefName, BaseRefName, HeadRefOid                           string
-					Number, Additions, Deletions, ChangedFiles                     int
-					IsDraft                                                        bool
-					CreatedAt                                                      time.Time
-					MergedAt                                                       *time.Time
-					Author                                                         *struct{ Login string }
-					AutoMergeRequest                                               *struct{}
-					Comments, Reviews                                              list
-					ReviewThreads                                                  struct {
+					URL, Title, BodyText, State, Mergeable, MergeStateStatus, ReviewDecision string
+					HeadRefName, BaseRefName, HeadRefOid                                     string
+					Number, Additions, Deletions, ChangedFiles                               int
+					IsDraft                                                                  bool
+					CreatedAt                                                                time.Time
+					MergedAt                                                                 *time.Time
+					Author                                                                   *struct{ Login, AvatarURL string }
+					MergedBy                                                                 *struct{ Login string }
+					AutoMergeRequest                                                         *struct{}
+					Comments, Reviews                                                        list
+					ReviewThreads                                                            struct {
 						TotalCount int
 						Nodes      []struct {
 							IsResolved bool
@@ -153,12 +158,15 @@ func (h *Hands) View(ctx context.Context, link string) (*PullView, error) {
 	if pr == nil {
 		return nil, errors.New("GitHub didn't return the pull request")
 	}
-	v := &PullView{URL: link, Number: pr.Number, Title: pr.Title, State: pr.State, Draft: pr.IsDraft, Head: pr.HeadRefName, Base: pr.BaseRefName, Commit: pr.HeadRefOid,
+	v := &PullView{URL: link, Number: pr.Number, Title: pr.Title, Body: strings.TrimSpace(pr.BodyText), State: pr.State, Draft: pr.IsDraft, Head: pr.HeadRefName, Base: pr.BaseRefName, Commit: pr.HeadRefOid,
 		Created: pr.CreatedAt, Merged: pr.MergedAt, Commits: pr.Commits.TotalCount, Files: pr.ChangedFiles, Added: pr.Additions, Removed: pr.Deletions,
 		Conflict: pr.Mergeable == "CONFLICTING", Behind: pr.MergeStateStatus == "BEHIND", Blocked: pr.MergeStateStatus == "BLOCKED", Auto: pr.AutoMergeRequest != nil, Review: pr.ReviewDecision,
 		Checks: []CheckView{}, Said: []SaidView{}}
+	if pr.MergedBy != nil {
+		v.MergedBy = pr.MergedBy.Login
+	}
 	if pr.Author != nil {
-		v.Author = pr.Author.Login
+		v.Author, v.Avatar = pr.Author.Login, face(pr.Author.AvatarURL)
 	}
 
 	say := func(x words, more SaidView) {
@@ -169,7 +177,7 @@ func (h *Hands) View(ctx context.Context, link string) (*PullView, error) {
 		more.Verdict = map[string]string{"APPROVED": "approved", "CHANGES_REQUESTED": "asked for changes"}[x.State]
 		more.Author = "someone who left GitHub"
 		if x.Author != nil {
-			more.Author, more.Bot = x.Author.Login, x.Author.Typename != "User"
+			more.Author, more.Avatar, more.Bot = x.Author.Login, face(x.Author.AvatarURL), x.Author.Typename != "User"
 		}
 		// A review often only holds its comments, which are listed for themselves.
 		if x.State != "PENDING" && (more.Text != "" || more.Verdict != "") {
@@ -230,6 +238,14 @@ func (h *Hands) View(ctx context.Context, link string) (*PullView, error) {
 		return cmp.Or(slices.Index(order, a.State)-slices.Index(order, b.State), strings.Compare(a.Workflow, b.Workflow), strings.Compare(a.Name, b.Name))
 	})
 	return v, nil
+}
+
+// face is a picture the page may show: only GitHub's own server is asked for it.
+func face(link string) string {
+	if strings.HasPrefix(link, "https://avatars.githubusercontent.com/") {
+		return link
+	}
+	return ""
 }
 
 // secure is a link the page may follow, or nothing: anyone may have written it.
