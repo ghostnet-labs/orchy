@@ -14,7 +14,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 const KEPT = 33_000;
 
 const ORCHYD = process.env.ORCHYD ?? "http://10.77.0.1";
-if (ORCHYD === "http://10.77.0.1") useOrchydsDNS();
+if (ORCHYD === "http://10.77.0.1") { useOrchydsDNS(); outliveCommands(); }
 const { query } = await import(process.env.ORCHY_SDK ?? "@anthropic-ai/claude-agent-sdk");
 
 const ws = new WebSocket(`${ORCHYD.replace(/^http/, "ws")}/runner`);
@@ -42,6 +42,14 @@ function useOrchydsDNS() {
     // systemd-resolved would go on asking the blocked server on the side.
     : 'sudo -n systemctl mask --now --runtime --quiet systemd-resolved.service systemd-resolved-varlink.socket systemd-resolved-monitor.socket 2>/dev/null; sudo -n rm -f /etc/resolv.conf; echo nameserver 10.77.0.1 | sudo -n tee /etc/resolv.conf >/dev/null';
   try { execFileSync("sh", ["-c", sh], { stdio: "inherit" }); } catch (e) { console.error(`DNS: ${e.message}`); }
+}
+
+// A command that needs more memory than there is fails by itself. systemd would
+// stop this runner with it, and the run would lose its VM.
+function outliveCommands() {
+  if (process.platform !== "linux") return;
+  const sh = 'd=/run/systemd/system/orchy-runner.service.d; sudo -n mkdir -p $d; printf "[Service]\\nOOMPolicy=continue\\n" | sudo -n tee $d/memory.conf >/dev/null; sudo -n systemctl daemon-reload';
+  try { execFileSync("sh", ["-c", sh], { stdio: "inherit" }); } catch (e) { console.error(`memory: ${e.message}`); }
 }
 
 // ---- Commands ----
