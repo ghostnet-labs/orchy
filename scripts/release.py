@@ -343,7 +343,7 @@ def main():
         print(__doc__)
         return 2
     (ROOT / ".claude/worktrees").mkdir(parents=True, exist_ok=True)
-    lock = open(ROOT / ".claude/worktrees/release.lock", "w")
+    lock = open(pathlib.Path(tempfile.gettempdir()) / "orchy-release.lock", "w")  # for every checkout: the test Mac is one
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     trying = how == ["--try"]
     ask("git", "fetch", "--quiet", "origin", "main")
