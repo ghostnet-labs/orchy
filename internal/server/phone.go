@@ -302,10 +302,10 @@ func (s *Server) phoneRoutes(mux *http.ServeMux) {
 			return
 		}
 		if lockOf(r.Context()) == "locked" { // only what unlocking takes
-			writeJSON(w, map[string]any{"here": true, "lock": "locked", "host": p.Host, "passkeys": len(p.Passkeys), "notified": 0, "macs": 0, "touchid": 0, "copies": map[string]string{}, "push": ""})
+			writeJSON(w, map[string]any{"here": true, "lock": "locked", "host": p.Host, "passkeys": len(p.Passkeys), "notified": 0, "macs": 0, "touchid": 0, "copies": map[string]string{}, "current": nil, "push": ""})
 			return
 		}
-		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "lock": lockOf(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "copies": s.copies(), "push": p.Public})
+		writeJSON(w, map[string]any{"here": isPhone(r.Context()), "lock": lockOf(r.Context()), "host": p.Host, "passkeys": len(p.Passkeys), "notified": len(p.Subs), "macs": s.following(), "touchid": len(p.Macs), "copies": s.copies(), "current": s.current(), "push": p.Public})
 	})
 	post("/api/phone/on", "mac", func(_ *http.Request, body []byte) (any, error) {
 		var x struct{ Host, Login string }

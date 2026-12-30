@@ -332,11 +332,15 @@ func (s *Server) bring(ctx context.Context, address string) error {
 	return writeFile(s.file("takeover.json"), t)
 }
 
-// MacHeader is where a Mac that keeps copies says what it is called.
-const MacHeader = "Orchy-Mac"
+// MacHeader is where a Mac that keeps copies says what it is called, and
+// VersionHeader which orchyd it runs.
+const (
+	MacHeader     = "Orchy-Mac"
+	VersionHeader = "Orchy-Version"
+)
 
-// keptBy notes that a Mac has a copy of everything up to now.
-func (s *Server) keptBy(mac string) error {
+// keptBy notes that a Mac has a copy of everything up to now, and its version.
+func (s *Server) keptBy(mac, version string) error {
 	if mac == "" || len(mac) > 100 {
 		return nil
 	}
@@ -345,7 +349,38 @@ func (s *Server) keptBy(mac string) error {
 	all := map[string]time.Time{}
 	readJSON(s.file("copies.json"), &all)
 	all[mac] = time.Now().UTC()
-	return writeFile(s.file("copies.json"), all)
+	if err := writeFile(s.file("copies.json"), all); err != nil {
+		return err
+	}
+	runs := map[string]string{}
+	readJSON(s.file("versions.json"), &runs)
+	if len(version) > 100 || runs[mac] == version {
+		return nil
+	}
+	runs[mac] = version
+	return writeFile(s.file("versions.json"), runs)
+}
+
+// current are the Macs that run the same orchy as this one; nil if this one has
+// none to give them. One that has never said which it runs is older than that.
+func (s *Server) current() []string {
+	mine := ""
+	if s.Programs != "" {
+		mine = s.version()
+	}
+	if mine == "" {
+		return nil
+	}
+	s.hostMu.Lock()
+	defer s.hostMu.Unlock()
+	runs, out := map[string]string{}, []string{}
+	readJSON(s.file("versions.json"), &runs)
+	for mac, v := range runs {
+		if v == mine {
+			out = append(out, mac)
+		}
+	}
+	return out
 }
 
 // copies are the Macs that have one, and when each last made sure.
@@ -397,7 +432,7 @@ func (s *Server) hostRoutes(mux *http.ServeMux, post func(path, where string, do
 		} else {
 			send(w, r)
 		}
-		if err := s.keptBy(r.Header.Get(MacHeader)); err != nil {
+		if err := s.keptBy(r.Header.Get(MacHeader), r.Header.Get(VersionHeader)); err != nil {
 			log.Print(err)
 		}
 	})

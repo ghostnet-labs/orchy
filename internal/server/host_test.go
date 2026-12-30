@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -129,10 +130,12 @@ func TestOnlyTheRoomsOwnMacIsStopped(t *testing.T) {
 
 func TestABackupIsSentOnlyWhenSomethingChanged(t *testing.T) {
 	m := newMac(t, "nova")
+	runs := ""
 	get := func(tag string) *http.Response {
 		req, _ := http.NewRequest("GET", m.url+"/api/backup", nil)
 		req.Header.Set("If-None-Match", tag)
 		req.Header.Set(MacHeader, "Air")
+		req.Header.Set(VersionHeader, runs)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -151,5 +154,22 @@ func TestABackupIsSentOnlyWhenSomethingChanged(t *testing.T) {
 	}
 	if all := m.copies(); len(all) != 1 || time.Since(all["Air"]) > time.Minute {
 		t.Errorf("copies: %v", all)
+	}
+
+	// Which of them run this Mac's orchy; an old one doesn't say which it has.
+	if m.current() != nil {
+		t.Error("nothing is installed here to compare with")
+	}
+	m.Programs = t.TempDir()
+	os.WriteFile(filepath.Join(m.Programs, "orchyd"), []byte("new"), 0o755)
+	for _, x := range []struct {
+		runs string
+		want int
+	}{{"", 0}, {m.version(), 1}, {"another", 0}} {
+		runs = x.runs
+		get(tag)
+		if got := m.current(); got == nil || len(got) != x.want {
+			t.Errorf("runs %q: up to date are %v", x.runs, got)
+		}
 	}
 }

@@ -4,7 +4,7 @@ import { createResource, createSignal } from "solid-js";
 import { ApprovalAnswer } from "../gen/orchy/v1/events_pb";
 import { command } from "./conn";
 
-export type Phone = { here: boolean; lock: "" | "locked" | "open"; host: string; passkeys: number; notified: number; macs: number; touchid: number; copies: Record<string, string>; push: string };
+export type Phone = { here: boolean; lock: "" | "locked" | "open"; host: string; passkeys: number; notified: number; macs: number; touchid: number; copies: Record<string, string>; current: string[] | null; push: string };
 export const [phone, { refetch: refetchPhone }] = createResource<Phone | undefined>((_, was) => fetch("/api/phone").then((r) => r.json()).catch(() => was.value));
 
 async function post<T>(path: string, body: unknown = {}): Promise<T> {

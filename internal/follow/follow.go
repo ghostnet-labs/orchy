@@ -238,6 +238,7 @@ func (m *Mac) Copy(ctx context.Context) error {
 		}
 		return r
 	}, server.ThisMac()))
+	req.Header.Set(server.VersionHeader, m.Version)
 	if m.stamp != "" {
 		req.Header.Set("If-None-Match", m.stamp)
 	}
