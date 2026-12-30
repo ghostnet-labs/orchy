@@ -112,8 +112,9 @@ The change that touches the most places, so a good map of the rest:
 
 ### Releases
 
-- `scripts/release.sh` makes a release. `scripts/notices.py` puts the licences of everything built in into the app's `Licenses.txt`, and stops if a new dependency names none. Keep to ones as free as MIT, Apache or BSD.
-- `orchy` (`cmd/orchy`) installs `orchyd` as a login agent: `go run ./cmd/orchy --install`, then `orchy --install` to update, which the person decides on. `orchy pause`, `resume` and `queue` work the rooms over the same WebSocket as the page. Its tests use temporary folders; `ORCHY_LAUNCHD=1 go test ./cmd/orchy` runs a real login agent beside the person's. Only one `orchyd` can use a data folder at a time; never start one on theirs.
+- Only a release reaches the person's Macs, by itself: `internal/release` finds and fetches it, and `orchy swap` (`cmd/orchy/swap.go`), of the version that runs until then, puts it in place, watches it and goes back. Keep that part free of anything the new version has to do right. An `orchyd` older than a room's data must still open it, as going back leaves the rooms as they are.
+- `scripts/release.py` makes one, after trying it on a virtual Mac and a simulated iPhone; `--nightly` is what runs at night, and `--try` releases nothing: use it after changing how orchy installs, updates or starts. `ORCHY_RELEASES`, only on 127.0.0.1, points an orchyd at releases of your own. `scripts/notices.py` puts the licences of everything built in into the app's `Licenses.txt`, and stops if a new dependency names none. Keep to ones as free as MIT, Apache or BSD.
+- `orchy` (`cmd/orchy`) installs `orchyd` as a login agent: `go run ./cmd/orchy --install`, which stays on that build until a release is installed over it (`bootstrap.sh`). The person decides on that. `orchy pause`, `resume` and `queue` work the rooms over the same WebSocket as the page. Its tests use temporary folders; `ORCHY_LAUNCHD=1 go test ./cmd/orchy` runs a real login agent beside the person's. Only one `orchyd` can use a data folder at a time; never start one on theirs.
 
 ## Secrets
 
