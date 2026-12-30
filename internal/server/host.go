@@ -364,10 +364,7 @@ func (s *Server) keptBy(mac, version string) error {
 // current are the Macs that run the same orchy as this one; nil if this one has
 // none to give them. One that has never said which it runs is older than that.
 func (s *Server) current() []string {
-	mine := ""
-	if s.Programs != "" {
-		mine = s.version()
-	}
+	mine := s.toGive()
 	if mine == "" {
 		return nil
 	}

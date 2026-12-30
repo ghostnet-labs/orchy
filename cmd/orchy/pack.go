@@ -10,13 +10,13 @@ import (
 
 // pack builds orchy from its checkout into the one file a release has, with no
 // trace of where that checkout is.
-func (s *setup) pack(path string) error {
+func (s *setup) pack(path, tag string) error {
 	dir, err := os.MkdirTemp("", "orchy-pack-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	s.release = true
+	s.release = tag
 	if err := s.fromCheckout(dir); err != nil {
 		return err
 	}

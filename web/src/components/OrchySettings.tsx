@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createResource, createSignal } from "solid-js";
 import { Provider } from "../gen/orchy/v1/common_pb";
-import { cap, command, keys, menuBar, plan, type Plan } from "../lib/conn";
+import { cap, command, keys, menuBar, plan, release, type Plan } from "../lib/conn";
 import { keyUsage, providerName, refetchUsage } from "./KeyUsage";
 import { devicesPart } from "./Phone";
 import { Cell, Sect, SetPage, type Part } from "./Sect";
@@ -20,6 +20,17 @@ export default function OrchySettings() {
   const [present] = createResource(keys);
   const [all, { refetch }] = createResource(cap);
   const [capMsg, setCapMsg] = createSignal("");
+  const [is] = createResource(release);
+  const version = () => {
+    const r = is.latest!;
+    switch (r.state) {
+      case "checkout": return ["Built on this Mac", "It doesn't update itself. The newest release would, once it is installed."];
+      case "waiting": return [r.running, `${r.tag} is here, and goes in as soon as no agent is working.`];
+      case "trying": return [r.tag, "It was just put in place. orchy goes back to the one before if it doesn't hold."];
+      case "back": return [r.running, `${r.tag} didn't work here (${r.why}), so orchy stays on this one. The next release is tried by itself.`];
+    }
+    return [r.running, "The newest. orchy updates itself when no agent is working, and your other Macs follow."];
+  };
   const [inBar, { refetch: lookAgain }] = createResource(menuBar);
   async function saveCap(dollars: number) {
     const res = await command({ case: "setDailyCap", value: { limit: { micros: BigInt(Math.round((dollars || 0) * 1e6)) } } });
@@ -91,6 +102,7 @@ export default function OrchySettings() {
     devicesPart,
     { name: "This Mac", about: <>{small() ? "The one orchy runs on." : "How orchy looks here, and how it is set up."}</>, says: () => small() ? `Menu bar item ${inBar() ? "on" : "off"}` : `${theme()[0].toUpperCase() + theme().slice(1)}, text at ${look().size}%`, body: () => <>
       <Show when={!small()}><Cell label="Look" help="Theme, text size, spacing, and which cards Mission control shows. Hold ⌘ to see every shortcut."><b>{theme()[0].toUpperCase() + theme().slice(1)}, text at {look().size}%</b><button class="chip" onClick={openCustomize}>Change</button></Cell></Show>
+      <Show when={is.latest}><Cell label="orchy's version" help={version()[1]}><b>{version()[0]}</b></Cell></Show>
       <Cell label="Menu bar" help="What waits on you and how each room is, in your Mac's menu bar.">
         <button class="switch" role="switch" aria-label="Menu bar item" aria-checked={!!inBar()} onClick={async () => { await command({ case: "setMenuBar", value: { on: !inBar() } }); lookAgain(); }}><span /></button><span class="unit">{inBar() ? "On" : "Off"}</span>
       </Cell>

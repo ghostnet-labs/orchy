@@ -325,5 +325,8 @@ func Update(ctx context.Context, of *url.URL, version, bin, app string) error {
 	if got, err := programs.Version(filepath.Join(fresh, "orchyd")); err != nil || got != version {
 		return errors.Join(errors.New("what arrived isn't the version it was said to be"), err)
 	}
+	if _, err := programs.Release(ctx, filepath.Join(fresh, "orchyd")); err != nil {
+		return fmt.Errorf("the new version doesn't start here: %w", err)
+	}
 	return programs.Place(fresh, bin, app)
 }

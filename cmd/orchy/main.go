@@ -69,8 +69,8 @@ Options:
                  there is none, put orchyd, orchy and orchy-tui
                  in ~/.local/bin, the app that shows its notifications in
                  ~/Applications, and start orchyd as a login agent. Run it
-                 again after a git pull to update. It won't interrupt agents
-                 that are working.
+                 again after a git pull to update; a release updates itself.
+                 It won't interrupt agents that are working.
   --now          With --install, update even while agents are working. What they
                  were doing starts again afterwards.
   --status       Say whether orchyd is running, and how each room is.

@@ -3,14 +3,17 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/ghostnet-labs/orchy/internal/programs"
+	"github.com/ghostnet-labs/orchy/internal/release"
 )
 
 // Notice is something to put on the person's screen on their other Macs, or to
@@ -68,9 +71,7 @@ func (s *Server) tellMacs(x Followed) {
 
 func (s *Server) state(ctx context.Context) (*State, error) {
 	st := &State{MenuBar: s.MenuBar(), Waiting: []Notice{}}
-	if s.Programs != "" {
-		st.Version = s.version()
-	}
+	st.Version = s.toGive()
 	ids, err := s.RoomIDs()
 	if err != nil {
 		return nil, err
@@ -146,6 +147,57 @@ func (s *Server) serveNotices(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// toGive is the version other Macs can have, or "": one that is still tried
+// here may be gone again in a minute.
+func (s *Server) toGive() string {
+	if s.Programs == "" || s.Release != nil && s.Release().State == release.Trying {
+		return ""
+	}
+	return s.version()
+}
+
+// Settled lets the Macs that follow have the version this is, now that it is
+// here to stay.
+func (s *Server) Settled(ctx context.Context) {
+	if st, err := s.state(ctx); err == nil {
+		s.tellMacs(Followed{State: st})
+	}
+}
+
+// Backup writes everything as it is now to a file.
+func (s *Server) Backup(ctx context.Context, path string) error {
+	f, err := os.OpenFile(path+".new", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(s.writeBackup(ctx, f), f.Close()); err != nil {
+		os.Remove(path + ".new")
+		return err
+	}
+	return os.Rename(path+".new", path)
+}
+
+// Quiet says whether an update would cut nobody off: no agent works, and
+// nothing is being set up or moved to another Mac.
+func (s *Server) Quiet(ctx context.Context) bool {
+	s.hostMu.Lock()
+	handing := s.handing != nil
+	s.hostMu.Unlock()
+	if handing || s.Setup != nil && s.Setup.Busy() {
+		return false
+	}
+	rooms, err := s.real()
+	if err != nil {
+		return false
+	}
+	for _, r := range rooms {
+		if sum, err := r.Summarize(ctx); err != nil || sum.Busy > 0 || sum.Working > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // version is of the orchyd in Programs, read once.

@@ -17,6 +17,7 @@ import (
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
 	"github.com/ghostnet-labs/orchy/internal/backup"
 	"github.com/ghostnet-labs/orchy/internal/programs"
+	"github.com/ghostnet-labs/orchy/internal/release"
 	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/server"
 )
@@ -94,6 +95,65 @@ func TestARealLoginAgent(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(s.plist), "data")); err != nil {
 		t.Error("the rooms are gone")
+	}
+}
+
+// A release takes the place of the one that runs, and one that doesn't hold is
+// gone back from, however broken it is.
+func TestAReleaseThatDoesNotHoldIsGoneBackFrom(t *testing.T) {
+	if os.Getenv("ORCHY_LAUNCHD") == "" {
+		t.Skip("set ORCHY_LAUNCHD=1 to run a real login agent")
+	}
+	s, _ := throwaway(t)
+	s.watch = 5 * time.Second
+	build := func(tag string) func(to string) error {
+		return func(to string) error {
+			if out, err := exec.Command("go", "build", "-ldflags", "-X main.version="+tag, "-o", filepath.Join(to, "orchyd"), "../orchyd").CombinedOutput(); err != nil {
+				return fmt.Errorf("%v\n%s", err, out)
+			}
+			return nil
+		}
+	}
+	s.build = build("v1.0")
+	t.Cleanup(func() { s.stop() })
+	if err := s.install(false); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(filepath.Dir(s.home), "update")
+	next := func(fill func(to string) error) string {
+		to := filepath.Join(dir, "next")
+		os.RemoveAll(to)
+		if err := errors.Join(os.MkdirAll(to, 0o700), fill(to)); err != nil {
+			t.Fatal(err)
+		}
+		return to
+	}
+	script := func(text string) func(string) error {
+		return func(to string) error {
+			return os.WriteFile(filepath.Join(to, "orchyd"), []byte("#!/bin/sh\n"+text), 0o755)
+		}
+	}
+	for _, x := range []struct {
+		tag, runs, state, why string
+		fill                  func(string) error
+	}{
+		{"v2.0", "v2.0", release.Held, "", build("v2.0")},
+		{"v3.0", "v2.0", release.Back, "the rooms are gone", script("echo the rooms are gone; exit 1")},
+		{"v4.0", "v2.0", release.Back, "", script("sleep 600")},
+	} {
+		if err := s.swap(next(x.fill), x.tag); err != nil {
+			t.Errorf("%s: %v", x.tag, err)
+		}
+		is, err := programs.Release(t.Context(), filepath.Join(s.bin, "orchyd"))
+		if err != nil || is != x.runs {
+			t.Errorf("after %s it is %q, %v", x.tag, is, err)
+		}
+		if _, err := s.rooms(); err != nil {
+			t.Errorf("after %s it doesn't answer: %v", x.tag, err)
+		}
+		if l := release.Read(dir); l.State != x.state || l.Tag != x.tag || !strings.Contains(l.Why, x.why) {
+			t.Errorf("after %s: %+v", x.tag, l)
+		}
 	}
 }
 

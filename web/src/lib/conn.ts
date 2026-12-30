@@ -245,6 +245,10 @@ export const cap = (): Promise<{ limit: number; today: number; spent: number; ro
 export type Plan = { on: boolean; share: number; thenApi: boolean; problem: string; used: Record<string, { used: number; resets: string }> };
 export const plan = (): Promise<Plan> => fetch("/api/plan").then((r) => r.json());
 
+/** Which release orchy is, and what becomes of the next one. */
+export type Release = { running: string; state: "checkout" | "newest" | "waiting" | "trying" | "back"; tag: string; why: string };
+export const release = (): Promise<Release> => fetch("/api/release").then((r) => r.json());
+
 /** Whether orchy is in this Mac's menu bar. */
 export const menuBar = (): Promise<boolean> => fetch("/api/menubar").then((r) => r.json());
 

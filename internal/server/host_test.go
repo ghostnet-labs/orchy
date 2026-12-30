@@ -12,6 +12,8 @@ import (
 	"time"
 
 	pb "github.com/ghostnet-labs/orchy/gen/go/orchy/v1"
+	"github.com/ghostnet-labs/orchy/internal/backup"
+	"github.com/ghostnet-labs/orchy/internal/release"
 )
 
 // aMac is an orchyd with the rooms named, and how often it stopped its crews
@@ -171,5 +173,32 @@ func TestABackupIsSentOnlyWhenSomethingChanged(t *testing.T) {
 		if got := m.current(); got == nil || len(got) != x.want {
 			t.Errorf("runs %q: up to date are %v", x.runs, got)
 		}
+	}
+}
+
+func TestAVersionThatIsStillTriedIsNotGivenAway(t *testing.T) {
+	m := newMac(t, "nova")
+	m.Programs = t.TempDir()
+	if err := os.WriteFile(filepath.Join(m.Programs, "orchyd"), []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := release.Trying
+	m.Release = func() release.Status { return release.Status{State: state} }
+	if st, err := m.state(t.Context()); err != nil || st.Version != "" || m.current() != nil {
+		t.Errorf("%+v %v", st, err)
+	}
+	state = "newest"
+	if st, err := m.state(t.Context()); err != nil || st.Version == "" || m.current() == nil {
+		t.Errorf("%+v %v", st, err)
+	}
+	if !m.Quiet(t.Context()) {
+		t.Error("nothing is going on")
+	}
+	path := filepath.Join(t.TempDir(), "rooms.tar.gz")
+	if err := m.Backup(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	if k, err := backup.Read(path); err != nil || len(k.Rooms) != 1 {
+		t.Errorf("%+v %v", k, err)
 	}
 }

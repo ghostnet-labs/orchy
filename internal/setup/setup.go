@@ -57,6 +57,18 @@ func New(ctx context.Context) *Setup {
 	return &Setup{ctx: ctx, home: home, jobs: map[string]*Part{}}
 }
 
+// Busy says whether something is being set up.
+func (s *Setup) Busy() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, j := range s.jobs {
+		if j.Busy {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Setup) bin(name string) string { return filepath.Join(s.home, ".local", "bin", name) }
 
 // find is a program on PATH or where orchy puts them, or "".

@@ -32,6 +32,8 @@ func (s *setup) work(args []string) error {
 		name = args[1]
 	}
 	switch {
+	case args[0] == "swap" && len(args) == 3: // orchyd's own; see internal/release
+		return s.swap(args[1], args[2])
 	case args[0] == "pause" && len(args) == 1:
 		if err := s.send("", &pb.Command{Action: &pb.Command_PauseAll{PauseAll: &pb.PauseAll{}}}); err != nil {
 			return err
@@ -80,8 +82,8 @@ func (s *setup) work(args []string) error {
 		return s.join(name, strings.Join(args[2:], ""))
 	case args[0] == "place" && len(args) == 2: // for bootstrap.sh
 		return s.place(name)
-	case args[0] == "pack" && len(args) == 2: // for scripts/release.sh
-		return s.pack(name)
+	case args[0] == "pack" && len(args) == 3: // for scripts/release.py
+		return s.pack(name, args[2])
 	case args[0] == "backup" && len(args) == 2:
 		return s.save(name)
 	case args[0] == "restore" && len(args) == 2:

@@ -44,11 +44,12 @@ orchy --status                        # how every room is
 orchy pause                           # stop every crew, and the spending; orchy resume goes on
 orchy queue my-app add "Update Go"    # work for later
 orchy-tui                             # the rooms in your terminal
-orchy --install                       # update orchy
 orchy --help
 ```
 
-orchy itself keeps running in the background, from when you log in. It costs nothing while its crews are idle or paused. Updating restarts it, and is refused while a crew is working.
+orchy itself keeps running in the background, from when you log in. It costs nothing while its crews are idle or paused.
+
+orchy updates itself: it looks for a new release every 15 minutes, and puts it in place once no agent is working. If the new one doesn't hold, it goes back to the one before and tells you. orchy settings, under This Mac, shows which one you have.
 
 If your terminal can't find `orchy`, add this to `~/.zprofile` and open a new window: `export PATH="$HOME/.local/bin:$PATH"`.
 

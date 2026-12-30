@@ -27,11 +27,15 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
 	"github.com/ghostnet-labs/orchy/internal/notify"
+	"github.com/ghostnet-labs/orchy/internal/release"
 	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/server"
 	"github.com/ghostnet-labs/orchy/internal/setup"
 	"github.com/ghostnet-labs/orchy/web"
 )
+
+// version is the release this was built as.
+var version = release.Checkout
 
 func main() {
 	home, _ := os.UserHomeDir()
@@ -39,6 +43,7 @@ func main() {
 	dataDir := flag.String("data-dir", filepath.Join(home, "Library", "Application Support", "orchy"), "where room databases live")
 	demoRooms := flag.Bool("demo", false, "play scripted crews in three demo rooms, for building and checking the UIs; unless told otherwise on 127.0.0.1:7482 and in a folder of its own, and no agent runs")
 	of := flag.String("of", "", "follow the orchyd at this https address instead of running rooms: show its notifications and menu bar item here, and take commands to it")
+	which := flag.Bool("version", false, "say which release this is, and stop")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), `Usage:
   orchyd [options]
@@ -52,6 +57,10 @@ Options:
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *which {
+		fmt.Println(version)
+		return
+	}
 	if *demoRooms { // away from the person's own rooms, which may be running
 		given := map[string]bool{}
 		flag.Visit(func(f *flag.Flag) { given[f.Name] = true })
@@ -109,6 +118,9 @@ Options:
 	case !*demoRooms:
 		crews = startCrews(working, s, *dataDir, *addr)
 		go s.TellOld(ctx)
+		if s.Programs != "" {
+			keepNewest(ctx, s, filepath.Join(*dataDir, "update"), *addr)
+		}
 	}
 	s.OnStop = func() { stopWork(); crews.Wait() }
 	menu := notify.NewMenu(ctx, "http://"+*addr+"/")
@@ -120,6 +132,7 @@ Options:
 		s.PlanUsed = func() map[string]model.Window {
 			return map[string]model.Window{model.FiveHours: {Used: 0.12, Resets: time.Now().Add(3 * time.Hour)}, model.Week: {Used: 0.21, Resets: time.Now().Add(40 * time.Hour)}}
 		}
+		s.Release = func() release.Status { return release.Status{Running: "v2026.12.30", State: "newest"} }
 		s.Diff = func(_ context.Context, _, task string) (string, error) { return demo.Diff(task), nil }
 		s.Pull = func(context.Context, string, string) (*hands.PullView, error) { return demo.Pull(), nil }
 		s.PullLog = func(context.Context, string, string, int64) (string, error) { return demo.PullLog, nil }

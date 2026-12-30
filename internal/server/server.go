@@ -30,6 +30,7 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/hands"
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/model"
+	"github.com/ghostnet-labs/orchy/internal/release"
 	"github.com/ghostnet-labs/orchy/internal/room"
 	"github.com/ghostnet-labs/orchy/internal/setup"
 	"github.com/ghostnet-labs/orchy/internal/tailnet"
@@ -75,6 +76,8 @@ type Server struct {
 	// Programs is the folder orchy is installed in, and App the app, for the
 	// person's other Macs to have; "" for a build that isn't installed.
 	Programs, App string
+	// Release, if set, says which release this is and what becomes of the next.
+	Release func() release.Status
 	// Setup, if set, is what sets this Mac up.
 	Setup *setup.Setup
 	// OnStop, if set, stops every crew and returns once they have. Restart has
@@ -341,6 +344,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/files", s.addFile)
 	mux.HandleFunc("GET /api/files/{id}", s.serveFile)
 	mux.HandleFunc("GET /api/menubar", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.MenuBar()) })
+	mux.HandleFunc("GET /api/release", func(w http.ResponseWriter, r *http.Request) {
+		st := release.Status{State: release.Checkout}
+		if s.Release != nil {
+			st = s.Release()
+		}
+		writeJSON(w, st)
+	})
 	mux.HandleFunc("GET /api/startcrew", s.serveCrew)
 	mux.HandleFunc("GET /api/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, model.Choices()) })
 	if s.ui != nil {

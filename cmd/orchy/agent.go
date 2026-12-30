@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"encoding/xml"
@@ -22,6 +23,7 @@ import (
 	"github.com/ghostnet-labs/orchy/internal/keys"
 	"github.com/ghostnet-labs/orchy/internal/notify"
 	"github.com/ghostnet-labs/orchy/internal/programs"
+	"github.com/ghostnet-labs/orchy/internal/release"
 	"github.com/ghostnet-labs/orchy/internal/room"
 )
 
@@ -38,7 +40,8 @@ type setup struct {
 	of      *url.URL // the orchyd on another Mac this one follows, if it does
 	out     io.Writer
 	wizard  bool                    // the page sets the rest up
-	release bool                    // built for others, not from a checkout on this Mac
+	release string                  // what this is built as, for others; "" from a checkout on this Mac
+	watch   time.Duration           // how long an update is watched before it stays; 0 for a minute
 	in      io.Reader               // where the person answers; nil for their terminal
 	build   func(to string) error   // puts the programs in a folder
 	open    func(page string) error // shows a page to the person, in the app if it is there; nil not to
@@ -117,11 +120,11 @@ func (s *setup) fromCheckout(to string) error {
 	if err := run("web", "npm", "run", "build"); err != nil {
 		return err
 	}
-	if err := run("", "go", "build", "-trimpath", "-o", filepath.Join(to, "orchyd"), "./cmd/orchyd"); err != nil {
+	if err := run("", "go", "build", "-trimpath", "-ldflags", "-X 'main.version="+cmp.Or(s.release, release.Checkout)+"'", "-o", filepath.Join(to, "orchyd"), "./cmd/orchyd"); err != nil {
 		return err
 	}
 	from := src
-	if s.release {
+	if s.release != "" {
 		from = ""
 	}
 	if err := run("", "go", "build", "-trimpath", "-ldflags", "-X 'main.source="+from+"'", "-o", filepath.Join(to, "orchy"), "./cmd/orchy"); err != nil {
@@ -151,7 +154,7 @@ func (s *setup) fromCheckout(to string) error {
 		if err := run("mac", "cp", "orchy.icns", filepath.Join(app, "Contents", "Resources")); err != nil {
 			return err
 		}
-		if s.release { // what it is built with asks for its licences to go along
+		if s.release != "" { // what it is built with asks for its licences to go along
 			if err := run("", "scripts/notices.py", filepath.Join(app, "Contents", "Resources", "Licenses.txt")); err != nil {
 				return err
 			}
@@ -328,19 +331,27 @@ func (s *setup) install(now bool) error {
 	if err := os.WriteFile(s.plist, s.agentFile(), 0o644); err != nil {
 		return err
 	}
+	if err := s.start(); err != nil {
+		return err
+	}
+	if s.wizard {
+		return nil // its page goes through the rest
+	}
+	if s.of == nil {
+		s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
+		s.missing()
+	}
+	s.allowNotifications()
+	return nil
+}
+
+// start has launchd run the agent, and waits until it answers.
+func (s *setup) start() error {
 	if _, err := launchctl("bootstrap", s.domain(), s.plist); err != nil {
 		return err
 	}
 	for range 60 {
 		if _, err := s.rooms(); err == nil {
-			if s.wizard {
-				return nil // its page goes through the rest
-			}
-			if s.of == nil {
-				s.say("orchyd is running at http://%s, and starts when you log in.", s.addr)
-				s.missing()
-			}
-			s.allowNotifications()
 			return nil
 		}
 		time.Sleep(500 * time.Millisecond)

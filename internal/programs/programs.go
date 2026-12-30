@@ -5,6 +5,7 @@ package programs
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -12,9 +13,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Names are what goes in the programs' folder. A folder they are gathered in
@@ -51,6 +54,37 @@ func Version(orchyd string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// Release starts an orchyd only to ask which release it is.
+func Release(ctx context.Context, orchyd string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, orchyd, "-version").Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// Gather copies what is installed to a folder, for Place to put back.
+func Gather(to, bin, app string) error {
+	if err := os.MkdirAll(to, 0o700); err != nil {
+		return err
+	}
+	for _, name := range Names {
+		b, err := os.ReadFile(filepath.Join(bin, name))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err == nil {
+			err = os.WriteFile(filepath.Join(to, name), b, 0o755)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(app); err != nil {
+		return nil
+	}
+	return os.CopyFS(filepath.Join(to, "app"), os.DirFS(app))
 }
 
 // Pack writes the installed programs and app as a .tar.gz.

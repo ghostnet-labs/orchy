@@ -122,7 +122,7 @@ func TestOnlyThisMacsProgramsArePassedOn(t *testing.T) {
 func TestItBecomesTheVersionItFollows(t *testing.T) {
 	s, of := studio(t)
 	there, bin := t.TempDir(), t.TempDir()
-	os.WriteFile(there+"/orchyd", []byte("new"), 0o755)
+	os.WriteFile(there+"/orchyd", []byte("#!/bin/sh\n"), 0o755)
 	os.WriteFile(bin+"/orchyd", []byte("old"), 0o755)
 	s.Programs = there
 	want, _ := programs.Version(there + "/orchyd")
