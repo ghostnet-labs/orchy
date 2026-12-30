@@ -329,6 +329,14 @@ def on_an_iphone(tmp):
 
 # ----
 
+def together(*parts):
+    """Does all of these at once, and raises what went wrong, if anything did."""
+    with ThreadPoolExecutor() as at_once:
+        went = [e for t in [at_once.submit(p) for p in parts] if (e := t.exception())]
+    if wrong := [e for e in went if not isinstance(e, NotNow)] or went:
+        raise wrong[0]
+
+
 def main():
     how = sys.argv[1:]
     if how not in ([], ["--nightly"], ["--try"]):
@@ -353,12 +361,10 @@ def main():
         ask("gh", "release", "download", old, "-R", REPO, "-p", "orchy.tar.gz", "-O", tmp / "old.tar.gz")
         after, broken = build(tag, tmp)
         say("  built")
-        with ThreadPoolExecutor() as at_once:
-            tried = [at_once.submit(on_a_mac, tmp, old, tag, after, broken), at_once.submit(on_an_iphone, tmp), *(at_once.submit(t) for t in tests())]
-        say("  tested")
-        went = [e for t in tried if (e := t.exception())]
-        if wrong := [e for e in went if not isinstance(e, NotNow)] or went:
-            raise wrong[0]
+        # One after the other: all at once, the Mac is too busy for a browser to start in time.
+        together(*tests())
+        say("  every test passes")
+        together(lambda: on_a_mac(tmp, old, tag, after, broken), lambda: on_an_iphone(tmp))
         if trying:
             say("all of it works; nothing was released")
             return 0
