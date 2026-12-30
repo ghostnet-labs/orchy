@@ -410,7 +410,7 @@ Costs: recordings go stale when prompts or models change, and re-recording spend
 
 ## Releases
 
-- **Only a release changes a person's Mac.** A push to `main` changes none. `scripts/release.py --nightly` makes one at 3 AM if a program changed, GitHub's checks passed, and it works on a clean virtual Mac and a simulated iPhone. The person can ask for one sooner.
+- **Only a release changes a person's Mac.** A push to `main` changes none. `scripts/release.py --nightly` makes one at 3 AM if a program changed, every test passes, and it works on a clean virtual Mac and a simulated iPhone. The tests run on the person's own Mac, without waiting for GitHub's. The person can ask for one sooner.
 - **orchy updates itself.** The Mac with the rooms looks every 15 minutes, and becomes the newest release once no agent works. The person's other Macs follow it, so they always run the same. A build from a checkout doesn't update itself.
 - **An update that doesn't hold is undone.** The orchy that ran before puts the new one in place, watches it for a minute and, if it stops or doesn't answer, puts itself back and says so. Other Macs get a version only after that. The rooms are copied first; going back leaves them as they are.
 

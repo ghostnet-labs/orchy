@@ -2,10 +2,10 @@
 """Builds orchy from main on GitHub, tries it, and makes it the newest release.
 
 Every orchy takes a release by itself (internal/release), so nothing gets out
-that wasn't tried: the build is put on a clean Mac, a virtual one, where it has
-to take the place of the release before it, become the next one by itself, and
-go back from one that is broken. Its page has to come up there, and in Safari on
-an iPhone, a simulated one.
+that wasn't tried. All tests are run here, without waiting for GitHub's. The
+build is put on a clean Mac, a virtual one, where it has to take the place of
+the release before it, become the next one by itself, and go back from one that
+is broken. Its page has to come up there, and in Safari on a simulated iPhone.
 
   scripts/release.py            release what is on main now
   scripts/release.py --nightly  the same, but only if a program changed
@@ -99,18 +99,11 @@ def name_for_today():
     return tag
 
 
-def checked(sha):
-    """GitHub's checks have to have passed for exactly this commit."""
-    end = time.time() + 45 * 60
-    while True:
-        runs = json.loads(ask("gh", "run", "list", "-R", REPO, "-w", "checks", "-c", sha, "--json", "status,conclusion"))
-        if runs and all(r["status"] == "completed" for r in runs):
-            if runs[0]["conclusion"] == "success":
-                return
-            raise NotNow("GitHub's checks failed for this version")
-        if time.time() > end:
-            raise NotNow("GitHub's checks haven't ended")
-        time.sleep(30)
+def not_failed(sha):
+    """GitHub checks each push too. That isn't waited for, as it can be long without a free Mac, but a failure there counts."""
+    runs = json.loads(ask("gh", "run", "list", "-R", REPO, "-w", "checks", "-c", sha, "--json", "conclusion"))
+    if runs and runs[0]["conclusion"] in ("failure", "timed_out"):
+        raise NotNow("GitHub's checks failed for this version")
 
 
 # ---- Building
@@ -136,6 +129,17 @@ def another(of, to, orchyd):
                 data = orchyd
                 m.size = len(data)
             b.addfile(m, io.BytesIO(data))
+
+
+def tests():
+    """What .github/workflows/checks.yml runs, each part on its own."""
+    swift = [p.name for p in sorted((TREE / "mac").glob("*.swift")) if p.name != "icon.swift"]
+    return [
+        lambda: (run("go", "vet", "./..."), run("go", "test", "./...")),
+        lambda: run("npm", "test", cwd=TREE / "web"),
+        lambda: [run("cargo", *c.split(), cwd=TREE / "tui") for c in ("fmt --check", "clippy --all-targets -- -D warnings", "test")],
+        lambda: run("swiftc", "-typecheck", "-swift-version", "5", "-target", "arm64-apple-macos14.0", *swift, cwd=TREE / "mac"),
+    ]
 
 
 # ---- On a clean Mac
@@ -340,7 +344,7 @@ def main():
         say(f"nothing new since {old}")
         return 0
     if not trying:
-        checked(sha)
+        not_failed(sha)
     say(f"{'trying' if trying else 'releasing'} {sha[:9]} as {tag}, after {old}")
     subprocess.run(["git", "worktree", "remove", "--force", TREE], cwd=ROOT, capture_output=True)
     ask("git", "worktree", "add", "--quiet", "--detach", TREE, sha)
@@ -350,13 +354,15 @@ def main():
         after, broken = build(tag, tmp)
         say("  built")
         with ThreadPoolExecutor() as at_once:
-            tried = [at_once.submit(on_a_mac, tmp, old, tag, after, broken), at_once.submit(on_an_iphone, tmp), at_once.submit(run, "npm", "test", cwd=TREE / "web")]
+            tried = [at_once.submit(on_a_mac, tmp, old, tag, after, broken), at_once.submit(on_an_iphone, tmp), *(at_once.submit(t) for t in tests())]
+        say("  tested")
         went = [e for t in tried if (e := t.exception())]
         if wrong := [e for e in went if not isinstance(e, NotNow)] or went:
             raise wrong[0]
         if trying:
             say("all of it works; nothing was released")
             return 0
+        not_failed(sha)
         shutil.copy(tmp / "new.tar.gz", tmp / "orchy.tar.gz")
         notes = "\n".join(f"- {line}" for line in ask("git", "log", "--no-merges", "--format=%s", f"{old}..{sha}").splitlines() if re.match(r"(feat|fix|perf)\b", line)) or "Small changes."
         ask("gh", "release", "create", tag, tmp / "orchy.tar.gz", "-R", REPO, "--target", sha, "--title", tag, "--notes", notes)
